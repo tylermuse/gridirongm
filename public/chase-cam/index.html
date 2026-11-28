@@ -201,7 +201,7 @@ selA.value = 0; selB.value = 1;
 const BASE_SPEED = Math.min(3, Math.max(.5, +new URLSearchParams(location.search).get('speed') || 1));
 const RUN_RATE = Math.min(2, Math.max(.5, +new URLSearchParams(location.search).get('run') || 1));
 const G = { fieldPos:25, down:1, toGo:10, quarter:1, clock:900, score:[0,0], off:0, busy:false, speed:BASE_SPEED };
-const SIM_BUILD='b22q'; window.__SIM_BUILD=SIM_BUILD;
+const SIM_BUILD='b22r'; window.__SIM_BUILD=SIM_BUILD;
 const EMBED = new URLSearchParams(location.search).get('embed')==='1'; if(EMBED) document.body.classList.add('embed');
 const EMB_TEAMS = [null,null];
 let PLAY_OVR = [];   /* in-game: put the man the play-by-play names on the body that makes the play (set per play, cleared after) */
@@ -1066,14 +1066,20 @@ function setupFormation(kind){
     [...D.dl, ...D.lb, D.cbL, D.cbR].forEach((a,i)=>{ a.x=-20+i*5; a.z=zr+(i%2? 3.2 : 0); a.face=Math.PI; a.stance='two'; });
     D.sL.x=-5; D.sL.z=Math.min(z0+58, 46); D.sR.x=5; D.sR.z=Math.min(z0+59, 47); [D.sL,D.sR].forEach(a=>{ a.face=Math.PI; a.stance='two'; });
   }
-  actors.forEach(a=>{ a.reach=false; a.behav=null; a.fall=0; a.mocapFall=null; a.mocapAct=null; a.mocapActive=false; a.truck=null; a.truckT=null; a.knock=null; a.behind=null; a.whiff=false; a.celebAt=null; a.kickT=null; a.puntHold=false; if(kind!=='fg') a.hold=false; place(a); });
+  actors.forEach(a=>{ a.ease=null; a.reach=false; a.behav=null; a.fall=0; a.mocapFall=null; a.mocapAct=null; a.mocapActive=false; a.truck=null; a.truckT=null; a.knock=null; a.behind=null; a.whiff=false; a.celebAt=null; a.kickT=null; a.puntHold=false; if(kind!=='fg') a.hold=false; place(a); });
   if((window.__mxStance ?? true) && BOT && BOT.animations.some(c=>c.name==='mx_stance')){ // second level: the captured pre-snap stance (hands on knees, weight forward) held until the snap, then released into the clip blend
     [D.cbL,D.cbR,D.sL,D.sR,...D.lb].forEach(a=>{ if(a.stance==='db' || a.stance==='two') a.mocapAct = {clip:'mx_stance', t0:-.15, start:2.0, end:2.45}; }); }
   ballPlan = [{t0:-1, t1:1e9, held:O.ol[2], off:[0,.25,.45]}];
   losLine.position.z = z0; ltgLine.position.z = Math.min(z0+G.toGo, 50); ltgLine.visible = z0+G.toGo < 50;
   updateBall(0); cameraTarget = {x:0, z:z0}; snapCamera(); preSnap = true; preT = 0;
 }
-function place(a){ a.root.position.set(a.x,a.y,a.z); a.root.rotation.y=a.face; if(a.blob){ a.blob.position.y=.012-a.y; const k=Math.max(0,1-a.y*1.6); a.blob.scale.set(a.down!=null? 1.9:1, a.down!=null? 1.3:1, 1).multiplyScalar(.6+.4*k); a.blob.material=blobMat; a.blob.visible=k>0; } }
+/* A tackle starts its captured pair from a set spot: a stride behind the runner, or a yard in front of him. The tackler used to be moved there in one frame, a jump of
+   1.3 yd on average on 6 plays in 10 (400 plays measured). easeFrom() remembers where he was standing and place() carries him across over a fifth of a second. */
+function easeFrom(a, ox, oz, of){ const df=Math.atan2(Math.sin(of-a.face), Math.cos(of-a.face)); if(window.__easeLog) window.__easeLog.push(+Math.hypot(ox-a.x, oz-a.z).toFixed(2)); a.ease = EASE_HITS? {dx:ox-a.x, dz:oz-a.z, df, t0:playT, T:.2} : null; }
+const EASE_HITS = new URLSearchParams(location.search).get('hitease') !== '0', AIM_HITS = new URLSearchParams(location.search).get('hitaim') !== '0';
+function place(a){ a.root.position.set(a.x,a.y,a.z); a.root.rotation.y=a.face;
+  if(a.ease){ const k=(playT-a.ease.t0)/a.ease.T; if(!(k>=0 && k<1)) a.ease=null; else { const s=1-smooth01(k); a.root.position.x += a.ease.dx*s; a.root.position.z += a.ease.dz*s; a.root.rotation.y += a.ease.df*s; } }
+  if(a.blob){ a.blob.position.y=.012-a.y; const k=Math.max(0,1-a.y*1.6); a.blob.scale.set(a.down!=null? 1.9:1, a.down!=null? 1.3:1, 1).multiplyScalar(.6+.4*k); a.blob.material=blobMat; a.blob.visible=k>0; } }
 
 // ---------- Ball ----------
 function updateBall(t){
@@ -1664,7 +1670,7 @@ function choreograph(res){
     O.qb.throwScale = deep ? 1.6 : 1.2; O.qb.throwT0 = tThrow - .5*O.qb.throwScale; O.qb.aimAt = [catchX, cz];   // deep shots get a longer wind-up; release stays at tThrow
     if((window.__mxQb ?? true) && !roll && !scn && !deep && res.kind!=='int' && (tThrow - snap) >= 1.9 && Math.random() < (window.__mxQbP ?? .8)){ // a QB holding a short/medium throw ≥1.9 s: the captured pivot-and-throw (the clip's roll-out has him side-on until 5.2 s, so only the last .42 s before the release is used; deep shots keep the set-and-fire capture)
       ev(tThrow-.43, ()=>{ const hd = Math.atan2(catchX-O.qb.x, cz-O.qb.z) - O.qb.face; O.qb.behav = P([playT,O.qb.x,O.qb.z],[tThrow+2,O.qb.x,O.qb.z]); O.qb.faceLock={angle:O.qb.face, until:tThrow+.6};
-        O.qb.mocapAct = {clip:'mx_qb_pass', t0:tThrow-.42, start:5.0, end:5.95, heading:hd, moveRoot:true}; }); }
+        O.qb.mocapAct = {clip:'mx_qb_pass', t0:tThrow-.42, start:5.0, end:5.95, heading:hd, moveRoot:true, stay:true}; }); }
     if(roll){ const rush = rSide>0? D.dl[0] : D.dl[3], blk = rSide>0? O.ol[0] : O.ol[4];   /* the back-side end beats his man and flushes him; a step late */
       ev(tSet-.1, ()=>{ rush.engage=null; blk.engage=null; rush.faceLock=null; rush.behav = F(O.qb, playT, 6.9, [0,0], .9); blk.behav = P([playT,blk.x,blk.z],[playT+.5,blk.x+rSide*.6,blk.z-1.2]); });
       ev(tThrow+.45, ()=>{ rush.behav = {type:'coast', vx:(rush.vx||0)*.7, vz:(rush.vz||0)*.7, t0:playT}; }); }
@@ -1934,7 +1940,9 @@ function choreograph(res){
     const tackleAt = (tt)=>{ if(armed) return; armed=true; lungeT=tt; tackleT=tt+.42; play.tEnd = Math.min(play.tEnd, tackleT); if(play.whistleT!=null) play.whistleT = Math.min(play.whistleT, tackleT);
       tackler.wrap = carrier; tackler.wrapT = tt; tackler.faceLock = null; tackler.engage = null;
       tackler.behav = {type:'lunge', x0:tackler.x, z0:tackler.z, t0:tt, t1:tt+.42, tgt:carrier};
-      { const ax=carrier.x-tackler.x, az=carrier.z-tackler.z; play.armAlong = ax*Math.sin(carrier.face)+az*Math.cos(carrier.face); play.armClose = -((tackler.vx||0)*Math.sin(carrier.face)+(tackler.vz||0)*Math.cos(carrier.face)); }
+      { const ax=carrier.x-tackler.x, az=carrier.z-tackler.z; play.armAlong = ax*Math.sin(carrier.face)+az*Math.cos(carrier.face); play.armClose = -((tackler.vx||0)*Math.sin(carrier.face)+(tackler.vz||0)*Math.cos(carrier.face));
+        /* he dives at the spot the hit will start him from (in front of the runner for a head-on hit, a stride behind him otherwise), not at the runner's middle: see easeFrom() */
+        if(AIM_HITS) tackler.behav.aim = (play.armAlong < -.1 || play.armClose > (window.__closeHeadOn??3.5) || (res.kind==='run' && (res.yards||0) <= 0))? .8 : -.85; }
       events.push({t:tt+.42, fn:hit, done:false}); };
     ev(lungeT-.2, ()=>{ tackler.wrap = carrier; tackler.wrapT = lungeT; tackler.faceLock = null; tackler.engage = null; });
     ev(lungeT, ()=>tackleAt(lungeT)); tackleAtFn = tackleAt;
@@ -1964,7 +1972,7 @@ function choreograph(res){
       if(pair){ const cs=Math.hypot(carrier.vx||0,carrier.vz||0)||1, ux=(carrier.vx||0)/cs, uz=(carrier.vz||0)/cs;
         const sdx=Math.cos(carrier.face), sdz=-Math.sin(carrier.face); const lx=(tackler.x-carrier.x)*sdx+(tackler.z-carrier.z)*sdz;
         const back=(window.__behindD??1.06), side=Math.max(-.2,Math.min(.2,lx));
-        tackler.behind={of:carrier, back:.25, side:0, pair:true}; tackler.x=carrier.x-ux*back+sdx*side; tackler.z=carrier.z-uz*back+sdz*side; tackler.face=carrier.face;
+        tackler.behind={of:carrier, back:.25, side:0, pair:true}; { const ox=tackler.x, oz=tackler.z, of=tackler.face; tackler.x=carrier.x-ux*back+sdx*side; tackler.z=carrier.z-uz*back+sdz*side; tackler.face=carrier.face; easeFrom(tackler, ox, oz, of); }
         const MX = window.__mxPair ?? true;
         carrier.mocapFall= MX? {clip:'mx_fall_flat', t0:playT, start:(window.__mxCarrierStart ?? .45), pair:true, mx:true, hold:(window.__mxCarrierHold ?? .55)} : {clip:'football_fall', t0:playT, start:S, pair:true}; }
       const spotIt = ()=>{ if(td) return; const bz = ball.position.z, spot = Math.round(bz - z0);
@@ -1975,7 +1983,7 @@ function choreograph(res){
       if(pair){ tackler.behind=null; tackler.mocapFall = (window.__mxPair ?? true)? {clip:'mx_defender_tackle', t0:playT, start:(window.__mxTacklerStart ?? 1.05), pair:true, mx:true, hold:(window.__mxTacklerHold ?? .40), glue:{to:carrier, bone:'Hips', along:-.32}} : {clip:'football_tackle', t0:playT, start:S, pair:true}; }
       else if(window.__mxHead ?? true){ // head-on, captured pair: the runner is knocked onto his back ('Knocked Out'), the tackler drives through with the shoulder ('Running To Tackle') from in front and rolls past
         const cs=Math.hypot(carrier.vx||0,carrier.vz||0)||1, ux=(carrier.vx||0)/cs, uz=(carrier.vz||0)/cs, front=(window.__frontD ?? .95);
-        tackler.behind=null; tackler.x=carrier.x+ux*front; tackler.z=carrier.z+uz*front; tackler.face=carrier.face+Math.PI; tackler.wrap=null;
+        tackler.behind=null; { const ox=tackler.x, oz=tackler.z, of=tackler.face; tackler.x=carrier.x+ux*front; tackler.z=carrier.z+uz*front; tackler.face=carrier.face+Math.PI; easeFrom(tackler, ox, oz, of); } tackler.wrap=null;
         carrier.mocapFall={clip:'mx_knocked_back', t0:playT, start:(window.__mxHeadCarrierStart ?? 1.75), pair:true, mx:true, rate:(window.__mxHeadRate ?? 1.35), hold:.6};   /* in as the knees give: hips hit the turf ~.35 s after contact (the capture's lift is skipped) */
         tackler.mocapFall={clip:'mx_defender_tackle', t0:playT, start:(window.__mxTacklerStart ?? 1.05), pair:true, mx:true, hold:(window.__mxTacklerHold ?? .40), glue:{to:carrier, bone:'Spine', along:0}};
         play.tEnd = Math.max(play.tEnd, playT+1.6); play.whistleT = Math.max(play.whistleT ?? 0, playT+1.6); }
@@ -2076,7 +2084,7 @@ function choreograph(res){
           const cs=Math.hypot(rc.vx||0,rc.vz||0)||1, ux=(rc.vx||0)/cs, uz=(rc.vz||0)/cs;
           rc.down=playT; rc.fallDir=1; rc.behav=null; sndThump(near? 1 : .6, near? .5 : .3);
           if(near){ const MX = window.__mxPair ?? true;   /* dragged down from behind: the same captured pair as any tackle from behind (see hit()) */
-            tk.down=playT; tk.behind=null; tk.x=rc.x-ux*(window.__behindD??1.06); tk.z=rc.z-uz*(window.__behindD??1.06); tk.face=rc.face;
+            tk.down=playT; tk.behind=null; { const ox=tk.x, oz=tk.z, of=tk.face; tk.x=rc.x-ux*(window.__behindD??1.06); tk.z=rc.z-uz*(window.__behindD??1.06); tk.face=rc.face; easeFrom(tk, ox, oz, of); }
             rc.mocapFall = MX? {clip:'mx_fall_flat', t0:playT, start:(window.__mxCarrierStart ?? .45), pair:true, mx:true, hold:(window.__mxCarrierHold ?? .55)} : {clip:'football_fall', t0:playT, start:(window.__pairStart ?? .2), pair:true};
             tk.mocapFall = MX? {clip:'mx_defender_tackle', t0:playT, start:(window.__mxTacklerStart ?? 1.05), pair:true, mx:true, hold:(window.__mxTacklerHold ?? .40), glue:{to:rc, bone:'Hips', along:-.32}} : {clip:'football_tackle', t0:playT, start:(window.__pairStart ?? .2), pair:true};
             play.tEnd = Math.max(play.tEnd, playT+1.6); play.whistleT = Math.max(play.whistleT ?? 0, playT+.5); } });
@@ -2186,7 +2194,9 @@ const STANCE = {
   uc:   [22, .6, .7, 1.1, 0, .45, .1, 1, 1],    // QB under center: knees bent, chest over the center's hips
   db:   [20, .4, .6, 1.05, 0, .3, 0, 1, 1],
 };
-const BLOCK_POSE = [10, .30, .33, .57, 0, .24, .06];   // engaged in a block: hip drop (cm), waist lean, thigh, knee, -, neck back up, upper-spine lean
+const BLOCK_POSE = [10, .30, .33, .57, 0, .24, .06];   // engaged in a block (see where it is applied)
+const TACKLE_POSE = [13, .30, .40, .70, 0, .30, .10], TACKLE_POSE_ON = new URLSearchParams(location.search).get('tklpose') !== '0';   // closing for a tackle: same slots as BLOCK_POSE
+//   // engaged in a block: hip drop (cm), waist lean, thigh, knee, -, neck back up, upper-spine lean
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const smooth01=v=>{const x=clamp(v,0,1);return x*x*(3-2*x);};
 // ---------- Arm posing: aim bones at directions in the player's own frame (fwd / right / up) ----------
@@ -2336,11 +2346,16 @@ function footballMotion(a,name,time,weight=1,heading=0,originT=null,holdRootAfte
 const FG_APPROACH = -.83, FG_STRIDE = 1.12;   /* place-kick run-up: a right-footer sets up to his LEFT (+x; -x is his right, where the holder kneels) and steps into the kick. -0.83 rad less the capture's own ~7° drift ≈ 40° in; stride a touch longer than the capture so the mark sits ~2 yds back, ~1.5 over */
 function clipHips(name,t){ const c=BOT.animations.find(c=>c.name===name); if(!c) return null; const tr=c.tracks.find(x=>x.name.endsWith('Hips.position')); const v=tr.createInterpolant().evaluate(clamp(t,0,c.duration)); return [v[0],v[1],v[2]]; }   /* cm, model-local */
 function mocapAct(a,t){ const m=a.mocapAct; if(!m) return false; const ct=m.start+(t-m.t0);
-  if(ct<m.start-.15) return false; if(ct>m.end+.15){ a.mocapAct=null; return false; }
+  if(ct<m.start-.15) return false;
+  if(ct>m.end+.15){ a.mocapAct=null;
+    /* stay: the clip walked him somewhere (the captured pivot-and-throw steps the quarterback about a yard into the throw) and his path still says the old spot, so the frame
+       the clip let go he was run back there at a sprint, spinning to face the way he was being dragged: a one-yard dart on 22% of plays (400 measured). His path moves to him instead. */
+    if(m.stay && a.behav && a.behav.type==='path'){ const p=pathAt(a.behav.k, t, a.behav.acc), dx=a.x-p[0], dz=a.z-p[1]; if(Math.hypot(dx,dz) > .05) a.behav.k = a.behav.k.map(k=>[k[0], k[1]+dx, k[2]+dz, ...k.slice(3)]); }
+    return false; }
   let w=smooth01((ct-m.start+.15)/.15)*smooth01((m.end+.15-ct)/.15); if(m.fadeAt!=null) w*=smooth01((t-m.fadeAt)/.3);
   let originT=m.start;
   if(m.moveRoot){ // the clip's root travel moves the player's real position (rushers, camera and the ball's hand all follow), not just the mesh under a frozen root
-    const tt=clamp(ct,m.start,m.end), h0=clipHips(m.clip,m.start), h1=clipHips(m.clip,tt); if(h0 && h1){ const sc=(a.model.scale.x/1.158)/86, ts=m.travelScale||1, fz=(h1[2]-h0[2])*sc*ts, fx=(h1[0]-h0[0])*sc*ts, f=m.travelYaw!=null? m.travelYaw : a.face+(m.heading||0);
+    const tt=clamp(ct,m.start,m.end), h0=clipHips(m.clip,m.start), h1=clipHips(m.clip,tt); if(h0 && h1){ const sc=(a.model.scale.x/1.158)/86, ts=m.travelScale||1, fz=(h1[2]-h0[2])*sc*ts, fx=(h1[0]-h0[0])*sc*ts, f=m.travelYaw!=null? m.travelYaw : (m.f0 ??= a.face+(m.heading||0));   /* the direction of travel is fixed when the clip starts: read live, a turn of the head swung the whole man around his starting point */
       if(m.ox==null){ m.ox=a.x; m.oz=a.z; } a.x=m.ox+Math.sin(f)*fz+Math.cos(f)*fx; a.z=m.oz+Math.cos(f)*fz-Math.sin(f)*fx; place(a); originT=tt; } }
   const hd = m.bodyYaw? m.bodyYaw(ct)-a.face : (m.heading||0);   /* bodyYaw: the body's world facing over the clip, independent of where the root is turned */
   if(!footballMotion(a,m.clip,clamp(ct,m.start,m.end),w,hd,originT,m.holdRootAfter??null,0,null,m.yScale??1)) return false;
@@ -2554,8 +2569,10 @@ function stepActor(a, t, dt){
       if(d>.05){ const s2=Math.min(d, v*dt); nx=a.x+dx/d*s2; nz=a.z+dz/d*s2; }
       if(play && play.tackler===a && play.tackleAt && closing && Math.hypot(c.x-nx, c.z-nz) < 1.25 && t > b.start+.25) play.tackleAt(t); }
     else if(b.type==='lunge'){ // drive into the carrier and stop at contact; never faster than a real sprint
-      const dx=b.tgt.x-a.x, dz=b.tgt.z-a.z, d=Math.hypot(dx,dz)||1; const rem=Math.max(.04, b.t1-t);
-      const v=Math.min(t>b.t1? MAX_SPRINT*1.15 : MAX_SPRINT*1.12, Math.max(0, d-.45)/rem); const st=Math.min(Math.max(0,d-.45), v*dt);
+      let tx=b.tgt.x, tz=b.tgt.z, stop=.45;
+      if(b.aim){ const c=b.tgt, cs=Math.hypot(c.vx||0, c.vz||0), ux=cs>.5? c.vx/cs : Math.sin(c.face), uz=cs>.5? c.vz/cs : Math.cos(c.face); tx += ux*b.aim; tz += uz*b.aim; stop=0; }
+      const dx=tx-a.x, dz=tz-a.z, d=Math.hypot(dx,dz)||1; const rem=Math.max(.04, b.t1-t);
+      const v=Math.min(t>b.t1? MAX_SPRINT*1.15 : MAX_SPRINT*1.12, Math.max(0, d-stop)/rem); const st=Math.min(Math.max(0,d-stop), v*dt);
       nx=a.x+dx/d*st; nz=a.z+dz/d*st; }
     else if(b.type==='line'){ const pr=b.pr, [tx,tz] = lineAt(b, t, play?.tEnd ?? 99);
       const u = clamp((t-pr.start)/.32, 0, 1);   // fire off the ball into contact
@@ -2641,6 +2658,16 @@ function stepActor(a, t, dt){
       B.Hips.position.y -= st2[0]*wb; B.Spine.rotation.x += st2[1]*wb; B.Spine1.rotation.x += st2[6]*wb; B.Neck.rotation.x -= st2[5]*wb;
       B.LeftUpLeg.rotation.x -= st2[2]*wb; B.RightUpLeg.rotation.x -= st2[2]*wb; B.LeftLeg.rotation.x += st2[3]*wb; B.RightLeg.rotation.x += st2[3]*wb;
       B.LeftFoot.rotation.x -= (st2[3]-st2[2])*wb; B.RightFoot.rotation.x -= (st2[3]-st2[2])*wb; } }
+  /* TACKLING 11/28: a tackler ran into contact bolt upright, arms coming up only in the last fifth of a second, then was horizontal a frame later. From the moment
+     he is committed to the tackle (a.wrap, about 0.6 s before contact) he now drops his level the way a tackler breaks down: hips sink about 5 in, knees bent,
+     chest forward over his toes, head up. Same parameters as BLOCK_POSE with more lean. It eases in over a quarter second and out over about a third of one once the
+     captured tackle takes over, so the dive starts from a low body, not a standing one. ?tklpose=0 turns it off. */
+  { const on = TACKLE_POSE_ON && a.wrap && running && a.down==null && !a.mocapActive && !a.carrying && !(w>0) && Math.hypot(a.wrap.x-a.x, a.wrap.z-a.z) < 7;
+    a._tkl = (a._tkl||0) + ((on? 1 : 0) - (a._tkl||0))*Math.min(1, dt*(on? 5 : 6)); const wt=a._tkl;
+    if(wt > .01){ const st2 = window.__tacklePose || TACKLE_POSE;
+      B.Hips.position.y -= st2[0]*wt; B.Spine.rotation.x += st2[1]*wt; B.Spine1.rotation.x += st2[6]*wt; B.Neck.rotation.x -= st2[5]*wt;
+      B.LeftUpLeg.rotation.x -= st2[2]*wt; B.RightUpLeg.rotation.x -= st2[2]*wt; B.LeftLeg.rotation.x += st2[3]*wt; B.RightLeg.rotation.x += st2[3]*wt;
+      B.LeftFoot.rotation.x -= (st2[3]-st2[2])*wt; B.RightFoot.rotation.x -= (st2[3]-st2[2])*wt; } }
   if(sp>2 && back>0) B.Spine.rotation.x += Math.min(.22, sp*.025);
   if(a.truckT!=null){ const k=(t-(a.truckT-.15))/.55; if(k>0 && k<1) B.Spine.rotation.x += .4*Math.sin(Math.PI*k); }
   if(MOTION2) motionLean(a, sp, back, dt, w);
