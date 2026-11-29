@@ -201,7 +201,7 @@ selA.value = 0; selB.value = 1;
 const BASE_SPEED = Math.min(3, Math.max(.5, +new URLSearchParams(location.search).get('speed') || 1));
 const RUN_RATE = Math.min(2, Math.max(.5, +new URLSearchParams(location.search).get('run') || 1));
 const G = { fieldPos:25, down:1, toGo:10, quarter:1, clock:900, score:[0,0], off:0, busy:false, speed:BASE_SPEED };
-const SIM_BUILD='b22s'; window.__SIM_BUILD=SIM_BUILD;
+const SIM_BUILD='b22t'; window.__SIM_BUILD=SIM_BUILD;
 const EMBED = new URLSearchParams(location.search).get('embed')==='1'; if(EMBED) document.body.classList.add('embed');
 const EMB_TEAMS = [null,null];
 let PLAY_OVR = [];   /* in-game: put the man the play-by-play names on the body that makes the play (set per play, cleared after) */
@@ -1077,6 +1077,9 @@ function setupFormation(kind){
    1.3 yd on average on 6 plays in 10 (400 plays measured). easeFrom() remembers where he was standing and place() carries him across over a fifth of a second. */
 function easeFrom(a, ox, oz, of){ const df=Math.atan2(Math.sin(of-a.face), Math.cos(of-a.face)); if(window.__easeLog) window.__easeLog.push(+Math.hypot(ox-a.x, oz-a.z).toFixed(2)); a.ease = EASE_HITS? {dx:ox-a.x, dz:oz-a.z, df, t0:playT, T:.2} : null; }
 const BOUNCE = new URLSearchParams(location.search).get('bounce') !== '0';
+/* b22t: on a run the backers fit to the hole the back actually hits (?runfit=0: the old fit, which went toward +x on every run that named no gap) */
+const RUN_FIT = new URLSearchParams(location.search).get('runfit') !== '0';
+const LANE = 2.6;   /* yards a free defender keeps between himself and the runner's line */
 const EASE_HITS = new URLSearchParams(location.search).get('hitease') !== '0', AIM_HITS = new URLSearchParams(location.search).get('hitaim') !== '0';
 function place(a){ a.root.position.set(a.x,a.y,a.z); a.root.rotation.y=a.face;
   if(a.ease){ const k=(playT-a.ease.t0)/a.ease.T; if(!(k>=0 && k<1)) a.ease=null; else { const s=1-smooth01(k); a.root.position.x += a.ease.dx*s; a.root.position.z += a.ease.dz*s; a.root.rotation.y += a.ease.df*s; } }
@@ -1193,6 +1196,7 @@ function choreograph(res){
   ballPlan.push({t0:snap, t1:qbRecv, flight: UC? {x0:0,y0:.4,z0:z0-.3, x1:0,y1:1.05,z1:qbAt[1]+.35, h:.03} : {x0:0,y0:.4,z0:z0-.3, x1:0,y1:1.2,z1:z0-4.7, h:.2}});
   let tEnd, carrier, tackleT=null, tackler=null, td=false, endPos, holdOn=null, tHole=0, tackleAtFn=null, play_oob=false, oobChaser=null;   /* oobChaser: the DB who runs a back out of bounds (keeps his own path) */
   const climbed = new Set();   /* backers picked up by a climbing blocker on a run: they don't join the pursuit until they shed */
+  let runHoleX = null;   /* where a run hits the line (b22t) */
 
   const isRun = res.kind==='run'; const scr = isRun && res.style==='scramble', scn = (res.kind==='complete' || res.kind==='incomplete' || res.kind==='int') && res.style==='screen';   /* an incomplete screen is still thrown to the back in the flat */
   const pa = !isRun && !scn && res.style==='play_action' && (res.kind==='complete' || res.kind==='incomplete' || res.kind==='int' || res.kind==='sack');   /* play action: the run fake first (runFake below) */
@@ -1248,7 +1252,9 @@ function choreograph(res){
   D.sR.behav = runBlock? (G.look==='stacked_box'? P([snap,D.sR.x,D.sR.z],[snap+.3,D.sR.x,D.sR.z],[snap+.9+dRun,D.sR.x*.72+Math.sign(res.gap ?? 1)*1.2,D.sR.z-2.5]) : F(O.rb, snap+.6+dRun, 6.5)) : P([snap,D.sR.x,D.sR.z],[snap+1.6,D.sR.x-2,D.sR.z+3],[snap+3.2,D.sR.x-5,D.sR.z+5]);
   D.lb.forEach((a,i)=>{ a.behav = runBlock
     ? P([snap,a.x,a.z],[snap+.45+dRun*.6,a.x+Math.sign(res.gap ?? 1)*1.6,a.z-.4],[snap+.95+dRun,a.x+Math.sign(res.gap ?? 1)*3.2+(i-1)*.8,a.z-1.6])   // read, scrape to the play-side gap, fill
-    : PR([snap,a.x,a.z],[snap+2.0,a.x*1.3,a.z+4.5,1],[snap+3.0,a.x*1.3+(i-1)*2.2,a.z+5.5,1],[snap+4.4,a.x*1.1,a.z+6.5]); });   /* real backers drop at 2 to 3 yd/s */
+    : PR([snap,a.x,a.z],[snap+2.0,a.x*1.3,a.z+4.5,1],[snap+3.0,a.x*1.3+(i-1)*2.2,a.z+5.5,1],[snap+4.4,a.x*1.1,a.z+6.5]);   /* real backers drop at 2 to 3 yd/s */
+    a.fit0 = runBlock? a.behav : null; });   /* the read above, until the run branch knows the hole (see RUN_FIT) */
+  D.sR.fit0 = runBlock && G.look==='stacked_box'? D.sR.behav : null;
   /* Man Press is man coverage across the board: the middle backer takes the tight end (he is already the man who covers him when the
      ball goes there) instead of dropping to a zone. He holds his depth until the tight end closes to him (see the cushion rule at the
      end), then runs with him. A tight end split out wide is not his: he keeps the zone drop. */
@@ -1451,6 +1457,20 @@ function choreograph(res){
        instead of hitting an inside gap, so he has the edge to turn up (b21d, Tyler 11/23: "ran diagonally straight out of bounds") */
     const oobCall = !scr && !td && !res.fumble && Y>=10 && res.gap==null && (res.oob ?? window.__oob)===true;
     const gapX = scr? lx(res.gap ?? (Math.random()<.5?-1:1)*R(2.5,4.5)) : (res.gap!=null? lx(res.gap) : (oobCall? (Math.random()<.5?-1:1)*R(7,9) : pickGap(Y)));
+    /* b22t: the backers fit to the hole. Their read was built above, before the hole was picked, from res.gap, which only a sweep carries:
+       on every other run all three scraped 3 to 4 yards toward +x. On a run to the left they ran away from the ball for a second and a
+       half and then turned round, and on a run to the right the play-side backer still widened past the hole (x 5 to 9 for a hole at 1).
+       Measured over 300 plays: about one U-turn by a backer on every run. Now each one steps and flows toward the hole, at most the
+       3.2 yards he scraped before, and pulls up a yard short of it on his own side: outside backer outside the hole, backside backer
+       closing the cutback. No random numbers are drawn here, so a seeded play is otherwise the same play. */
+    runHoleX = gapX;
+    if(RUN_FIT){
+      const toHole = (x, most, shy) => { const d = gapX-x; return x + Math.sign(d)*Math.min(most, Math.max(0, Math.abs(d)-shy)); };
+      D.lb.forEach(a=>{ if(a.behav!==a.fit0 || !a.fit0) return;
+        a.behav = P([snap,a.x,a.z],[snap+.45+dRun*.6,toHole(a.x,1.6,.5),a.z-.4],[snap+.95+dRun,toHole(a.x,3.2,1.0),a.z-1.6]); });
+      if(D.sR.fit0 && D.sR.behav===D.sR.fit0){ const sx = D.sR.x*.72;
+        D.sR.behav = P([snap,D.sR.x,D.sR.z],[snap+.3,D.sR.x,D.sR.z],[snap+.9+dRun,toHole(sx,1.2,1.0),D.sR.z-2.5]); }
+    }
     /* under center the back takes it about three yards deep on the play side (the QB opens to him) instead of beside a shotgun QB */
     const tHand = snap+HAND, meshAt = UC? [(Math.sign(gapX)||1)*.55, z0-3.1] : [.7, z0-4.4];
     tHole = scr? snap+(UC? 1.35 : 2.0) : tHand + Math.max(UC? .6 : .7, Math.hypot(gapX-meshAt[0], (z0-.6)-meshAt[1])/4.2);   /* real backs reach the line about 2.5 s after the snap, at about 5 yd/s */   // mesh -> hole at a real speed (was a 12-20 yd/s burst); scramble: snap and go, at the line by ~1.45 s (a keeper from under center: ~1.05 s)
@@ -1536,7 +1556,7 @@ function choreograph(res){
         const mx = gapX + away*1.9, mz = z0+1.5;
         const tMeet = Math.min(Math.max(snap+.85, snap+.25+Math.hypot(mx-bl.x, mz-bl.z)/6.6), Math.max(snap+.85, tHole-.1));
         climbed.add(lb);
-        lb.behav = P([snap,lb.x,lb.z],[snap+.45,lb.x+Math.sign(res.gap ?? 1)*1.2,lb.z-.3],[tMeet,mx,mz+.5]);
+        lb.behav = P([snap,lb.x,lb.z],[snap+.45,RUN_FIT? lb.x+Math.sign(gapX-lb.x)*Math.min(1.2, Math.abs(gapX-lb.x)*.5) : lb.x+Math.sign(res.gap ?? 1)*1.2,lb.z-.3],[tMeet,mx,mz+.5]);
         if(bl===O.ol[2]){ bl.engage=null; D.dl[2].engage=O.ol[3]; }
         bl.faceLock = null; bl.behav = P([snap,bl.x,bl.z],[snap+.12,bl.x,bl.z],[tMeet,mx,mz-.45]);
         ev(tMeet, ()=>{ const pr={bx:(lb.x+bl.x)/2, bz:(lb.z+bl.z)/2, dv:.5, dur:.8, seed:R(0,3), start:playT};
@@ -2178,6 +2198,7 @@ function choreograph(res){
     for(const sg of ballPlan){ if(sg.held) keep(sg.held, sg.t0); if(sg.flight) actors.forEach(a=>keep(a, sg.t1, sg.flight.x1, sg.flight.z1)); } }
   play = {res, tEnd: tEnd ?? 3, carrier, td, endPos, holdOn, whistleT: res.kind==='incomplete' ? tEnd-.55 : tEnd, whistled:false, goalZ: z0+toGoal,
     rate: (runFast || paFast)? RUN_RATE : 1, rateUntil: runFast? (res.yards>6 || res.oob? tHole : (tEnd ?? 3)) : paFast? paFastUntil : 0};
+  if(RUN_FIT && isRun && !scr && res.yards>0 && carrier && runHoleX!=null){ play.losHold = z0+1.6; play.holeX = runHoleX; }   /* see the follow rule in stepActor */
   if(tackler && carrier){ play.tackler = tackler; play.tackleAt = (res.lock && res.kind==='int' && res.endAt!=null)? null : tackleAtFn; }   /* a return the game already spotted (res.endAt) is tackled at the planned spot only: armed early (the intended receiver is standing right at the pick) the returner broke free and ran until the 6 s cap, ending yards short of or past where the next drive starts */
   cameraTarget = null;
 }
@@ -2576,7 +2597,15 @@ function stepActor(a, t, dt){
           tx = tg.x - fx*back + fz*lat; tz = tg.z - fz*back - fx*lat;
           spd = cs>3 ? Math.min(b.speed, cs*(.9 - k*.04)) : b.speed; } }
       if(tg.carrying && tg.vx!=null && !b.off[0] && !b.off[1] && play && play.tackler!==a && !a.wrap && !a.engage){ const cs=Math.hypot(tg.vx,tg.vz); if(cs>1.5){ const fx=tg.vx/cs, fz=tg.vz/cs, rx=a.x-tg.x, rz=a.z-tg.z, al=rx*fx+rz*fz, lat=rx*fz-rz*fx;
-        if(al>-.3 && al<3.4 && Math.abs(lat)<1.4){ const sd=Math.sign(lat)||(actors.indexOf(a)%2? 1:-1); tx=tg.x+fz*sd*1.8-fx*.4; tz=tg.z-fx*sd*1.8-fz*.4; spd=Math.min(spd, cs*.85); a.slipT=t; } } }   /* no tackle planned here: he reaches and the runner slides off his shoulder, no standing in his lane */
+        /* b22t: a free man in front of the runner (not the tackler, not blocked) squares up in his own lane, 2.2 yards off the runner's line,
+           and gives ground to him at a shuffle. He used to run straight at the runner until 3.4 yards out and only then step aside, so the two
+           passed nose to nose inside a yard and nothing happened. Once the runner is by him he turns and chases, as before. */
+        if(RUN_FIT){ if(al>-.3 && al<7 && Math.abs(lat)<LANE+.4){ const sd=Math.sign(lat)||(actors.indexOf(a)%2? 1:-1), alT=Math.max(.4, al-1.0);
+            tx=tg.x+fx*alT+fz*sd*LANE; tz=tg.z+fz*alT-fx*sd*LANE; spd=Math.min(spd, 4.2); a.slipT=t; } }
+        else if(al>-.3 && al<3.4 && Math.abs(lat)<1.4){ const sd=Math.sign(lat)||(actors.indexOf(a)%2? 1:-1); tx=tg.x+fz*sd*1.8-fx*.4; tz=tg.z-fx*sd*1.8-fz*.4; spd=Math.min(spd, cs*.85); a.slipT=t; } } }   /* no tackle planned here: he reaches and the runner slides off his shoulder, no standing in his lane */
+      /* b22t: on a run that gains, nobody but the tackler meets the back behind the line: the others fit at the line and take him on there */
+      if(RUN_FIT && play && play.losHold!=null && tg===play.carrier && tg.carrying && play.tackler!==a && !b.off[0] && !b.off[1] && tg.z < play.losHold-1.2){
+        tx = play.holeX + (Math.sign(a.x-play.holeX) || (actors.indexOf(a)%2? 1:-1))*LANE; tz = play.losHold; }   /* beside the hole, on his own side of it */
       const dx=tx-a.x, dz=tz-a.z, d=Math.hypot(dx,dz);
       if(d>b.reach){ const s=Math.min(d-b.reach, spd*dt); nx=a.x+dx/d*s; nz=a.z+dz/d*s; } }
     else if(b.type==='chase' && t>=b.start){ const c=b.tgt, cvx=c.vx||0, cvz=c.vz||0, cs=Math.hypot(cvx,cvz);
