@@ -1101,7 +1101,7 @@ function updateBall(t){
     ball.position.set(f.x0+(f.x1-f.x0)*u, f.y0+(f.y1-f.y0)*u + f.h*4*u*(1-u), f.z0+(f.z1-f.z0)*u);
     if(f.tumble) ball.rotation.set((t-seg.t0)*f.tumble + (f.tum0||0), Math.atan2(f.x1-f.x0, f.z1-f.z0), .35);   /* knocked loose or bouncing: end over end, not a spiral */
     else ball.rotation.set(-0.4+0.8*u, Math.atan2(f.x1-f.x0, f.z1-f.z0), t*18); }
-  else if(seg.rest){ ball.position.set(seg.rest[0], BOUNCE? .095 : .16, seg.rest[1]); ball.rotation.set(0, seg.yaw||0, Math.PI/2); }   /* lying on its side the ball's middle is 3.3 in up (its short radius, .092 yd): at .16 it hovered 2.4 in off the turf */
+  else if(seg.rest){ ball.position.set(seg.rest[0], (BOUNCE && seg.t0 > 0)? .095 : .16, seg.rest[1]); ball.rotation.set(0, seg.yaw||0, Math.PI/2); }   /* lying on its side the ball's middle is 3.3 in up (its short radius, .092 yd): at .16 it hovered 2.4 in off the turf. A ball waiting on the kickoff tee (t0 < 0) keeps the old height. */
   else if(seg.hold){ ball.position.set(seg.hold[0], .2, seg.hold[1]); ball.rotation.set(-.12,0,0); }   /* teed up under the holder's finger */
   return seg;
 }
