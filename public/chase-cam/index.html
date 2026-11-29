@@ -201,7 +201,7 @@ selA.value = 0; selB.value = 1;
 const BASE_SPEED = Math.min(3, Math.max(.5, +new URLSearchParams(location.search).get('speed') || 1));
 const RUN_RATE = Math.min(2, Math.max(.5, +new URLSearchParams(location.search).get('run') || 1));
 const G = { fieldPos:25, down:1, toGo:10, quarter:1, clock:900, score:[0,0], off:0, busy:false, speed:BASE_SPEED };
-const SIM_BUILD='b22r'; window.__SIM_BUILD=SIM_BUILD;
+const SIM_BUILD='b22s'; window.__SIM_BUILD=SIM_BUILD;
 const EMBED = new URLSearchParams(location.search).get('embed')==='1'; if(EMBED) document.body.classList.add('embed');
 const EMB_TEAMS = [null,null];
 let PLAY_OVR = [];   /* in-game: put the man the play-by-play names on the body that makes the play (set per play, cleared after) */
@@ -1076,6 +1076,7 @@ function setupFormation(kind){
 /* A tackle starts its captured pair from a set spot: a stride behind the runner, or a yard in front of him. The tackler used to be moved there in one frame, a jump of
    1.3 yd on average on 6 plays in 10 (400 plays measured). easeFrom() remembers where he was standing and place() carries him across over a fifth of a second. */
 function easeFrom(a, ox, oz, of){ const df=Math.atan2(Math.sin(of-a.face), Math.cos(of-a.face)); if(window.__easeLog) window.__easeLog.push(+Math.hypot(ox-a.x, oz-a.z).toFixed(2)); a.ease = EASE_HITS? {dx:ox-a.x, dz:oz-a.z, df, t0:playT, T:.2} : null; }
+const BOUNCE = new URLSearchParams(location.search).get('bounce') !== '0';
 const EASE_HITS = new URLSearchParams(location.search).get('hitease') !== '0', AIM_HITS = new URLSearchParams(location.search).get('hitaim') !== '0';
 function place(a){ a.root.position.set(a.x,a.y,a.z); a.root.rotation.y=a.face;
   if(a.ease){ const k=(playT-a.ease.t0)/a.ease.T; if(!(k>=0 && k<1)) a.ease=null; else { const s=1-smooth01(k); a.root.position.x += a.ease.dx*s; a.root.position.z += a.ease.dz*s; a.root.rotation.y += a.ease.df*s; } }
@@ -1098,8 +1099,9 @@ function updateBall(t){
     else { ball.position.set(a.x + c*o[0] + s*o[2], o[1]+fallLift+a.y, a.z - s*o[0] + c*o[2]); ball.rotation.set(0,a.face,0); } }
   else if(seg.flight){ if(seg.captureBall){ Object.assign(seg.flight,{x0:ball.position.x,y0:ball.position.y,z0:ball.position.z}); delete seg.captureBall; } if(seg.captureHand){seg.captureHand.model.updateMatrixWorld(true);seg.captureHand.bones.RightHand.getWorldPosition(_b);Object.assign(seg.flight,{x0:_b.x,y0:_b.y,z0:_b.z});delete seg.captureHand;} const f=seg.flight, u=Math.min(1,Math.max(0,(t-seg.t0)/(seg.t1-seg.t0)));
     ball.position.set(f.x0+(f.x1-f.x0)*u, f.y0+(f.y1-f.y0)*u + f.h*4*u*(1-u), f.z0+(f.z1-f.z0)*u);
-    ball.rotation.set(-0.4+0.8*u, Math.atan2(f.x1-f.x0, f.z1-f.z0), t*18); }
-  else if(seg.rest){ ball.position.set(seg.rest[0], .16, seg.rest[1]); ball.rotation.set(0,0,Math.PI/2); }
+    if(f.tumble) ball.rotation.set((t-seg.t0)*f.tumble + (f.tum0||0), Math.atan2(f.x1-f.x0, f.z1-f.z0), .35);   /* knocked loose or bouncing: end over end, not a spiral */
+    else ball.rotation.set(-0.4+0.8*u, Math.atan2(f.x1-f.x0, f.z1-f.z0), t*18); }
+  else if(seg.rest){ ball.position.set(seg.rest[0], (BOUNCE && seg.t0 > 0)? .095 : .16, seg.rest[1]); ball.rotation.set(0, seg.yaw||0, Math.PI/2); }   /* lying on its side the ball's middle is 3.3 in up (its short radius, .092 yd): at .16 it hovered 2.4 in off the turf. A ball waiting on the kickoff tee (t0 < 0) keeps the old height. */
   else if(seg.hold){ ball.position.set(seg.hold[0], .2, seg.hold[1]); ball.rotation.set(-.12,0,0); }   /* teed up under the holder's finger */
   return seg;
 }
@@ -1876,14 +1878,16 @@ function choreograph(res){
       flightSeg.flight.x1 = catchX + R(-.8,.8); flightSeg.flight.z1 = cz + R(.4,1.2); flightSeg.flight.y1 = 2.1;
       cover.behav = P([snap, cover.x, cover.z], [tCatch-.6, catchX + side*1.4, cz-1.2], [tCatch, catchX + side*.6, cz+.6]);   /* blanketed: the DB arrives with the ball and plays through the hands */
       const bx=flightSeg.flight.x1, bz=flightSeg.flight.z1;
-      ballPlan.push({t0:tCatch, t1:tCatch+.55, flight:{x0:bx,y0:2.1,z0:bz, x1:bx+R(-2,2), y1:.16, z1:bz+R(1,3), h:.9}});
+      /* b22s: seven swats in ten knock the ball down and on (0.42 s to the turf, flat); the rest pop it up as before. It used to pop up every time and hang beside the defender's helmet. */
+      const down = BOUNCE && (Math.abs(Math.sin(tCatch*91.7+catchX)*43758.5453)%1) < .7, tDef = down? .42 : .55;
+      ballPlan.push({t0:tCatch, t1:tCatch+tDef, flight:{x0:bx,y0:2.1,z0:bz, x1:bx+R(-2,2), y1:.16, z1:bz+R(1,3)+(down? 1.2 : 0), h: down? .22 : .9, tumble: BOUNCE? 15 : 0}});
       const restX = ballPlan[ballPlan.length-1].flight.x1, restZ = ballPlan[ballPlan.length-1].flight.z1;
-      ballPlan.push({t0:tCatch+.55, t1:1e9, rest:[restX,restZ]});
+      ballPlan.push({t0:tCatch+tDef, t1:1e9, rest:[restX,restZ]});
       rec.behav = P(...routeKeys, [tCatch+.8, catchX+(catchX<0?-1:1)*.6, cz+2.2]);
       if(window.__mxSwat ?? true){ // captured breakup ('Defender: jumping and swatting'): he is placed so the swat hand meets the ball at the top of the leap
         const ax=.94, az=-.28, d=Math.hypot(ax,az), phi=Math.atan2(ax,az);   /* swat hand at the apex, m from the hips at the start of the leap, clip-local */
-        ev(tCatch-.3, ()=>{ const th=Math.atan2(bx-cover.x, bz-cover.z); cover.x = bx - d*Math.sin(th); cover.z = bz - d*Math.cos(th); const face=th-phi;
-          cover.face=face; cover.faceLock={angle:face, until:tCatch+.9}; cover.behav=P([playT,cover.x,cover.z],[tCatch+1.2,cover.x,cover.z]); cover.jumpT=null; cover.catchT=null;
+        ev(tCatch-.3, ()=>{ const th=Math.atan2(bx-cover.x, bz-cover.z), ox=cover.x, oz=cover.z, of=cover.face; cover.x = bx - d*Math.sin(th); cover.z = bz - d*Math.cos(th); const face=th-phi;
+          cover.face=face; easeFrom(cover, ox, oz, of);   /* he was set on his mark in one frame: carried there instead */ cover.faceLock={angle:face, until:tCatch+.9}; cover.behav=P([playT,cover.x,cover.z],[tCatch+1.2,cover.x,cover.z]); cover.jumpT=null; cover.catchT=null;
           cover.mocapAct={clip:'mx_defender_swat', t0:tCatch-.3, start:0, end:1.0, yScale:(window.__swatY ?? .85)}; }); }
       else { cover.catchT = tCatch; cover.jumpT = tCatch; ev(tCatch+.12, ()=>{ cover.swat=playT; }); }
       ev(tCatch+.7, ()=>{ rec.dejected=playT; });
@@ -2154,6 +2158,21 @@ function choreograph(res){
     if(tGo <= b.start + .05) return;
     const pre = P([snap,c.x,c.z],[tGo,c.x,c.z+.8*(tGo-snap)]); c.behav = pre; b.start = tGo; ev(tGo, ()=>{ if(c.behav===pre) c.behav = b; }); });
   const runFast = isRun && !scr && RUN_RATE!==1, paFast = pa && paFastUntil > 0 && RUN_RATE!==1;   /* see RUN_RATE */
+  if(BOUNCE && (res.kind==='incomplete' || (res.kind==='kickoff' && res.touchback))){ /* A ball that hits the turf bounces. Every incompletion ended with the ball stopping dead where it landed (two branches skipped it once, then dead),
+       and so did a kickoff into the end zone. A kick comes down steep, so its first hop is the big one (about two feet up, three quarters of a second).
+       The last flight down to the turf is followed by hops, each shorter and lower than the one before, carrying on roughly the way the ball was going, then it lies where it stops.
+       Heights are what gravity gives a hop of that length (g = 10.7 yd/s2). No Math.random here: the seeded harness must replay the same plays. ?bounce=0 turns it off. */
+    const n=ballPlan.length, rest=ballPlan[n-1], land=ballPlan[n-2];
+    if(rest && rest.rest && land && land.flight && land.flight.y1 <= .25 && Math.abs(land.t1-rest.t0) < 1e-6){
+      const f=land.flight, T=Math.max(.05, land.t1-land.t0), h01=k=>{ const v=Math.sin(land.t1*k+f.x1*3.1)*43758.5453; return v-Math.floor(v); };
+      let vx=(f.x1-f.x0)/T, vz=(f.z1-f.z0)/T, x=f.x1, z=f.z1, t=land.t1; const hopped = f.y0 <= .25;   /* the branch already skipped it once */
+      const sp0=Math.hypot(vx,vz); if(sp0 > 9){ vx*=9/sp0; vz*=9/sp0; }
+      const hops = f.h > 5? [[.72+.08*h01(12.9),.32],[.42,.5],[.24,.5]] : hopped? [[.26,.45]] : [[.34+.10*h01(12.9),.50],[.22,.45]];   /* f.h > 5: a kick */
+      hops.forEach(([dur,keep],i)=>{ const turn=(h01(31.7+i*7)-.5)*(i? .5 : 1.1), c=Math.cos(turn), sn=Math.sin(turn); const nvx=(vx*c+vz*sn)*keep, nvz=(vz*c-vx*sn)*keep; vx=nvx; vz=nvz;
+        const x1=clamp(x+vx*dur,-28,28), z1=clamp(z+vz*dur,-59.4,59.4);
+        ballPlan.splice(ballPlan.length-1, 0, {t0:t, t1:t+dur, flight:{x0:x,y0:.16,z0:z, x1,y1:(i===hops.length-1? .1 : .16),z1, h:1.34*dur*dur*(1+.4*h01(53.3+i)), tumble: i? 7 : 11, tum0: i*1.3}}); x=x1; z=z1; t+=dur; });
+      if(endPos && Math.abs(endPos[0]-rest.rest[0]) < 1e-6 && Math.abs(endPos[1]-rest.rest[1]) < 1e-6) endPos=[x,z];
+      rest.t0=t; rest.rest=[x,z]; rest.yaw=Math.atan2(vx,vz); } }
   { /* keep path corners exact where a man meets the ball (see pathAt) */
     const keep=(a,t,x,z)=>{ if(a && a.behav && a.behav.type==='path') for(const c of a.behav.k) if(!c[3] && Math.abs(c[0]-t) < .75 && (x==null || Math.hypot(c[1]-x, c[2]-z) < 2)) c[3] = -1; };
     for(const sg of ballPlan){ if(sg.held) keep(sg.held, sg.t0); if(sg.flight) actors.forEach(a=>keep(a, sg.t1, sg.flight.x1, sg.flight.z1)); } }
