@@ -996,17 +996,36 @@ function draftPickPointValue(overallPick: number): number {
   return Math.round(3000 * Math.exp(-0.065 * (overallPick - 1)));
 }
 
-// Estimate overall pick number from round + team record
+// Estimate overall pick number from round + team record.
+//
+// Two things this has to get right (it did neither before Nov 2026):
+//  - Tied teams share a slot. Sorting put tied teams in list order, so at 0-0
+//    (every preseason, and week 1) the first team in the league file had the
+//    "#1 pick" worth 3000 and the last had "#32" worth 400. Same round, same
+//    record, 7.5x apart, and the AI traded on those numbers.
+//  - A thin record says little. One game moved a first-round pick from 3000 to
+//    1060. The estimate now starts at the middle of the round and moves out to
+//    the standings as games are played: a tenth of the way per game, all the way
+//    by ten games. From then on, and all offseason, it is the standings order.
 function estimateOverallPick(round: number, teams: Team[], originalTeamId: string): number {
   const numTeams = teams.length || 32;
-  // Sort teams by record (worst first) to estimate pick position within round
-  const sorted = [...teams].sort((a, b) => {
-    const aWp = a.record.wins / Math.max(1, a.record.wins + a.record.losses);
-    const bWp = b.record.wins / Math.max(1, b.record.wins + b.record.losses);
-    return aWp - bWp;
-  });
-  const posInRound = sorted.findIndex(t => t.id === originalTeamId);
-  const slot = posInRound >= 0 ? posInRound : Math.floor(numTeams / 2); // default to middle
+  const mid = (numTeams - 1) / 2;
+  const games = (t: Team) => t.record.wins + t.record.losses + (t.record.ties ?? 0);
+  const winPct = (t: Team) => (t.record.wins + 0.5 * (t.record.ties ?? 0)) / Math.max(1, games(t));
+  const me = teams.find(t => t.id === originalTeamId);
+  if (!me) return (round - 1) * numTeams + Math.floor(numTeams / 2) + 1; // unknown team: middle of the round
+  const myPct = winPct(me);
+  // Rank from the bottom of the standings; a tie takes the middle of the tied group.
+  let worse = 0, tied = 0;
+  for (const t of teams) {
+    const d = winPct(t) - myPct;
+    if (d < -1e-9) worse++;
+    else if (Math.abs(d) <= 1e-9) tied++;
+  }
+  const rank = worse + (tied - 1) / 2;
+  const avgGames = teams.reduce((s, t) => s + games(t), 0) / Math.max(1, teams.length);
+  const trust = Math.min(1, avgGames / 10);
+  const slot = mid + (rank - mid) * trust;
   return (round - 1) * numTeams + slot + 1;
 }
 
@@ -2108,10 +2127,10 @@ function generateAITradeProposals(state: LeagueState): TradeProposal[] {
         // Prefer lower-round picks (less valuable) to add as sweetener
         // Don't add a pick that would make the offer more than 1.15x target value
         const sortedPicks = [...aiPicks].sort((a, b) => b.round - a.round);
-        const pick = sortedPicks.find(pk => offeredValue + pickTradeValue(pk, state.teams) <= targetValue * 1.15);
+        const pick = sortedPicks.find(pk => offeredValue + pickTradeValue(pk, state.teams, state.draftPickOrder) <= targetValue * 1.15);
         if (pick) {
           offeredPickIds.push(pick.id);
-          offeredValue += pickTradeValue(pick, state.teams);
+          offeredValue += pickTradeValue(pick, state.teams, state.draftPickOrder);
         }
       }
     }
@@ -2127,7 +2146,7 @@ function generateAITradeProposals(state: LeagueState): TradeProposal[] {
       // Find the best-fit pick that doesn't massively overshoot
       const aiPicks = aiTeam.draftPicks
         .filter(pk => pk.year >= state.season && !isDraftPickSpent(pk, state))
-        .map(pk => ({ pick: pk, pv: pickTradeValue(pk, state.teams) }))
+        .map(pk => ({ pick: pk, pv: pickTradeValue(pk, state.teams, state.draftPickOrder) }))
         .filter(({ pv }) => pv <= targetValue * 1.15) // Don't overshoot by more than 15%
         .sort((a, b) => Math.abs(a.pv - targetValue) - Math.abs(b.pv - targetValue));
       if (aiPicks.length > 0) {
@@ -8029,7 +8048,7 @@ export const useGameStore = create<GameStore>()(
           return sum + (p ? playerTradeValue(p) : 0);
         }, 0) + receivedPickIds.reduce((sum, id) => {
           const pick = aiTeam.draftPicks.find(pk => pk.id === id);
-          return sum + (pick ? pickTradeValue(pick, state.teams) : 0);
+          return sum + (pick ? pickTradeValue(pick, state.teams, state.draftPickOrder) : 0);
         }, 0);
 
         // AI wants at least 90% of the value
@@ -8043,7 +8062,7 @@ export const useGameStore = create<GameStore>()(
 
         const userPicks = userTeam.draftPicks
           .filter(pk => pk.year >= state.season && !pk.playerId)
-          .map(pk => ({ id: pk.id, value: pickTradeValue(pk, state.teams), round: pk.round }))
+          .map(pk => ({ id: pk.id, value: pickTradeValue(pk, state.teams, state.draftPickOrder), round: pk.round }))
           .sort((a, b) => b.round - a.round); // prefer sending later picks first
 
         const sendPlayerIds: string[] = [];
@@ -8193,8 +8212,11 @@ export const useGameStore = create<GameStore>()(
 
         if (blockedPlayers.length === 0 && blockedPicks.length === 0) return;
 
+        // Picks are valued by their real slot once the draft order is set (the same
+        // number the trade screen shows), and by the standings estimate otherwise.
+        const pickValueOf = (pk: DraftPick) => pickTradeValue(pk, state.teams, state.draftPickOrder);
         const totalBlockedValue = blockedPlayers.reduce((s, p) => s + playerTradeValue(p), 0)
-          + blockedPicks.reduce((s, pk) => s + pickTradeValue(pk, state.teams), 0);
+          + blockedPicks.reduce((s, pk) => s + pickValueOf(pk), 0);
 
         if (totalBlockedValue < 10) return;
 
@@ -8217,12 +8239,18 @@ export const useGameStore = create<GameStore>()(
           const offeredPlayerIds: string[] = [];
           const offeredPickIds: string[] = [];
           let offeredValue = 0;
-          const targetMin = totalBlockedValue * 0.75;
-          const hardCeiling = totalBlockedValue * 2.0;
+          // What this team will pay. The ceiling used to be 2.0x the value coming
+          // back, and the offer is built from the team's most valuable asset down,
+          // so it led with the best thing it had under double: pick #10 (1670)
+          // straight up for pick #20 (873) (gucci flipflops, #general). Each team
+          // now has its own price between 97% and 108% of what it is getting, and
+          // stops adding once it is within 10% of that price.
+          const hardCeiling = totalBlockedValue * (0.97 + Math.random() * 0.11);
+          const targetMin = hardCeiling * 0.90;
 
           const aiPicks = aiTeam.draftPicks
             .filter(pk => pk.year >= state.season && !isDraftPickSpent(pk, state))
-            .sort((a, b) => pickTradeValue(b, state.teams) - pickTradeValue(a, state.teams));
+            .sort((a, b) => pickValueOf(b) - pickValueOf(a));
 
           // ── Build offer based on what user WANTS ──
 
@@ -8230,7 +8258,7 @@ export const useGameStore = create<GameStore>()(
           if (seekDraftPicks) {
             for (const pk of aiPicks) {
               if (offeredValue >= targetMin) break;
-              const pv = pickTradeValue(pk, state.teams);
+              const pv = pickValueOf(pk);
               if (offeredValue + pv > hardCeiling) continue;
               offeredPickIds.push(pk.id);
               offeredValue += pv;
@@ -8249,8 +8277,8 @@ export const useGameStore = create<GameStore>()(
             if (isTop3 && totalBlockedValue < pv * 0.8) return false;
             // Never offer 85+ OVR players for less than their full value
             if (p.ratings.overall >= 85 && totalBlockedValue < pv * 0.7) return false;
-            // Don't offer players worth more than 1.5x what we're getting
-            if (pv > totalBlockedValue * 1.5) return false;
+            // Don't offer a player worth more than this team's price
+            if (pv > hardCeiling) return false;
             return true;
           };
 
@@ -8294,14 +8322,17 @@ export const useGameStore = create<GameStore>()(
           if (offeredValue < targetMin && !seekDraftPicks) {
             for (const pk of aiPicks) {
               if (offeredValue >= targetMin) break;
-              const pv = pickTradeValue(pk, state.teams);
+              const pv = pickValueOf(pk);
               if (offeredValue + pv > hardCeiling) continue;
               offeredPickIds.push(pk.id);
               offeredValue += pv;
             }
           }
 
-          if (offeredValue < targetMin * 0.5) continue;
+          // A team that cannot get to 60% of the asking value says nothing. (A team
+          // whose own first-rounder is too good to give up used to lead with it;
+          // now all it has left is a second and a third, which is not an offer.)
+          if (offeredValue < totalBlockedValue * 0.6) continue;
           if (offeredPlayerIds.length === 0 && offeredPickIds.length === 0) continue;
           if (offeredValue > hardCeiling) continue;
 

@@ -847,7 +847,10 @@ function TradesPage() {
   // Helper that binds the current teams list to pickTradeValue. The engine's
   // exported function takes optional teams; bind once so every call site sees
   // the same record-aware value (previously stale cache caused wild swings).
-  const pickValue = (pk: DraftPick) => pickTradeValue(pk, teams);
+  // During the draft the order is set, so a pick is worth its real slot: the
+  // same number every AI trade path uses (proposeTrade, the block, counters).
+  const draftPickOrder = useGameStore(s => s.draftPickOrder);
+  const pickValue = (pk: DraftPick) => pickTradeValue(pk, teams, draftPickOrder);
 
   const [selectedTeamId, setSelectedTeamId] = useState('');
   const [offeredPlayerIds, setOfferedPlayerIds] = useState<string[]>([]);
@@ -1024,6 +1027,10 @@ function TradesPage() {
       t.draftPicks.filter(pk => pk.year === draftYear),
     );
     if (allPicks.length === 0) return map;
+    // Nothing to project from until a game has been played: with every team 0-0
+    // this sort left picks in team-list order, so the first team in the file was
+    // labelled "Pick #1" and the last "Pick #32". Show the round alone instead.
+    if (!teams.some(t => t.record.wins + t.record.losses + (t.record.ties ?? 0) > 0)) return map;
 
     const winPct = (r: { wins: number; losses: number }) => r.wins + r.losses > 0 ? r.wins / (r.wins + r.losses) : 0;
     allPicks.sort((a, b) => {
