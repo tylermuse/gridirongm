@@ -88,7 +88,8 @@ import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { loadClipLibrary, pathAt } from './clips.js';
 window.THREE = THREE;
 (() => {
-const SIM_BUILD = 'h2k'; window.__SIM_BUILD = SIM_BUILD;
+const SIM_BUILD = 'h2l'; window.__SIM_BUILD = SIM_BUILD;
+const HOLD_FIX = new URLSearchParams(location.search).get('holdfix') !== '0', TURN_CAP = new URLSearchParams(location.search).get('turncap') !== '0';
 const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
 const EMBED = Q.get('embed') === '1'; if (EMBED) document.body.classList.add('embed');
@@ -523,6 +524,7 @@ const ballTex = (() => { const c = document.createElement('canvas'); c.width = 5
   for (const cx of [128, 384]) { g.beginPath(); g.ellipse(cx, 128, 90, 118, 0, 0, Math.PI * 2); g.stroke(); } g.globalAlpha = .12; for (let i = 0; i < 2500; i++) { g.fillStyle = '#000'; g.fillRect(Math.random() * 512, Math.random() * 256, 2, 2); } return canvasTex(c); })();
 const ball = new THREE.Mesh(ballGeo, new THREE.MeshStandardMaterial({ map: ballTex, roughness: .72, metalness: 0 })); ball.castShadow = true; scene.add(ball);
 const BALL_R = .395;
+let _curBallSeg = null, _prevBallSeg = null;   // the ball's segment now and the one before it (updateBall)
 let ballPlan = [];   // segments: {t0,t1, held:actor, mode}, {t0,t1, fly:{p0,v0}}, {t0,t1, drop:{...}}, {t0,t1, rest:[x,y,z]}
 let ballVel = V3(); const ballSpin = V3();
 /** Projectile from p0 with v0 at time t (s). */
@@ -535,7 +537,7 @@ function chestPos(a) { a.model.updateMatrixWorld(true); const p = a.bones.Spine2
 // ---------- Timeline (possession plan) ----------
 let T = 0, running = false, playEvents = [], play = null;
 const ev = (t, fn) => playEvents.push({ t, fn, done: false });
-function resetPlans() { for (const a of actors) { a.moves = []; a.acts = []; a.faceTo = null; a.planX = a.x; a.planZ = a.z; } ballPlan = []; playEvents = []; }
+function resetPlans() { for (const a of actors) { a.moves = []; a.acts = []; a.faceTo = null; a.planX = a.x; a.planZ = a.z; } ballPlan = []; playEvents = []; _curBallSeg = _prevBallSeg = null; }
 /** Move to (x,z) over [t0,t1]. Chained: starts where the previous move ended. */
 const MAX_SPD = 21;   // ft/s average over a move: nobody teleports (an NBA sprint is ~25 ft/s peak, a push with the ball ~18)
 function move(a, t0, t1, x, z, o = {}) { const prev = a.moves[a.moves.length - 1]; const sx = prev ? prev.x : a.planX, sz = prev ? prev.z : a.planZ; if (prev && t0 < prev.t1) t0 = prev.t1;
@@ -552,8 +554,16 @@ function rootClip(a, kind, clip, t0, tAt, x, z, yaw, extra = {}) {
   if (yaw == null) { const from = posAt(a, t0 - .7); yaw = Math.atan2(x - from.x, z - from.z); }   // run in from wherever the player is
   const cs = Math.cos(yaw), sn = Math.sin(yaw);
   const sx = x - (px * cs + pz * sn), sz = z - (-px * sn + pz * cs);
+  /* h2l: nothing he was already told to do may run past the walk-in. Moves queue one after another, so an earlier run that finished late pushed the walk-in to after the
+     clip had started: he slid in at 48 ft/s, and when the clip ended he was put on the leftover move and back again, 13 ft each way in a tenth of a second (seen on transition
+     threes). Moves that would start after the walk-in are dropped and the one in progress is cut short where he is. */
+  if (HOLD_FIX) { const tw = t0 - .7; while (a.moves.length && a.moves[a.moves.length - 1].t0 >= tw) a.moves.pop();
+    const lm = a.moves[a.moves.length - 1]; if (lm && lm.t1 > tw) { const u0 = (tw - lm.t0) / (lm.t1 - lm.t0), u = lm.lin ? u0 : lm.trap ? trapEase(u0) : ease(u0); lm.x = lerp(lm.sx, lm.x, u); lm.z = lerp(lm.sz, lm.z, u); lm.t1 = tw; lm.lin = true; lm.trap = false; } }
   const from = posAt(a, t0 - .7); move(a, t0 - Math.max(.7, Math.hypot(sx - from.x, sz - from.z) / 15), t0, sx, sz);   // leave early enough to jog there
   act(a, t0, t0 + m.dur, kind, { clip, t0, root: { sx, sz, yaw, blend: clamp(tAt * .8, .4, 1.1) }, rootDur: m.dur, ...extra });   // be on the clip's path well before its anchor moment
+  /* h2l: the plan follows him through the clip. The clip carries his body (a pull-up drifts, a layup lands under the rim) but his planned position stayed at the clip's
+     start, so if the possession ran on past the clip he was put back there in one frame: up to 13 ft. His next move now starts where the clip sets him down. */
+  if (HOLD_FIX) { const [qx, qz] = pathAt(LIB, clip, m.dur); move(a, t0, t0 + m.dur, sx + (qx * cs + qz * sn), sz + (-qx * sn + qz * cs), { lin: true }); }
   return { sx, sz };
 }
 function faceTo(a, t0, target) { a.faceTo = a.faceTo || []; a.faceTo.push({ t0, target }); }
@@ -728,7 +738,10 @@ function choreograph(p) {
       } else { // jumps the passing lane
         const [vx, vz] = W(...HOME[p.to]); move(victim, Ta, Ta + .8, vx, vz); act(handler, Ta - .4, Ta + .9, 'dribble');
         const tp = Ta + .9, dur = .5; ballPlan.push({ t0: tp, t1: tp + dur * .62, pass: { from: handler, to: victim, kind: 'chest', cut: .62 } }); act(handler, tp - .3, tp + .2, 'chestpass');
-        const mx = (handler.x + vx) / 2, mz = (handler.z + vz) / 2; move(thief, Ta + .2, tp + dur * .6, mx, mz, { lin: true }); act(thief, tp + dur * .3, tp + dur * .9, 'poke');
+        /* h2l: he steps to where the ball will be when he takes it: 62% of the way along the pass, from where the passer will be standing when he throws it. It was the midpoint
+           from where the passer stood when the possession was planned (often still in the backcourt), so the ball flew toward its target and then jumped 19 to 28 ft to him. */
+        const hp = HOLD_FIX ? posAt(handler, tp) : handler; const mx = HOLD_FIX ? hp.x + (vx - hp.x) * .62 : (handler.x + vx) / 2, mz = HOLD_FIX ? hp.z + (vz - hp.z) * .62 : (handler.z + vz) / 2;
+        move(thief, Ta + .2, tp + dur * .6, mx, mz, { lin: true }); act(thief, tp + dur * .3, tp + dur * .9, 'poke');
         hold(thief, tp + dur * .62, 99); act(thief, tp + dur * .55, tp + dur + .3, 'catch');
         ev(tp + dur * .6, () => { banner(`${thief.name} JUMPS THE LANE`, 'big', 1.4); crowd(.35, 1); });
         move(thief, tp + dur + .1, tp + dur + 1.1, ...W(-6, 6)); act(thief, tp + dur + .1, tp + dur + 1.2, 'dribble'); t = tp + dur + 1.1;
@@ -772,8 +785,12 @@ function choreograph(p) {
   // ---- shot archetypes ----
   const pt = p.pt;
   if (putback) {
-    const a = (GS.rebounder && off.includes(GS.rebounder)) ? GS.rebounder : finisher; const [ax, az] = W(rnd() < .5 ? 2.5 : -2.5, 38.5); move(a, 0, .5, ax, az);
-    act(a, .15, 1.6, dunk ? 'dunk' : 'layup', { apex: dunk ? 2.2 : 1.7, dur: dunk ? .7 : .6, jump: .5 }); hold(a, 0, .2, 'hold'); hold(a, .2, .5 + (dunk ? .36 : .25), dunk ? 'dunk' : 'layup'); release = .5 + (dunk ? .36 : .25); shotFrom = 'rim'; shotT = .5;
+    /* h2l: the man the box score credits scores it. The rebounder used to go up with the ball while the shot was drawn leaving the credited scorer's hand, so when they were
+       two different men the ball jumped from one to the other at the release. Now the rebounder drops it off to him first (a quarter-second pass) and he goes up. */
+    const reb = (GS.rebounder && off.includes(GS.rebounder)) ? GS.rebounder : finisher; const a = HOLD_FIX ? finisher : reb; const [ax, az] = W(rnd() < .5 ? 2.5 : -2.5, 38.5);
+    let tp0 = 0; if (HOLD_FIX && reb !== a) { hold(reb, 0, .12, 'hold'); tp0 = pass(reb, a, .12, .26); }
+    move(a, 0, tp0 + .5, ax, az);
+    act(a, tp0 + .15, tp0 + 1.6, dunk ? 'dunk' : 'layup', { apex: dunk ? 2.2 : 1.7, dur: dunk ? .7 : .6, jump: tp0 + .5 }); hold(a, tp0, tp0 + .2, 'hold'); hold(a, tp0 + .2, tp0 + .5 + (dunk ? .36 : .25), dunk ? 'dunk' : 'layup'); release = tp0 + .5 + (dunk ? .36 : .25); shotFrom = 'rim'; shotT = tp0 + .5;
     // bodies around the rim settle
     off.forEach((o, i) => { if (o !== a) move(o, .2, 1.4, ...W([-6, 6, -4, 5][Math.min(i, 3)], [33, 33, 40, 40][Math.min(i, 3)])); }); def.forEach((d, i) => move(d, .2, 1.3, ...W([-3, 3, -6, 6, 0][i], [38, 38, 34, 34, 30][i])));
   } else if (pt === 'spot' || (pt === 'trans' && p.st === 'three' && assister)) {
@@ -862,10 +879,13 @@ function choreograph(p) {
   const flightT = (fromRim) => fromRim ? (dunk ? .12 : .45) : .78 + Math.hypot(spotW[0] - rimW[0], spotW[1] - rimW[2]) * .021;
   const Tf = flightT(shotFrom === 'rim');
   if (blocked) {
-    const bl = def[p.blk]; const jumpT = rel - .22; move(bl, Math.max(Ta, rel - 1.2), rel - .3, lerp(sh.x, rimW[0], .25) + (defenderClose === bl ? 0 : 0), lerp(sh.z, rimW[2], .25), { shuffle: true });
+    /* h2l: where the shooter is when he lets it go, not where he stood when the possession was planned. With the old spot the blocker set up between midcourt and the rim and the
+       ball flew 30-odd feet toward midcourt in an eighth of a second before it was "blocked". */
+    const shAt = HOLD_FIX ? posAt(sh, rel) : sh;
+    const bl = def[p.blk]; const jumpT = rel - .22; move(bl, Math.max(Ta, rel - 1.2), rel - .3, lerp(shAt.x, rimW[0], .25) + (defenderClose === bl ? 0 : 0), lerp(shAt.z, rimW[2], .25), { shuffle: true });
     if (HAS('block')) act(bl, jumpT - META('block').hipsMax, jumpT + 1.0, 'block', { clip: 'block', t0: jumpT - META('block').hipsMax }); else act(bl, jumpT - .1, rel + .9, 'block', { jump: jumpT, apex: 2.3, dur: .7 });
-    ballPlan.push({ t0: rel, t1: rel + .12, shot: { from: sh, T: .12, to: V3(lerp(sh.x, rimW[0], .4), 9.8, lerp(sh.z, rimW[2], .4)) } });
-    const [lx, lz] = W(rnd() < .5 ? -9 : 9, 24); const landAt = V3(lx, 0, lz); ballPlan.push({ t0: rel + .12, t1: rel + 1.15, swat: { from: V3(lerp(sh.x, rimW[0], .4), 9.8, lerp(sh.z, rimW[2], .4)), to: landAt, T: 1.0 } });
+    ballPlan.push({ t0: rel, t1: rel + .12, shot: { from: sh, T: .12, to: V3(lerp(shAt.x, rimW[0], .4), 9.8, lerp(shAt.z, rimW[2], .4)) } });
+    const [lx, lz] = W(rnd() < .5 ? -9 : 9, 24); const landAt = V3(lx, 0, lz); ballPlan.push({ t0: rel + .12, t1: rel + 1.15, swat: { from: V3(lerp(shAt.x, rimW[0], .4), 9.8, lerp(shAt.z, rimW[2], .4)), to: landAt, T: 1.0 } });
     ev(rel + .1, () => { banner(`${bl.name} BLOCKS IT`, 'big', 1.5); crowd(.5, 1.4); sndNoise(.09, 500, .6, .5); sndPlay('roar', .35); });
     const reb = p.orb != null ? off[p.orb] : p.drb != null ? def[p.drb] : def[4]; const offBoard = p.orb != null;
     move(reb, rel + .2, rel + 1.15, lx, lz, { lin: true }); act(reb, rel + .95, rel + 1.5, 'catch'); hold(reb, rel + 1.15, 99, 'hold'); GS.rebounder = reb;
@@ -960,7 +980,9 @@ function stepActor(a, t, dt) {
   /* a backpedal or a defensive slide only goes so fast (about 12 and 10 ft/s here, 1.6x the clip's own speed): asked for more, a real player turns his
      hips and runs. Defenders were backpedalling and sliding at sprint speed (14+ ft/s) with their feet doing half of it. */
   const backMax = (GAIT.mx_jog_back || 0) * a.sc * 1.6, slideMax = (GAIT.def_quick_l || 0) * a.sc * 1.6;
-  const tooFast = !!(P.moving && mv && ((mv.backpedal && backMax && a.speed > backMax) || (mv.shuffle && slideMax && a.speed > slideMax)));
+  /* h2l: once he has turned to run he stays turned until he is well under the limit (80%), so a speed hovering at the limit does not spin him back and forth */
+  const lim = a._ran && TURN_CAP ? .8 : 1;
+  const tooFast = !!(P.moving && mv && ((mv.backpedal && backMax && a.speed > backMax * lim) || (mv.shuffle && slideMax && a.speed > slideMax * lim))); a._ran = tooFast;
   const fastMove = P.moving && mv && ((a.speed > 6 && !mv.backpedal && !mv.shuffle) || tooFast);
   if (fastMove) faceTarget = P.dir; else if (P.moving && mv && mv.backpedal) faceTarget = faceTarget ?? P.dir + Math.PI;
   if (kind === 'backdown') { const r = RIM(); faceTarget = Math.atan2(r[0] - a.x, r[2] - a.z) + Math.PI; }
@@ -970,13 +992,21 @@ function stepActor(a, t, dt) {
   if (kind === 'catch') faceTarget = Math.atan2(ball.position.x - a.x, ball.position.z - a.z);                                       // and at the ball coming to you
   let snapFace = false;
   if (P.root) { faceTarget = P.root.root.yaw; snapFace = t - P.root.t0 < .1; }   // a root-motion clip owns the facing; the clip turns the body itself
-  if (faceTarget != null) { let d = faceTarget - a.face; d = Math.atan2(Math.sin(d), Math.cos(d)); a.face += snapFace ? d : d * (1 - Math.exp(-dt * (fastMove ? 12 : 7))); }
+  if (faceTarget != null) { let d = faceTarget - a.face; d = Math.atan2(Math.sin(d), Math.cos(d)); let turn = d * (1 - Math.exp(-dt * (fastMove ? 12 : 7)));
+    /* h2l: nobody turns faster than 9 rad/s (a half turn in about 0.35 s). The ease alone took a third of the angle in the first frame: a 60 to 70 degree snap every time a man
+       went from a backpedal to a run, 4.6 times a possession (40 measured). */
+    if (TURN_CAP) turn = snapFace ? clamp(d, -18 * dt, 18 * dt) : clamp(turn, -9 * dt, 9 * dt);   // a root-motion clip taking over used to snap him to its heading in one frame: twice the cap instead
+    else if (snapFace) turn = d;
+    a.face += turn; }
   const shuffle = P.moving && mv && (mv.shuffle || mv.backpedal) && !tooFast;
   // ---- clip layer: which mocap clip should drive the body right now ----
   let want = null, wantLoop = false, wantT0 = 0, wantRate = 1;
   if (LIB && !a.ref) {
     if (cur && cur.clip) { want = cur.clip; wantLoop = !!cur.loop || !!META(cur.clip).loop; wantT0 = cur.t0 ?? cur.t0; }
     else if (kind === 'backdown') want = null;
+    /* h2l: a rim finish with no capture of its own (the putback) is animated by its act: jump arc and reach. The carrier rule below put a standing-dribble clip over it, and a
+       clip holds his feet on the floor, so he shot from a standing dribble and then appeared at the top of his jump once the ball had gone: 1.9 ft in one frame. */
+    else if (HOLD_FIX && (kind === 'layup' || kind === 'dunk') && cur && !cur.clip) want = null;
     else if (a.carrying) {
       const sp = a.speed;
       if (!P.moving || sp < 1.2) want = a.carryMode === 'hold' || a.carryMode === 'post' ? 'triple' : 'dribble_idle';
@@ -1080,6 +1110,7 @@ function stepActor(a, t, dt) {
 const RIM_HIT = { t: -9 };
 function updateBall(t, dt) {
   let seg = null; for (const s of ballPlan) { if (s.t0 <= t && (!seg || s.t0 >= seg.t0)) seg = s; }
+  if (seg !== _curBallSeg) { _prevBallSeg = _curBallSeg; _curBallSeg = seg; }
   for (const a of actors) a.carrying = false;
   ball.visible = true;
   if (!seg) return;
@@ -1087,7 +1118,14 @@ function updateBall(t, dt) {
   if (seg.held) {
     // when does this hold end? (the next segment's start, or its own t1) — the dribble gathers the ball into the hands before then
     if (seg._end == null) { let e = seg.t1; for (const s2 of ballPlan) if (s2 !== seg && s2.t0 > seg.t0 && s2.t0 < e) e = s2.t0; seg._end = e; }
-    seg.held.carrying = true; seg.held.carryMode = seg.mode; pinToHand(seg.held, seg.mode, t, seg._end - t); return; }
+    seg.held.carrying = true; seg.held.carryMode = seg.mode;
+    /* h2l: a pass ends at the receiver's chest, and the hold that follows pins the ball to his hand, which on a lob or a catch on the move is up by the rim: 4 to 6 ft in one
+       frame. The first .15 s of a hold that follows a ball in the air carries it from where it was. */
+    if (seg._in === undefined) seg._in = (HOLD_FIX && _prevBallSeg && !_prevBallSeg.held && !_prevBallSeg.hidden && ball.visible) ? { p: ball.position.clone(), t } : null;   // the ball was in the air (a pass, a loose ball, a rebound), not hidden or in another hand
+    if (seg._in && seg._in.far === undefined) { const h0 = handPos(seg.held); seg._in.far = seg._in.p.distanceTo(h0) > 9; if (seg._in.far) seg._in = null; }   // farther than a reach is a new scene, not a catch
+    pinToHand(seg.held, seg.mode, t, seg._end - t);
+    if (seg._in && t - seg._in.t < .15) { const k = (t - seg._in.t) / .15, e = k * k * (3 - 2 * k); const to = ball.position.clone(); ball.position.copy(seg._in.p).lerp(to, e); }
+    return; }
   if (seg.rest) { ball.position.set(seg.rest[0], seg.rest[1], seg.rest[2]); ball.visible = !seg.hidden; return; }
   if (seg.pass) { const u = clamp((t - seg.t0) / (seg.t1 - seg.t0) * (seg.pass.cut || 1), 0, 1); if (!seg.p0) { seg.p0 = ball.position.clone(); if (seg.pass.from.ref || !seg.pass.from.carrying && Math.abs(seg.p0.y - seg.pass.from.heightFt * .6) > 1.6) { seg.p0 = chestPos(seg.pass.from); seg.p0.y = seg.pass.kind === 'over' ? seg.pass.from.heightFt * 1.05 : seg.pass.from.heightFt * .58; } }   // leaves from where it actually is in his hands
     const to = chestPos(seg.pass.to); to.y = seg.pass.to.heightFt * .6; const p = seg.p0.clone().lerp(to, u); const h = seg.pass.kind === 'bounce' ? -(seg.p0.y - BALL_R) * (1 - Math.abs(u - .5) * 2) * 1.0 : seg.pass.kind === 'over' ? 2.5 * 4 * u * (1 - u) : 1.2 * 4 * u * (1 - u);
@@ -1313,6 +1351,14 @@ function runPossession(p) {
       if (lead && !(lead.refBusyFrom != null && t + 1.2 > lead.refBusyFrom)) { const lp = posAt(lead, t); const [tx, tz] = W(clamp(bx * .9, -20, 20), 49.5); if (Math.hypot(tx - lp.x, tz - lp.z) > 3) move(lead, t, t + 1.2, tx, tz); }
       if (trail) { const tp = posAt(trail, t); const [, tz] = W(0, clamp(bz - 16, -2, 16)); const tx = (tp.x >= 0 ? 1 : -1) * 27.5; if (Math.hypot(tx - tp.x, tz - tp.z) > 3) move(trail, t, t + 1.2, tx, tz); } } }
   if (p.pt === 'putback') { const reb = (GS.rebounder && actors.includes(GS.rebounder)) ? GS.rebounder : O[4]; ballPlan.unshift({ t0: -1, t1: 0, held: reb, mode: 'hold' }); }
+  /* h2l: a hold never starts before the ball gets there. A shot or finish clip reaches back in time for its gather (a layup's hold starts about 1.2 s before the rim), and when
+     that reached past the assist, the ball left the passer's hands and blinked to the shooter: 25 to 30 ft in one frame, on 7 possessions in 10 (40 measured). A hold for a man
+     who does not have the ball yet now waits for the pass that brings it. ?holdfix=0 restores the old plan. */
+  if (HOLD_FIX) for (const h of ballPlan) { if (!h.held) continue;
+    let prev = null; for (const s of ballPlan) { if (s !== h && s.t0 < h.t0 && (!prev || s.t0 >= prev.t0)) prev = s; }
+    if (!prev || prev.held === h.held || (prev.pass && prev.pass.to === h.held && prev.t1 <= h.t0 + 1e-6)) continue;   // he has it already
+    let feed = null; for (const s of ballPlan) { if (s.pass && s.pass.to === h.held && s.t1 > h.t0 && s.t0 < h.t1 && (!feed || s.t1 < feed.t1)) feed = s; }
+    if (feed) h.t0 = Math.min(feed.t1, h.t1); }
   ballPlan.sort((x, y) => x.t0 - y.t0);
   { const live = ballPlan.find(g => g.shot || g.dunkIn || g.loose || g.flyTo); fillLife(live ? live.t0 - .2 : total - 1); }
   // camera cuts: rim finishes get the baseline angle
