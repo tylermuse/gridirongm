@@ -201,7 +201,7 @@ selA.value = 0; selB.value = 1;
 const BASE_SPEED = Math.min(3, Math.max(.5, +new URLSearchParams(location.search).get('speed') || 1));
 const RUN_RATE = Math.min(2, Math.max(.5, +new URLSearchParams(location.search).get('run') || 1));
 const G = { fieldPos:25, down:1, toGo:10, quarter:1, clock:900, score:[0,0], off:0, busy:false, speed:BASE_SPEED };
-const SIM_BUILD='b22t'; window.__SIM_BUILD=SIM_BUILD;
+const SIM_BUILD='b22u'; window.__SIM_BUILD=SIM_BUILD;
 const EMBED = new URLSearchParams(location.search).get('embed')==='1'; if(EMBED) document.body.classList.add('embed');
 const EMB_TEAMS = [null,null];
 let PLAY_OVR = [];   /* in-game: put the man the play-by-play names on the body that makes the play (set per play, cleared after) */
@@ -1080,6 +1080,10 @@ const BOUNCE = new URLSearchParams(location.search).get('bounce') !== '0';
 /* b22t: on a run the backers fit to the hole the back actually hits (?runfit=0: the old fit, which went toward +x on every run that named no gap) */
 const RUN_FIT = new URLSearchParams(location.search).get('runfit') !== '0';
 const LANE = 2.6;   /* yards a free defender keeps between himself and the runner's line */
+/* b22u: on a run, a receiver stalk-blocks his defensive back: he closes, breaks down in front of him between the man and the ball, and
+   locks up once the back is coming (?stalk=0: the old follow, where he sprinted to the man, ran past him and looped back) */
+const STALK = new URLSearchParams(location.search).get('stalk') !== '0';
+const SB = (target, start, speed) => ({...F(target, start, speed, [0,-.9], STALK? .2 : 1.0), stalk:STALK});
 const EASE_HITS = new URLSearchParams(location.search).get('hitease') !== '0', AIM_HITS = new URLSearchParams(location.search).get('hitaim') !== '0';
 function place(a){ a.root.position.set(a.x,a.y,a.z); a.root.rotation.y=a.face;
   if(a.ease){ const k=(playT-a.ease.t0)/a.ease.T; if(!(k>=0 && k<1)) a.ease=null; else { const s=1-smooth01(k); a.root.position.x += a.ease.dx*s; a.root.position.z += a.ease.dz*s; a.root.rotation.y += a.ease.df*s; } }
@@ -1231,14 +1235,14 @@ function choreograph(res){
   O.te.behav = runBlock? P([snap,lx(6.2),z0-1],[snap+.6,lx(6),z0+.9],[snap+1.4,lx(5.2),z0+2.6]) : PR([snap,lx(6.2),z0-1],[snap+1.5,lx(6.8),z0+3,1],[snap+2.4,4,z0+7,1],[snap+3.9,-1,z0+15]);
   // default receiver routes
   const goRoute=(a,dx=0)=>{ const zEndR=Math.min(a.z+27, 58.5); return PR([snap,a.x,a.z],[snap+ROUTE_ACC/2+3.55*(zEndR-a.z)/27,a.x+dx,zEndR]); };   /* cruises at 7.6 yd/s */
-  O.wrL.behav = runBlock? F(D.cbL, snap+.1, 6.6, [0,-.9], 1.0) : goRoute(O.wrL,1.5);
-  O.wrR.behav = runBlock? F(D.cbR, snap+.1, 6.6, [0,-.9], 1.0) : PR([snap,19.5,z0-.9],[snap+2.15,19.5,z0+8,1],[snap+2.85,22,z0+8,1],[snap+5.0,21,z0+19]);
-  O.slot.behav = runBlock? F(D.sL, snap+.2, 6.4, [0,-.9], 1.0) : PR([snap,-11.5,z0-1.1],[snap+1.5,-10.5,z0+3,1],[snap+3.0,-4,z0+9,1],[snap+5.3,3,z0+20]);
+  O.wrL.behav = runBlock? SB(D.cbL, snap+.1, 6.6) : goRoute(O.wrL,1.5);
+  O.wrR.behav = runBlock? SB(D.cbR, snap+.1, 6.6) : PR([snap,19.5,z0-.9],[snap+2.15,19.5,z0+8,1],[snap+2.85,22,z0+8,1],[snap+5.0,21,z0+19]);
+  O.slot.behav = runBlock? SB(D.sL, snap+.2, 6.4) : PR([snap,-11.5,z0-1.1],[snap+1.5,-10.5,z0+3,1],[snap+3.0,-4,z0+9,1],[snap+5.3,3,z0+20]);
   /* bodies the formation moved: the fullback stays in to protect on a pass (a run's lead block is planned with the run); the second tight
      end blocks down or runs the mirror of the tight end's route; a split tight end blocks the safety or runs a slot route */
   if(FM.fb) O.slot.behav = P([snap,O.slot.x,O.slot.z],[snap+.35,-1.3,z0-3.6],[snap+1.6,-1.7,z0-3.9]);
   if(FM.te2) O.wrL.behav = runBlock? P([snap,lx(-6.2),z0-1],[snap+.6,lx(-6),z0+.9],[snap+1.4,lx(-5.2),z0+2.6]) : PR([snap,lx(-6.2),z0-1],[snap+1.5,lx(-6.8),z0+3,1],[snap+2.4,-4,z0+7,1],[snap+3.9,1,z0+15]);
-  if(FM.teOut) O.te.behav = runBlock? F(D.sR, snap+.2, 6.4, [0,-.9], 1.0) : PR([snap,11,z0-1.1],[snap+1.5,10,z0+3,1],[snap+3.0,4.5,z0+9,1],[snap+5.3,-2,z0+20]);
+  if(FM.teOut) O.te.behav = runBlock? SB(D.sR, snap+.2, 6.4) : PR([snap,11,z0-1.1],[snap+1.5,10,z0+3,1],[snap+3.0,4.5,z0+9,1],[snap+5.3,-2,z0+20]);
   // coverage
   if(runBlock){ // corners read run: short backpedal facing the play, then come up to support
     [D.cbL, D.cbR].forEach(c=>{ c.behav = P([snap,c.x,c.z],[snap+.7+dRun,c.x*.94,c.z+.7]); c.faceLock = {angle:Math.PI, until:snap+1.1+dRun}; });
@@ -1571,7 +1575,7 @@ function choreograph(res){
       fb.behav = P([snap,fb.x,fb.z],[snap+.45,gapX*.4,z0-3.2],[tHole-.25,gapX+sg*.3,z0-.5],[tHole+.45,gapX+sg*.6,z0+1.8]);
       ev(tHole-.25, ()=>{ const tgt = [...D.lb, D.sL, D.sR].filter(d=>d!==tackler && !climbed.has(d) && d.down==null && !d.engage)
           .sort((p,q)=>Math.hypot(p.x-gapX, p.z-z0-2)-Math.hypot(q.x-gapX, q.z-z0-2))[0];
-        if(tgt) fb.behav = F(tgt, playT, 6.4, [0,-.9], 1.0); });
+        if(tgt) fb.behav = SB(tgt, playT, 6.4); });
     }
   } else if(res.kind==='sack'){
     const Y = res.yards; // negative
@@ -2199,6 +2203,7 @@ function choreograph(res){
   play = {res, tEnd: tEnd ?? 3, carrier, td, endPos, holdOn, whistleT: res.kind==='incomplete' ? tEnd-.55 : tEnd, whistled:false, goalZ: z0+toGoal,
     rate: (runFast || paFast)? RUN_RATE : 1, rateUntil: runFast? (res.yards>6 || res.oob? tHole : (tEnd ?? 3)) : paFast? paFastUntil : 0};
   if(RUN_FIT && isRun && !scr && res.yards>0 && carrier && runHoleX!=null){ play.losHold = z0+1.6; play.holeX = runHoleX; }   /* see the follow rule in stepActor */
+  if(STALK && isRun && carrier) play.stalkFrom = snap+.95+dRun;   /* once the defense has read run and is pursuing (the event below) */
   if(tackler && carrier){ play.tackler = tackler; play.tackleAt = (res.lock && res.kind==='int' && res.endAt!=null)? null : tackleAtFn; }   /* a return the game already spotted (res.endAt) is tackled at the planned spot only: armed early (the intended receiver is standing right at the pick) the returner broke free and ran until the 6 s cap, ending yards short of or past where the next drive starts */
   cameraTarget = null;
 }
@@ -2584,12 +2589,43 @@ function motionLook(a, t, dt, sp){
     bone.getWorldQuaternion(_mwq); bone.parent.getWorldQuaternion(_mpq);
     bone.quaternion.copy(_mpq.invert().multiply(_mq.multiply(_mwq))); bone.updateMatrixWorld(true); });
 }
+/* b22u stalk block (see STALK). stalkStep works out where the blocker should be this step (b.sx, b.sz) and how fast he may go (b.sv),
+   and returns true when he has just locked up or has turned to trail the play.
+   - He gets on the line from his man to the ball, a yard off him by the time they meet, and slows as he closes: under control, not through him.
+   - He locks up with a man who is only pursuing (after the defense has read run). The man with the tackle to make, or any other
+     scripted job, is never held: the blocker reaches for him and he gets by a shoulder.
+   - Once the play is past both of them he turns and trails it.
+   No random numbers are drawn. */
+function stalkStep(a, b, t){ const tg=b.target, C=play && play.carrier; if(!tg || !play) return false;
+  const gap=Math.hypot(tg.x-a.x, tg.z-a.z);
+  if(C && C.carrying && C.z > Math.max(tg.z, a.z)+1){ a.behav = F(C, t+.2, 5.4, [(Math.sign(a.x-C.x)||1)*3.2, -3.6], 2.0); return true; }
+  let ux=0, uz=-1; if(C){ ux=C.x-tg.x; uz=C.z-tg.z; const ul=Math.hypot(ux,uz)||1; ux/=ul; uz/=ul; }
+  const free = tg.down==null && !tg.engage && !tg.wrap && !tg.truck && !tg.whiff && play.tackler!==tg && tg.behav && tg.behav.type==='follow' && tg.behav.target===C && t >= (play.stalkFrom ?? 1e9);
+  const sdx=-uz, sdz=ux, side=Math.sign((a.x-tg.x)*sdx+(a.z-tg.z)*sdz)||1, miss = (!free && t >= (play.stalkFrom ?? 1e9) && gap<3.5)? 1.0 : 0;
+  const lead = clamp(gap*.5, 1.0, 4.0);   /* from a distance he runs to a spot on the man's way to the ball, so they meet square instead of passing */
+  b.sx = tg.x+ux*lead+sdx*side*miss; b.sz = tg.z+uz*lead+sdz*side*miss; b.sv = Math.max(2.2, (gap-1.0)*2.4);
+  if(free && C && C.carrying && gap<1.5){
+    const pr={bx:(tg.x+a.x)/2, bz:(tg.z+a.z)/2, dv:.1, dur:.9, seed:(actors.indexOf(a)%7)*.9, start:t};
+    a.behav={type:'line', pr, side:-1, x0:a.x, z0:a.z, dx:0, stalk:{db:tg, t0:t}}; tg.behav={type:'line', pr, side:1, x0:tg.x, z0:tg.z, dx:0};
+    a.engage=tg; tg.engage=a; a.faceLock={angle:Math.atan2(tg.x-a.x, tg.z-a.z), until:99}; tg.faceLock={angle:Math.atan2(a.x-tg.x, a.z-tg.z), until:99};
+    return true; }
+  return false; }
+/* the defender comes off the block when the ball is out, the runner is level with him, or after 2.6 s; then he pursues and the blocker
+   trails the play. He does not come off as the runner nears: a man who is not making this tackle is better explained blocked than free. */
+function stalkShed(a, b, t){ const d=b.stalk.db, C=play && play.carrier; if(!C) return false;
+  const off = d.engage!==a;
+  if(!off && C.carrying && C.down==null && C.z <= d.z-1.5 && t-b.stalk.t0 <= 2.6) return false;
+  if(!off){ d.engage=null; d.faceLock=null; if(d.down==null) d.behav = F(C, t+.05, 6.6, [0,0], 1.1); }
+  a.engage=null; a.faceLock=null; a.behav = F(C, t+.3, 5.2, [(Math.sign(a.x-C.x)||1)*3.2, -3.6], 2.0);
+  return true; }
 function stepActor(a, t, dt){
   const b = a.behav; let nx=a.x, nz=a.z;
   if(b){
     if(b.type==='path'){ [nx,nz] = pathAt(b.k, t, b.acc);
       if(play && play.tackler===a && play.tackleAt && play.carrier && t>1.2 && Math.hypot(play.carrier.x-nx, play.carrier.z-nz) < 1.2 && play.carrier.carrying) play.tackleAt(t); }
+    else if(b.type==='follow' && t>=b.start && b.stalk && stalkStep(a, b, t)){ /* locked up, or turned to trail the play: nothing more this step */ }
     else if(b.type==='follow' && t>=b.start){ const tg=b.target; let tx=tg.x+b.off[0], tz=tg.z+b.off[1], spd=b.speed;
+      if(b.stalk){ tx=b.sx; tz=b.sz; spd=Math.min(spd, b.sv); }
       if(tg.vx!=null && !b.off[0] && !b.off[1]){ const rx=a.x-tg.x, rz=a.z-tg.z; const ahead = rx*tg.vx + rz*tg.vz > 0;
         if(!ahead){ // beaten pursuer: trail the carrier from behind/off his hip and lose ground, never escort him stride for stride
           const cs=Math.hypot(tg.vx,tg.vz), fx=cs>.5? tg.vx/cs:0, fz=cs>.5? tg.vz/cs:1, k=(actors.indexOf(a)%3);
@@ -2622,6 +2658,7 @@ function stepActor(a, t, dt){
       const dx=tx-a.x, dz=tz-a.z, d=Math.hypot(dx,dz)||1; const rem=Math.max(.04, b.t1-t);
       const v=Math.min(t>b.t1? MAX_SPRINT*1.15 : MAX_SPRINT*1.12, Math.max(0, d-stop)/rem); const st=Math.min(Math.max(0,d-stop), v*dt);
       nx=a.x+dx/d*st; nz=a.z+dz/d*st; }
+    else if(b.type==='line' && b.stalk && stalkShed(a, b, t)){ /* the block is over */ }
     else if(b.type==='line'){ const pr=b.pr, [tx,tz] = lineAt(b, t, play?.tEnd ?? 99);
       const u = clamp((t-pr.start)/.32, 0, 1);   // fire off the ball into contact
       nx = b.x0 + (tx-b.x0)*u; nz = b.z0 + (tz-b.z0)*u; }
