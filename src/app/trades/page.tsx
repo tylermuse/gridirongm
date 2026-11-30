@@ -328,8 +328,7 @@ function findTradeablePlayers(
     }
 
     // Team strategy for "why available" tags
-    const fullTeam = teams.find(t => t.id === team.id);
-    const strategy = fullTeam?.record ? getTeamStrategy(fullTeam, roster) : 'Developing';
+    const strategy = team.record ? getTeamStrategy(team, roster) : 'Developing';
 
     for (const p of roster) {
       // Skip top 3
@@ -364,7 +363,7 @@ function findTradeablePlayers(
       if (isDepthSurplus) whyAvailable.push('Depth surplus');
       if (strategy === 'Rebuilding') whyAvailable.push('Rebuilding');
       if (p.contract.yearsLeft <= 1) whyAvailable.push('Expiring');
-      if (p.contract.salary > 15 && fullTeam && fullTeam.totalPayroll > fullTeam.salaryCap * 0.9) whyAvailable.push('Cap dump');
+      if (p.contract.salary > 15 && team.totalPayroll > team.salaryCap * 0.9) whyAvailable.push('Cap dump');
 
       all.push({ player: p, teamId: team.id, tradeValue: tv, estimatedCost, whyAvailable });
     }
@@ -392,7 +391,7 @@ interface TradeRecommendation {
 function generateRecommendedTrades(
   allTradeable: TradeablePlayer[],
   userRoster: Player[],
-  userTeam: Team | undefined, // full team object
+  userTeam: Team,
   weakPositions: string[],
   players: Player[],
 ): TradeRecommendation[] {
@@ -440,7 +439,7 @@ function generateRecommendedTrades(
 
     // Map estimated cost to user's actual picks
     const availablePicks = userTeam.draftPicks
-      .filter(isPickTradeable)
+      .filter(pk => isPickTradeable(pk))
       .sort((a, b) => a.round - b.round);
 
     if (tv >= 120 && availablePicks.length > 0) {
@@ -846,7 +845,10 @@ function TradesPage() {
   // Helper that binds the current teams list to pickTradeValue. The engine's
   // exported function takes optional teams; bind once so every call site sees
   // the same record-aware value (previously stale cache caused wild swings).
-  const pickValue = (pk: DraftPick) => pickTradeValue(pk, teams);
+  // During the draft the order is set, so a pick is worth its real slot: the
+  // same number every AI trade path uses (proposeTrade, the block, counters).
+  const draftPickOrder = useGameStore(s => s.draftPickOrder);
+  const pickValue = (pk: DraftPick) => pickTradeValue(pk, teams, draftPickOrder);
 
   const [selectedTeamId, setSelectedTeamId] = useState('');
   const [offeredPlayerIds, setOfferedPlayerIds] = useState<string[]>([]);
@@ -1023,6 +1025,10 @@ function TradesPage() {
       t.draftPicks.filter(pk => pk.year === draftYear),
     );
     if (allPicks.length === 0) return map;
+    // Nothing to project from until a game has been played: with every team 0-0
+    // this sort left picks in team-list order, so the first team in the file was
+    // labelled "Pick #1" and the last "Pick #32". Show the round alone instead.
+    if (!teams.some(t => t.record.wins + t.record.losses + (t.record.ties ?? 0) > 0)) return map;
 
     const winPct = (r: { wins: number; losses: number }) => r.wins + r.losses > 0 ? r.wins / (r.wins + r.losses) : 0;
     allPicks.sort((a, b) => {
