@@ -201,7 +201,7 @@ selA.value = 0; selB.value = 1;
 const BASE_SPEED = Math.min(3, Math.max(.5, +new URLSearchParams(location.search).get('speed') || 1));
 const RUN_RATE = Math.min(2, Math.max(.5, +new URLSearchParams(location.search).get('run') || 1));
 const G = { fieldPos:25, down:1, toGo:10, quarter:1, clock:900, score:[0,0], off:0, busy:false, speed:BASE_SPEED };
-const SIM_BUILD='b22v'; window.__SIM_BUILD=SIM_BUILD;
+const SIM_BUILD='b22w'; window.__SIM_BUILD=SIM_BUILD;
 const EMBED = new URLSearchParams(location.search).get('embed')==='1'; if(EMBED) document.body.classList.add('embed');
 const EMB_TEAMS = [null,null];
 let PLAY_OVR = [];   /* in-game: put the man the play-by-play names on the body that makes the play (set per play, cleared after) */
@@ -1085,6 +1085,16 @@ const LANE = 2.6;   /* yards a free defender keeps between himself and the runne
 const STALK = new URLSearchParams(location.search).get('stalk') !== '0';
 /* b22v: on a screen the rushers who are let through reach the QB a step after the ball is gone, not half a second before (?screenrush=0: the old timing) */
 const SCREEN_RUSH = new URLSearchParams(location.search).get('screenrush') !== '0';
+/* b22w: in the game the engine has already decided the gain (res.lock), so the picture ends at that spot. The tackle planner used to
+   push the end of a run up to 4 yards past it when no tackler could get there in time, and a runner whose tackler was a step late ran
+   on at full speed until he was caught: a screen called for 3 could be pictured as 8 (Tyler 11/29). Locked plays now stretch the time
+   instead of the distance, and a runner waiting on a late tackler slows down rather than running on (?gainlock=0: as before) */
+const GAIN_LOCK = new URLSearchParams(location.search).get('gainlock') !== '0';
+/* b22w: a scramble from the shotgun. From the snap the QB walked downhill at 2.4 yd/s for a second and 3.6 for another 0.7 s, so he took
+   1.7 s to cover the 4.7 yards to the line, and on a short scramble that crawl was the whole run (Tyler 11/29: "the quarterback runs
+   super slow"). He now sets and looks for 0.85 s and then goes, reaching the line at the same moment as before but at a run.
+   (?scramblego=0: the old walk) */
+const SCRAMBLE_GO = new URLSearchParams(location.search).get('scramblego') !== '0';
 const SB = (target, start, speed) => ({...F(target, start, speed, [0,-.9], STALK? .2 : 1.0), stalk:STALK});
 const EASE_HITS = new URLSearchParams(location.search).get('hitease') !== '0', AIM_HITS = new URLSearchParams(location.search).get('hitaim') !== '0';
 function place(a){ a.root.position.set(a.x,a.y,a.z); a.root.rotation.y=a.face;
@@ -1492,7 +1502,8 @@ function choreograph(res){
     carrier = C;
     const keys = scr
       ? (UC? [[qbRecv,...qbAt],[snap+.8,gapX*.45,z0-1.8],[tHole,gapX,z0-.6]]                  // under center: a keeper — a step out, then into the gap
-        : [[qbRecv,0,z0-4.7],[snap+1.3,gapX*.3,z0-2.3],[tHole,gapX,z0-.6]])                  // straight downhill from the snap, a slide to the gap at the line, then upfield
+        : (SCRAMBLE_GO? [[qbRecv,0,z0-4.7],[snap+1.15,gapX*.06,z0-5.0],[tHole,gapX,z0-.6]]   // b22w: he sets and looks for most of a second, then goes (see SCRAMBLE_GO)
+          : [[qbRecv,0,z0-4.7],[snap+1.3,gapX*.3,z0-2.3],[tHole,gapX,z0-.6]]))               // straight downhill from the snap, a slide to the gap at the line, then upfield
       : [[0,rbX0,rbZ0],[snap,rbX0,rbZ0],[tHand,...meshAt],[tHole,gapX,z0-.6]];
     if(oob){ /* gets the edge, squares his shoulders and runs UP the field in the alley a few yards inside the sideline, then bends out over the
          last few yards as the DB closes - not a diagonal at the boundary. b21d: the old waypoints (x 9 -> 15 -> 24.3 -> out) had him heading at the
@@ -1541,7 +1552,7 @@ function choreograph(res){
         ev(tEnd-.2, ()=>{ C.behav = {type:'coast', vx:(C.vx||0)*.8, vz:(C.vz||0)*.8, t0:playT}; });
         tackler = null; tackleT = null; play_oob = true;
       } else if(Y>0){
-        const plan = planTackle(keys, 3, pool.map(a=>({a, t:snap+.3, x:a.x, z:a.z})), 0, z0+toGoal-.8);
+        const plan = planTackle(keys, 3, pool.map(a=>({a, t:snap+.3, x:a.x, z:a.z})), (GAIN_LOCK && res.lock)? 2 : 0, z0+toGoal-.8);   /* depth 2: never extend the run (see GAIN_LOCK) */
         tackler = plan.a; tEnd = tackleT = plan.tEnd; C.behav = P(...keys); endPos=[endX,zEnd];
         tackler.behav = P(...plan.path);
         if(plan.chase) ev(plan.lt, ()=>{ tackler.behav = chaseB(C, playT, tEnd-.42, tackler); });
@@ -1884,7 +1895,7 @@ function choreograph(res){
            would have been without the beat he takes to turn) */
         const tGo = tCatch+.1+gather;
         const cands = [{a:cover, t:tGo, x:contested? catchX+side*1.0 : deep? catchX+side*1.3 : offAt[0], z:contested? cz-(deep?1.3:.9) : deep? cz-3.2 : offAt[1]}, {a:D.sR, t:tGo, x:D.sR.x-2, z:D.sR.z+3}, {a:D.lb[1], t:tGo, x:0, z:z0+9}];
-        const plan = planTackle(recKeys, recKeys.length-2, cands, 0, z0+toGoal-.8);
+        const plan = planTackle(recKeys, recKeys.length-2, cands, (GAIN_LOCK && res.lock)? 2 : 0, z0+toGoal-.8);   /* depth 2: never extend the run (see GAIN_LOCK) */
         tackler = plan.a; tEnd = tackleT = plan.tEnd;
         ev(Math.min(tGo, tEnd-.7), ()=>{ tackler.behav = plan.chase? chaseB(rec, playT, tEnd-.42, tackler) : P([playT, tackler.x, tackler.z], ...plan.path.slice(2).filter(k=>k[0]>playT+.05)); });
       }
@@ -2008,7 +2019,8 @@ function choreograph(res){
       const hx=carrier.x-tackler.x, hz=carrier.z-tackler.z;
       const gap=Math.hypot(hx,hz);
       if(gap > .95 && playT < tackleT+((res.lock && res.kind==='int' && res.endAt!=null)? .35 : 6)){ // (a return the game already spotted goes down within a stride or two of that spot: the next drive starts there) not there yet: no phantom tackles — the carrier keeps running and the chaser has to actually catch him; the whistle waits
-        const want = gap > 2.5 ? 6.3 : 7.0;   /* a runner being chased from well behind is picking his way, not flat-out; the pursuer (8.7) closes at 2+ yd/s */
+        const held = GAIN_LOCK && res.lock && (res.kind==='run' || res.kind==='complete');   /* the engine's gain stands: he is at the spot, so he gathers for the hit instead of running on */
+        const want = held? Math.min(2.2, Math.hypot(carrier.vx||0, carrier.vz||0)||2.2) : gap > 2.5 ? 6.3 : 7.0;   /* a runner being chased from well behind is picking his way, not flat-out; the pursuer (8.7) closes at 2+ yd/s */
         if(carrier.behav?.type!=='run'){ const cs=Math.hypot(carrier.vx||0,carrier.vz||0)||1; carrier.behav={type:'run', vx:(carrier.vx||0)/cs*want, vz:(carrier.vz||0)/cs*want}; }
         else { const b=carrier.behav, cs=Math.hypot(b.vx,b.vz)||1; b.vx=b.vx/cs*want; b.vz=b.vz/cs*want; }
         play.tEnd = Math.max(play.tEnd, playT+.1); play.whistleT = Math.max(play.whistleT ?? 0, playT+.1);
@@ -2678,10 +2690,13 @@ function stepActor(a, t, dt){
       const fx=cs>.5? cvx/cs:0, fz=cs>.5? cvz/cs:1;
       const tx=c.x - fx*.5 + fz*b.lat*.45, tz=c.z - fz*.5 - fx*b.lat*.45;
       const dx=tx-a.x, dz=tz-a.z, d=Math.hypot(dx,dz); const rem=Math.max(.15,b.tArr-t);
-      const closing = rem < 1.6 || d > 4.5;                       // beaten: hang a step behind, then close late
+      /* GAIN_LOCK: when the engine has fixed the gain, a chaser who closes 1.6 s out and tackles the moment he arrives brings the runner
+         down 5 to 7 yards short of it on a long gain. He hangs back until 0.8 s out and makes the tackle in the last 0.3 s. */
+      const fixed = GAIN_LOCK && play && play.res && play.res.lock && play.tackler===a && (play.res.kind==='run' || play.res.kind==='complete');   /* not an interception return: that has its own rule */
+      const closing = rem < (fixed? .8 : 1.6) || d > 4.5;                       // beaten: hang a step behind, then close late
       const v=clamp(closing ? Math.max(d/rem, cs + 1.1, 6.5) : Math.min(cs - .25, MAX_SPRINT), 0, MAX_SPRINT+.6);
       if(d>.05){ const s2=Math.min(d, v*dt); nx=a.x+dx/d*s2; nz=a.z+dz/d*s2; }
-      if(play && play.tackler===a && play.tackleAt && closing && Math.hypot(c.x-nx, c.z-nz) < 1.25 && t > b.start+.25) play.tackleAt(t); }
+      if(play && play.tackler===a && play.tackleAt && closing && Math.hypot(c.x-nx, c.z-nz) < 1.25 && t > b.start+.25 && (!fixed || rem < .3)) play.tackleAt(t); }
     else if(b.type==='lunge'){ // drive into the carrier and stop at contact; never faster than a real sprint
       let tx=b.tgt.x, tz=b.tgt.z, stop=.45;
       if(b.aim){ const c=b.tgt, cs=Math.hypot(c.vx||0, c.vz||0), ux=cs>.5? c.vx/cs : Math.sin(c.face), uz=cs>.5? c.vz/cs : Math.cos(c.face); tx += ux*b.aim; tz += uz*b.aim; stop=0; }
