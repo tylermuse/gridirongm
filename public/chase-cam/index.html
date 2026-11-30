@@ -201,7 +201,7 @@ selA.value = 0; selB.value = 1;
 const BASE_SPEED = Math.min(3, Math.max(.5, +new URLSearchParams(location.search).get('speed') || 1));
 const RUN_RATE = Math.min(2, Math.max(.5, +new URLSearchParams(location.search).get('run') || 1));
 const G = { fieldPos:25, down:1, toGo:10, quarter:1, clock:900, score:[0,0], off:0, busy:false, speed:BASE_SPEED };
-const SIM_BUILD='b22u'; window.__SIM_BUILD=SIM_BUILD;
+const SIM_BUILD='b22v'; window.__SIM_BUILD=SIM_BUILD;
 const EMBED = new URLSearchParams(location.search).get('embed')==='1'; if(EMBED) document.body.classList.add('embed');
 const EMB_TEAMS = [null,null];
 let PLAY_OVR = [];   /* in-game: put the man the play-by-play names on the body that makes the play (set per play, cleared after) */
@@ -1083,6 +1083,8 @@ const LANE = 2.6;   /* yards a free defender keeps between himself and the runne
 /* b22u: on a run, a receiver stalk-blocks his defensive back: he closes, breaks down in front of him between the man and the ball, and
    locks up once the back is coming (?stalk=0: the old follow, where he sprinted to the man, ran past him and looped back) */
 const STALK = new URLSearchParams(location.search).get('stalk') !== '0';
+/* b22v: on a screen the rushers who are let through reach the QB a step after the ball is gone, not half a second before (?screenrush=0: the old timing) */
+const SCREEN_RUSH = new URLSearchParams(location.search).get('screenrush') !== '0';
 const SB = (target, start, speed) => ({...F(target, start, speed, [0,-.9], STALK? .2 : 1.0), stalk:STALK});
 const EASE_HITS = new URLSearchParams(location.search).get('hitease') !== '0', AIM_HITS = new URLSearchParams(location.search).get('hitaim') !== '0';
 function place(a){ a.root.position.set(a.x,a.y,a.z); a.root.rotation.y=a.face;
@@ -1677,6 +1679,27 @@ function choreograph(res){
       ev(tCatch-.5, ()=>{ rec.faceLock = {angle: Math.atan2(O.qb.x-rec.x, O.qb.z-rec.z), until: tCatch+.1}; });   /* he turns back for the throw, then turns upfield with the ball */
       // the play-side guard and tackle let their men through and get out in front of the back; those rushers come free at the QB and are a step late
       const lead = side<0? [O.ol[0],O.ol[1]] : [O.ol[4],O.ol[3]]; const freed = side<0? [D.dl[0],D.dl[1]] : [D.dl[3],D.dl[2]];
+      /* b22v (Tyler 11/29: "the defenders usually rush the quarterback and get to him in time, but don't actually tackle him, and he's still
+         able to make the pass"). The two were let go at snap+.75 whatever the count the ball came out on, which is 1.7 to 2.65 s after the
+         snap. A free man covers the 5 to 6.5 yards in about a second, so on 86 of 100 screens one was inside a yard of the QB, for a median
+         0.45 s, before he threw; they ran on through him. Now each blocker holds his man until the rusher can only get to about 2 yards by the
+         time the ball is out (10 yd/s2 up to 6.8 yd/s, the pursuit model's own numbers), then lets him go and gets out in front. The rush
+         arrives a step late, as the note above always said. The blocker's first spot is never asked of him faster than the quickest old case. */
+      if(SCREEN_RUSH){
+        const need = d => { const gap = Math.hypot(d.x-O.qb.x, d.z-O.qb.z) - 2.9; return gap<=0? 0 : gap<=2.3? Math.sqrt(gap/5) : .68+(gap-2.3)/6.8; };
+        const gone = new Set();
+        /* The blockers leave later than they did (a free man is on a QB 5.6 yards deep in under a second, so they cannot go sooner), and
+           have about 1.9 s to get in front instead of 2 to 3. Their old spots were outside the catch, 12 to 15 yards across the field,
+           which already had linemen at up to 8 yd/s on the quickest counts. They now set up 7 to 8 yards away, in front of the back and
+           inside him, between him and the pursuit, then lead him up the field from there. */
+        const spot = (i, k) => i===0? [catchX-side*(k? .5 : 2.5), cz+(k? 11 : 3.0)] : [catchX-side*(k? 3.0 : 5.0), cz+(k? 12 : 4.0)];
+        const poll = ()=>{ lead.forEach((o,i)=>{ const d=freed[i]; if(gone.has(d) || (tThrow-playT > need(d) && playT < tThrow-.06)) return; gone.add(d);   /* by the throw at the latest */
+            const t1 = Math.max(tCatch+.3, playT+1.85);
+            o.engage=null; o.faceLock=null; o.behav = P([playT,o.x,o.z],[t1,...spot(i,0)],[t1+1.9,...spot(i,1)]);
+            d.engage=null; d.faceLock=null; d.behav = F(O.qb, playT, 6.8, [0,0], 1.2); });
+          if(gone.size<freed.length) events.push({t:playT+.05, fn:poll, done:false}); };
+        ev(snap+.75, poll);
+      } else
       ev(snap+.75, ()=>{ lead.forEach((o,i)=>{ o.engage=null; o.faceLock=null; o.behav = P([playT,o.x,o.z],[tCatch+.3,catchX+side*(1.5+i*1.5),cz+3.5+i*1.5],[tCatch+2.2,catchX+side*(2+i*2),cz+12+i*2]); });
         freed.forEach((d,i)=>{ d.engage=null; d.faceLock=null; d.behav = F(O.qb, playT+.1*i, 6.8, [0,0], 1.2); }); });
       ev(tThrow+.15, ()=>{ freed.forEach((d,i)=>{ d.behav = F(rec, playT+.2*i, 6.4, [0,0], 1.1); }); }); }
@@ -1832,7 +1855,11 @@ function choreograph(res){
       const oobCatch = !td && !res.fumble && !deep && !scn && Math.abs(catchX) > 14 && dzRun >= 1.5 && (res.oob ?? (window.__oobCatch ?? Math.random() < .45));   // run after the catch: upfield, never sideways — on an out the lean inside is at most ~20°, and a catch at the sticks is a quick tackle
       const endX = oobCatch? Math.sign(catchX)*27.6 : Math.max(-22.5, Math.min(22.5, catchX + (dzRun<1.5? R(-.3,.3) : scn? res.screenSide*clamp(R(1.5,4.5), 0, dzRun*.4) : (catchX>14? -Math.min(R(.5,2.5), dzRun*.35) : catchX<-14? Math.min(R(.5,2.5), dzRun*.35) : clamp(R(-3,3), -dzRun*.4, dzRun*.4)))));
       tEnd = tCatch + Math.max(.3, Math.hypot(endX-catchX, zEnd-cz)/7.2);
-      const recKeys = [...routeKeys.map(k=>[...k]), [tEnd, endX, zEnd]];
+      /* b22v: a back who has turned to the QB for a screen takes it, turns and gathers for a beat before he goes (0.4 s, under a yard),
+         which is also when his blockers get in front of him. He used to be at full speed upfield from the catch. */
+      const gather = SCREEN_RUSH && scn && !td && dzRun >= 1.5? .4 : 0;
+      if(gather) tEnd += gather;
+      const recKeys = [...routeKeys.map(k=>[...k]), ...(gather? [[tCatch+gather, catchX+(endX-catchX)*.06, cz+Math.min(.8, dzRun*.2)]] : []), [tEnd, endX, zEnd]];
       ballPlan.push({t0:tCatch, t1:1e9, held:rec});
       carrier = rec; endPos=[endX,zEnd];
       if(contested){ cover.catchT = tCatch; cover.jumpT = tCatch;   /* contested catch: the DB is on his hip and a step late, never standing in front of the ball */
@@ -1853,10 +1880,13 @@ function choreograph(res){
         tackler = sf; tEnd = tackleT = tCatch + T;
       }
       else if(!td){
-        const cands = [{a:cover, t:tCatch+.1, x:contested? catchX+side*1.0 : deep? catchX+side*1.3 : offAt[0], z:contested? cz-(deep?1.3:.9) : deep? cz-3.2 : offAt[1]}, {a:D.sR, t:tCatch+.1, x:D.sR.x-2, z:D.sR.z+3}, {a:D.lb[1], t:tCatch+.1, x:0, z:z0+9}];
+        /* (gather: the tackle is planned from the moment the back goes, with the defenders where they are then, so the plan is the one it
+           would have been without the beat he takes to turn) */
+        const tGo = tCatch+.1+gather;
+        const cands = [{a:cover, t:tGo, x:contested? catchX+side*1.0 : deep? catchX+side*1.3 : offAt[0], z:contested? cz-(deep?1.3:.9) : deep? cz-3.2 : offAt[1]}, {a:D.sR, t:tGo, x:D.sR.x-2, z:D.sR.z+3}, {a:D.lb[1], t:tGo, x:0, z:z0+9}];
         const plan = planTackle(recKeys, recKeys.length-2, cands, 0, z0+toGoal-.8);
         tackler = plan.a; tEnd = tackleT = plan.tEnd;
-        ev(Math.min(tCatch+.1, tEnd-.7), ()=>{ tackler.behav = plan.chase? chaseB(rec, playT, tEnd-.42, tackler) : P([playT, tackler.x, tackler.z], ...plan.path.slice(2).filter(k=>k[0]>playT+.05)); });
+        ev(Math.min(tGo, tEnd-.7), ()=>{ tackler.behav = plan.chase? chaseB(rec, playT, tEnd-.42, tackler) : P([playT, tackler.x, tackler.z], ...plan.path.slice(2).filter(k=>k[0]>playT+.05)); });
       }
       rec.behav = P(...recKeys);
       ev(tCatch, ()=>{ D.all.forEach((d,i)=>{ if(d!==tackler && !(res.oob && d===cover) && d.behav?.type!=='lunge') d.behav = F(rec, tCatch+.1+(i%4)*.08, 6.4+(i%3)*.4); }); });
