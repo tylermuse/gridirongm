@@ -139,7 +139,66 @@ export default function SettingsPage() {
 
       {/* League expansion (offseason, after the draft) — no God Mode needed */}
       {league && <ExpansionPanel />}
+
+      {/* Start New Game — danger-zone escape hatch (BS Football parity). Only
+          meaningful with a league loaded; otherwise you're already at the
+          picker. */}
+      {league && <StartNewGamePanel />}
     </main>
+  );
+}
+
+/**
+ * Start New Game — danger-zone escape hatch mirroring BS Football's settings
+ * page. Drops the active league from memory and returns to the home splash
+ * (team picker) so the player can start fresh with any team. Non-destructive:
+ * clearActive() keeps the saved league in Dexie, so an earlier franchise can be
+ * reloaded from the splash's resume/load list. Uses the branded ConfirmModal
+ * (window.confirm is swallowed on some mobile browsers / PWAs) and a hard
+ * navigation so HomeApp remounts clean on the picker with no stale in-memory
+ * league.
+ */
+function StartNewGamePanel() {
+  const clearActive = useLeagueStore(s => s.clearActive);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [starting, setStarting] = useState(false);
+
+  function handleStartNewGame() {
+    setStarting(true);
+    clearActive();
+    window.location.href = '/';
+  }
+
+  return (
+    <Section
+      title="Start New Game"
+      desc="Leave this league and head back to the start screen to begin a fresh one with any team. Nothing is deleted — this league stays in your saved leagues and can be loaded again from the start screen."
+    >
+      <div className="rounded-lg border border-red-600/40 bg-red-600/10 p-3">
+        <Button variant="danger" size="sm" onClick={() => setConfirmOpen(true)}>
+          Start New Game
+        </Button>
+        <p className="text-[11px] text-[var(--text-sec)] mt-2">
+          Takes you out of this league and back to the start screen. Your saved leagues are kept.
+        </p>
+      </div>
+      <ConfirmModal
+        open={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
+        title="Start a new game?"
+        body={
+          <>
+            This takes you out of your current league and back to the start
+            screen. Nothing is deleted — this league stays in your saved
+            leagues and you can load it again from there. Continue?
+          </>
+        }
+        confirmLabel={starting ? 'Starting…' : 'Start New Game'}
+        tone="danger"
+        loading={starting}
+        onConfirm={handleStartNewGame}
+      />
+    </Section>
   );
 }
 
