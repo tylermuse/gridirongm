@@ -142,7 +142,7 @@ JOB SECURITY
 - You can be fired after a second season in a row with very low owner approval, never in your first three seasons with a team. If that happens, a red banner offers "Pick a new GM job →" in the same league.
 
 SETTINGS
-- "Settings" in the sidebar. Sections: "Account", "Cloud Saves", "Appearance" (Light / Dark), "Sound" (Muted / On, off by default; no volume control), "God Mode", "Switch Team", "League Rules" and "League Expansion".
+- "Settings" in the sidebar. Sections: "Account", "Cloud Saves", "Appearance" (Light / Dark), "Sound" (Muted / On, off by default; no volume control), "God Mode", "Switch Team", "League Rules", "League Expansion" and "Start New Game".
 - "League Rules" changes apply only after "Save rules" ("Reset to defaults" restores them). It has "Cap & Contracts", "Calendar" ("Trade deadline"), "Health & Development" (injuries, progression, aging, retirement age) and "Roster" ("Max roster size"). No God Mode needed.
 - The salary cap can be changed but not turned off: "League Rules", "Cap & Contracts", "Salary cap" ("Grows yearly" or a "Flat cap" from $80M to $400M) and "Annual cap growth". The same section has the luxury tax line and rate, the aprons, the max contract and the minimum salary.
 - "God Mode" (commissioner mode, for editing ratings and more): Settings, "God Mode", "On". It adds a "🛠️ God Mode" editor on every player's card (position, age, potential, ratings, contract, heal or injure, trade request), "Force Win" / "Force Loss" for your next game on the Dashboard, and the "Create Player" and "Relocate / rebrand a franchise" sections in Settings. A league that has ever had God Mode on never counts on the Global GM Board, even after you turn it off.
@@ -158,7 +158,7 @@ SAVES
 - Clearing your browser data deletes your local leagues. Only a cloud save can bring one back.
 
 STARTING A LEAGUE
-- To start a new league: press "↔ Switch / New League" at the bottom of the sidebar to get back to the start screen (your current league stays saved), then choose how to start.
+- To start a new league: press "↔ Switch / New League" at the bottom of the sidebar to get back to the start screen (your current league stays saved), then choose how to start. Settings, "Start New Game" does the same thing.
 - The start screen has two league choices above the team grid: "Real 2026-27 NBA season" (the default: real teams, rosters and records, starting at the current point of the real season) and "Fictional league" (parody teams and made-up players, a fresh season from opening night). Pick one, then click a team to start. "Spectator (no team)" lets you watch an all-AI league of the chosen kind.
 - To start from opening night with the real rosters, or from your own BBGM/ZenGM file: "Import a league file" on the start screen (or "Rosters" in the sidebar), then "Start a league with this roster →", and pick your team.
 - Your own file: on the Rosters page, "Use your own file": paste a link and press "Load URL", or "Upload file". It takes Basketball GM / ZenGM league files.
