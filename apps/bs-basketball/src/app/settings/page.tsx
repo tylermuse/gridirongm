@@ -154,11 +154,10 @@ export default function SettingsPage() {
  * (team picker) so the player can start fresh with any team. Non-destructive:
  * clearActive() keeps the saved league in Dexie, so an earlier franchise can be
  * reloaded from the splash's resume/load list. Uses the branded ConfirmModal
- * (window.confirm is swallowed on some mobile browsers / PWAs) and a hard
- * navigation so HomeApp remounts clean on the picker with no stale in-memory
- * league.
+ * (window.confirm is swallowed on some mobile browsers / PWAs).
  */
 function StartNewGamePanel() {
+  const router = useRouter();
   const clearActive = useLeagueStore(s => s.clearActive);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -166,7 +165,10 @@ function StartNewGamePanel() {
   function handleStartNewGame() {
     setStarting(true);
     clearActive();
-    window.location.href = '/';
+    // Client-side navigation, same as the sidebar's "Switch / New League": a
+    // full page load would auto-resume the latest save and land the player
+    // straight back in the league they just left.
+    router.push('/');
   }
 
   return (
