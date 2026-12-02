@@ -2,7 +2,7 @@
 
 Written 2026-12-01 against `origin/main` at `81d78532` (PR #772). Paths, line counts and symbol names are from that commit. If something has moved, trust the code over this file and say so in your PR.
 
-Revised 2026-12-01 after the Phase 0 spike. The measurements behind every change marked "(spike)" are in `docs/college/SPIKE-RESULTS.md`.
+Revised 2026-12-01 after the Phase 0 spike, and again the same day when Tyler approved real school and player names (section 2, decision 4, open question A). The measurements behind every change marked "(spike)" are in `docs/college/SPIKE-RESULTS.md`.
 
 ## 1. What this is and why
 
@@ -45,7 +45,7 @@ BS Football is live with paying subscribers and saves in the wild. The extractio
 
 - **Inject randomness.** Every new engine function takes an `rng: () => number`. No bare `Math.random()` in `apps/bs-college-football/src/lib`. This is what makes the 20-season soak test and balance work reproducible.
 - **Pure engine, thin store.** Follow BS Hoops (`leagueStore.ts` is 2,042 lines) and not BS Football (`store.ts` is 12,200). League logic lives in pure modules that take state and return state; the Zustand store only wires them to the UI and persistence.
-- **No real people, no marks.** All players and coaches are generated. Never add a real player's name, a school logo, wordmark or mascot art, anywhere, including seed data, tests, blog copy and screenshots. See open decision A in section 3 for school names.
+- **Real names are allowed. Marks are not.** Tyler decided on 2026-12-01 that the college game may ship real school names and real player names, as plain text. That covers names only: still never add a school logo, wordmark, mascot art or a player's photo or likeness, anywhere, including seed data, tests, blog copy and screenshots. Coaches were not part of the decision and stay generated until Tyler says otherwise. Keep every real name in data files (programs, rosters), never in engine code, so a league can still be generated with fictional names.
 - **Licensed assets stay out of git** (mocap clips and model sources are gitignored for a reason).
 - **Light theme by default.** Reuse BS Football's tokens (`src/app/globals.css`; dark is opt-in through `data-theme`). No black-background dark designs on new surfaces.
 
@@ -58,7 +58,7 @@ BS Football is live with paying subscribers and saves in the wild. The extractio
 | 1 | Separate app at `apps/bs-college-football`, not a mode inside BS Football | `store.ts` is 12,200 lines and salary/cap/contract logic appears in 85 files under `src/`. College has none of that. |
 | 2 | Share the sim by extracting it into `@bs/sport-football`, not by copying | The sim and 3D layer are tuned weekly. A copy means doing that work twice forever. |
 | 3 | The player is the head coach of one program; one human program per league | Matches the request and keeps recruiting single-player. |
-| 4 | All players are generated | No weekly real-roster pipeline, and no name-and-likeness exposure. |
+| 4 | Real school names and real player names may ship (Tyler, 2026-12-01; this reverses the original "all players are generated"). The league generator must still be able to build every program and player from nothing | A real roster needs a source and upkeep that do not exist yet (open question A), recruits and every later class are generated anyway, and the engine and tests need a league that does not depend on a data file. |
 | 5 | 138 programs, 10 conferences plus 2 independents, sized like FBS in 2026 | Scale is part of the appeal. Membership is data, not code. |
 | 6 | 85 players per program by default (`rosterLimit` in league settings; the real limit is 105) | Save size and UI sanity. Configurable. |
 | 7 | Same 0-99 rating scale and the same 13 rating keys as BS Football | A college senior's ratings are his rookie ratings. The bridge needs no translation, only a safety re-map (section 9). |
@@ -73,7 +73,7 @@ BS Football is live with paying subscribers and saves in the wild. The extractio
 
 | | Question | What to do until answered |
 |---|---|---|
-| A | Program identities: real school names as plain text, or fictional? Same question for conference, bowl and award names | Build a fictional placeholder set. Keep every identity string in one data file, support in-game rename (BS Football has `renameTeam`) and importing a team file. |
+| A | Real rosters: the source is CollegeFootballData (CFBD), built by `scripts/college/build-college-roster.mjs` (PR #781; needs `CFBD_API_KEY`). The first live run on 2026-12-01 gave 138 programs and 15,481 players. Still for Tyler: how often to refresh; whether conference, bowl and award names are real too, and whether coaches are; and whether the draft-class export (section 9) is acceptable under CFBD's terms, which permit commercial use but bar offering API data "as a standalone dataset or bulk download" and grant no rights to player names | Load the built roster in-app only: no public download button for it, unlike the NFL files. Keep the generator working for recruits, later classes, tests and anyone starting a fictional league. Use real school names in the programs data file, keep every identity string in data, support in-game rename (BS Football has `renameTeam`) and importing a team file. Ask Tyler before adding real conference, bowl, award or coach names. |
 | B | Product name and domain | Working title "BS College Football". Don't hardcode the name outside one config module. |
 | C | Vercel project and env vars for the new app | Mirror `apps/bs-basketball/vercel.json`. List every env var the app needs in the scaffold PR description. |
 | D | Is Premium one subscription across all games? | The code uses a single `NEXT_PUBLIC_STRIPE_PREMIUM_PRICE_ID` and shared billing in `@bs/core/billing`, which suggests yes. Confirm before building any upsell. |
@@ -198,6 +198,14 @@ interface Recruit {                 // lives only until signing day
 
 Stats do not live on the player record. Keep `playerSeasonStats` keyed by `[playerId+season]`, storing only non-zero fields, so a week of games rewrites small stat rows and leaves the 11,700 player rows untouched. With a 49-man dressed roster that is about 6,800 stat rows a week; in the spike, handing the sim all 85 rewrote all 11,730 every week (1.8 MB).
 
+What the real roster gives and what it does not (first CFBD run, 2026-12-01; details in PR #781):
+
+- **Has:** name, position, height and weight, home state, recruiting stars for 9,982 of the 15,481 players (the rest default to 2 stars).
+- **Roster size:** 99 to 188 players per program, median 110. Decision 6 keeps 85, so league creation has to cut each program to the limit (or the limit goes up: 15,481 players is 1.3 times the 11,730 the spike measured, and save sizes scale with it).
+- **No ratings or potential.** Generate them from position, stars, class year and program prestige with `generatePlayerCore`'s pieces.
+- **Class year is estimated**, from a player's first FBS season and his recruiting class, because the source marks nearly everyone as a first-year. Redshirts are invisible and a transfer up from FCS reads as a freshman.
+- **Sub-positions are thin** (74 of 2,666 linemen are labelled tackle, guard or center; no inside/outside linebacker or free/strong safety split). Use `classifyTeamSubPositions` from `@bs/sport-football/types`.
+
 Names: `randomName` in BS Football has 43,780 combinations and a module-level used-names set. A college league has 11,730 players on day one and adds about 3,150 a year, so that pool runs out around season 11. The college generator needs a larger name pool and per-league (not per-process) duplicate tracking.
 
 ### 6.2 Persistence
@@ -252,7 +260,7 @@ Acceptance for each: `npm test` green with no test logic changed, snapshot tests
 ### Phase 2: a playable season
 
 6. **Scaffold** `apps/bs-college-football` from the Hoops shell: workspace package, `vercel.json`, light theme, auth, subscription provider, analytics, feedback and help sheet, home page with program picker.
-7. **League model and persistence.** Types, Dexie tables, short league-local ids, league generation from the programs data file (rosters generated from prestige), a name pool sized for the league, cloud snapshot, size-guard test.
+7. **League model and persistence.** Types, Dexie tables, short league-local ids, league generation from the programs data file (real school names; rosters generated from prestige, or loaded from a roster file when one exists), a name pool sized for the league, cloud snapshot, size-guard test.
 8. **Schedule and week sim.** The dressed-roster helper (decision 13). 12 games in 14 weeks with two open weeks; conference games plus non-conference; rivalry games pinned late. Standings, program page, player page, box score (reuse BS Football components where they are not store-coupled).
 9. **Rankings and postseason.** Weekly Top 25, a committee ranking for the final weeks, conference champions, bracket built from a format config (`cfp24` default, `cfp12`), bowls for other 6-win teams, awards.
 10. **Rollover.** Departures (graduation, draft declarations), class-year advance, redshirts, development on the college curve, walk-on fill to the roster limit, prestige drift, new schedule.
@@ -423,7 +431,7 @@ Sources:
 - Multiplayer or online dynasties.
 - One shared save where the college and pro leagues advance together. The bridge is a file and a table.
 - FCS, promotion and relegation, conference realignment during a save.
-- Real rosters or a roster-update pipeline.
+- A roster-update pipeline. Real names are allowed (decision 4), but a recurring real-roster refresh like BS Football's is not part of the beta unless Tyler picks a source (open question A).
 - High school or youth layers.
 - New 3D work. The chase-cam sim is reused as it stands; college-specific field art can come later.
 
