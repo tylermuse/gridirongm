@@ -27,7 +27,7 @@ const SHEETS = [
   {
     app: 'BS Football',
     sheet: 'src/lib/feedback/helpSheet.ts',
-    sources: ['src', 'packages/core/src'],
+    sources: ['src', 'packages/core/src', 'packages/sport-football/src'],
   },
   {
     app: 'BS Hoops',
