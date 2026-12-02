@@ -4,7 +4,13 @@ BS Football sport adapter. Implements the `SportAdapter` contract from `@bs/core
 
 ## Status
 
-**Skeleton.** Created during Sub-phase 1B. Empty until Phase 2, when the existing engine code in `../../src/lib/engine/` gets migrated here and reshaped to satisfy the adapter contract.
+**Being filled in.** This package is becoming the rules of play shared by BS Football (repo root) and BS College Football (`docs/college/BUILD-SPEC.md`, Phase 1). Code moves here unchanged, and the old paths under `src/` re-export it.
+
+| Entry point | What is in it |
+|---|---|
+| `@bs/sport-football/types` | `Position`, `SubPosition`, `PersonalityTrait`, the sub-position classifiers, `PlayerRatings`, `PlayerStats`, `emptyStats`, `JERSEY_RANGES`, and `SimPlayer` / `SimTeam` (the parts of a player and a team the engines read) |
+
+The plan below predates the college project and describes the adapter shape; the college spec is the current plan for what moves and in what order.
 
 ## What will live here (Phase 2)
 
