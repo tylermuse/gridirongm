@@ -11,11 +11,12 @@
  * recruiting stars. CFBD has no 0-99 ratings; those are generated later from
  * this file, inside the college app.
  *
- * STATUS: written against CFBD's published schema (api-docs.json, read
- * 2026-12-01) and tested only against fixtures in
- * tests/unit/collegeRosterBuild.test.ts. It has not been run against the live
- * API. The first real run should check the report it prints: unmapped
- * positions, how many players have no class year, and the program count.
+ * STATUS: first run against the live API on 2026-12-01 (138 programs, about
+ * 15,500 players). Mapping is covered by fixtures in
+ * tests/unit/collegeRosterBuild.test.ts. Class year is an estimate; see
+ * classYearFromYears below. Read the report it prints after each run:
+ * unmapped positions, the class-year split, players per program, and the
+ * program count.
  *
  * Terms to keep in mind (collegefootballdata.com/terms, effective 2026-08-12):
  * the output must not be offered as a standalone dataset or bulk download, so
@@ -83,10 +84,37 @@ export function mapPosition(label) {
   return POSITION_MAP[String(label).trim().toUpperCase()] ?? null;
 }
 
-/** CFBD `year` is 1-4 (5+ for extra seasons) when it is a class year at all. */
-export function mapClassYear(year) {
-  if (!Number.isInteger(year) || year < 1 || year > 8) return null;
-  return ['FR', 'SO', 'JR', 'SR'][Math.min(year, 4) - 1];
+/** Seasons of roster history to read when estimating class year. */
+export const PRIOR_SEASONS = 5;
+
+/**
+ * Class year from years already spent in college (0 = first year).
+ *
+ * CFBD's own `year` field is not usable: on the live 2026 roster it is 1 for
+ * 15,804 of 15,814 players (checked 2026-12-01), and it drifts in older
+ * seasons too. So class year is estimated from two things CFBD does have:
+ * the first season the player's id shows up on an FBS roster, and the year
+ * of his recruiting class. Redshirts are invisible to both, so a fifth- or
+ * sixth-year player comes out as SR and `yearsInCollege` keeps the real count.
+ */
+export function classYearFromYears(yearsInCollege) {
+  if (!Number.isInteger(yearsInCollege) || yearsInCollege < 0) return null;
+  return ['FR', 'SO', 'JR', 'SR'][Math.min(yearsInCollege, 3)];
+}
+
+/**
+ * Years in college before `season`, the larger of: seasons since he first
+ * appeared on an FBS roster, and seasons since his recruiting class enrolled
+ * (a junior-college recruit is counted as two years in already).
+ */
+export function estimateYearsInCollege({ season, firstRosterSeason, recruit }) {
+  let years = 0;
+  if (Number.isInteger(firstRosterSeason)) years = Math.max(years, season - firstRosterSeason);
+  if (recruit && Number.isInteger(recruit.year)) {
+    const sinceClass = season - recruit.year + (recruit.recruitType === 'JUCO' ? 2 : 0);
+    years = Math.max(years, sinceClass);
+  }
+  return Math.max(0, Math.min(years, 7));
 }
 
 const US_STATES = new Set(
@@ -119,7 +147,7 @@ export function mapProgram(team) {
   };
 }
 
-/** recruit id -> { stars, rating }, keeping the best-rated record on a duplicate id. */
+/** recruit id -> { stars, rating, year, recruitType }, keeping the best-rated record on a duplicate id. */
 export function indexRecruits(recruits) {
   const byId = new Map();
   for (const r of recruits) {
@@ -127,16 +155,27 @@ export function indexRecruits(recruits) {
     const stars = Number.isInteger(r.stars) ? Math.min(5, Math.max(2, r.stars)) : null;
     const rating = typeof r.rating === 'number' ? r.rating : null;
     const prev = byId.get(String(r.id));
-    if (!prev || (rating ?? 0) > (prev.rating ?? 0)) byId.set(String(r.id), { stars, rating });
+    if (!prev || (rating ?? 0) > (prev.rating ?? 0)) byId.set(String(r.id), { stars, rating, year: r.year, recruitType: r.recruitType });
   }
   return byId;
 }
 
 /**
  * Turn raw CFBD responses into the roster file.
+ * `priorRosters` maps an earlier season to that season's raw roster rows; it
+ * is only read for player ids, to find each player's first season.
  * Pure: no network, no clock unless `generatedAt` is left out.
  */
-export function buildRosterFile({ season, teams, roster, recruits, generatedAt }) {
+export function buildRosterFile({ season, teams, roster, recruits, priorRosters = {}, generatedAt }) {
+  const firstSeasonById = new Map();
+  for (const [y, rows] of Object.entries(priorRosters)) {
+    for (const row of rows) {
+      const id = String(row.id);
+      const prev = firstSeasonById.get(id);
+      if (prev == null || Number(y) < prev) firstSeasonById.set(id, Number(y));
+    }
+  }
+
   const programs = teams.map(mapProgram).sort((a, b) => a.school.localeCompare(b.school));
   const programBySchool = new Map(programs.map((p) => [p.school, p]));
   const recruitById = indexRecruits(recruits);
@@ -148,7 +187,8 @@ export function buildRosterFile({ season, teams, roster, recruits, generatedAt }
     droppedUnknownTeam: 0,
     droppedNoName: 0,
     droppedUnmappedPosition: {},
-    missingClassYear: 0,
+    classYears: { FR: 0, SO: 0, JR: 0, SR: 0 },
+    fifthYearOrLater: 0,
     missingHeightOrWeight: 0,
     missingHomeState: 0,
     withRecruitRecord: 0,
@@ -179,12 +219,14 @@ export function buildRosterFile({ season, teams, roster, recruits, generatedAt }
       const hit = recruitById.get(String(rid));
       if (hit && (!recruit || (hit.rating ?? 0) > (recruit.rating ?? 0))) recruit = hit;
     }
-    const classYear = mapClassYear(p.year);
+    const yearsInCollege = estimateYearsInCollege({ season, firstRosterSeason: firstSeasonById.get(String(p.id)), recruit });
+    const classYear = classYearFromYears(yearsInCollege);
     const heightIn = typeof p.height === 'number' && p.height > 0 ? Math.round(p.height) : null;
     const weight = typeof p.weight === 'number' && p.weight > 0 ? p.weight : null;
     const homeState = mapHomeState(p.homeState);
 
-    if (!classYear) report.missingClassYear++;
+    report.classYears[classYear]++;
+    if (yearsInCollege >= 4) report.fifthYearOrLater++;
     if (heightIn == null || weight == null) report.missingHeightOrWeight++;
     if (!homeState) report.missingHomeState++;
     if (recruit) report.withRecruitRecord++;
@@ -196,6 +238,7 @@ export function buildRosterFile({ season, teams, roster, recruits, generatedAt }
       lastName,
       position: pos.position,
       classYear,
+      yearsInCollege,
       heightIn,
       weight,
       homeState,
@@ -221,6 +264,7 @@ export function buildRosterFile({ season, teams, roster, recruits, generatedAt }
       version: FILE_VERSION,
       season,
       source: 'CollegeFootballData.com',
+      classYearEstimated: true,
       generatedAt: generatedAt ?? new Date().toISOString(),
       programs,
       players,
@@ -268,7 +312,7 @@ async function main() {
   const key = process.env.CFBD_API_KEY ?? (await readEnvFile(path.join(repoRoot, '.env.local'))).CFBD_API_KEY;
   if (!key) throw new Error('Set CFBD_API_KEY in the environment or in .env.local');
 
-  // About 9 calls in all: teams, one roster call for all of FBS, one per recruiting class.
+  // About 14 calls in all: teams, one all-FBS roster call per season, one per recruiting class.
   const teams = await cfbd(`/teams/fbs?year=${args.season}`, key);
   let roster = await cfbd(`/roster?year=${args.season}&classification=fbs`, key);
   if (!Array.isArray(roster) || roster.length === 0) {
@@ -278,12 +322,16 @@ async function main() {
       roster.push(...(await cfbd(`/roster?year=${args.season}&team=${encodeURIComponent(t.school)}`, key)));
     }
   }
+  const priorRosters = {};
+  for (let y = args.season - PRIOR_SEASONS; y < args.season; y++) {
+    priorRosters[y] = await cfbd(`/roster?year=${y}&classification=fbs`, key);
+  }
   const recruits = [];
   for (let y = args.season - RECRUIT_CLASSES_BACK; y <= args.season; y++) {
     recruits.push(...(await cfbd(`/recruiting/players?year=${y}`, key)));
   }
 
-  const { file, report } = buildRosterFile({ season: args.season, teams, roster, recruits });
+  const { file, report } = buildRosterFile({ season: args.season, teams, roster, recruits, priorRosters });
   const out = args.out ?? path.join(repoRoot, 'scripts/college/out', `college-roster-${args.season}.json`);
   await mkdir(path.dirname(out), { recursive: true });
   await writeFile(out, JSON.stringify(file));
