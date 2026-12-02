@@ -24,7 +24,7 @@ describe('look alignments', () => {
 
   it('the game page and the sim agree on the sim build tag', () => {
     const inSim = /const SIM_BUILD='([^']+)'/.exec(simHtml)?.[1];
-    const inPage = /const SIM_BUILD = '([^']+)'/.exec(readFileSync(join(process.cwd(), 'src/components/game/LiveSim3D.tsx'), 'utf8'))?.[1];
+    const inPage = /const SIM_BUILD = '([^']+)'/.exec(readFileSync(join(process.cwd(), 'packages/sport-football/src/components/LiveSim3D.tsx'), 'utf8'))?.[1];
     expect(inSim).toBeTruthy();
     expect(inPage).toBe(inSim);
   });
