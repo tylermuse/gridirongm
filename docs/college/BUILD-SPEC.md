@@ -2,6 +2,8 @@
 
 Written 2026-12-01 against `origin/main` at `81d78532` (PR #772). Paths, line counts and symbol names are from that commit. If something has moved, trust the code over this file and say so in your PR.
 
+Revised 2026-12-01 after the Phase 0 spike. The measurements behind every change marked "(spike)" are in `docs/college/SPIKE-RESULTS.md`.
+
 ## 1. What this is and why
 
 A college football program sim, shipped as a third app in this monorepo next to BS Football (repo root) and BS Hoops (`apps/bs-basketball`). The player coaches one program through seasons: recruits high schoolers, works the transfer portal, develops players, chases a playoff, and sends players to the pros.
@@ -36,7 +38,7 @@ BS Football is live with paying subscribers and saves in the wild. The extractio
 - Extraction PRs move code and change import paths only. No logic changes, no renames of exported symbols, no "while I'm here" cleanups. Behavior changes get their own PR.
 - Do not bump `SAVE_VERSION`, change `AUTOSAVE_KEY`, or alter the shape of anything persisted (`src/lib/engine/store.ts`). An existing save must load and play after every PR.
 - Leave thin re-export shims at the old paths (`src/lib/engine/simulate.ts` becomes `export * from '@bs/sport-football/sim/simulate'`, and so on) so the 231 test files and the app keep their imports. Removing shims is a later, separate cleanup.
-- Prove equivalence, don't assume it. The sim calls `Math.random()` directly, so before moving anything add a test that stubs `Math.random` with a seeded PRNG (the pattern is in `tests/unit/mockDraftData.test.ts`), runs a few hundred `simulateGame` and `simulatePlayByPlay` games, and snapshots the results. The same snapshot must pass after the move.
+- Prove equivalence, don't assume it. The sim calls `Math.random()` directly, so before moving anything add a test that replaces `Math.random` with a seeded PRNG, runs a few hundred `simulateGame` and `simulatePlayByPlay` games, and snapshots the results. The same snapshot must pass after the move. Two things a `Math.random` stub does not cover (spike): `generatePlayer` takes ids from `crypto.randomUUID()` (`playerGen.ts`), and `randomName` keeps a module-level set of used names (`src/lib/data/names.ts`), so the random sequence depends on how many players the process has already made. Pin the ids and call `resetUsedNames()` in the test setup. (`tests/unit/mockDraftData.test.ts` shows a seeded generator, but it passes it as an `rng` argument; it does not stub `Math.random`.)
 - Browser-check BS Football after extraction: load an existing save, sim a week, watch a live game with the 3D sim on, run a draft pick. `docs/QA-3D-SIM.md` has the 3D checklist.
 
 ### Rules for new college code
@@ -64,6 +66,8 @@ BS Football is live with paying subscribers and saves in the wild. The extractio
 | 9 | Money is one annual NIL budget per program with one-year allocations. No contracts, cap, trades or draft picks | Keeps the college economy legible and avoids porting NFL cap code. |
 | 10 | Shared Supabase project and the existing `cloud_saves` table, slots prefixed `bs-college:` | Hoops already does this with `bs-hoops:`. |
 | 11 | Premium mirrors BS Football's gates (3D quota, show audio). No new paid gates | Pricing changes are Tyler's call. |
+| 12 | Ids for players, programs and games are short and league-local (a counter in base 36). A uuid is minted only when a player is exported in a draft class (spike) | Uuids are random hex and do not compress. They took the 10-season cloud snapshot from 2.4 MB to 6.9 MB gzip. |
+| 13 | The sim is handed the dressed roster, about 49 players, never all 85 (spike) | The sim averages line play over every lineman it is given and writes a stat line for every player it is given. A two-deep fixes the first, halves the weekly stat write and is a third faster, with the same scoring. |
 
 ### Open (need Tyler; none of these block Phases 0-2)
 
@@ -98,6 +102,7 @@ apps/
 Notes:
 
 - `@bs/core/adapter` (`SportAdapter`, `BaseLeagueState`) is shaped around pro leagues: contracts, picks, cap. Hoops uses it. Don't force college state into it; use a type from it only where it fits as written.
+- The sim must be handed the dressed roster (decision 13). `simulatePlay` averages `olPower` and `dlPower` over every OL and DL in the array, `simulateGame` stamps `gamesPlayed` on every available player in it, and every OL in it gets a snap and a pass block on every play. Put the two-deep selection in one helper in the college app and use it for every sim call.
 - The sim only needs a small part of `Player` and `Team`. A grep of the sim files finds these reads: player `id, position, subPosition, ratings, injury, playingThroughInjury, onIR, retired, personality, firstName, lastName, age, teamId`; team `id, abbreviation, depthChart, baseFormation, practiceSquad`. Define `SimPlayer` and `SimTeam` as those structural subsets and narrow the sim's parameter types to them. BS Football's `Player` and the new `CollegePlayer` then both satisfy the sim without either knowing about the other. Let `tsc` confirm the exact field list.
 - Three couplings to cut during extraction:
   - `liveCoachEngine.ts` imports the type `PlayCallType` from `@/components/game/PlayCallMenu`. Move the type into the package.
@@ -111,7 +116,7 @@ Read these before designing anything new. Most of the college systems have a wor
 
 | Need | Where it lives today | How to use it |
 |---|---|---|
-| Quick game sim | `src/lib/engine/simulate.ts` (`simulateGame`, `teamPower`, `getMatchupWinProbability`, `generateBettingLine`) | Extract. Tuned for NFL scores and 9 possessions a side; college needs retuning through `RuleSet`, not edits to NFL behavior. |
+| Quick game sim | `src/lib/engine/simulate.ts` (`simulateGame`, `teamPower`, `getMatchupWinProbability`, `generateBettingLine`) | Extract. Tuned for NFL scores and 9 possessions a side; college needs retuning through `RuleSet`, not edits to NFL behavior. Known gaps (spike): it has no home-field term and never reads its coach-bonus arguments, although `generateBettingLine` prices in 3 points of home field; games can end tied; its overtime is a coin flip; possessions and the 21-point bench rule are local constants. |
 | Play-by-play and live games | `playByPlay.ts` (`simulatePlayByPlay`, `resimulateFromPoint`), `liveCoachEngine.ts`, `defensiveLooks.ts`, `gameRead.ts`, `returns.ts`, `outOfBounds.ts` | Extract. Two-minute warning, overtime and two-point logic are in `playByPlay.ts`. |
 | 3D live sim | `public/chase-cam/`, `src/lib/engine/liveSim3d.ts`, `src/components/game/LiveSim3D.tsx`, `docs/QA-3D-SIM.md` | Reuse whole. Don't change camera behavior. |
 | Player generation and ratings | `playerGen.ts` (`generatePlayer`, `recalculateOvr`, `POSITION_WEIGHTS`, `generateCombineStats`, `generateCollegeStats`, `generateDraftClass`) | Extract the core. `generateDraftClass` documents the draft talent curve the bridge maps onto. |
@@ -138,7 +143,7 @@ One thing that is not what you might assume: BS Hoops' Dexie layer (`apps/bs-bas
 type ClassYear = 'FR' | 'SO' | 'JR' | 'SR';
 
 interface CollegePlayer {           // satisfies SimPlayer
-  id: string;
+  id: string;                       // short and league-local (decision 12)
   firstName: string; lastName: string;
   position: Position; subPosition?: SubPosition;
   age: number;
@@ -156,6 +161,7 @@ interface CollegePlayer {           // satisfies SimPlayer
   personality?: PersonalityTrait;
   discipline?: number;
   nil?: number;                     // this season's allocation, in $K
+  exportId?: string;                // uuid, minted the first time he is exported in a draft class
   jerseyNumber?: number;
   height?: string; weight?: number;
   awards?: { award: string; season: number }[];
@@ -175,7 +181,8 @@ interface Program {                 // satisfies SimTeam
   baseFormation?: '3-4' | '4-3' | 'Nickel';
   coaches: Coach[];
   rivals: string[];
-  record: TeamRecord;
+  // no `record` here: standings live in their own table, so a week of games
+  // does not rewrite 138 depth charts (676 KB in the spike)
 }
 
 interface Recruit {                 // lives only until signing day
@@ -189,21 +196,27 @@ interface Recruit {                 // lives only until signing day
 }
 ```
 
-Stats do not live on the player record. Keep `playerSeasonStats` keyed by `[playerId+season]` so a week of games rewrites small stat rows and leaves the 11,700 player rows untouched.
+Stats do not live on the player record. Keep `playerSeasonStats` keyed by `[playerId+season]`, storing only non-zero fields, so a week of games rewrites small stat rows and leaves the 11,700 player rows untouched. With a 49-man dressed roster that is about 6,800 stat rows a week; in the spike, handing the sim all 85 rewrote all 11,730 every week (1.8 MB).
+
+Names: `randomName` in BS Football has 43,780 combinations and a module-level used-names set. A college league has 11,730 players on day one and adds about 3,150 a year, so that pool runs out around season 11. The college generator needs a larger name pool and per-league (not per-process) duplicate tracking.
 
 ### 6.2 Persistence
 
 The scale is the biggest technical risk in this project: 138 programs x 85 players is about 11,700 rostered players against BS Football's 1,696, and 69 games a week against 16. BS Football serializes the whole league into one IndexedDB value on every autosave, and on 2026-11-10 two leagues that had grown to 90-108 MB took the database down when they synced, which is why `MAX_CLOUD_PAYLOAD_CHARS` in `packages/core/src/supabase/cloudSaves.ts` is 20 MB. Reusing that model at 7x the players is not an option.
 
-- **Local:** Dexie database `bs-college` with real tables: `leagues` (meta), `programs`, `players`, `playerSeasonStats`, `games`, `recruits`, `boards`, `history`. All keyed by `leagueId` plus their own id. Writes are per table and per dirty row (`bulkPut`), never a whole-league blob.
+- **Local:** Dexie database `bs-college` with real tables: `leagues` (meta), `programs`, `standings`, `players`, `playerSeasonStats`, `games`, `boxScores`, `recruits`, `boards`, `history`. All keyed by `leagueId` plus their own id. Writes are per table and per dirty row (`bulkPut`), never a whole-league blob.
 - **In memory:** normalized maps (`Record<id, T>`) plus per-team roster indexes. BS Football's store does `players.filter(...)` and `teams.find(...)` hundreds of times; at this size those scans add up, so index from the start.
-- **Games:** full box scores for the user's games and for playoff games. Everything else keeps a compact line (score, a few team totals, top performers by id).
+- **Games:** full box scores for the user's games and for playoff games, current season only (a full `GameResult` is about 15 KB). Everything else keeps a compact line (score, a few team totals, top performers by id), kept for three seasons; older seasons keep only what `history` records. Unbounded, game history was the largest part of the spike's 10-season snapshot.
 - **Old data:** graduated players who were never drafted and never won an award drop to a one-line career summary after a season. Unsigned recruits are deleted after signing day.
-- **Cloud:** a compressed snapshot through the existing `encodeSave` / `pushCloudSave`, slots `bs-college:index` and `bs-college:<leagueId>`, with a test that fails if a 10-season league's snapshot exceeds the budget in section 10.
+- **Cloud:** a compressed snapshot through the existing `encodeSave` / `pushCloudSave`, slots `bs-college:index` and `bs-college:<leagueId>`, with a test that fails if a 10-season league's snapshot exceeds the budget in section 10. Measure the string `encodeSave` returns: it is base64, a third larger than the gzip, and `MAX_CLOUD_PAYLOAD_CHARS` is checked against that string.
+
+Spike numbers for this design with decisions 12 and 13 applied and game history bounded as above: 1.9 MB gzip (2.5 MB uploaded) at 10 seasons, 22 MB of JSON locally at 20 seasons (about 40 MB on disk, estimated). Without them it was 6.9 MB gzip at 10 seasons and 85 MB on disk at 20, over both budgets. For comparison, BS Football's full `Player` shape with its keep-retired-players rule was 184 MB of JSON at 10 seasons.
 
 ## 7. Phases and PRs
 
-### Phase 0: scale and balance spike (no PR to `main`) — GATE
+### Phase 0: scale and balance spike (no PR to `main`) — GATE — DONE 2026-12-01
+
+Results and recommendation: `docs/college/SPIKE-RESULTS.md`. Outcome: go, with the changes now folded into this file. The original brief follows.
 
 Branch `spike/college-scale`. A throwaway script or vitest file that uses the existing engine as is:
 
@@ -216,20 +229,28 @@ Write the numbers to `docs/college/SPIKE-RESULTS.md` on the spike branch with a 
 
 ### Phase 1: extract `@bs/sport-football` — GATE after item 4
 
-1. **Seeded snapshot tests** for `simulateGame`, `simulatePlayByPlay` and the Live Coach engine against current `main`. No code moves yet.
+1. **Seeded snapshot tests** for `simulateGame`, `simulatePlayByPlay` and the Live Coach engine against current `main`, plus one for `generatePlayer` / `generateRoster` so the split in item 4 is held to the same output. Pin ids and reset the used-names set (section 2). No code moves yet.
 2. **Types.** Move football-of-play types (`Position`, `SubPosition`, `PlayerRatings`, `PlayerStats`, `emptyStats`, the sub-position classifiers, `JERSEY_RANGES`) into the package. `src/types/index.ts` re-exports them. Add `SimPlayer` and `SimTeam`.
 3. **Sim modules** listed in section 4 move to the package with shims at the old paths. Cut the `PlayCallType` coupling.
 4. **Players and 3D bridge.** Split `generatePlayer`; move ratings math, names, combine stats; move `liveSim3d.ts` and make `LiveSim3D` importable by both apps; add the chase-cam sync script.
 
 Acceptance for each: `npm test` green with no test logic changed, snapshot tests byte-identical, root app and `apps/bs-basketball` both build, BS Football browser check passes.
 
-5. **`RuleSet`.** A parameter object threaded through the sim with an `NFL` default that reproduces today's behavior exactly (snapshots prove it) and a `COLLEGE` set. Candidates, to be confirmed against the current rulebook before coding: overtime format, two-minute stoppage, clock rules on first downs, possessions per game, two-point success rate, kickoff and touchback spots. Include a rating offset or scale if the spike says the sim needs one.
+5. **`RuleSet`.** A parameter object threaded through the sim with an `NFL` default that reproduces today's behavior exactly (snapshots prove it) and a `COLLEGE` set. Candidates, to be confirmed against the current rulebook before coding: overtime format, two-minute stoppage, clock rules on first downs, two-point success rate, kickoff and touchback spots. From the spike, the quick sim (`simulateGame`) needs these four lifted out of local constants and into `RuleSet`:
+   - **Possessions per team.** 9 today. The spike measured 23.8 points per team at 9 and 28.8 at 11; start `COLLEGE` at 11.
+   - **Home-field term.** None today (measured home margin -0.1). `NFL` keeps none so snapshots hold; `COLLEGE` gets 2 to 3 points.
+   - **Ties and overtime.** Today 15% of regulation ties stand and the rest are a 55/45 coin flip. `COLLEGE` never ties.
+   - **Blowout rest.** Today every 70+ OVR player is benched in the fourth quarter at a 21-point lead. Make the threshold and the OVR cut parameters.
+
+   Do not add a rating offset or scale. The spike tried one: +8 lifted scoring to 26.4 but flattened the gap between good and bad teams, where more possessions raised scoring and widened margins together. Possessions alone still leaves top-5 against bottom-20 at a 29-point margin against a 35-point target, so expect a balance pass on top-end separation after this item.
+
+   Fixing BS Football's own missing home edge is a behavior change and gets its own PR and its own decision; it is not part of this item.
 
 ### Phase 2: a playable season
 
 6. **Scaffold** `apps/bs-college-football` from the Hoops shell: workspace package, `vercel.json`, light theme, auth, subscription provider, analytics, feedback and help sheet, home page with program picker.
-7. **League model and persistence.** Types, Dexie tables, league generation from the programs data file (rosters generated from prestige), cloud snapshot, size-guard test.
-8. **Schedule and week sim.** 12 games in 14 weeks with two open weeks; conference games plus non-conference; rivalry games pinned late. Standings, program page, player page, box score (reuse BS Football components where they are not store-coupled).
+7. **League model and persistence.** Types, Dexie tables, short league-local ids, league generation from the programs data file (rosters generated from prestige), a name pool sized for the league, cloud snapshot, size-guard test.
+8. **Schedule and week sim.** The dressed-roster helper (decision 13). 12 games in 14 weeks with two open weeks; conference games plus non-conference; rivalry games pinned late. Standings, program page, player page, box score (reuse BS Football components where they are not store-coupled).
 9. **Rankings and postseason.** Weekly Top 25, a committee ranking for the final weeks, conference champions, bracket built from a format config (`cfp24` default, `cfp12`), bowls for other 6-win teams, awards.
 10. **Rollover.** Departures (graduation, draft declarations), class-year advance, redshirts, development on the college curve, walk-on fill to the roster limit, prestige drift, new schedule.
 
@@ -336,6 +357,7 @@ Version 1 is a superset of what `importDraftClass` already accepts (`firstName`,
 }
 ```
 
+- `id` is the player's `exportId`, a uuid minted on first export and kept, so re-exporting the same league gives the same ids. In-game ids are short (decision 12) and never leave the college save.
 - Export the top prospects by draft grade, sized to a BS Football draft (`store.ts` calls `generateDraftClass(224)` today; read it, don't hardcode it) plus about 40% extra as undrafted free agents.
 - `collegeStats` uses BS Football's existing `CollegeStats` shape, filled from real simulated seasons. `heismanWinner` and `heismanFinalist` keep their field names for compatibility whatever the award is called on screen.
 
@@ -358,9 +380,11 @@ Budgets (fail a test when exceeded):
 |---|---|
 | New league generation | under 5 s desktop |
 | Sim one week (69 games, quick sim) plus autosave | under 2 s desktop, under 5 s on a mid-range phone |
-| Rows rewritten by a week's autosave | stat rows and game rows only; no full-table rewrite |
+| Rows rewritten by a week's autosave | stat rows for dressed players (about 6,800), the week's game rows and standings rows only. No player rows, no program rows |
 | Local database after 20 seasons | under 60 MB |
-| Cloud snapshot, compressed, after 10 seasons | under 5 MB; hard-fail test at 15 MB (the cap is 20 MB) |
+| Cloud snapshot after 10 seasons, measured as the uploaded string `encodeSave` returns | under 5 MB; hard-fail test at 15 MB (the cap is 20 MB of that string, which is 15 MB of gzip) |
+
+Spike baseline on a desktop M4 (phone not measured; the phone budget rests on an estimate of 2.4 to 3.6 s): generation 0.42 s including the first write, a week 0.6 s of which 0.05 s is the sim.
 
 Calibration starting points. These are approximations from memory, not sourced figures: check them against a current stats source and record what you used in the balance PR.
 
@@ -368,6 +392,7 @@ Calibration starting points. These are approximations from memory, not sourced f
 - Home field worth about 2-3 points.
 - Favorites by about 7 points win roughly 70% of the time, by 14 roughly 85%, by 21 roughly 93-95%.
 - A top-five roster beats a bottom-twenty roster by five touchdowns on average, and still loses to a mid-tier team a few times a decade.
+- Where the untouched engine stands against these (spike, quick sim, league starting-22 OVR about 64): 23.8 points per team, no home edge, favorites by 7 / 14 / 21 win about 70 / 87 / 96%, top-five beats bottom-twenty by 25 and loses to a mid-tier team 8.7% of the time, 60-point games almost never happen. Win rate for a given spread is already right; scoring level, home field and top-end separation are not.
 - Passing and rushing leaders, sack and interception rates within the range of recent real seasons, as BS Football's sim calibration PRs did for NFL stats.
 
 ## 11. Real-world facts as of December 2026
