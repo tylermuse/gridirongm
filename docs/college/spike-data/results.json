@@ -1,0 +1,1737 @@
+{
+ "machine": {
+  "cpu": "Apple M4",
+  "cores": 10,
+  "node": "v25.8.2",
+  "platform": "darwin arm64"
+ },
+ "seed": 20261201,
+ "generation": {
+  "teams": 138,
+  "players": 11730,
+  "runsMs": [
+   50.1,
+   44.3,
+   44.1,
+   47.4,
+   45.2
+  ],
+  "coldMs": 50.1,
+  "warmMedianMs": 45.2,
+  "starterOvrByProgram": {
+   "best": 74.5,
+   "top10Mean": 73,
+   "median": 62.7,
+   "bottom10Mean": 54.8,
+   "worst": 52.9
+  },
+  "starterOvrTop10Programs": {
+   "p10": 68,
+   "median": 72,
+   "p90": 78,
+   "min": 65,
+   "max": 83
+  },
+  "starterOvrBottom10Programs": {
+   "p10": 50,
+   "median": 55,
+   "p90": 60,
+   "min": 46,
+   "max": 66
+  },
+  "allPlayersOvr": {
+   "p10": 46,
+   "median": 57,
+   "p90": 68,
+   "max": 83
+  }
+ },
+ "weekOneWriteBreakdown": {
+  "statRows": 11730,
+  "statRowsKB": 1769.1,
+  "gameLines": 69,
+  "gameLinesKB": 33.4,
+  "userFullBoxKB": 15.6,
+  "programRows": 138,
+  "programsKB": 676.4,
+  "oneFullGameResultKB": 15.2
+ },
+ "inSeasonRecruiting": {
+  "parts": {
+   "recruits": {
+    "rows": 3200,
+    "rawMB": 4.84,
+    "gzMB": 0.63
+   },
+   "boards": {
+    "rows": 138,
+    "rawMB": 0.44,
+    "gzMB": 0.12
+   }
+  },
+  "rawMB": 5.29,
+  "gzMB": 0.75,
+  "cloudPayloadMB": 1,
+  "stringifyMs": 7.9
+ },
+ "weekTiming": {
+  "weeks": 240,
+  "gamesPerWeek": 69,
+  "simMs": {
+   "median": 52.6,
+   "p95": 77.3,
+   "max": 127.2
+  },
+  "mergeMs": {
+   "median": 2.7,
+   "p95": 3.4,
+   "max": 4.5
+  },
+  "buildDirtyRowsJsonMs": {
+   "median": 7.8,
+   "p95": 8.8,
+   "max": 18.4
+  },
+  "totalMs": {
+   "median": 63.1,
+   "p95": 89.5,
+   "max": 150.1
+  },
+  "firstWeekColdMs": 150.1,
+  "msPerGameMedian": 0.76,
+  "season1ByWeek": [
+   {
+    "week": 1,
+    "simMs": 127.2,
+    "mergeMs": 4.5,
+    "saveBuildMs": 18.4,
+    "dirtyStatRows": 11730,
+    "dirtyKB": 2494.6
+   },
+   {
+    "week": 2,
+    "simMs": 94.8,
+    "mergeMs": 3.4,
+    "saveBuildMs": 7.8,
+    "dirtyStatRows": 11730,
+    "dirtyKB": 2556.2
+   },
+   {
+    "week": 3,
+    "simMs": 92.9,
+    "mergeMs": 3.5,
+    "saveBuildMs": 8.7,
+    "dirtyStatRows": 11730,
+    "dirtyKB": 2591.4
+   },
+   {
+    "week": 4,
+    "simMs": 70.1,
+    "mergeMs": 3.6,
+    "saveBuildMs": 8,
+    "dirtyStatRows": 11730,
+    "dirtyKB": 2614
+   },
+   {
+    "week": 5,
+    "simMs": 52.5,
+    "mergeMs": 2.9,
+    "saveBuildMs": 8.3,
+    "dirtyStatRows": 11730,
+    "dirtyKB": 2633.3
+   },
+   {
+    "week": 6,
+    "simMs": 59.9,
+    "mergeMs": 3.8,
+    "saveBuildMs": 9.5,
+    "dirtyStatRows": 11730,
+    "dirtyKB": 2648.2
+   },
+   {
+    "week": 7,
+    "simMs": 51.3,
+    "mergeMs": 3.5,
+    "saveBuildMs": 7.5,
+    "dirtyStatRows": 11730,
+    "dirtyKB": 2661.2
+   },
+   {
+    "week": 8,
+    "simMs": 47.5,
+    "mergeMs": 2.5,
+    "saveBuildMs": 7.7,
+    "dirtyStatRows": 11730,
+    "dirtyKB": 2673.1
+   },
+   {
+    "week": 9,
+    "simMs": 47,
+    "mergeMs": 2.5,
+    "saveBuildMs": 7.7,
+    "dirtyStatRows": 11730,
+    "dirtyKB": 2683.3
+   },
+   {
+    "week": 10,
+    "simMs": 54.8,
+    "mergeMs": 2.6,
+    "saveBuildMs": 7.6,
+    "dirtyStatRows": 11730,
+    "dirtyKB": 2704
+   },
+   {
+    "week": 11,
+    "simMs": 47.2,
+    "mergeMs": 2.4,
+    "saveBuildMs": 8,
+    "dirtyStatRows": 11730,
+    "dirtyKB": 2711.4
+   },
+   {
+    "week": 12,
+    "simMs": 48.1,
+    "mergeMs": 2.4,
+    "saveBuildMs": 7.6,
+    "dirtyStatRows": 11730,
+    "dirtyKB": 2718.2
+   }
+  ],
+  "dirtyKBWeek12Median": 2718.3
+ },
+ "blobAutosave": [
+  {
+   "season": 1,
+   "stringifyWholeLeagueMs": 64.6,
+   "chars": 37306691
+  },
+  {
+   "season": 5,
+   "stringifyWholeLeagueMs": 164.8,
+   "chars": 109141808
+  },
+  {
+   "season": 10,
+   "stringifyWholeLeagueMs": 278,
+   "chars": 192383052
+  }
+ ],
+ "snapshots": [
+  {
+   "season": 1,
+   "slim": {
+    "parts": {
+     "programs": {
+      "rows": 138,
+      "rawMB": 0.66,
+      "gzMB": 0.3
+     },
+     "players": {
+      "rows": 11730,
+      "rawMB": 6.68,
+      "gzMB": 0.99
+     },
+     "departedKept": {
+      "rows": 0,
+      "rawMB": 0,
+      "gzMB": 0
+     },
+     "departedSummaries": {
+      "rows": 0,
+      "rawMB": 0,
+      "gzMB": 0
+     },
+     "playerSeasonStats": {
+      "rows": 11730,
+      "rawMB": 1.95,
+      "gzMB": 0.36
+     },
+     "gameLines": {
+      "rows": 828,
+      "rawMB": 0.39,
+      "gzMB": 0.15
+     },
+     "fullBoxScores": {
+      "rows": 35,
+      "rawMB": 0.53,
+      "gzMB": 0.14
+     },
+     "history": {
+      "rows": 0,
+      "rawMB": 0,
+      "gzMB": 0
+     }
+    },
+    "rawMB": 10.2,
+    "gzMB": 1.95,
+    "cloudPayloadMB": 2.6,
+    "stringifyMs": 20
+   },
+   "slimShortIds": {
+    "rawMB": 7.86,
+    "gzMB": 0.94,
+    "cloudPayloadMB": 1.26
+   },
+   "slimShortIdsCurrentSeasonBoxesOnly": {
+    "rawMB": 7.86,
+    "gzMB": 0.94,
+    "cloudPayloadMB": 1.26
+   },
+   "slimShortIdsBoxes1SeasonLines3Seasons": {
+    "rawMB": 7.86,
+    "gzMB": 0.94,
+    "cloudPayloadMB": 1.26
+   },
+   "slimKeepingAllStatRows": {
+    "rawMB": 10.2,
+    "gzMB": 1.95,
+    "extraRows": 0
+   },
+   "full": {
+    "parts": {
+     "programs": {
+      "rows": 138,
+      "rawMB": 0.66,
+      "gzMB": 0.3
+     },
+     "activePlayers": {
+      "rows": 11730,
+      "rawMB": 22.55,
+      "gzMB": 1.55
+     },
+     "retiredPlayers": {
+      "rows": 0,
+      "rawMB": 0,
+      "gzMB": 0
+     },
+     "currentSeasonGames": {
+      "rows": 828,
+      "rawMB": 12.38,
+      "gzMB": 3.79
+     }
+    },
+    "rawMB": 35.59,
+    "gzMB": 5.64,
+    "cloudPayloadMB": 7.53,
+    "stringifyMs": 66.3
+   },
+   "fullActiveOnly": {
+    "parts": {
+     "programs": {
+      "rows": 138,
+      "rawMB": 0.66,
+      "gzMB": 0.3
+     },
+     "activePlayers": {
+      "rows": 11730,
+      "rawMB": 22.55,
+      "gzMB": 1.55
+     },
+     "currentSeasonGames": {
+      "rows": 828,
+      "rawMB": 12.38,
+      "gzMB": 3.79
+     }
+    },
+    "rawMB": 35.59,
+    "gzMB": 5.64,
+    "cloudPayloadMB": 7.53,
+    "stringifyMs": 65.7
+   }
+  },
+  {
+   "season": 5,
+   "slim": {
+    "parts": {
+     "programs": {
+      "rows": 138,
+      "rawMB": 0.66,
+      "gzMB": 0.3
+     },
+     "players": {
+      "rows": 11730,
+      "rawMB": 6.68,
+      "gzMB": 1.01
+     },
+     "departedKept": {
+      "rows": 1480,
+      "rawMB": 0.94,
+      "gzMB": 0.14
+     },
+     "departedSummaries": {
+      "rows": 11084,
+      "rawMB": 1.84,
+      "gzMB": 0.43
+     },
+     "playerSeasonStats": {
+      "rows": 31278,
+      "rawMB": 5.17,
+      "gzMB": 1.06
+     },
+     "gameLines": {
+      "rows": 4140,
+      "rawMB": 1.96,
+      "gzMB": 0.76
+     },
+     "fullBoxScores": {
+      "rows": 175,
+      "rawMB": 2.63,
+      "gzMB": 0.71
+     },
+     "history": {
+      "rows": 4,
+      "rawMB": 0.06,
+      "gzMB": 0.01
+     }
+    },
+    "rawMB": 19.95,
+    "gzMB": 4.41,
+    "cloudPayloadMB": 5.88,
+    "stringifyMs": 47.2
+   },
+   "slimShortIds": {
+    "rawMB": 13.82,
+    "gzMB": 1.68,
+    "cloudPayloadMB": 2.24
+   },
+   "slimShortIdsCurrentSeasonBoxesOnly": {
+    "rawMB": 12.52,
+    "gzMB": 1.52,
+    "cloudPayloadMB": 2.03
+   },
+   "slimShortIdsBoxes1SeasonLines3Seasons": {
+    "rawMB": 12.2,
+    "gzMB": 1.46,
+    "cloudPayloadMB": 1.95
+   },
+   "slimKeepingAllStatRows": {
+    "rawMB": 24.51,
+    "gzMB": 5.32,
+    "extraRows": 27372
+   },
+   "full": {
+    "parts": {
+     "programs": {
+      "rows": 138,
+      "rawMB": 0.66,
+      "gzMB": 0.3
+     },
+     "activePlayers": {
+      "rows": 11730,
+      "rawMB": 38.51,
+      "gzMB": 2.08
+     },
+     "retiredPlayers": {
+      "rows": 12564,
+      "rawMB": 52.55,
+      "gzMB": 2.58
+     },
+     "currentSeasonGames": {
+      "rows": 828,
+      "rawMB": 12.38,
+      "gzMB": 3.8
+     }
+    },
+    "rawMB": 104.11,
+    "gzMB": 8.75,
+    "cloudPayloadMB": 11.67,
+    "stringifyMs": 163.9
+   },
+   "fullActiveOnly": {
+    "parts": {
+     "programs": {
+      "rows": 138,
+      "rawMB": 0.66,
+      "gzMB": 0.3
+     },
+     "activePlayers": {
+      "rows": 11730,
+      "rawMB": 38.51,
+      "gzMB": 2.08
+     },
+     "currentSeasonGames": {
+      "rows": 828,
+      "rawMB": 12.38,
+      "gzMB": 3.8
+     }
+    },
+    "rawMB": 51.56,
+    "gzMB": 6.17,
+    "cloudPayloadMB": 8.23,
+    "stringifyMs": 80.3
+   }
+  },
+  {
+   "season": 10,
+   "slim": {
+    "parts": {
+     "programs": {
+      "rows": 138,
+      "rawMB": 0.66,
+      "gzMB": 0.3
+     },
+     "players": {
+      "rows": 11730,
+      "rawMB": 6.68,
+      "gzMB": 1.01
+     },
+     "departedKept": {
+      "rows": 3273,
+      "rawMB": 2.09,
+      "gzMB": 0.32
+     },
+     "departedSummaries": {
+      "rows": 24910,
+      "rawMB": 4.14,
+      "gzMB": 0.98
+     },
+     "playerSeasonStats": {
+      "rows": 38397,
+      "rawMB": 6.47,
+      "gzMB": 1.35
+     },
+     "gameLines": {
+      "rows": 8280,
+      "rawMB": 3.92,
+      "gzMB": 1.52
+     },
+     "fullBoxScores": {
+      "rows": 350,
+      "rawMB": 5.27,
+      "gzMB": 1.4
+     },
+     "history": {
+      "rows": 9,
+      "rawMB": 0.14,
+      "gzMB": 0.02
+     }
+    },
+    "rawMB": 29.37,
+    "gzMB": 6.89,
+    "cloudPayloadMB": 9.19,
+    "stringifyMs": 60.8
+   },
+   "slimShortIds": {
+    "rawMB": 19.59,
+    "gzMB": 2.44,
+    "cloudPayloadMB": 3.25
+   },
+   "slimShortIdsCurrentSeasonBoxesOnly": {
+    "rawMB": 16.68,
+    "gzMB": 2.08,
+    "cloudPayloadMB": 2.77
+   },
+   "slimShortIdsBoxes1SeasonLines3Seasons": {
+    "rawMB": 15.57,
+    "gzMB": 1.87,
+    "cloudPayloadMB": 2.49
+   },
+   "slimKeepingAllStatRows": {
+    "rawMB": 42.36,
+    "gzMB": 9.55,
+    "extraRows": 78903
+   },
+   "full": {
+    "parts": {
+     "programs": {
+      "rows": 138,
+      "rawMB": 0.66,
+      "gzMB": 0.3
+     },
+     "activePlayers": {
+      "rows": 11730,
+      "rawMB": 39.22,
+      "gzMB": 2.1
+     },
+     "retiredPlayers": {
+      "rows": 28183,
+      "rawMB": 131.25,
+      "gzMB": 6.26
+     },
+     "currentSeasonGames": {
+      "rows": 828,
+      "rawMB": 12.38,
+      "gzMB": 3.8
+     }
+    },
+    "rawMB": 183.51,
+    "gzMB": 12.45,
+    "cloudPayloadMB": 16.6,
+    "stringifyMs": 283.4
+   },
+   "fullActiveOnly": {
+    "parts": {
+     "programs": {
+      "rows": 138,
+      "rawMB": 0.66,
+      "gzMB": 0.3
+     },
+     "activePlayers": {
+      "rows": 11730,
+      "rawMB": 39.22,
+      "gzMB": 2.1
+     },
+     "currentSeasonGames": {
+      "rows": 828,
+      "rawMB": 12.38,
+      "gzMB": 3.8
+     }
+    },
+    "rawMB": 52.26,
+    "gzMB": 6.2,
+    "cloudPayloadMB": 8.26,
+    "stringifyMs": 88.7
+   }
+  },
+  {
+   "season": 20,
+   "slim": {
+    "parts": {
+     "programs": {
+      "rows": 138,
+      "rawMB": 0.66,
+      "gzMB": 0.3
+     },
+     "players": {
+      "rows": 11730,
+      "rawMB": 6.68,
+      "gzMB": 1.01
+     },
+     "departedKept": {
+      "rows": 6851,
+      "rawMB": 4.38,
+      "gzMB": 0.67
+     },
+     "departedSummaries": {
+      "rows": 52795,
+      "rawMB": 8.78,
+      "gzMB": 2.1
+     },
+     "playerSeasonStats": {
+      "rows": 51548,
+      "rawMB": 8.88,
+      "gzMB": 1.89
+     },
+     "gameLines": {
+      "rows": 16560,
+      "rawMB": 7.84,
+      "gzMB": 3.03
+     },
+     "fullBoxScores": {
+      "rows": 700,
+      "rawMB": 10.53,
+      "gzMB": 2.81
+     },
+     "history": {
+      "rows": 19,
+      "rawMB": 0.29,
+      "gzMB": 0.03
+     }
+    },
+    "rawMB": 48.05,
+    "gzMB": 11.84,
+    "cloudPayloadMB": 15.78,
+    "stringifyMs": 101
+   },
+   "slimShortIds": {
+    "rawMB": 31.15,
+    "gzMB": 3.96,
+    "cloudPayloadMB": 5.27
+   },
+   "slimShortIdsCurrentSeasonBoxesOnly": {
+    "rawMB": 24.95,
+    "gzMB": 3.18,
+    "cloudPayloadMB": 4.24
+   },
+   "slimShortIdsBoxes1SeasonLines3Seasons": {
+    "rawMB": 22.23,
+    "gzMB": 2.67,
+    "cloudPayloadMB": 3.56
+   },
+   "slimKeepingAllStatRows": {
+    "rawMB": 78.09,
+    "gzMB": 18.03,
+    "extraRows": 183052
+   }
+  }
+ ],
+ "perSeason": [
+  {
+   "season": 1,
+   "ppgPerTeam": 23.69,
+   "leagueStarterOvr": 63.1,
+   "top10": 73,
+   "bottom10": 54.8,
+   "activePlayers": 11730,
+   "retiredKeptByFullModel": 0
+  },
+  {
+   "season": 2,
+   "ppgPerTeam": 23.33,
+   "leagueStarterOvr": 63.6,
+   "top10": 71.8,
+   "bottom10": 56.6,
+   "activePlayers": 11730,
+   "retiredKeptByFullModel": 3002
+  },
+  {
+   "season": 3,
+   "ppgPerTeam": 24.05,
+   "leagueStarterOvr": 64.1,
+   "top10": 71.6,
+   "bottom10": 56.6,
+   "activePlayers": 11730,
+   "retiredKeptByFullModel": 5958
+  },
+  {
+   "season": 4,
+   "ppgPerTeam": 23.75,
+   "leagueStarterOvr": 64.2,
+   "top10": 71.7,
+   "bottom10": 57,
+   "activePlayers": 11730,
+   "retiredKeptByFullModel": 9091
+  },
+  {
+   "season": 5,
+   "ppgPerTeam": 24.06,
+   "leagueStarterOvr": 63.7,
+   "top10": 71.4,
+   "bottom10": 57.1,
+   "activePlayers": 11730,
+   "retiredKeptByFullModel": 12564
+  },
+  {
+   "season": 6,
+   "ppgPerTeam": 23.81,
+   "leagueStarterOvr": 63.7,
+   "top10": 71.4,
+   "bottom10": 57,
+   "activePlayers": 11730,
+   "retiredKeptByFullModel": 15591
+  },
+  {
+   "season": 7,
+   "ppgPerTeam": 23.79,
+   "leagueStarterOvr": 64,
+   "top10": 72,
+   "bottom10": 57.3,
+   "activePlayers": 11730,
+   "retiredKeptByFullModel": 18594
+  },
+  {
+   "season": 8,
+   "ppgPerTeam": 24.06,
+   "leagueStarterOvr": 64,
+   "top10": 71.9,
+   "bottom10": 56.7,
+   "activePlayers": 11730,
+   "retiredKeptByFullModel": 21782
+  },
+  {
+   "season": 9,
+   "ppgPerTeam": 23.82,
+   "leagueStarterOvr": 63.8,
+   "top10": 71.5,
+   "bottom10": 57.2,
+   "activePlayers": 11730,
+   "retiredKeptByFullModel": 25122
+  },
+  {
+   "season": 10,
+   "ppgPerTeam": 24.03,
+   "leagueStarterOvr": 63.9,
+   "top10": 71.9,
+   "bottom10": 57.1,
+   "activePlayers": 11730,
+   "retiredKeptByFullModel": 28183
+  },
+  {
+   "season": 11,
+   "ppgPerTeam": 23.9,
+   "leagueStarterOvr": 64.1,
+   "top10": 72,
+   "bottom10": 56.9,
+   "activePlayers": 11730,
+   "retiredKeptByFullModel": 31221
+  },
+  {
+   "season": 12,
+   "ppgPerTeam": 24.06,
+   "leagueStarterOvr": 64,
+   "top10": 71.6,
+   "bottom10": 57.2,
+   "activePlayers": 11730,
+   "retiredKeptByFullModel": 0
+  },
+  {
+   "season": 13,
+   "ppgPerTeam": 23.07,
+   "leagueStarterOvr": 63.8,
+   "top10": 71.5,
+   "bottom10": 56.7,
+   "activePlayers": 11730,
+   "retiredKeptByFullModel": 0
+  },
+  {
+   "season": 14,
+   "ppgPerTeam": 24.1,
+   "leagueStarterOvr": 63.8,
+   "top10": 71.5,
+   "bottom10": 57.4,
+   "activePlayers": 11730,
+   "retiredKeptByFullModel": 0
+  },
+  {
+   "season": 15,
+   "ppgPerTeam": 24.39,
+   "leagueStarterOvr": 64,
+   "top10": 71.4,
+   "bottom10": 57.4,
+   "activePlayers": 11730,
+   "retiredKeptByFullModel": 0
+  },
+  {
+   "season": 16,
+   "ppgPerTeam": 24.41,
+   "leagueStarterOvr": 64,
+   "top10": 71.6,
+   "bottom10": 57,
+   "activePlayers": 11730,
+   "retiredKeptByFullModel": 0
+  },
+  {
+   "season": 17,
+   "ppgPerTeam": 24.1,
+   "leagueStarterOvr": 63.9,
+   "top10": 71.8,
+   "bottom10": 56.9,
+   "activePlayers": 11730,
+   "retiredKeptByFullModel": 0
+  },
+  {
+   "season": 18,
+   "ppgPerTeam": 23.73,
+   "leagueStarterOvr": 63.8,
+   "top10": 71.8,
+   "bottom10": 57,
+   "activePlayers": 11730,
+   "retiredKeptByFullModel": 0
+  },
+  {
+   "season": 19,
+   "ppgPerTeam": 23.79,
+   "leagueStarterOvr": 63.9,
+   "top10": 71.8,
+   "bottom10": 57,
+   "activePlayers": 11730,
+   "retiredKeptByFullModel": 0
+  },
+  {
+   "season": 20,
+   "ppgPerTeam": 23.58,
+   "leagueStarterOvr": 63.9,
+   "top10": 71.8,
+   "bottom10": 56.9,
+   "activePlayers": 11730,
+   "retiredKeptByFullModel": 0
+  }
+ ],
+ "turnoverPerSeasonMean": {
+  "graduated": 2638,
+  "earlyDeclare": 145,
+  "quit": 361,
+  "transferred": 851,
+  "arrived": 3144,
+  "drafted": 314,
+  "decorated": 46
+ },
+ "scoringSeasons1to10": {
+  "games": 8280,
+  "ppgPerTeam": 23.83780193236715,
+  "avgAbsMargin": 12.128019323671497,
+  "tiePct": 0.004830917874396135,
+  "homeWinPct": 0.4896135265700483,
+  "homeMargin": -0.10386473429951691,
+  "shutoutTeamGamePct": 0.0032004830917874397,
+  "sixtyTeamGamePct": 0.00006038647342995169,
+  "gamesWithShutoutPct": 0.006400966183574879,
+  "gamesWithSixtyPct": 0.00012077294685990338,
+  "marginPerOvrPoint": 1.6457103052634885,
+  "homeEdgeAtEvenRating": -0.015634569382942533,
+  "scoreHistogramTeamGames": {
+   "10-19": 4514,
+   "20-29": 5937,
+   "40-49": 947,
+   "30-39": 3959,
+   "0-9": 1188,
+   "50-59": 14,
+   "60-69": 1
+  },
+  "bins": [
+   {
+    "gap": "0-1",
+    "games": 1508,
+    "meanGap": 0.47682059319990305,
+    "favWinPct": 0.4854111405835544,
+    "upsetPct": 0.5086206896551724,
+    "tiePct": 0.005968169761273209,
+    "avgMargin": -0.015915119363395226,
+    "sdMargin": 12.685483726374239,
+    "favPts": 23.683023872679044,
+    "dogPts": 23.69893899204244,
+    "oneScorePct": 0.4496021220159151
+   },
+   {
+    "gap": "1-2",
+    "games": 1262,
+    "meanGap": 1.4876818902175475,
+    "favWinPct": 0.598256735340729,
+    "upsetPct": 0.3977812995245642,
+    "tiePct": 0.003961965134706815,
+    "avgMargin": 3.015055467511886,
+    "sdMargin": 12.472623394745833,
+    "favPts": 25.194136291600636,
+    "dogPts": 22.179080824088746,
+    "oneScorePct": 0.4207606973058637
+   },
+   {
+    "gap": "2-4",
+    "games": 2255,
+    "meanGap": 2.9095948397500515,
+    "favWinPct": 0.6660753880266075,
+    "upsetPct": 0.33082039911308203,
+    "tiePct": 0.0031042128603104213,
+    "avgMargin": 5.232372505543237,
+    "sdMargin": 12.784626244327114,
+    "favPts": 26.452771618625277,
+    "dogPts": 21.22039911308204,
+    "oneScorePct": 0.4084257206208426
+   },
+   {
+    "gap": "4-6",
+    "games": 1516,
+    "meanGap": 4.915657231950106,
+    "favWinPct": 0.7467018469656992,
+    "upsetPct": 0.24538258575197888,
+    "tiePct": 0.0079155672823219,
+    "avgMargin": 8.572559366754618,
+    "sdMargin": 12.138955219417978,
+    "favPts": 28.435356200527703,
+    "dogPts": 19.862796833773086,
+    "oneScorePct": 0.37269129287598945
+   },
+   {
+    "gap": "6-8",
+    "games": 802,
+    "meanGap": 6.8774654273407325,
+    "favWinPct": 0.8241895261845387,
+    "upsetPct": 0.16832917705735662,
+    "tiePct": 0.007481296758104738,
+    "avgMargin": 12.17705735660848,
+    "sdMargin": 11.967581826845654,
+    "favPts": 30.071072319201996,
+    "dogPts": 17.894014962593516,
+    "oneScorePct": 0.2967581047381546
+   },
+   {
+    "gap": "8-11",
+    "games": 657,
+    "meanGap": 9.267330842673303,
+    "favWinPct": 0.8858447488584474,
+    "upsetPct": 0.1141552511415525,
+    "tiePct": 0,
+    "avgMargin": 14.569254185692541,
+    "sdMargin": 12.238441503439338,
+    "favPts": 31.095890410958905,
+    "dogPts": 16.526636225266362,
+    "oneScorePct": 0.2359208523592085
+   },
+   {
+    "gap": "11-15",
+    "games": 245,
+    "meanGap": 12.49276437847867,
+    "favWinPct": 0.9387755102040817,
+    "upsetPct": 0.05714285714285714,
+    "tiePct": 0.004081632653061225,
+    "avgMargin": 19.102040816326532,
+    "sdMargin": 11.522550911518598,
+    "favPts": 32.844897959183676,
+    "dogPts": 13.742857142857142,
+    "oneScorePct": 0.15510204081632653
+   },
+   {
+    "gap": "15+",
+    "games": 35,
+    "meanGap": 16.409090909090903,
+    "favWinPct": 0.9714285714285714,
+    "upsetPct": 0.02857142857142857,
+    "tiePct": 0,
+    "avgMargin": 21.942857142857143,
+    "sdMargin": 10.74627605171167,
+    "favPts": 34.17142857142857,
+    "dogPts": 12.228571428571428,
+    "oneScorePct": 0.08571428571428572
+   }
+  ]
+ },
+ "scoringSeason1": {
+  "games": 828,
+  "ppgPerTeam": 23.690217391304348,
+  "avgAbsMargin": 12.643719806763285,
+  "tiePct": 0.0024154589371980675,
+  "homeWinPct": 0.5217391304347826,
+  "homeMargin": 0.501207729468599,
+  "shutoutTeamGamePct": 0.009057971014492754,
+  "sixtyTeamGamePct": 0,
+  "gamesWithShutoutPct": 0.018115942028985508,
+  "gamesWithSixtyPct": 0,
+  "marginPerOvrPoint": 1.5647663371558922,
+  "homeEdgeAtEvenRating": 0.6563443129613273,
+  "scoreHistogramTeamGames": {
+   "10-19": 416,
+   "20-29": 609,
+   "40-49": 102,
+   "30-39": 381,
+   "0-9": 146,
+   "50-59": 2
+  },
+  "bins": [
+   {
+    "gap": "0-1",
+    "games": 144,
+    "meanGap": 0.5053661616161607,
+    "favWinPct": 0.5,
+    "upsetPct": 0.4930555555555556,
+    "tiePct": 0.006944444444444444,
+    "avgMargin": -0.3055555555555556,
+    "sdMargin": 13.426899709257873,
+    "favPts": 23.26388888888889,
+    "dogPts": 23.569444444444443,
+    "oneScorePct": 0.4652777777777778
+   },
+   {
+    "gap": "1-2",
+    "games": 88,
+    "meanGap": 1.4917355371900818,
+    "favWinPct": 0.6022727272727273,
+    "upsetPct": 0.3977272727272727,
+    "tiePct": 0,
+    "avgMargin": 2.840909090909091,
+    "sdMargin": 13.060946613713762,
+    "favPts": 24.21590909090909,
+    "dogPts": 21.375,
+    "oneScorePct": 0.38636363636363635
+   },
+   {
+    "gap": "2-4",
+    "games": 193,
+    "meanGap": 2.943476212906266,
+    "favWinPct": 0.6683937823834197,
+    "upsetPct": 0.32642487046632124,
+    "tiePct": 0.0051813471502590676,
+    "avgMargin": 5.150259067357513,
+    "sdMargin": 12.445662724751651,
+    "favPts": 26.06217616580311,
+    "dogPts": 20.911917098445596,
+    "oneScorePct": 0.45595854922279794
+   },
+   {
+    "gap": "4-6",
+    "games": 164,
+    "meanGap": 4.917682926829272,
+    "favWinPct": 0.7621951219512195,
+    "upsetPct": 0.23780487804878048,
+    "tiePct": 0,
+    "avgMargin": 7.774390243902439,
+    "sdMargin": 11.823563811878522,
+    "favPts": 28.359756097560975,
+    "dogPts": 20.585365853658537,
+    "oneScorePct": 0.4024390243902439
+   },
+   {
+    "gap": "6-8",
+    "games": 106,
+    "meanGap": 6.908233276157805,
+    "favWinPct": 0.8301886792452831,
+    "upsetPct": 0.16981132075471697,
+    "tiePct": 0,
+    "avgMargin": 12.056603773584905,
+    "sdMargin": 11.884531081691186,
+    "favPts": 30.358490566037737,
+    "dogPts": 18.30188679245283,
+    "oneScorePct": 0.32075471698113206
+   },
+   {
+    "gap": "8-11",
+    "games": 74,
+    "meanGap": 9.327395577395581,
+    "favWinPct": 0.9324324324324325,
+    "upsetPct": 0.06756756756756757,
+    "tiePct": 0,
+    "avgMargin": 15.054054054054054,
+    "sdMargin": 13.37695870163268,
+    "favPts": 31.08108108108108,
+    "dogPts": 16.027027027027028,
+    "oneScorePct": 0.24324324324324326
+   },
+   {
+    "gap": "11-15",
+    "games": 43,
+    "meanGap": 12.937632135306556,
+    "favWinPct": 0.9534883720930233,
+    "upsetPct": 0.046511627906976744,
+    "tiePct": 0,
+    "avgMargin": 18.325581395348838,
+    "sdMargin": 11.4986772348106,
+    "favPts": 32.604651162790695,
+    "dogPts": 14.279069767441861,
+    "oneScorePct": 0.16279069767441862
+   },
+   {
+    "gap": "15+",
+    "games": 16,
+    "meanGap": 16.852272727272727,
+    "favWinPct": 0.9375,
+    "upsetPct": 0.0625,
+    "tiePct": 0,
+    "avgMargin": 23.125,
+    "sdMargin": 10.282722159039405,
+    "favPts": 34.125,
+    "dogPts": 11,
+    "oneScorePct": 0.0625
+   }
+  ]
+ },
+ "scoringAll20": {
+  "games": 16560,
+  "ppgPerTeam": 23.876177536231886,
+  "tiePct": 0.004830917874396135,
+  "homeWinPct": 0.4940217391304348,
+  "homeMargin": -0.05754830917874396,
+  "shutoutTeamGamePct": 0.0028683574879227055,
+  "sixtyTeamGamePct": 0.000030193236714975845
+ },
+ "nflBaseline": {
+  "starterOvr": 60.09090909090907,
+  "msPerGame": 0.43961044466666743,
+  "games": 3000,
+  "ppgPerTeam": 21.766666666666666,
+  "avgAbsMargin": 13.434666666666667,
+  "tiePct": 0.005,
+  "homeWinPct": 0.5133333333333333,
+  "homeMargin": 0.24866666666666667,
+  "shutoutTeamGamePct": 0.005333333333333333,
+  "sixtyTeamGamePct": 0,
+  "gamesWithShutoutPct": 0.010666666666666666,
+  "gamesWithSixtyPct": 0,
+  "marginPerOvrPoint": 1.484269069833814,
+  "homeEdgeAtEvenRating": 0.28334458948005653,
+  "scoreHistogramTeamGames": {
+   "10-19": 1875,
+   "30-39": 1171,
+   "0-9": 727,
+   "20-29": 1959,
+   "40-49": 259,
+   "50-59": 9
+  },
+  "bins": [
+   {
+    "gap": "0-1",
+    "games": 291,
+    "meanGap": 0.46594814120587386,
+    "favWinPct": 0.5567010309278351,
+    "upsetPct": 0.43986254295532645,
+    "tiePct": 0.003436426116838488,
+    "avgMargin": 1.6185567010309279,
+    "sdMargin": 12.9951960187745,
+    "favPts": 22.938144329896907,
+    "dogPts": 21.31958762886598,
+    "oneScorePct": 0.42955326460481097
+   },
+   {
+    "gap": "1-2",
+    "games": 308,
+    "meanGap": 1.4979338842975218,
+    "favWinPct": 0.5974025974025974,
+    "upsetPct": 0.38961038961038963,
+    "tiePct": 0.012987012987012988,
+    "avgMargin": 3.4220779220779223,
+    "sdMargin": 12.439611253964985,
+    "favPts": 24.503246753246753,
+    "dogPts": 21.08116883116883,
+    "oneScorePct": 0.42207792207792205
+   },
+   {
+    "gap": "2-4",
+    "games": 542,
+    "meanGap": 3.048222073129822,
+    "favWinPct": 0.6974169741697417,
+    "upsetPct": 0.29704797047970477,
+    "tiePct": 0.005535055350553505,
+    "avgMargin": 6.285977859778598,
+    "sdMargin": 12.604593656257316,
+    "favPts": 24.769372693726936,
+    "dogPts": 18.48339483394834,
+    "oneScorePct": 0.42066420664206644
+   },
+   {
+    "gap": "4-6",
+    "games": 570,
+    "meanGap": 4.97328548644338,
+    "favWinPct": 0.7087719298245614,
+    "upsetPct": 0.28771929824561404,
+    "tiePct": 0.0035087719298245615,
+    "avgMargin": 6.926315789473684,
+    "sdMargin": 12.71446925875618,
+    "favPts": 25.32982456140351,
+    "dogPts": 18.403508771929825,
+    "oneScorePct": 0.36666666666666664
+   },
+   {
+    "gap": "6-8",
+    "games": 446,
+    "meanGap": 6.954953118630245,
+    "favWinPct": 0.773542600896861,
+    "upsetPct": 0.21973094170403587,
+    "tiePct": 0.006726457399103139,
+    "avgMargin": 10.302690582959642,
+    "sdMargin": 12.561787808275362,
+    "favPts": 26.87443946188341,
+    "dogPts": 16.571748878923767,
+    "oneScorePct": 0.3273542600896861
+   },
+   {
+    "gap": "8-11",
+    "games": 426,
+    "meanGap": 9.543747332479729,
+    "favWinPct": 0.9178403755868545,
+    "upsetPct": 0.07981220657276995,
+    "tiePct": 0.002347417840375587,
+    "avgMargin": 14.429577464788732,
+    "sdMargin": 11.207432489823539,
+    "favPts": 28.640845070422536,
+    "dogPts": 14.211267605633802,
+    "oneScorePct": 0.25821596244131456
+   },
+   {
+    "gap": "11-15",
+    "games": 328,
+    "meanGap": 12.545870288248318,
+    "favWinPct": 0.9573170731707317,
+    "upsetPct": 0.042682926829268296,
+    "tiePct": 0,
+    "avgMargin": 19.036585365853657,
+    "sdMargin": 11.22708519602529,
+    "favPts": 30.951219512195124,
+    "dogPts": 11.914634146341463,
+    "oneScorePct": 0.125
+   },
+   {
+    "gap": "15+",
+    "games": 89,
+    "meanGap": 16.083758937691528,
+    "favWinPct": 0.9550561797752809,
+    "upsetPct": 0.033707865168539325,
+    "tiePct": 0.011235955056179775,
+    "avgMargin": 20.382022471910112,
+    "sdMargin": 10.483272516308086,
+    "favPts": 30.51685393258427,
+    "dogPts": 10.134831460674157,
+    "oneScorePct": 0.11235955056179775
+   }
+  ]
+ },
+ "levelTest": [
+  {
+   "generatorMean": 45,
+   "starterOvr": 45.75852272727273,
+   "games": 1500,
+   "ppgPerTeam": 13.048,
+   "shutoutTeamGamePct": 0.034333333333333334,
+   "sixtyTeamGamePct": 0
+  },
+  {
+   "generatorMean": 55,
+   "starterOvr": 53.79261363636363,
+   "games": 1500,
+   "ppgPerTeam": 18.691666666666666,
+   "shutoutTeamGamePct": 0.008333333333333333,
+   "sixtyTeamGamePct": 0
+  },
+  {
+   "generatorMean": 65,
+   "starterOvr": 61.64488636363637,
+   "games": 1500,
+   "ppgPerTeam": 22.182,
+   "shutoutTeamGamePct": 0.002,
+   "sixtyTeamGamePct": 0
+  },
+  {
+   "generatorMean": 75,
+   "starterOvr": 69.98011363636364,
+   "games": 1500,
+   "ppgPerTeam": 27.766333333333332,
+   "shutoutTeamGamePct": 0.0003333333333333333,
+   "sixtyTeamGamePct": 0
+  },
+  {
+   "generatorMean": 85,
+   "starterOvr": 77.40625,
+   "games": 1500,
+   "ppgPerTeam": 30.298666666666666,
+   "shutoutTeamGamePct": 0,
+   "sixtyTeamGamePct": 0
+  },
+  {
+   "generatorMean": 92,
+   "starterOvr": 81.8153409090909,
+   "games": 1500,
+   "ppgPerTeam": 30.85333333333333,
+   "shutoutTeamGamePct": 0,
+   "sixtyTeamGamePct": 0
+  }
+ ],
+ "topVsBottomFullRoster": {
+  "top5VsBottom20": {
+   "games": 1000,
+   "avgGap": 19.009090909090936,
+   "avgMargin": 24.972,
+   "winPct": 0.984,
+   "lossPct": 0.016
+  },
+  "top5VsMid20": {
+   "games": 1000,
+   "avgGap": 12.204545454545453,
+   "avgMargin": 16.966,
+   "winPct": 0.911,
+   "lossPct": 0.087
+  }
+ },
+ "topVsBottomTwoDeep": {
+  "top5VsBottom20": {
+   "games": 1000,
+   "avgGap": 19.009090909090936,
+   "avgMargin": 25.14,
+   "winPct": 0.985,
+   "lossPct": 0.014
+  },
+  "top5VsMid20": {
+   "games": 1000,
+   "avgGap": 12.204545454545453,
+   "avgMargin": 17.728,
+   "winPct": 0.939,
+   "lossPct": 0.057
+  }
+ },
+ "twoDeepScoring": {
+  "msPerGame": 0.5,
+  "games": 8280,
+  "ppgPerTeam": 24.047282608695653,
+  "avgAbsMargin": 13.360265700483092,
+  "tiePct": 0.004951690821256039,
+  "homeWinPct": 0.49625603864734297,
+  "homeMargin": 0.2682367149758454,
+  "shutoutTeamGamePct": 0.0034420289855072463,
+  "sixtyTeamGamePct": 0,
+  "gamesWithShutoutPct": 0.006884057971014493,
+  "gamesWithSixtyPct": 0,
+  "marginPerOvrPoint": 1.6848654920398733,
+  "homeEdgeAtEvenRating": 0.19322431301908535,
+  "scoreHistogramTeamGames": {
+   "10-19": 4400,
+   "30-39": 4071,
+   "40-49": 1173,
+   "20-29": 5528,
+   "0-9": 1364,
+   "50-59": 24
+  },
+  "bins": [
+   {
+    "gap": "0-1",
+    "games": 1110,
+    "meanGap": 0.47489762489762477,
+    "favWinPct": 0.554954954954955,
+    "upsetPct": 0.4369369369369369,
+    "tiePct": 0.008108108108108109,
+    "avgMargin": 1.4756756756756757,
+    "sdMargin": 12.436391065806053,
+    "favPts": 24.493693693693693,
+    "dogPts": 23.01801801801802,
+    "oneScorePct": 0.44054054054054054
+   },
+   {
+    "gap": "1-2",
+    "games": 1036,
+    "meanGap": 1.457616707616707,
+    "favWinPct": 0.5974903474903475,
+    "upsetPct": 0.3938223938223938,
+    "tiePct": 0.008687258687258687,
+    "avgMargin": 2.914092664092664,
+    "sdMargin": 12.779136375097648,
+    "favPts": 25.183397683397683,
+    "dogPts": 22.26930501930502,
+    "oneScorePct": 0.42084942084942084
+   },
+   {
+    "gap": "2-4",
+    "games": 1982,
+    "meanGap": 2.932712595174765,
+    "favWinPct": 0.6937436932391524,
+    "upsetPct": 0.30171543895055497,
+    "tiePct": 0.004540867810292634,
+    "avgMargin": 5.956609485368315,
+    "sdMargin": 12.108120975189305,
+    "favPts": 26.973259334006055,
+    "dogPts": 21.01664984863774,
+    "oneScorePct": 0.3975782038345106
+   },
+   {
+    "gap": "4-6",
+    "games": 1521,
+    "meanGap": 4.930817046201664,
+    "favWinPct": 0.7613412228796844,
+    "upsetPct": 0.23602892833662065,
+    "tiePct": 0.0026298487836949377,
+    "avgMargin": 9.441157133464825,
+    "sdMargin": 12.91424666681585,
+    "favPts": 28.865220249835634,
+    "dogPts": 19.42406311637081,
+    "oneScorePct": 0.32807363576594345
+   },
+   {
+    "gap": "6-8",
+    "games": 1007,
+    "meanGap": 6.886792452830185,
+    "favWinPct": 0.8500496524329693,
+    "upsetPct": 0.14399205561072492,
+    "tiePct": 0.005958291956305859,
+    "avgMargin": 12.75769612711023,
+    "sdMargin": 11.968299648640874,
+    "favPts": 30.862959285004965,
+    "dogPts": 18.105263157894736,
+    "oneScorePct": 0.2810327706057597
+   },
+   {
+    "gap": "8-11",
+    "games": 864,
+    "meanGap": 9.307396885521884,
+    "favWinPct": 0.90625,
+    "upsetPct": 0.09027777777777778,
+    "tiePct": 0.003472222222222222,
+    "avgMargin": 16.26736111111111,
+    "sdMargin": 11.678824993185343,
+    "favPts": 32.5462962962963,
+    "dogPts": 16.278935185185187,
+    "oneScorePct": 0.19560185185185186
+   },
+   {
+    "gap": "11-15",
+    "games": 582,
+    "meanGap": 12.747032177444549,
+    "favWinPct": 0.9604810996563574,
+    "upsetPct": 0.037800687285223365,
+    "tiePct": 0.001718213058419244,
+    "avgMargin": 20.146048109965637,
+    "sdMargin": 10.931415831453837,
+    "favPts": 34.0360824742268,
+    "dogPts": 13.890034364261169,
+    "oneScorePct": 0.11855670103092783
+   },
+   {
+    "gap": "15+",
+    "games": 178,
+    "meanGap": 16.72880490296221,
+    "favWinPct": 0.9550561797752809,
+    "upsetPct": 0.0449438202247191,
+    "tiePct": 0,
+    "avgMargin": 22.52247191011236,
+    "sdMargin": 11.511208536880394,
+    "favPts": 34.7752808988764,
+    "dogPts": 12.252808988764045,
+    "oneScorePct": 0.10674157303370786
+   }
+  ]
+ },
+ "fullRosterScoringSameLeague": {
+  "msPerGame": 0.77,
+  "games": 8280,
+  "ppgPerTeam": 23.753683574879226,
+  "avgAbsMargin": 13.251811594202898,
+  "tiePct": 0.004951690821256039,
+  "homeWinPct": 0.506159420289855,
+  "homeMargin": 0.14504830917874395,
+  "shutoutTeamGamePct": 0.00392512077294686,
+  "sixtyTeamGamePct": 0,
+  "gamesWithShutoutPct": 0.00785024154589372,
+  "gamesWithSixtyPct": 0,
+  "marginPerOvrPoint": 1.6818236453470405,
+  "homeEdgeAtEvenRating": -0.01497237275557192,
+  "scoreHistogramTeamGames": {
+   "20-29": 5541,
+   "40-49": 1132,
+   "10-19": 4582,
+   "30-39": 3898,
+   "0-9": 1377,
+   "50-59": 30
+  },
+  "bins": [
+   {
+    "gap": "0-1",
+    "games": 1139,
+    "meanGap": 0.47493814350706287,
+    "favWinPct": 0.5408252853380158,
+    "upsetPct": 0.4547848990342406,
+    "tiePct": 0.004389815627743635,
+    "avgMargin": 1.1395961369622476,
+    "sdMargin": 12.405527252866687,
+    "favPts": 23.998244073748904,
+    "dogPts": 22.858647936786657,
+    "oneScorePct": 0.4697102721685689
+   },
+   {
+    "gap": "1-2",
+    "games": 1127,
+    "meanGap": 1.453779140114545,
+    "favWinPct": 0.5944986690328306,
+    "upsetPct": 0.39574090505767523,
+    "tiePct": 0.009760425909494233,
+    "avgMargin": 3.2732919254658386,
+    "sdMargin": 12.63387321913846,
+    "favPts": 25.11357586512866,
+    "dogPts": 21.84028393966282,
+    "oneScorePct": 0.42058562555456963
+   },
+   {
+    "gap": "2-4",
+    "games": 1926,
+    "meanGap": 2.9144246200321042,
+    "favWinPct": 0.6609553478712358,
+    "upsetPct": 0.3333333333333333,
+    "tiePct": 0.005711318795430945,
+    "avgMargin": 5.617341640706127,
+    "sdMargin": 12.536943968328382,
+    "favPts": 26.628245067497403,
+    "dogPts": 21.010903426791277,
+    "oneScorePct": 0.3904465212876428
+   },
+   {
+    "gap": "4-6",
+    "games": 1496,
+    "meanGap": 4.926926349052015,
+    "favWinPct": 0.7827540106951871,
+    "upsetPct": 0.21122994652406418,
+    "tiePct": 0.006016042780748663,
+    "avgMargin": 9.870989304812834,
+    "sdMargin": 12.138409144586573,
+    "favPts": 28.747326203208555,
+    "dogPts": 18.87633689839572,
+    "oneScorePct": 0.34157754010695185
+   },
+   {
+    "gap": "6-8",
+    "games": 988,
+    "meanGap": 6.886547662863449,
+    "favWinPct": 0.847165991902834,
+    "upsetPct": 0.1508097165991903,
+    "tiePct": 0.0020242914979757085,
+    "avgMargin": 12.756072874493928,
+    "sdMargin": 12.042107868044551,
+    "favPts": 30.65688259109312,
+    "dogPts": 17.90080971659919,
+    "oneScorePct": 0.27125506072874495
+   },
+   {
+    "gap": "8-11",
+    "games": 875,
+    "meanGap": 9.367012987012982,
+    "favWinPct": 0.9131428571428571,
+    "upsetPct": 0.08571428571428572,
+    "tiePct": 0.001142857142857143,
+    "avgMargin": 16.258285714285716,
+    "sdMargin": 11.588843276608578,
+    "favPts": 32.26857142857143,
+    "dogPts": 16.010285714285715,
+    "oneScorePct": 0.20114285714285715
+   },
+   {
+    "gap": "11-15",
+    "games": 548,
+    "meanGap": 12.760617120106174,
+    "favWinPct": 0.9507299270072993,
+    "upsetPct": 0.04562043795620438,
+    "tiePct": 0.0036496350364963502,
+    "avgMargin": 20.14051094890511,
+    "sdMargin": 11.642185175100934,
+    "favPts": 33.52919708029197,
+    "dogPts": 13.388686131386862,
+    "oneScorePct": 0.13138686131386862
+   },
+   {
+    "gap": "15+",
+    "games": 181,
+    "meanGap": 16.72024108488196,
+    "favWinPct": 0.9613259668508287,
+    "upsetPct": 0.03867403314917127,
+    "tiePct": 0,
+    "avgMargin": 21.845303867403317,
+    "sdMargin": 11.145860790130497,
+    "favPts": 33.425414364640886,
+    "dogPts": 11.58011049723757,
+    "oneScorePct": 0.12154696132596685
+   }
+  ]
+ },
+ "offsetWhatIf": [
+  {
+   "offset": 4,
+   "ppgPerTeam": 25.108574879227053,
+   "marginPerOvrPoint": 1.5967491646910832,
+   "avgAbsMargin": 13.07512077294686,
+   "shutoutTeamGamePct": 0.0025966183574879227,
+   "sixtyTeamGamePct": 0,
+   "bins": [
+    {
+     "gap": "0-1",
+     "favWinPct": 0.5205357142857143,
+     "avgMargin": 0.49910714285714286
+    },
+    {
+     "gap": "1-2",
+     "favWinPct": 0.5818521983161834,
+     "avgMargin": 2.470533208606174
+    },
+    {
+     "gap": "2-4",
+     "favWinPct": 0.6765010351966874,
+     "avgMargin": 5.541407867494824
+    },
+    {
+     "gap": "4-6",
+     "favWinPct": 0.7816091954022989,
+     "avgMargin": 9.638569604086845
+    },
+    {
+     "gap": "6-8",
+     "favWinPct": 0.8310679611650486,
+     "avgMargin": 12.249514563106796
+    },
+    {
+     "gap": "8-11",
+     "favWinPct": 0.9009433962264151,
+     "avgMargin": 14.974056603773585
+    },
+    {
+     "gap": "11-15",
+     "favWinPct": 0.930188679245283,
+     "avgMargin": 18.664150943396226
+    },
+    {
+     "gap": "15+",
+     "favWinPct": 0.9783783783783784,
+     "avgMargin": 22.145945945945947
+    }
+   ]
+  },
+  {
+   "offset": 8,
+   "ppgPerTeam": 26.34685990338164,
+   "marginPerOvrPoint": 1.52548715936976,
+   "avgAbsMargin": 12.736956521739131,
+   "shutoutTeamGamePct": 0.0015096618357487923,
+   "sixtyTeamGamePct": 0,
+   "bins": [
+    {
+     "gap": "0-1",
+     "favWinPct": 0.5186832740213523,
+     "avgMargin": 1.01067615658363
+    },
+    {
+     "gap": "1-2",
+     "favWinPct": 0.6181649675625579,
+     "avgMargin": 3.552363299351251
+    },
+    {
+     "gap": "2-4",
+     "favWinPct": 0.6560708702449193,
+     "avgMargin": 4.945805106826472
+    },
+    {
+     "gap": "4-6",
+     "favWinPct": 0.7438456420492349,
+     "avgMargin": 8.310711909514305
+    },
+    {
+     "gap": "6-8",
+     "favWinPct": 0.8419010669253152,
+     "avgMargin": 11.711930164888457
+    },
+    {
+     "gap": "8-11",
+     "favWinPct": 0.87953216374269,
+     "avgMargin": 14.273684210526316
+    },
+    {
+     "gap": "11-15",
+     "favWinPct": 0.9283088235294118,
+     "avgMargin": 18.65625
+    },
+    {
+     "gap": "15+",
+     "favWinPct": 0.9777777777777777,
+     "avgMargin": 22.022222222222222
+    }
+   ]
+  },
+  {
+   "offset": 12,
+   "ppgPerTeam": 27.601207729468598,
+   "marginPerOvrPoint": 1.4249138665367127,
+   "avgAbsMargin": 12.416425120772947,
+   "shutoutTeamGamePct": 0.0006642512077294686,
+   "sixtyTeamGamePct": 0,
+   "bins": [
+    {
+     "gap": "0-1",
+     "favWinPct": 0.5096153846153846,
+     "avgMargin": 0.659965034965035
+    },
+    {
+     "gap": "1-2",
+     "favWinPct": 0.560067681895093,
+     "avgMargin": 2.003384094754653
+    },
+    {
+     "gap": "2-4",
+     "favWinPct": 0.6362162162162163,
+     "avgMargin": 4.750270270270271
+    },
+    {
+     "gap": "4-6",
+     "favWinPct": 0.7444369521240728,
+     "avgMargin": 8.36547538772758
+    },
+    {
+     "gap": "6-8",
+     "favWinPct": 0.8157625383828045,
+     "avgMargin": 11.159672466734904
+    },
+    {
+     "gap": "8-11",
+     "favWinPct": 0.878300803673938,
+     "avgMargin": 13.742824339839265
+    },
+    {
+     "gap": "11-15",
+     "favWinPct": 0.8902877697841727,
+     "avgMargin": 16.258992805755394
+    },
+    {
+     "gap": "15+",
+     "favWinPct": 0.9585253456221198,
+     "avgMargin": 20.442396313364057
+    }
+   ]
+  }
+ ]
+}
