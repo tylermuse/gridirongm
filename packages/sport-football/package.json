@@ -2,11 +2,12 @@
   "name": "@bs/sport-football",
   "version": "0.0.0",
   "private": true,
-  "description": "BS Football sport adapter — implements the SportAdapter contract from @bs/core/adapter.",
+  "description": "The rules of play shared by BS Football and BS College Football: types, sim, field, players.",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./types": "./src/types/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
