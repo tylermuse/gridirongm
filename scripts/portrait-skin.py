@@ -1,9 +1,9 @@
-# Skin tone per generated headshot for the 3D sim: python3 scripts/portrait-skin.py . src/lib/portraits/portraitSkin.json /tmp/skinsheet.png
+# Skin tone per generated headshot for the 3D sim: python3 scripts/portrait-skin.py . packages/sport-football/src/sim3d/portraits/portraitSkin.json /tmp/skinsheet.png
 import json, sys, os, random
 import numpy as np
 from PIL import Image
 root=sys.argv[1]; heads=os.path.join(root,'public/players/heads')
-pool=json.load(open(os.path.join(root,'src/lib/portraits/portraitPool.json')))
+pool=json.load(open(os.path.join(root,'packages/sport-football/src/sim3d/portraits/portraitPool.json')))
 # cheek patches + nose bridge, as fractions of the (square, centred, studio) headshot
 P=[(.33,.41,.40,.47),(.60,.41,.67,.47),(.47,.35,.53,.41)]
 out={}

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { toSimResult, toSimPlay, toSimTeam, clockSeconds, toSimLineup, skinToneFor, whoMadeThePlay, scoreBeforeTry, simFormation, formationForSet, SIM_FORMATIONS } from '@/lib/engine/liveSim3d';
-import portraitSkin from '@/lib/portraits/portraitSkin.json';
+import portraitSkin from '@bs/sport-football/sim3d/portraits/portraitSkin.json';
 import { portraitFileFor } from '@/lib/portraits/portraitPool';
 import type { PlayEvent } from '@/lib/engine/playByPlay';
 
