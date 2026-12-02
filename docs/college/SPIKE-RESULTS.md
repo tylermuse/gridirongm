@@ -12,6 +12,7 @@ Run 2026-12-01 on branch `spike/college-scale`, cut from `origin/main` at `586f4
 - 20 seasons, 16,560 games. Turnover per offseason (averages): 2,638 graduate, 145 juniors declare early, 361 leave the sport, 851 transfer, 3,144 freshmen arrive. Players gain about 3.3 OVR a year.
 - Machine: Mac mini, Apple M4, 10 cores. Node v25.8.2 for the sim and size numbers; headless Chrome 158 with a fresh profile for the IndexedDB numbers (Dexie, real disk).
 - Raw output is in `docs/college/spike-data/`.
+- The harness (`scripts/college-spike/`) is throwaway code kept so the numbers can be reproduced. Nothing in the apps imports it.
 
 To rerun: `node scripts/college-spike/build.mjs` (Node), `node scripts/college-spike/build.mjs --browser --no-run && node scripts/college-spike/run-browser.mjs` (Chrome), `node scripts/college-spike/build.mjs --possessions=11` (what-if). It needs `node_modules`; in the worktree that is a symlink to the main checkout's.
 

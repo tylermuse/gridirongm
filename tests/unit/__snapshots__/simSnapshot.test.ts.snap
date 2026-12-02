@@ -1,0 +1,50 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`seeded engine snapshots (must not change when code only moves) > Live Coach engine: 60 full games called by a scripted coach 1`] = `
+{
+  "calls": 9872,
+  "events": 11292,
+  "firstScore": "24-21",
+  "games": 60,
+  "hash": "bcce4ccbe5c8ea9db9f7367f583b540b64951e8836f32f6241e8c457fb0286d3",
+  "points": 3440,
+}
+`;
+
+exports[`seeded engine snapshots (must not change when code only moves) > player generation: generatePlayer, generateRoster, generateDraftClass 1`] = `
+{
+  "first": "Deon Barrett QB 38",
+  "hash": {
+    "chaos": "a177597e7db1da74217b76172f27994834f6ce3cbfdb0ff55d7dafebecb5ec59",
+    "draft": "4e1fe15a6987849fc09df440c4eb363d04719fa2c77dbf203a320ebc86600053",
+    "rosters": "8712a18928839e8a7e96059d90f0bab8a767c9ccf41c726eeb563acfe155307f",
+    "singles": "99eaeed02c09a6a4a44f43b1690bdc8a27b0ea981aaa3f0ef3312be528727984",
+    "withOptions": "8b068a1e0801f0d6db660a2172d57d9afb18bb97d067894f3a15e406efbcc20d",
+  },
+  "meanOverall": 53.968,
+  "players": 655,
+}
+`;
+
+exports[`seeded engine snapshots (must not change when code only moves) > simulateGame: 300 quick-sim games 1`] = `
+{
+  "firstScore": "20-9",
+  "games": 300,
+  "hash": "b6436d67d1dde802e6b0d68118eba6a38e8ecb6cb8d2aefc2ce09ad7276a8d1d",
+  "homeWins": 141,
+  "points": 12462,
+  "scoringPlays": 2702,
+  "ties": 0,
+}
+`;
+
+exports[`seeded engine snapshots (must not change when code only moves) > simulatePlayByPlay: 200 live games, with game plans, playoffs and a mid-game re-sim 1`] = `
+{
+  "events": 36609,
+  "firstScore": "9-10",
+  "games": 200,
+  "hash": "5cc112210f3bcc179edd98fe7f270c8c334b24dc225d2434e7d3252077d38daf",
+  "homeWins": 100,
+  "points": 7867,
+}
+`;

@@ -113,7 +113,7 @@ console.log('generation', JSON.stringify(out.generation));
 const recs: GameRec[] = [];
 const weekRows: { season: number; week: number; simMs: number; mergeMs: number; saveBuildMs: number; totalMs: number; dirtyStatRows: number; dirtyBytes: number }[] = [];
 const snapshots: unknown[] = []; const perSeason: unknown[] = []; const turnover: TurnoverStats[] = [];
-let blobAutosave: unknown[] = [];
+const blobAutosave: unknown[] = [];
 for (let s = 1; s <= SEASONS; s++) {
   lg.currentGames = [];
   const seasonStart = recs.length;

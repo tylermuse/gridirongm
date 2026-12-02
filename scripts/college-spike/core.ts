@@ -335,13 +335,14 @@ export function endSeason(lg: League): TurnoverStats {
 
 // ── synthetic recruiting tables, for in-season size only ────────────────────
 export function recruitTables(lg: League) {
-  const recruits = [];
+  const recruits: { id: string; [key: string]: unknown }[] = [];
   for (let i = 0; i < 3200; i++) {
     const pos = ROSTER_SPEC[Math.floor(Math.random() * ROSTER_SPEC.length)][0];
     const p = generatePlayer(pos, 50 + gaussian(0, 8), { age: 17, experience: 0, teamId: null });
     p.id = uuidLike();
     const m: Meta = { classIdx: 0, stars: 3, homeState: 'TX', firstSeason: lg.season + 1, awards: [] };
-    const { teamId: _t, classYear: _c, ...player } = slimPlayer(p, m);
+    const player: Record<string, unknown> = { ...slimPlayer(p, m) };
+    delete player.teamId; delete player.classYear;
     recruits.push({
       id: p.id, player, stars: 3, nationalRank: i + 1,
       priorities: { playingTime: 0.31, proximity: 0.12, prestige: 0.22, nil: 0.18, coachStability: 0.07, proPipeline: 0.1 },
