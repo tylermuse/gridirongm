@@ -1,8 +1,11 @@
 'use client';
 
 import { useMemo, useState, useSyncExternalStore } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { CONFERENCES, PROGRAMS, programById, type ProgramIdentity } from '@/lib/data/programs';
 import { STORAGE_PREFIX } from '@/lib/config';
+import { CURRENT_LEAGUE_KEY, startLeague } from '@/lib/league/session';
 
 const PICK_KEY = `${STORAGE_PREFIX}program`;
 
@@ -41,6 +44,9 @@ function subscribeToPick(onChange: () => void): () => void {
 function readPick(): string | null {
   try { return localStorage.getItem(PICK_KEY); } catch { return null; /* storage can be blocked */ }
 }
+function readLeague(): string | null {
+  try { return localStorage.getItem(CURRENT_LEAGUE_KEY); } catch { return null; }
+}
 
 export function ProgramPicker() {
   const [query, setQuery] = useState('');
@@ -49,6 +55,23 @@ export function ProgramPicker() {
   const [sessionPick, setSessionPick] = useState<string | null>(null);
   const storedPick = useSyncExternalStore(subscribeToPick, readPick, () => null);
   const pickedId = sessionPick ?? storedPick;
+  const currentLeagueId = useSyncExternalStore(subscribeToPick, readLeague, () => null);
+  const router = useRouter();
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
+
+  const start = async (programId: string) => {
+    setStarting(true);
+    setStartError(null);
+    try {
+      await startLeague(programId);
+      router.push('/league');
+    } catch (err) {
+      console.error('[startLeague]', err);
+      setStartError('The league could not be created. Your browser may be blocking storage for this site.');
+      setStarting(false);
+    }
+  };
 
   const pick = (id: string) => {
     setSessionPick(id);
@@ -81,10 +104,26 @@ export function ProgramPicker() {
             <p className="text-sm text-[var(--text-sec)]">{picked.conference} · {picked.state}</p>
           </div>
         </div>
-        <p className="mt-4 rounded-lg px-3 py-2 text-sm" style={{ background: 'var(--surface-2)' }}>
-          Starting a league is not built yet. Your pick is saved in this browser and will be waiting when it is.
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <button
+            onClick={() => void start(picked.id)}
+            disabled={starting}
+            className="rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+            style={{ background: 'var(--accent)' }}
+          >
+            {starting ? 'Building 138 rosters…' : 'Start league'}
+          </button>
+          {currentLeagueId && !starting && (
+            <Link href="/league" className="rounded-lg border px-4 py-2.5 text-sm font-semibold hover:bg-[var(--surface-2)]" style={{ borderColor: 'var(--border)' }}>
+              Open your league
+            </Link>
+          )}
+        </div>
+        <p className="mt-3 text-xs text-[var(--text-sec)]">
+          A new league starts from the real 2026 rosters, 85 players a program. It is saved in this browser.
         </p>
-        <button onClick={() => setChanging(true)} className="mt-4 text-sm font-semibold hover:underline" style={{ color: 'var(--accent)' }}>
+        {startError && <p className="mt-2 text-sm" style={{ color: 'var(--red)' }}>{startError}</p>}
+        <button onClick={() => setChanging(true)} disabled={starting} className="mt-4 text-sm font-semibold hover:underline" style={{ color: 'var(--accent)' }}>
           Change program
         </button>
       </section>

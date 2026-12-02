@@ -17,10 +17,10 @@ export const answerFeedback = createFeedbackAnswerer({
   gameDescription: 'a college football program simulation game played in the browser, in early development',
   realLeague: 'college football (FBS)',
   examples: {
-    explained: 'a program pick that is gone after clearing browser data, a school that does not show because the search box still has text in it',
-    questionFiledAsBug: '"How do I start my season?"',
-    closestThing: 'starting a league: that is not built yet, but you can already pick your program on the home page',
-    normalBehaviour: '"I picked a school and nothing happens" (there is no league to start yet)',
+    explained: 'a league that is gone after clearing browser data, a league that does not show on a second device, a school missing from the list because the search box still has text in it',
+    questionFiledAsBug: '"How do I play my first game?"',
+    closestThing: 'playing a game: that is not built yet, but you can start a league and look over your roster',
+    normalBehaviour: '"my player is listed as a sophomore but he is a junior" (class years are estimates)',
   },
   helpSheet: HELP_SHEET,
 });

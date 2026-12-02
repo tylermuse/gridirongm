@@ -1,0 +1,35 @@
+/**
+ * Browser-side glue between the UI and the league engine: start a league,
+ * remember which one is open, load it. The engine modules stay pure; the
+ * random seed, the clock and storage are supplied here.
+ */
+import { STORAGE_PREFIX } from '../config';
+import { createLeague, type RosterFile } from './createLeague';
+import { loadLeague, saveLeague } from './db';
+import type { LeagueState } from './types';
+
+export const CURRENT_LEAGUE_KEY = `${STORAGE_PREFIX}league`;
+/** The picker and the league page listen for this to notice a change made in the same tab. */
+const CHANGE_EVENT = 'bs-college-program-pick';
+
+/** The real rosters are a separate chunk, fetched only when a league is being created. */
+async function loadRoster(): Promise<RosterFile> {
+  const file = await import('../data/roster.json');
+  return file.default as unknown as RosterFile;
+}
+
+export async function startLeague(userProgramId: string): Promise<LeagueState> {
+  const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+  const league = createLeague({ seed, userProgramId, roster: await loadRoster(), now: Date.now() });
+  await saveLeague(league);
+  localStorage.setItem(CURRENT_LEAGUE_KEY, league.meta.id);
+  window.dispatchEvent(new Event(CHANGE_EVENT));
+  return league;
+}
+
+/** The league this browser last opened, or null if there is none (or its data was cleared). */
+export async function loadCurrentLeague(): Promise<LeagueState | null> {
+  let id: string | null = null;
+  try { id = localStorage.getItem(CURRENT_LEAGUE_KEY); } catch { /* storage can be blocked */ }
+  return id ? loadLeague(id) : null;
+}
