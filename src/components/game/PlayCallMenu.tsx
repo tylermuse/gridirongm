@@ -45,22 +45,8 @@ interface PlayCallMenuProps {
   onToggleOff: () => void;
 }
 
-export type PlayCallType =
-  | 'run'
-  | 'pass_short'
-  | 'pass_deep'
-  | 'qb_run'
-  | 'screen'
-  | 'play_action'
-  | 'punt'
-  | 'extra_point'
-  | 'two_point'
-  | 'timeout'
-  | 'field_goal'
-  | 'go_for_it'
-  | 'kneel'
-  | 'onside_kick'
-  | 'regular_kick';
+export type { PlayCallType } from '@bs/sport-football/sim/playCall';
+import type { PlayCallType } from '@bs/sport-football/sim/playCall';
 
 const PLAY_BUTTONS: { type: PlayCallType; label: string; icon: string; color: string }[] = [
   { type: 'run', label: 'Run', icon: '🏃', color: 'bg-orange-600 hover:bg-orange-700' },

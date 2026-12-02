@@ -1,0 +1,88 @@
+{
+ "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+ "cores": 10,
+ "visibility": "visible",
+ "usageAtStartMB": 0.01,
+ "generateMs": 42.7,
+ "firstWriteMs": 373.2,
+ "week": {
+  "simMs": {
+   "median": 46.2,
+   "p95": 73.7,
+   "max": 103.2
+  },
+  "writeMs": {
+   "median": 556.8,
+   "p95": 600.9,
+   "max": 679
+  },
+  "totalMs": {
+   "median": 603.4,
+   "p95": 650.4,
+   "max": 725.2
+  }
+ },
+ "firstWeekMs": 476.8,
+ "rolloverWriteMs": {
+  "median": 1632.6,
+  "max": 2124.4
+ },
+ "sizes": [
+  {
+   "season": 1,
+   "usageMB": 19.6,
+   "rows": {
+    "players": 11730,
+    "departed": 0,
+    "playerSeasonStats": 11730,
+    "games": 828,
+    "boxes": 35
+   }
+  },
+  {
+   "season": 5,
+   "usageMB": 45.14,
+   "rows": {
+    "players": 11730,
+    "departed": 12567,
+    "playerSeasonStats": 31247,
+    "games": 4140,
+    "boxes": 175
+   }
+  },
+  {
+   "season": 10,
+   "usageMB": 54.96,
+   "rows": {
+    "players": 11730,
+    "departed": 28197,
+    "playerSeasonStats": 38490,
+    "games": 8280,
+    "boxes": 350
+   }
+  },
+  {
+   "season": 20,
+   "usageMB": 85.46,
+   "rows": {
+    "players": 11730,
+    "departed": 59784,
+    "playerSeasonStats": 51611,
+    "games": 16560,
+    "boxes": 700
+   }
+  }
+ ],
+ "usageAtEndMB": 92.83,
+ "blobAutosave": {
+  "note": "active full Players + programs only, no games, no retired",
+  "chars": 41653994,
+  "putMs": [
+   78.1,
+   71.3,
+   71.1
+  ],
+  "usageDeltaMB": 5.63
+ },
+ "indexedDbFolderOnDiskMB": 89.39
+}

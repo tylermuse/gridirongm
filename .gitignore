@@ -65,3 +65,7 @@ apps/bs-basketball/model/clips/
 
 # Python bytecode caches
 __pycache__/
+
+# The 3D chase-cam sim is copied into each app that embeds it by
+# scripts/sync-chase-cam.mjs; public/chase-cam at the repo root is the source.
+/apps/*/public/chase-cam/

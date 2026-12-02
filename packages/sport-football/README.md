@@ -8,7 +8,11 @@ BS Football sport adapter. Implements the `SportAdapter` contract from `@bs/core
 
 | Entry point | What is in it |
 |---|---|
-| `@bs/sport-football/types` | `Position`, `SubPosition`, `PersonalityTrait`, the sub-position classifiers, `PlayerRatings`, `PlayerStats`, `emptyStats`, `JERSEY_RANGES`, and `SimPlayer` / `SimTeam` (the parts of a player and a team the engines read) |
+| `@bs/sport-football/types` | `Position`, `SubPosition`, `PersonalityTrait`, the sub-position classifiers, `PlayerRatings`, `PlayerStats`, `emptyStats`, `JERSEY_RANGES`, `GameResult`, `ScoringPlay`, `BettingLine`, scheme names, `QBTier`, and `SimPlayer` / `SimTeam` (the parts of a player and a team the engines read) |
+| `@bs/sport-football/sim/<module>` | The game engines: `simulate`, `playByPlay`, `liveCoachEngine`, `returns`, `outOfBounds`, `specialTeams`, `lineup`, `defensiveLooks`, `gameRead`, `qbTierPyramid`, `scorebugSituation`, `simTelemetry`, `playCall`. They take `SimPlayer` and `SimTeam` and import nothing from an app. `src/lib/engine/<module>.ts` re-exports each one |
+| `@bs/sport-football/players/<module>` | `ratings` (position weights, the OVR formula, rating / body / combine generation), `names`, and `playerCore` (`generatePlayerCore`, the league-neutral generator; BS Football's `generatePlayer` stays in the app and is built from the same pieces) |
+| `@bs/sport-football/sim3d/liveSim3d` | The bridge to the 3D chase-cam sim: message types, `toSimPlay`, `toSimTeam`, skin tones. `sim3d/portraits` holds the headshot pool it reads |
+| `@bs/sport-football/components/LiveSim3D` | The React component that embeds the sim, and `SIM_BUILD`, the cache-bust tag every app shares. Each app serves its own copy of `public/chase-cam` (see `scripts/sync-chase-cam.mjs`) |
 
 The plan below predates the college project and describes the adapter shape; the college spec is the current plan for what moves and in what order.
 

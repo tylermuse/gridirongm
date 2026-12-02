@@ -16,8 +16,10 @@ import type { Player, Position, Team, GameResult } from '@/types';
 
 /** Set a value to force that roll in every engine; null = the engine's own dice. */
 const dice = vi.hoisted(() => ({ air: null as number | null, ret: null as number | null }));
-vi.mock('@/lib/engine/returns', async (original) => {
-  const real = await original<typeof import('@/lib/engine/returns')>();
+// The engines import returns.ts from inside @bs/sport-football, so that is the module to mock
+// (`@/lib/engine/returns` is a re-export of it).
+vi.mock('@bs/sport-football/sim/returns', async (original) => {
+  const real = await original<typeof import('@bs/sport-football/sim/returns')>();
   return {
     ...real,
     rollPickAirYards: (...a: Parameters<typeof real.rollPickAirYards>) => dice.air ?? real.rollPickAirYards(...a),
