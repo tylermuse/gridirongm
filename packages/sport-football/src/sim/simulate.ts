@@ -1,6 +1,7 @@
 import { DEEP_PICK_SHARE, rollPickAirYards, rollReturn } from './returns';
 import type { SimPlayer as Player, PlayerStats, GameResult, ScoringPlay, BettingLine } from '../types';
 import { pushSimTelemetryRecord, meanStarterOvr } from './simTelemetry';
+import { NFL_RULES, scoringStallChance, type RuleSet } from './ruleSet';
 
 // ---------------------------------------------------------------------------
 // Injury / play-through helpers
@@ -943,6 +944,8 @@ export function simulateGame(
    *  first. Without this RB1 vs RB2 carries depend on creation order. */
   homeDepthChart?: Record<string, string[]>,
   awayDepthChart?: Record<string, string[]>,
+  /** League rules for the quick sim. Defaults to the NFL set, which is BS Football's behavior unchanged. */
+  rules: RuleSet = NFL_RULES,
 ): GameResult {
   let homeScore = 0;
   let awayScore = 0;
@@ -951,7 +954,8 @@ export function simulateGame(
   // scale fix (2.2→1.8) to produce season rushing leaders ~2,250 yds (yo46363
   // report, July 12). At 9 possessions + 4.5 RB1 weight + 1.8 olBonus the
   // model targets top RB ~1,450-1,650 yds, top QB ~5,200-5,600 yds (PR #347).
-  const possessions = 9;
+  const rule = rules.quickSim;
+  const possessions = rule.possessionsPerTeam;
 
   // BS Mode: Irrational Confidence variance
   const applyIC = (roster: Player[]) => {
@@ -968,7 +972,15 @@ export function simulateGame(
   };
   // Scale down players who are "playing through" an injury so every rating
   // read downstream sees the diminished version.
-  const homeScaled = homeRoster.map(scaleForPlayThrough);
+  // Home field (RuleSet): a flat lift to every rating of the home side. 0 leaves the roster untouched.
+  const homeEdge = rule.homeFieldRatingBonus;
+  const withHomeEdge = (p: Player): Player => {
+    if (!homeEdge) return p;
+    const r = { ...p.ratings };
+    for (const k of Object.keys(r) as (keyof typeof r)[]) r[k] = Math.min(99, r[k] + homeEdge);
+    return { ...p, ratings: r };
+  };
+  const homeScaled = homeRoster.map(scaleForPlayThrough).map(withHomeEdge);
   const awayScaled = awayRoster.map(scaleForPlayThrough);
   // Sort the roster arrays by depth chart per position before any internal
   // filter() runs — that way `filter(p => p.position === 'RB')[0]` returns
@@ -1113,15 +1125,16 @@ export function simulateGame(
     // rest their starters by reducing OVR (simulates backups playing).
     // This reduces injury risk to key players in garbage time.
     const isLateGame = quarter === 4;
-    const homeBlowout = isLateGame && (homeScore - awayScore) >= 21;
-    const awayBlowout = isLateGame && (awayScore - homeScore) >= 21;
+    const rest = rule.blowoutRest;
+    const homeBlowout = isLateGame && !!rest && (homeScore - awayScore) >= rest.lead;
+    const awayBlowout = isLateGame && !!rest && (awayScore - homeScore) >= rest.lead;
     const restStarters = (roster: Player[], isBlowout: boolean) => {
       if (!isBlowout) return roster;
       return roster.map(p => {
         // Top players (OVR 70+) get benched — reduce their effective OVR
         // This simulates backups playing, which naturally produces fewer stats for starters
-        if (p.ratings.overall >= 70) {
-          return { ...p, ratings: { ...p.ratings, overall: Math.round(p.ratings.overall * 0.65) } };
+        if (rest && p.ratings.overall >= rest.minOverall) {
+          return { ...p, ratings: { ...p.ratings, overall: Math.round(p.ratings.overall * rest.overallScale) } };
         }
         return p;
       });
@@ -1134,7 +1147,7 @@ export function simulateGame(
     const awayDefPlan = userGamePlan?.userTeamSide === 'away' ? userGamePlan.plan : undefined;
     const homeDrive = simulateDrive(restStarters(effectiveHomeRoster, homeBlowout), restStarters(effectiveAwayRoster, awayBlowout), mcafeeMode, rivalryIntensity, homePlan, awayDefPlan, nextStart, { margin: homeScore - awayScore, quarter });
     nextStart = carryOver(homeDrive);
-    const homeStall = homeScore >= 42 ? 0.7 : homeScore >= 35 ? 0.35 : homeScore >= 28 && (homeScore - awayScore) >= 21 ? 0.2 : 0;
+    const homeStall = scoringStallChance(rule.scoringStall, homeScore, homeScore - awayScore);
     const homePoints = homeStall > 0 && Math.random() < homeStall ? 0 : homeDrive.points;
     homeScore += homePoints;
     allHomePlays.push(...homeDrive.plays);
@@ -1160,7 +1173,7 @@ export function simulateGame(
     const homeDefPlan = userGamePlan?.userTeamSide === 'home' ? userGamePlan.plan : undefined;
     const awayDrive = simulateDrive(restStarters(effectiveAwayRoster, awayBlowout), restStarters(effectiveHomeRoster, homeBlowout), mcafeeMode, rivalryIntensity, awayPlan, homeDefPlan, nextStart, { margin: awayScore - homeScore, quarter });
     nextStart = carryOver(awayDrive);
-    const awayStall = awayScore >= 42 ? 0.7 : awayScore >= 35 ? 0.35 : awayScore >= 28 && (awayScore - homeScore) >= 21 ? 0.2 : 0;
+    const awayStall = scoringStallChance(rule.scoringStall, awayScore, awayScore - homeScore);
     const awayPoints = awayStall > 0 && Math.random() < awayStall ? 0 : awayDrive.points;
     awayScore += awayPoints;
     allAwayPlays.push(...awayDrive.plays);
@@ -1185,7 +1198,7 @@ export function simulateGame(
   // Break ties with OT — rare chance of a tie (~1.5% of all games, ~15% of games that go to OT)
   if (homeScore === awayScore) {
     const tieRoll = Math.random();
-    if (tieRoll < 0.15 && game.week <= 18) {
+    if (tieRoll < rule.regulationTieChance && game.week <= rule.tiesThroughWeek) {
       // Regular season tie — OT expires with no score
       scoringPlays.push({
         quarter: 5,

@@ -237,10 +237,13 @@ Write the numbers to `docs/college/SPIKE-RESULTS.md` on the spike branch with a 
 Acceptance for each: `npm test` green with no test logic changed, snapshot tests byte-identical, root app and `apps/bs-basketball` both build, BS Football browser check passes.
 
 5. **`RuleSet`.** A parameter object threaded through the sim with an `NFL` default that reproduces today's behavior exactly (snapshots prove it) and a `COLLEGE` set. Candidates, to be confirmed against the current rulebook before coding: overtime format, two-minute stoppage, clock rules on first downs, two-point success rate, kickoff and touchback spots. From the spike, the quick sim (`simulateGame`) needs these four lifted out of local constants and into `RuleSet`:
-   - **Possessions per team.** 9 today. The spike measured 23.8 points per team at 9 and 28.8 at 11; start `COLLEGE` at 11.
+   - **Possessions per team.** 9 for `NFL`. `COLLEGE` is 10: on the calibration league 10 gave 27.0 points per team and 11 gave 29.6, over the 26-29 target. (The spike suggested 11 from 85-man rosters and the NFL scoring stall.)
    - **Home-field term.** None today (measured home margin -0.1). `NFL` keeps none so snapshots hold; `COLLEGE` gets 2 to 3 points.
    - **Ties and overtime.** Today 15% of regulation ties stand and the rest are a 55/45 coin flip. `COLLEGE` never ties.
-   - **Blowout rest.** Today every 70+ OVR player is benched in the fourth quarter at a 21-point lead. Make the threshold and the OVR cut parameters.
+   - **Blowout rest.** Today every 70+ OVR player is benched in the fourth quarter at a 21-point lead. Lifted into `RuleSet`, but measured to have no effect on the score: it only changes who is credited with garbage-time plays.
+   - **Scoring stall.** The real cap on blowouts, found while doing this item: once a team has 28, 35 or 42 points, each later scoring drive is wiped out with a 20 / 35 / 70% chance. `NFL` keeps those tiers. `COLLEGE` starts at 49 (25%) and 56 (50%).
+
+   Done in the item 5 PR for the quick sim only (`packages/sport-football/src/sim/ruleSet.ts`, held by `tests/college/ruleSetCalibration.test.ts`). The live engines (`simulatePlayByPlay`, Live Coach) still play NFL rules; their college rules (overtime format, clock, two-point tries, kickoffs) are a second PR, after the rulebook check above.
 
    Do not add a rating offset or scale. The spike tried one: +8 lifted scoring to 26.4 but flattened the gap between good and bad teams, where more possessions raised scoring and widened margins together. Possessions alone still leaves top-5 against bottom-20 at a 29-point margin against a 35-point target, so expect a balance pass on top-end separation after this item.
 
