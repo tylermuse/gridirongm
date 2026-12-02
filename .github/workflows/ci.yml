@@ -113,3 +113,10 @@ jobs:
         run: npm run build --workspace=apps/bs-basketball
         env:
           NEXT_TELEMETRY_DISABLED: "1"
+
+      - name: Build bs-college-football workspace
+        # Same gate for the third app. Its prebuild copies public/chase-cam
+        # into the app (scripts/sync-chase-cam.mjs).
+        run: npm run build --workspace=apps/bs-college-football
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"

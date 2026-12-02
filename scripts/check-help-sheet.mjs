@@ -34,6 +34,11 @@ const SHEETS = [
     sheet: 'apps/bs-basketball/src/lib/feedback/helpSheet.ts',
     sources: ['apps/bs-basketball/src', 'packages/core/src'],
   },
+  {
+    app: 'BS College Football',
+    sheet: 'apps/bs-college-football/src/lib/feedback/helpSheet.ts',
+    sources: ['apps/bs-college-football/src', 'packages/core/src', 'packages/sport-football/src'],
+  },
 ];
 
 /**

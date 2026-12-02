@@ -1,0 +1,45 @@
+@import "tailwindcss";
+/* Shared UI from the workspace packages lives outside this app's root. */
+@source "../../../../packages/core/src/feedback";
+@source "../../../../packages/sport-football/src/components";
+
+/* ---------------------------------------------------------------------------
+ * BS College Football theme tokens: the same token names and values as BS
+ * Football (src/app/globals.css at the repo root), so shared components look
+ * the same in both. Light by default; dark only when the player opts in
+ * (data-theme="dark" on <html>).
+ * --------------------------------------------------------------------------- */
+:root {
+  --bg: #f0f4f8;
+  --surface: #ffffff;
+  --surface-2: #e8edf4;
+  --border: #d1d9e6;
+  --text: #1a2332;
+  --text-sec: #5a6a7e;
+  --accent: #2563eb;
+  --accent-glow: rgba(37, 99, 235, 0.12);
+  --green: #16a34a;
+  --red: #dc2626;
+  --amber: #d97706;
+}
+
+html[data-theme="dark"] {
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface-2: #334155;
+  --border: #475569;
+  --text: #f1f5f9;
+  --text-sec: #94a3b8;
+  --accent: #60a5fa;
+  --accent-glow: rgba(96, 165, 250, 0.18);
+  --green: #4ade80;
+  --red: #f87171;
+  --amber: #fbbf24;
+  color-scheme: dark;
+}
+
+html, body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
