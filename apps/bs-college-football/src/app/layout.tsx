@@ -1,0 +1,46 @@
+import type { Metadata } from 'next';
+import Script from 'next/script';
+import { Providers } from '@/components/providers/Providers';
+import { AppHeader } from '@/components/shell/AppHeader';
+import { FeedbackWidget } from '@/components/shell/FeedbackWidget';
+import { APP_DESCRIPTION, APP_NAME, APP_TAGLINE, SITE_URL, STORAGE_PREFIX } from '@/lib/config';
+import './globals.css';
+
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  title: { default: `${APP_NAME}: ${APP_TAGLINE}`, template: `%s · ${APP_NAME}` },
+  description: APP_DESCRIPTION,
+  applicationName: APP_NAME,
+  // Not announced yet: keep it out of search until launch.
+  robots: { index: false, follow: false },
+};
+
+export const viewport = {
+  themeColor: '#2563eb',
+  width: 'device-width',
+  initialScale: 1,
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <head>
+        {/* Dark mode is opt-in. Runs before paint so a dark-mode player never sees a light flash. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{if(localStorage.getItem('${STORAGE_PREFIX}theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();`,
+          }}
+        />
+      </head>
+      <body className="min-h-screen antialiased">
+        <Providers>
+          <AppHeader />
+          {children}
+          <FeedbackWidget />
+        </Providers>
+        {/* Vercel Web Analytics (cookieless), as in the other two apps. 404s harmlessly until it is enabled on the project. */}
+        <Script src="/_vercel/insights/script.js" strategy="afterInteractive" />
+      </body>
+    </html>
+  );
+}

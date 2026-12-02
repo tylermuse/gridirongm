@@ -1,0 +1,25 @@
+# Next.js build output
+.next/
+out/
+
+# Dependencies (installed by root npm workspace)
+node_modules/
+
+# Local env
+.env*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+
+# Turbopack trace
+.next/dev/trace
+
+# Serwist service worker — generated at build time from src/app/sw.ts
+/public/sw.js
+/public/sw.js.map
+/public/swe-worker-*.js
