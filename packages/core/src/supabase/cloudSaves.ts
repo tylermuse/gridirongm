@@ -84,9 +84,10 @@ export const CLOUD_SAVE_SLOTS = [
   'gridiron-gm-save-1',
   'gridiron-gm-save-2',
 ] as const;
-/** Football's fixed slots, plus BS Hoops' per-league slots (`bs-hoops:<leagueId>`
- *  and the `bs-hoops:index` league list). The `slot` column is free text. */
-export type CloudSaveSlot = (typeof CLOUD_SAVE_SLOTS)[number] | `bs-hoops:${string}`;
+/** Football's fixed slots, plus per-league slots for BS Hoops (`bs-hoops:<leagueId>`
+ *  and the `bs-hoops:index` league list) and BS College Football (`bs-college:<leagueId>`,
+ *  `bs-college:index`). The `slot` column is free text. */
+export type CloudSaveSlot = (typeof CLOUD_SAVE_SLOTS)[number] | `bs-hoops:${string}` | `bs-college:${string}`;
 
 export interface CloudSaveRow {
   user_id: string;

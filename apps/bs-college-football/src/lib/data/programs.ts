@@ -6,8 +6,11 @@
  * Real school and conference names, as plain text (Tyler, 2026-12-01). No
  * logos, wordmarks or mascot art anywhere in this app.
  *
- * Built from the CollegeFootballData program list by
- * scripts/college/build-college-roster.mjs (2026 season membership).
+ * Built from the CollegeFootballData program list (2026 season membership) by
+ * scripts/college/build-college-roster.mjs, then scripts/college/pack-roster.mjs.
+ *
+ * This module is imported by the league engine, which root-level tests load
+ * too, so it uses relative imports only (no "@/").
  */
 import data from './programs.json';
 
@@ -22,6 +25,8 @@ export interface ProgramIdentity {
   state: string;
   primaryColor: string;
   secondaryColor: string;
+  /** Starting prestige, 25 to 95, from the average recruiting stars on the program's real roster (scripts/college/pack-roster.mjs). */
+  prestige: number;
 }
 
 export const PROGRAMS: readonly ProgramIdentity[] = data;
