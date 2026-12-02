@@ -73,7 +73,7 @@ BS Football is live with paying subscribers and saves in the wild. The extractio
 
 | | Question | What to do until answered |
 |---|---|---|
-| A | Where real rosters come from, and how they are kept current. Real names are approved (decision 4), but there is no college roster file, no source picked, and no update pipeline like BS Football's weekly one. Also open: whether conference, bowl and award names are real too, and whether coaches are | Use real school names in the programs data file. Generate players until a roster source is chosen, behind the same loader a real roster file would use, so adding one later is a data change. Keep every identity string in one data file, support in-game rename (BS Football has `renameTeam`) and importing a team file. Ask Tyler before adding real conference, bowl, award or coach names. |
+| A | Real rosters: the source is CollegeFootballData (CFBD), built by `scripts/college/build-college-roster.mjs` (PR #781; needs `CFBD_API_KEY`). The first live run on 2026-12-01 gave 138 programs and 15,481 players. Still for Tyler: how often to refresh; whether conference, bowl and award names are real too, and whether coaches are; and whether the draft-class export (section 9) is acceptable under CFBD's terms, which permit commercial use but bar offering API data "as a standalone dataset or bulk download" and grant no rights to player names | Load the built roster in-app only: no public download button for it, unlike the NFL files. Keep the generator working for recruits, later classes, tests and anyone starting a fictional league. Use real school names in the programs data file, keep every identity string in data, support in-game rename (BS Football has `renameTeam`) and importing a team file. Ask Tyler before adding real conference, bowl, award or coach names. |
 | B | Product name and domain | Working title "BS College Football". Don't hardcode the name outside one config module. |
 | C | Vercel project and env vars for the new app | Mirror `apps/bs-basketball/vercel.json`. List every env var the app needs in the scaffold PR description. |
 | D | Is Premium one subscription across all games? | The code uses a single `NEXT_PUBLIC_STRIPE_PREMIUM_PRICE_ID` and shared billing in `@bs/core/billing`, which suggests yes. Confirm before building any upsell. |
@@ -197,6 +197,14 @@ interface Recruit {                 // lives only until signing day
 ```
 
 Stats do not live on the player record. Keep `playerSeasonStats` keyed by `[playerId+season]`, storing only non-zero fields, so a week of games rewrites small stat rows and leaves the 11,700 player rows untouched. With a 49-man dressed roster that is about 6,800 stat rows a week; in the spike, handing the sim all 85 rewrote all 11,730 every week (1.8 MB).
+
+What the real roster gives and what it does not (first CFBD run, 2026-12-01; details in PR #781):
+
+- **Has:** name, position, height and weight, home state, recruiting stars for 9,982 of the 15,481 players (the rest default to 2 stars).
+- **Roster size:** 99 to 188 players per program, median 110. Decision 6 keeps 85, so league creation has to cut each program to the limit (or the limit goes up: 15,481 players is 1.3 times the 11,730 the spike measured, and save sizes scale with it).
+- **No ratings or potential.** Generate them from position, stars, class year and program prestige with `generatePlayerCore`'s pieces.
+- **Class year is estimated**, from a player's first FBS season and his recruiting class, because the source marks nearly everyone as a first-year. Redshirts are invisible and a transfer up from FCS reads as a freshman.
+- **Sub-positions are thin** (74 of 2,666 linemen are labelled tackle, guard or center; no inside/outside linebacker or free/strong safety split). Use `classifyTeamSubPositions` from `@bs/sport-football/types`.
 
 Names: `randomName` in BS Football has 43,780 combinations and a module-level used-names set. A college league has 11,730 players on day one and adds about 3,150 a year, so that pool runs out around season 11. The college generator needs a larger name pool and per-league (not per-process) duplicate tracking.
 
