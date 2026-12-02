@@ -22,6 +22,7 @@ import { ScoreBug } from '@/components/game/ScoreBug';
 import { GamePlanModal } from '@/components/game/GamePlanModal';
 import { buildMatchupMetrics, rankForMetric } from '@/lib/engine/matchupRanks';
 import { PlayCallMenu, type PlayCallType } from '@/components/game/PlayCallMenu';
+import { FullscreenOverlay } from '@/components/game/FullscreenOverlay';
 import { DefenseCallMenu } from '@/components/game/DefenseCallMenu';
 import type { DefensiveLook } from '@/lib/engine/defensiveLooks';
 import type { PlayEvent, LiveGameResult } from '@/lib/engine/playByPlay';
@@ -2644,9 +2645,12 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
           const awayAbbr2 = awayTeam?.abbreviation || 'AWAY';
           const fp = es.fieldPos;
           const fieldDescription = fp === 50 ? '50' : fp < 50 ? `OWN ${fp}` : `OPP ${100 - fp}`;
-          if (defenseCallPending(es)) return <div data-play-call-slot className="lg:hidden">{renderDefenseMenu(es, true)}</div>;
+          // FullscreenOverlay: in the 3D view's fullscreen these menus would sit
+          // outside the fullscreen box and be hidden, so they overlay it instead.
+          if (defenseCallPending(es)) return <div data-play-call-slot className="lg:hidden"><FullscreenOverlay>{renderDefenseMenu(es, true)}</FullscreenOverlay></div>;
           return (
             <div data-play-call-slot className="lg:hidden">
+              <FullscreenOverlay>
               <PlayCallMenu
                 compact
                 state={{
@@ -2726,6 +2730,7 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
                   setLiveCoachPaused(false);
                 }}
               />
+              </FullscreenOverlay>
             </div>
           );
         })()}
