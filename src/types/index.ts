@@ -3,9 +3,10 @@
 // Football. They are re-exported here so every `@/types` import keeps working.
 export * from '@bs/sport-football/types';
 import { JERSEY_RANGES } from '@bs/sport-football/types';
-import type { PersonalityTrait, PlayerRatings, PlayerStats, Position, SubPosition } from '@bs/sport-football/types';
+import type {
+  DefensiveScheme, GameResult, OffensiveScheme, PersonalityTrait, PlayerRatings, PlayerStats, Position, QBTier, SubPosition,
+} from '@bs/sport-football/types';
 
-export type QBTier = 'Elite' | 'Franchise' | 'Bridge' | 'Game Manager' | 'Backup' | 'Camp Arm';
 /** NFL Passer Rating (scale 0-158.3). Pass attempts must be > 0. */
 export function calcPasserRating(comp: number, att: number, yds: number, td: number, int: number): number {
   if (att === 0) return 0;
@@ -380,8 +381,6 @@ export const COACH_ROLE_POSITIONS: Record<string, string[]> = {
   DL: ['DL'],
   DB: ['CB', 'S', 'LB'],
 };
-export type OffensiveScheme = 'spread' | 'west_coast' | 'power_run' | 'air_raid' | 'rpo';
-export type DefensiveScheme = 'cover_3' | 'man_press' | 'tampa_2' | 'blitz_34' | 'zone_blitz';
 
 export interface CoachHistory {
   teamId: string;
@@ -674,46 +673,6 @@ export interface DraftPick {
   playerId?: string;
 }
 
-export interface ScoringPlay {
-  /** Which quarter (1-4, 5 for OT) */
-  quarter: number;
-  /** Time remaining in the quarter (e.g. "12:34") */
-  timeLeft?: string;
-  /** Team that scored */
-  teamId: string;
-  /** Points scored on this play */
-  points: number;
-  /** Description of the scoring play */
-  description: string;
-  /** Running score after this play: [away, home] */
-  score: [number, number];
-}
-
-export interface BettingLine {
-  spread: number;        // negative = home favored
-  overUnder: number;
-  homeML: number;        // e.g. -175
-  awayML: number;        // e.g. +155
-}
-
-export interface GameResult {
-  id: string;
-  week: number;
-  season: number;
-  homeTeamId: string;
-  awayTeamId: string;
-  homeScore: number;
-  awayScore: number;
-  played: boolean;
-  playerStats: Record<string, Partial<PlayerStats>>;
-  /** Scoring play log for box score display */
-  scoringPlays?: ScoringPlay[];
-  bettingLine?: BettingLine;
-  /** ATS result after game played */
-  spreadCover?: 'home' | 'away' | 'push';
-  /** Whether total went over the O/U */
-  overHit?: boolean;
-}
 
 export interface SocialPost {
   id: string;

@@ -8,7 +8,8 @@ BS Football sport adapter. Implements the `SportAdapter` contract from `@bs/core
 
 | Entry point | What is in it |
 |---|---|
-| `@bs/sport-football/types` | `Position`, `SubPosition`, `PersonalityTrait`, the sub-position classifiers, `PlayerRatings`, `PlayerStats`, `emptyStats`, `JERSEY_RANGES`, and `SimPlayer` / `SimTeam` (the parts of a player and a team the engines read) |
+| `@bs/sport-football/types` | `Position`, `SubPosition`, `PersonalityTrait`, the sub-position classifiers, `PlayerRatings`, `PlayerStats`, `emptyStats`, `JERSEY_RANGES`, `GameResult`, `ScoringPlay`, `BettingLine`, scheme names, `QBTier`, and `SimPlayer` / `SimTeam` (the parts of a player and a team the engines read) |
+| `@bs/sport-football/sim/<module>` | The game engines: `simulate`, `playByPlay`, `liveCoachEngine`, `returns`, `outOfBounds`, `specialTeams`, `lineup`, `defensiveLooks`, `gameRead`, `qbTierPyramid`, `scorebugSituation`, `simTelemetry`, `playCall`. They take `SimPlayer` and `SimTeam` and import nothing from an app. `src/lib/engine/<module>.ts` re-exports each one |
 
 The plan below predates the college project and describes the adapter shape; the college spec is the current plan for what moves and in what order.
 
