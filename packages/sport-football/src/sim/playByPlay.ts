@@ -994,13 +994,16 @@ export function simulatePlayByPlay(
   /** A return that reached the end zone: 7 to the team that did NOT have the ball when the play was logged (the same
    *  convention as every return touchdown here: the try is taken as good), and that team then kicks off. */
   function scoreReturnTouchdown(ev: PlayEvent) {
-    if (state.possession === 'home') state.awayScore += 7;
-    else state.homeScore += 7;
+    // Overtime here is sudden death: the return wins the game — 6, no try (see doTouchdown).
+    const points = state.overtime ? 6 : 7;
+    if (state.possession === 'home') state.awayScore += points;
+    else state.homeScore += points;
     ev.isScoring = true;
     ev.homeScore = state.homeScore;   // the play's line shows the score it made
     ev.awayScore = state.awayScore;
     shiftMomentum(-25);
     switchPossession(35);
+    if (state.overtime) return;   // the game is over: nobody kicks off (the main loop ends it)
     doKickoff();
   }
 
@@ -1098,7 +1101,7 @@ export function simulatePlayByPlay(
   function doTouchdown(isRush: boolean, scorer: Player | null, yards: number) {
     const ok = offKey();
     const desc = descTouchdown(isRush, scorer, ok.qb, yards);
-    addEvent('touchdown', desc, yards, true);
+    const tdEvent = addEvent('touchdown', desc, yards, true);
     shiftMomentum(25); // big momentum swing
     const scoringBucket = state.possession === 'home' ? homeBucket : awayBucket;
     if (state.possession === 'home') state.homeScore += 6;
@@ -1117,6 +1120,15 @@ export function simulatePlayByPlay(
     }
     if (scorer && isRush && scorer.position === 'RB') {
       creditRusher(scoringBucket, scorer.id, { tds: 1 });
+    }
+
+    // Overtime in this engine is sudden death (first score wins), so an overtime touchdown ends the game as it crosses
+    // the goal line: no try and no kickoff (Tyler 12/2: the winner kicked the extra point, then lined up to kick off
+    // a game that was already over). The winning play's line shows the final score; the main loop ends the game.
+    if (state.overtime) {
+      tdEvent.homeScore = state.homeScore;
+      tdEvent.awayScore = state.awayScore;
+      return;
     }
 
     // Extra point or 2-point conversion decision
@@ -1164,6 +1176,7 @@ export function simulatePlayByPlay(
       addEvent('field_goal_good', descFieldGoalGood(distanceYards, ok.k), 0, true);
       if (state.possession === 'home') state.homeScore += 3;
       else state.awayScore += 3;
+      if (state.overtime) return;   // sudden death: the kick won it — no kickoff (the main loop ends the game)
       doKickoff();
     } else {
       addEvent('field_goal_miss', descFieldGoalMiss(distanceYards, ok.k), 0, false);
@@ -1280,7 +1293,10 @@ export function simulatePlayByPlay(
     const defTiedLate = defScore === offScore && state.quarter === 4 && state.timeSecs <= 60;
     const inQ2Minute = state.quarter === 2 && state.timeSecs <= 120 && state.timeSecs > 10;
     const inQ4Minute = state.quarter === 4 && state.timeSecs <= 150 && state.timeSecs > 10;
+    // Overtime is sudden death here: once somebody has scored the game is over, and nobody stops a clock that no longer matters
+    const otDecided = state.overtime && state.homeScore !== state.awayScore;
     const shouldCallTimeout =
+      !otDecided &&
       defTimeouts > 0 &&
       secs > 10 && // only meaningful if clock was actually going to drain
       (defTrailing || defTiedLate) &&
@@ -1950,6 +1966,9 @@ export function simulatePlayByPlay(
       }
       break;
     }
+
+    // Overtime already decided by a return on the kickoff that opened the period: don't snap the ball again
+    if (state.overtime && state.homeScore !== state.awayScore) break;
 
     // Run a play
     const continueGame = runPlay();

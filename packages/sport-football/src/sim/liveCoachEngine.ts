@@ -61,13 +61,15 @@ export interface LiveEngineState {
   /** Seconds of post-play runoff owed to the next play. Zeroed out by a timeout
    *  so the next snap only burns play-time, not the between-plays clock runoff. */
   pendingRunoff?: number;
-  /** Number of OT possessions that have completed. Real NFL playoff OT gives
-   *  both teams a possession before sudden death; this counter enables that
-   *  (sudden-death scoring-ends-game only fires once >= 2). */
+  /** Number of OT possessions that have completed. Overtime gives both teams a
+   *  possession before sudden death; this counter enables that. Possessions
+   *  alternate, so once it is >= 1 the team WITHOUT the ball has had its turn:
+   *  a score that leaves one team ahead then ends the game on the spot. */
   otPossessionsCompleted?: number;
-  /** Whether the team currently with the ball has run at least one play in OT.
-   *  Used to avoid the initial OT kickoff's switchPossession accidentally
-   *  counting as a "completed possession". */
+  /** Whether the team currently with the ball has snapped it at least once in OT
+   *  (set at the snap, before the play is resolved). Used to avoid the initial
+   *  OT kickoff's switchPossession accidentally counting as a "completed
+   *  possession". */
   otPlayRunThisPossession?: boolean;
   /** The look the defense is showing for the user's next offensive snap (null when the user isn't calling a
    *  scrimmage play). The play-call menu shows it; the call is resolved against it. See defensiveLooks.ts. */
@@ -368,6 +370,37 @@ export function createLiveCoachEngine(
     else state.awayScore += points;
   }
 
+  /** Overtime: the offense is about to snap the ball, so this counts as its possession. Marked at the snap, not after
+   *  the play: a score on the first snap of a possession kicks off (and changes possession) inside the play itself,
+   *  and marking afterwards credited the snap to the team that had just received the ball instead. */
+  function markOtSnap() {
+    if (state.overtime) state.otPlayRunThisPossession = true;
+  }
+
+  /** Overtime: one team is ahead and the team WITHOUT the ball has already had its possession, so nothing is left to
+   *  play for. (Possessions alternate, so one completed possession is the other team's.) */
+  function otDecided(): boolean {
+    return state.overtime && !state.isGameOver && state.homeScore !== state.awayScore && (state.otPossessionsCompleted ?? 0) >= 1;
+  }
+
+  /** What follows a score once its points are final (the try included). In overtime a score that decides the game ends
+   *  it right there: nobody lines up to kick off to a team that has already lost. Otherwise the scoring team kicks off. */
+  function kickoffOrEndGame(events: PlayEvent[]) {
+    if (otDecided()) { endGame(events); return; }
+    doKickoffEvents(events);
+  }
+
+  /** The overtime checks every snap ends with: a decided game is over, and a period that ran out tied is a tie (or, in
+   *  the playoffs, another period). Kicks and punts end with it too — a missed tying field goal or a punt by the team
+   *  that had to score used to hand the winner one more snap before the game ended. */
+  function checkOvertimeEnd(events: PlayEvent[]) {
+    if (!state.overtime || state.isGameOver) return;
+    // A try the user still has to call is part of the touchdown before it: nothing is settled until it's run.
+    if (state.awaitingXpChoice || state.awaitingTwoPointCall) return;
+    if (state.homeScore !== state.awayScore && (state.otPossessionsCompleted ?? 0) >= 2) endGame(events);
+    else if (state.timeSecs <= 0 && state.homeScore === state.awayScore) endTiedOvertime(events);
+  }
+
   function checkQuarterEnd(events: PlayEvent[]) {
     if (state.timeSecs > 0 || state.overtime) return;
     if (state.quarter === 2) {
@@ -448,14 +481,9 @@ export function createLiveCoachEngine(
     }
 
     regularKickoff(events);
-    // OT sudden death: the post-score kickoff above completes the scoring team's
-    // possession. If both teams have now had a possession and the score is no
-    // longer tied, the game is over. Checked HERE (after the PAT, which every
-    // caller applies before kicking off) rather than in handleTouchdown, so the
-    // team that just scored still gets its extra-point/2-pt try before the game
-    // can end. This also ends OT promptly — without it the end check only fires
-    // on the next live play, handing the loser a phantom extra possession, which
-    // is the tail of the crypticer. OT bug.
+    // Backstop only: a score that decides overtime ends the game before anyone kicks off (kickoffOrEndGame), so a
+    // kickoff should never leave the game decided. If one ever does, end it here rather than on the next live play,
+    // which handed the loser a phantom extra possession (the tail of the crypticer. OT bug).
     if (state.overtime && !state.isGameOver && state.homeScore !== state.awayScore && (state.otPossessionsCompleted ?? 0) >= 2) {
       endGame(events);
     }
@@ -498,14 +526,21 @@ export function createLiveCoachEngine(
   }
 
   /** A return that reached the end zone: 7 to the team that did NOT have the ball when the play was logged (the same
-   *  convention as every return touchdown here: the try is taken as good), and that team then kicks off. */
+   *  convention as every return touchdown here: the try is taken as good), and that team then kicks off.
+   *  Overtime: a return that puts its team ahead of a team that has already had the ball wins the game there and then —
+   *  6, no try, no kickoff. Only the kickoff that opens overtime can be run back without ending it (the kicking team
+   *  hasn't had the ball yet); that return is the scoring team's possession, and the other team gets its own. */
   function scoreReturnTouchdown(events: PlayEvent[], ev: PlayEvent) {
-    if (state.possession === 'home') state.awayScore += 7; else state.homeScore += 7;
+    switchPossession(35);   // the ball is now the scoring team's (overtime: this is what counts the possession that just ended)
+    const mine = () => (state.possession === 'home' ? state.homeScore : state.awayScore);
+    const theirs = () => (state.possession === 'home' ? state.awayScore : state.homeScore);
+    const walkOff = state.overtime && (state.otPossessionsCompleted ?? 0) >= 1 && mine() + 6 > theirs();
+    addScore(walkOff ? 6 : 7);
     ev.isScoring = true;
     ev.homeScore = state.homeScore;   // the play's line shows the score it made
     ev.awayScore = state.awayScore;
-    switchPossession(35);
-    doKickoffEvents(events);
+    markOtSnap();
+    kickoffOrEndGame(events);
   }
 
   /** Stamp a return on the event that tells it, then hand the ball over at the spot returns.ts gave — or score it. */
@@ -525,7 +560,7 @@ export function createLiveCoachEngine(
    *  the try just fails (the caller logs it and kicks off) and nothing changes hands. */
   function turnoverReturn(events: PlayEvent[], kind: 'interception' | 'fumble', ev: PlayEvent, spot: number) {
     if (twoPointTry) return;
-    if (state.overtime) state.otPlayRunThisPossession = true;
+    markOtSnap();
     const out = rollReturn(kind, spot);
     ev.description += returnNote(kind, out);
     applyReturn(events, ev, out);
@@ -812,10 +847,21 @@ export function createLiveCoachEngine(
       addScore(2);
       const qbName = nameOrFallback(offKey().qb, 'the QB');
       events.push(makeEvent('extra_point', `Two-point conversion is GOOD! ${qbName} and the offense punch it in.`, 0, false));
-      doKickoffEvents(events);
+      kickoffOrEndGame(events);
       return;
     }
     addScore(6);
+    // Overtime walk-off: the touchdown put its team ahead of a team that has already had the ball, so the game is over
+    // as it crosses the goal line — no try, no kickoff (Tyler 12/2: Philadelphia scored after Dallas came up empty,
+    // then kicked the extra point and lined up to kick off a game it had already won). A touchdown that still leaves
+    // its team behind or level gets its try: that's what ties or wins it.
+    const offenseLeads = state.possession === 'home' ? state.homeScore > state.awayScore : state.awayScore > state.homeScore;
+    if (offenseLeads && otDecided()) {
+      const td = events[events.length - 1];
+      if (td) { td.homeScore = state.homeScore; td.awayScore = state.awayScore; }   // the winning play's line shows the final score
+      endGame(events);
+      return;
+    }
     if (isUserTd) {
       // User scored — set flag so the engine pauses for XP/2PT choice
       state.awaitingXpChoice = true;
@@ -847,7 +893,7 @@ export function createLiveCoachEngine(
         bump(k, { extraPointAttempts: 1, extraPointsMade: epGood ? 1 : 0 });
         events.push(makeEvent('extra_point', epGood ? 'Extra point is GOOD.' : 'Extra point is no good!', 0, false));
       }
-      doKickoffEvents(events);
+      kickoffOrEndGame(events);
     }
   }
 
@@ -858,7 +904,7 @@ export function createLiveCoachEngine(
     bump(k, { extraPointAttempts: 1, extraPointsMade: epGood ? 1 : 0 });
     events.push(makeEvent('extra_point', epGood ? 'Extra point is GOOD.' : 'Extra point is no good!', 0, false));
     state.awaitingXpChoice = false;
-    doKickoffEvents(events);
+    kickoffOrEndGame(events);
   }
 
   /** Two-point try as a real snap: the user picks a play (run / pass / scramble / screen / play action) from the 3-yard line and the
@@ -888,7 +934,7 @@ export function createLiveCoachEngine(
       twoPointTry = false;
       const qbName = nameOrFallback(offKey().qb, 'the QB');
       events.push(makeEvent('extra_point', `Two-point conversion FAILS. ${qbName} and the offense come up short.`, 0, false));
-      doKickoffEvents(events);
+      kickoffOrEndGame(events);
     }
     twoPointResolved = false;
   }
@@ -939,7 +985,7 @@ export function createLiveCoachEngine(
     if (good) {
       events.push(makeEvent('field_goal_good', `🏹 Field Goal — ${kName} drills the ${distance}-yarder! ✅`, 0, true));
       addScore(3);
-      doKickoffEvents(events);
+      kickoffOrEndGame(events);   // overtime: a kick that decides the game ends it — no kickoff
     } else {
       events.push(makeEvent('field_goal_miss', `🏹 Field Goal — ${kName}'s ${distance}-yard attempt is no good.`, 0, false));
       const returnPos = Math.max(20, state.fieldPos);
@@ -1059,7 +1105,10 @@ export function createLiveCoachEngine(
     );
     const smartFG = state.quarter >= 4 && scoreDiff >= -3 && scoreDiff <= 0 && fgDist <= 55;
     if (smartFG) return 'field_goal';
-    if (state.yardsToGo <= 2 || desperationGo || (state.yardsToGo <= 4 && state.fieldPos >= 60)) return 'play';
+    // Overtime, behind, and the other team has had its possession: this drive is the game. A punt, or a kick that
+    // doesn't tie it, ends the game on the spot, so the offense goes for it.
+    const otMustScore = state.overtime && scoreDiff < 0 && (state.otPossessionsCompleted ?? 0) >= 1;
+    if (state.yardsToGo <= 2 || desperationGo || otMustScore || (state.yardsToGo <= 4 && state.fieldPos >= 60)) return 'play';
     if (state.fieldPos >= 55 && fgDist <= 55) return 'field_goal';
     return 'punt';
   }
@@ -1181,18 +1230,20 @@ export function createLiveCoachEngine(
     // quarter just ends" (4/21). Zero the runoff since the play supersedes it.
     if (userCall === 'field_goal') {
       state.pendingRunoff = 0;
+      markOtSnap();
       runFieldGoal(events);
-      if (state.overtime) state.otPlayRunThisPossession = true;
       checkTwoMinWarning(events);
       checkQuarterEnd(events);
+      checkOvertimeEnd(events);
       return events;
     }
     if (state.down === 4 && userCall === 'punt') {
       state.pendingRunoff = 0;
+      markOtSnap();
       runPunt(events);
-      if (state.overtime) state.otPlayRunThisPossession = true;
       checkTwoMinWarning(events);
       checkQuarterEnd(events);
+      checkOvertimeEnd(events);
       return events;
     }
 
@@ -1253,11 +1304,12 @@ export function createLiveCoachEngine(
     if (!userCall) {
       const decision = autoDecision(state.timeSecs);
       if (decision !== 'play') {
+        markOtSnap();
         if (decision === 'field_goal') runFieldGoal(events);
         else runPunt(events);
-        if (state.overtime) state.otPlayRunThisPossession = true;
         checkTwoMinWarning(events);
         checkQuarterEnd(events);
+        checkOvertimeEnd(events);
         return events;
       }
     }
@@ -1268,19 +1320,17 @@ export function createLiveCoachEngine(
     if (userCall === 'kneel') {
       const qbName = nameOrFallback(offKey().qb, 'the QB');
       const loss = 1 + Math.floor(Math.random() * 2); // -1 or -2
+      markOtSnap();
       events.push(makeEvent('run', `🧎 ${qbName} takes a knee.`, -loss, false));
       bump(offKey().qb, { rushAttempts: 1, rushYards: -loss });
       state.fieldPos = Math.max(1, state.fieldPos - loss);
       state.yardsToGo += loss;
       advancePlayClock(40, 0);
       advanceDown();
-      if (state.overtime) state.otPlayRunThisPossession = true;
       checkTwoMinWarning(events);
       checkQuarterEnd(events);
-      // OT end checks — sudden-death ending only after both teams completed a
-      // possession (real NFL playoff OT rules).
-      if (state.overtime && state.homeScore !== state.awayScore && (state.otPossessionsCompleted ?? 0) >= 2) endGame(events);
-      if (state.overtime && state.timeSecs <= 0 && state.homeScore === state.awayScore) endTiedOvertime(events);
+      // OT end checks — sudden-death ending only after both teams completed a possession.
+      checkOvertimeEnd(events);
       if (!state.overtime && !state.isGameOver && state.quarter === 4 && state.timeSecs <= 0 && state.homeScore === state.awayScore) {
         state.overtime = true; state.timeSecs = 600; state.quarter = 5;
         state.otPossessionsCompleted = 0;
@@ -1314,6 +1364,7 @@ export function createLiveCoachEngine(
     const mod = lookModifier(playType, look ?? calledLook);
     if (userCall) { recentCalls.push(playType); if (recentCalls.length > TENDENCY_WINDOW) recentCalls.shift(); }
     const snapIdx = events.length;
+    markOtSnap();
     if (playType === 'run') runRunPlay(events, userCall === 'run' ? 'rb' : undefined, callPrefix, mod);
     else if (playType === 'qb_run') runRunPlay(events, 'qb', callPrefix, mod);
     else if (playType === 'pass_short') runPassPlay(events, 'short', callPrefix, mod);
@@ -1327,19 +1378,12 @@ export function createLiveCoachEngine(
       events[snapIdx].userDefEdge = mod.edge === 0 ? 0 : mod.edge > 0 ? -1 : 1;
       if (shownSet) events[snapIdx].offSet = shownSet;
     }
-    if (state.overtime) state.otPlayRunThisPossession = true;
 
     checkTwoMinWarning(events);
     checkQuarterEnd(events);
 
-    // OT end check — only sudden-death-end after both teams had a possession.
-    if (state.overtime && state.homeScore !== state.awayScore && (state.otPossessionsCompleted ?? 0) >= 2) {
-      endGame(events);
-    }
-    if (state.overtime && state.timeSecs <= 0 && state.homeScore === state.awayScore) {
-      // OT period expired tied: regular-season tie stands, playoff game continues.
-      endTiedOvertime(events);
-    }
+    // OT end check — a decided game is over; a period that expired tied is a regular-season tie or another playoff period.
+    checkOvertimeEnd(events);
 
     // Safety: if Q4 is over with tied score and OT wasn't triggered, force it
     if (!state.overtime && !state.isGameOver && state.quarter === 4 && state.timeSecs <= 0 && state.homeScore === state.awayScore) {
