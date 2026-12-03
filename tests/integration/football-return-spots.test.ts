@@ -322,8 +322,14 @@ describe('watch-live play-by-play — the feed, the return and the next snap agr
           expect(ev.isScoring).toBe(true);
           expect(ev.description).toMatch(/TOUCHDOWN/);
           const before = evs[i - 1] ?? { homeScore: 0, awayScore: 0 };   // the opening kickoff can be the one run back
-          expect(ev[`${returner}Score`] - before[`${returner}Score`]).toBeGreaterThanOrEqual(7);
           const next = evs[i + 1];
+          if (evs.slice(0, i).some(e => e.type === 'overtime')) {
+            // overtime is sudden death in this engine: the return wins it — 6, no try, and the game ends on the play
+            expect(ev[`${returner}Score`] - before[`${returner}Score`]).toBe(6);
+            expect(next?.type).toBe('final');
+            return;
+          }
+          expect(ev[`${returner}Score`] - before[`${returner}Score`]).toBeGreaterThanOrEqual(7);
           if (next && next.type === 'kickoff') expect(next.possession).toBe(returner);
           return;
         }

@@ -201,7 +201,7 @@ selA.value = 0; selB.value = 1;
 const BASE_SPEED = Math.min(3, Math.max(.5, +new URLSearchParams(location.search).get('speed') || 1));
 const RUN_RATE = Math.min(2, Math.max(.5, +new URLSearchParams(location.search).get('run') || 1));
 const G = { fieldPos:25, down:1, toGo:10, quarter:1, clock:900, score:[0,0], off:0, busy:false, speed:BASE_SPEED };
-const SIM_BUILD='b22w'; window.__SIM_BUILD=SIM_BUILD;
+const SIM_BUILD='b22x'; window.__SIM_BUILD=SIM_BUILD;
 const EMBED = new URLSearchParams(location.search).get('embed')==='1'; if(EMBED) document.body.classList.add('embed');
 const EMB_TEAMS = [null,null];
 let PLAY_OVR = [];   /* in-game: put the man the play-by-play names on the body that makes the play (set per play, cleared after) */
@@ -1066,7 +1066,7 @@ function setupFormation(kind){
     [...D.dl, ...D.lb, D.cbL, D.cbR].forEach((a,i)=>{ a.x=-20+i*5; a.z=zr+(i%2? 3.2 : 0); a.face=Math.PI; a.stance='two'; });
     D.sL.x=-5; D.sL.z=Math.min(z0+58, 46); D.sR.x=5; D.sR.z=Math.min(z0+59, 47); [D.sL,D.sR].forEach(a=>{ a.face=Math.PI; a.stance='two'; });
   }
-  actors.forEach(a=>{ a.ease=null; a.reach=false; a.behav=null; a.fall=0; a.mocapFall=null; a.mocapAct=null; a.mocapActive=false; a.truck=null; a.truckT=null; a.knock=null; a.behind=null; a.whiff=false; a.celebAt=null; a.kickT=null; a.puntHold=false; if(kind!=='fg') a.hold=false; place(a); });
+  actors.forEach(a=>{ a.ease=null; a.reach=false; a.behav=null; a.fall=0; a.mocapFall=null; a.mocapAct=null; a.mocapActive=false; a.truck=null; a.truckT=null; a.knock=null; a.behind=null; a.whiff=false; a.weave=null; a.celebAt=null; a.kickT=null; a.puntHold=false; if(kind!=='fg') a.hold=false; place(a); });
   if((window.__mxStance ?? true) && BOT && BOT.animations.some(c=>c.name==='mx_stance')){ // second level: the captured pre-snap stance (hands on knees, weight forward) held until the snap, then released into the clip blend
     [D.cbL,D.cbR,D.sL,D.sR,...D.lb].forEach(a=>{ if(a.stance==='db' || a.stance==='two') a.mocapAct = {clip:'mx_stance', t0:-.15, start:2.0, end:2.45}; }); }
   ballPlan = [{t0:-1, t1:1e9, held:O.ol[2], off:[0,.25,.45]}];
@@ -1095,6 +1095,26 @@ const GAIN_LOCK = new URLSearchParams(location.search).get('gainlock') !== '0';
    super slow"). He now sets and looks for 0.85 s and then goes, reaching the line at the same moment as before but at a run.
    (?scramblego=0: the old walk) */
 const SCRAMBLE_GO = new URLSearchParams(location.search).get('scramblego') !== '0';
+/* b22x: a long run the game ended out of bounds. Having got the edge the back ran flat to the alley by the sideline and only then turned
+   up it: on a 40-yard gain he was 14 yards wide of the hole six yards past the line and spent the rest of the run on the boundary with
+   the whole field inside him (Tyler 12/2: "runs all the way to the sideline and then turns up field even though there is a massive hole
+   he could have turned up earlier"). He now turns up through the hole and works out to the alley as he goes, never more than about 27
+   degrees off straight upfield, and widens early only by what the gain is too short to cover that way: a 10-yard gain still has 16
+   yards to get across, so it runs as before. No random numbers are drawn. (?oobup=0: the old line) */
+const OOB_UP = new URLSearchParams(location.search).get('oobup') !== '0';
+/* b22x: kickoff returns. The returner ran a straight line from the catch to where the game ended the return, whatever stood on it: the
+   nine blockers set their wall across that line and the cover men converged on it, so the blocks locked up right in front of him and on
+   a long return he went through his own wall and through the men locked up in blocks (Tyler 12/2: "they basically run through
+   defenders instead of running through open holes"). Measured on 40 seeded returns of each length: he passed within 0.9 yards of a
+   blocked cover man on 20 to 42 in 100 returns to the 24 through the 65 and on 80 in 100 touchdowns, and of one of his own blockers
+   on most of them. Now:
+   - the wall leaves a crease in front of him (nobody sets within 2.6 yards of his line) and a blocker picks up a cover man from 3 yards;
+   - a cover man who is not making the tackle plays it like a free defender on a run (the follow rule in stepActor): in front of the
+     returner he squares up in a lane beside his line and gives ground, and once beaten he trails and falls behind, instead of running
+     stride for stride with a man he never tackles;
+   - the returner looks ahead and slides to the widest gap between the bodies in front of him (weaveStep), back on his line for the
+     tackle. Where the return ends, and when, are unchanged. (?kolanes=0: as before) */
+const KO_LANES = new URLSearchParams(location.search).get('kolanes') !== '0';
 const SB = (target, start, speed) => ({...F(target, start, speed, [0,-.9], STALK? .2 : 1.0), stalk:STALK});
 const EASE_HITS = new URLSearchParams(location.search).get('hitease') !== '0', AIM_HITS = new URLSearchParams(location.search).get('hitaim') !== '0';
 function place(a){ a.root.position.set(a.x,a.y,a.z); a.root.rotation.y=a.face;
@@ -1372,15 +1392,23 @@ function choreograph(res){
       mate.behav = P([snap,mate.x,mate.z],[tCatch, mate.x, mate.z-1],[tCatch+1.2, xr+(mate.x<xr?-2.5:2.5), zr-4.5],[tEnd-.3, endX+(mate.x<xr?-3:3), zEnd+2.5]);   /* the up-back leads him */
       if(!td){ tackler = cov.reduce((b,a)=> Math.abs(a.x-endX) < Math.abs(b.x-endX)? a : b); tackleT = tEnd;
         tackler.behav = P([snap,tackler.x,tackler.z],[tCatch-.2,tackler.x,tackler.z],[tEnd,endX,zEnd+.9]); }
-      cov.forEach((a,i)=>{ if(a===tackler) return; ev(tCatch-.2, ()=>{ if(!a.engage) a.behav = F(ret, playT+.05*(i%4), 6.8+(i%3)*.3, [a.x*.15, 0], 1.2); }); });
+      cov.forEach((a,i)=>{ if(a===tackler) return; ev(tCatch-.2, ()=>{ if(!a.engage) a.behav = {...F(ret, playT+.05*(i%4), 6.8+(i%3)*.3, [a.x*.15, 0], 1.2), free:KO_LANES}; }); });   /* free: the free-defender rules in stepActor apply to him */
       const taken = new Set([tackler]);
-      blk.forEach((d,i)=>{ ev(tCatch-.3, ()=>{ d.faceLock=null; d.behav = F(ret, playT, 5.8, [clamp(d.x*.35,-7,7), -4-(i%3)*1.6], 1.5); });
+      if(KO_LANES) ret.weave = {t0:tCatch+.9, t1:tEnd, max:3, cur:0, tail: td? 0 : 1.2};   /* he picks his way through the traffic (weaveStep); nobody meets him at the end of a touchdown, so there is no line to be back on */
+      /* where his planned line crosses a given depth (he runs toward -z) */
+      const retXAt = bz => { for(let tt=Math.max(playT, tCatch+.9); tt<tEnd; tt+=.1){ const q=pathAt(rk, tt); if(q[1] <= bz) return q[0]; } return endX; };
+      blk.forEach((d,i)=>{ let ox = clamp(d.x*.35,-7,7);
+        if(KO_LANES){ ox = clamp((d.x-xr)*.4, -8, 8); if(Math.abs(ox) < 2.6) ox = (ox<0 || (ox===0 && i%2))? -2.6 : 2.6; }   /* the wall sets either side of his line: a crease, not a man, in front of him */
+        ev(tCatch-.3, ()=>{ d.faceLock=null; d.behav = F(ret, playT, 5.8, [ox, -4-(i%3)*1.6], 1.5); });
         const tryBlock = ()=>{ if(d.down!=null || d.engage || !play || play.whistled) return;
-          const foe = cov.filter(o=>!taken.has(o) && o.down==null && !o.engage).map(o=>({o, dd:Math.hypot(o.x-d.x,o.z-d.z)})).filter(x=>x.dd<2.4).sort((a,b)=>a.dd-b.dd)[0];
+          const foe = cov.filter(o=>!taken.has(o) && o.down==null && !o.engage).map(o=>({o, dd:Math.hypot(o.x-d.x,o.z-d.z)})).filter(x=>x.dd<(KO_LANES? 3.0 : 2.4)).sort((a,b)=>a.dd-b.dd)[0];
           if(!foe){ if(playT < tEnd-.3) events.push({t:playT+.15, fn:tryBlock, done:false}); return; }
           const o=foe.o; taken.add(o);
           const pr = {bx:(o.x+d.x)/2, bz:(o.z+d.z)/2, dv:-.6, dur:1.0, seed:R(0,3), start:playT};
           d.behav={type:'line', pr, side:1, x0:d.x, z0:d.z, dx:0}; o.behav={type:'line', pr, side:-1, x0:o.x, z0:o.z, dx:0};
+          if(KO_LANES && ret.carrying && ret.z > pr.bz+1){ /* a block that locks up on the returner's line is driven off it: the blocker washes his man out of the crease, to the side he took him on */
+            const lineX = retXAt(pr.bz), off = pr.bx-lineX;
+            if(Math.abs(off) < 3.2){ const sd = Math.sign(off) || Math.sign(d.x-lineX) || (i%2? 1 : -1), slide = {dx: sd*(3.2-Math.abs(off)), t0:playT, dur:1.0}; d.behav.slide = slide; o.behav.slide = slide; } }
           d.engage=o; o.engage=d; sndThump(.3,.25); };
         events.push({t:tCatch+.35+i*.08, fn:tryBlock, done:false}); });
     }
@@ -1512,10 +1540,15 @@ function choreograph(res){
       const outZ = clamp(Y*.3, 3.2, 5.5);                 /* downfield yards he takes to get out of the alley: at most ~43 deg off upfield */
       const A = 27.4 - outZ*.95;                          /* the alley: 2.3-3.5 yds inside the sideline */
       const turnZ = clamp(Y*.22, 1.8, 5);                  /* where he has turned the corner and is running straight upfield */
-      const pts = [[s*(g + (A-g)*.6), z0 + turnZ*.45, 6.4], [s*A, z0 + turnZ, 6.8], [s*A, zEnd - outZ, Y>20? 8.0 : 7.6], [endX, zEnd, 7.0]];
+      /* OOB_UP: `wide` is how far outside the hole he is when he squares up (all the way to the alley before b22x); the rest of the way
+         across is made on the run upfield, at half a yard out for each yard gained, so the longer the gain the sooner he turns up */
+      const L = A - g; let wide = L, tz = turnZ;
+      if(OOB_UP && L > 1.5) for(let k=0;k<3;k++){ tz = Math.max(1.5, turnZ*wide/L); wide = L - Math.min(L-1.5, Math.max(0, Y-outZ-tz)*.5); }
+      const pts = [[s*(g + wide*.6), z0 + tz*.45, 6.4], [s*(g + wide), z0 + tz, 6.8], [s*A, zEnd - outZ, Y>20? 8.0 : 7.6], [endX, zEnd, 7.0]];
       let t=tHole, px=gapX, pz=z0-.6;
       pts.forEach(([x,z,v])=>{ t += Math.max(.25, Math.hypot(x-px, z-pz)/v); keys.push([t, x, z]); px=x; pz=z; });
       tEnd = t; oobPlan = {s, A, outZ, tOut: keys[keys.length-2][0]};
+      if(OOB_UP) C.weave = {t0:tHole+.25, t1:oobPlan.tOut, max:3.5, cur:0, tail:1.0, berth:2.6};   /* now that he runs up through the second level he slides past the men in front of him (weaveStep), and is back on his line when he starts for the boundary */
     } else {
       if(Y>4) keys.push([tHole+(tEnd-tHole)*.45, gapX+(endX-gapX)*.3 + R(-1.2,1.2), z0+Y*.45]);
       keys.push([tEnd, endX, zEnd]);
@@ -2660,21 +2693,41 @@ function stalkShed(a, b, t){ const d=b.stalk.db, C=play && play.carrier; if(!C) 
   if(!off){ d.engage=null; d.faceLock=null; if(d.down==null) d.behav = F(C, t+.05, 6.6, [0,0], 1.1); }
   a.engage=null; a.faceLock=null; a.behav = F(C, t+.3, 5.2, [(Math.sign(a.x-C.x)||1)*3.2, -3.6], 2.0);
   return true; }
+/* b22x (KO_LANES, OOB_UP): a returner, or a back loose on a long run to the boundary, picks his way through traffic. His path is still the planned line; this slides him off it, sideways, toward
+   the widest gap between the bodies in the next eight yards (blockers, men locked up in blocks, free defenders), at no more than 3.2 yd/s so
+   it is a lean and not a cut. The slide eases in as he gets going and back to nothing over the last 1.2 s (w.tail), so he is on his line
+   where the tackler meets him and the return ends at the game's spot. Returns the sideways offset to add (x, z). No random numbers are drawn. */
+function weaveStep(a, k, acc, x, z, t, dt){ const w=a.weave;
+  const [ax,az] = pathAt(k, t+.3, acc); let fx=ax-x, fz=az-z; const fl=Math.hypot(fx,fz); if(fl < .3) return w.vec || [0,0];   /* the line has ended (a touchdown): he stays where the slide left him */
+  fx/=fl; fz/=fl; const rx=fz, rz=-fx;   /* his heading on the planned line, and the side-to-side axis across it */
+  const cap = w.max*smooth01((t-w.t0)/.5)*(w.tail? smooth01((w.t1-t-.15)/w.tail) : 1);
+  let best=0, bestC=1e9;
+  for(let c=-w.max; c<=w.max+1e-6; c+=.5){ if(Math.abs(c) > cap+1e-6) continue; if(Math.abs(x+rx*c) > 24.5) continue;
+    let cost = .05*c*c + .6*Math.abs(c-w.cur);   /* stay near the line, and don't change his mind every step */
+    for(const o of actors){ if(o===a || o.isRef || o.down!=null) continue; if(play.tackler===o && t > w.t1-(w.tail||0)) continue;
+      const dx=o.x-x, dz=o.z-z, al=dx*fx+dz*fz; if(al < .2 || al > 8) continue;
+      const need = (o.engage || o.teamId===a.teamId)? 1.7 : (w.berth ?? 1.7);   /* w.berth: the room he gives a free man on the other side. In the open field (a run to the boundary) that is wider than for a block or one of his own: nobody runs past an unblocked defender at arm's length. In the crush of a kickoff the gaps are what they are. */
+      const gap=Math.abs(dx*rx+dz*rz-c); if(gap < need) cost += (need-gap)*(need-gap)/(.6+al*.35); }
+    if(cost < bestC){ bestC=cost; best=c; } }
+  w.cur += clamp(best-w.cur, -3.2*dt, 3.2*dt); if(Math.abs(w.cur) > cap) w.cur = Math.sign(w.cur)*cap;
+  return w.vec = [rx*w.cur, rz*w.cur]; }
 function stepActor(a, t, dt){
   const b = a.behav; let nx=a.x, nz=a.z;
   if(b){
     if(b.type==='path'){ [nx,nz] = pathAt(b.k, t, b.acc);
+      if(a.weave && play && play.carrier===a && a.carrying && t >= a.weave.t0 && (t < a.weave.t1 || !a.weave.tail) && dt > 0){ const [wx,wz] = weaveStep(a, b.k, b.acc, nx, nz, t, dt); nx += wx; nz += wz; }
       if(play && play.tackler===a && play.tackleAt && play.carrier && t>1.2 && Math.hypot(play.carrier.x-nx, play.carrier.z-nz) < 1.2 && play.carrier.carrying) play.tackleAt(t); }
     else if(b.type==='follow' && t>=b.start && b.stalk && stalkStep(a, b, t)){ /* locked up, or turned to trail the play: nothing more this step */ }
     else if(b.type==='follow' && t>=b.start){ const tg=b.target; let tx=tg.x+b.off[0], tz=tg.z+b.off[1], spd=b.speed;
       if(b.stalk){ tx=b.sx; tz=b.sz; spd=Math.min(spd, b.sv); }
-      if(tg.vx!=null && !b.off[0] && !b.off[1]){ const rx=a.x-tg.x, rz=a.z-tg.z; const ahead = rx*tg.vx + rz*tg.vz > 0;
+      const plain = b.free || (!b.off[0] && !b.off[1]);   /* b.free (b22x): a kickoff cover man keeps his lane offset on the way down and still plays the runner like any free defender */
+      if(tg.vx!=null && plain){ const rx=a.x-tg.x, rz=a.z-tg.z; const ahead = rx*tg.vx + rz*tg.vz > 0;
         if(!ahead){ // beaten pursuer: trail the carrier from behind/off his hip and lose ground, never escort him stride for stride
           const cs=Math.hypot(tg.vx,tg.vz), fx=cs>.5? tg.vx/cs:0, fz=cs>.5? tg.vz/cs:1, k=(actors.indexOf(a)%3);
           const back = 1.8 + k*1.1, lat = (k-1)*1.4;
           tx = tg.x - fx*back + fz*lat; tz = tg.z - fz*back - fx*lat;
           spd = cs>3 ? Math.min(b.speed, cs*(.9 - k*.04)) : b.speed; } }
-      if(tg.carrying && tg.vx!=null && !b.off[0] && !b.off[1] && play && play.tackler!==a && !a.wrap && !a.engage){ const cs=Math.hypot(tg.vx,tg.vz); if(cs>1.5){ const fx=tg.vx/cs, fz=tg.vz/cs, rx=a.x-tg.x, rz=a.z-tg.z, al=rx*fx+rz*fz, lat=rx*fz-rz*fx;
+      if(tg.carrying && tg.vx!=null && plain && play && play.tackler!==a && !a.wrap && !a.engage){ const cs=Math.hypot(tg.vx,tg.vz); if(cs>1.5){ const fx=tg.vx/cs, fz=tg.vz/cs, rx=a.x-tg.x, rz=a.z-tg.z, al=rx*fx+rz*fz, lat=rx*fz-rz*fx;
         /* b22t: a free man in front of the runner (not the tackler, not blocked) squares up in his own lane, 2.2 yards off the runner's line,
            and gives ground to him at a shuffle. He used to run straight at the runner until 3.4 yards out and only then step aside, so the two
            passed nose to nose inside a yard and nothing happened. Once the runner is by him he turns and chases, as before. */
