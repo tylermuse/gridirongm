@@ -60,6 +60,20 @@ function LoginContent() {
     return () => window.removeEventListener('pageshow', onShow);
   }, []);
   const [message, setMessage] = useState<string | null>(null);
+  // The address a confirmation link was sent to (or that a sign-in said is
+  // still unconfirmed). While set, "Resend email" is offered: the built-in
+  // mailer drops messages past its hourly limit, and a player whose link never
+  // arrived had no way to ask for another (in-game report, 12/03).
+  const [confirmEmail, setConfirmEmail] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
+  // Supabase allows one confirmation email a minute per address; count the
+  // wait down on the button instead of letting the click fail.
+  const [resendWait, setResendWait] = useState(0);
+  useEffect(() => {
+    if (resendWait <= 0) return;
+    const t = setTimeout(() => setResendWait(w => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendWait]);
 
   const supabase = createClient();
 
@@ -86,6 +100,7 @@ function LoginContent() {
     e.preventDefault();
     setError(null);
     setMessage(null);
+    setConfirmEmail(null);
     setLoading(true);
 
     try {
@@ -97,18 +112,47 @@ function LoginContent() {
         });
         if (signUpError) throw signUpError;
         setMessage('Check your email for a confirmation link.');
+        setConfirmEmail(email);
+        setResendWait(60);
       } else {
         const { error: signInError } = await supabase.auth.signInWithPassword({
           email,
           password,
         });
-        if (signInError) throw signInError;
+        if (signInError) {
+          // Signed up but never confirmed: this is where a player whose link
+          // never arrived ends up, so offer another one here too.
+          if (signInError.code === 'email_not_confirmed' || /email not confirmed/i.test(signInError.message)) {
+            setConfirmEmail(email);
+          }
+          throw signInError;
+        }
         router.push(next);
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Something went wrong');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResend = async () => {
+    if (!confirmEmail || resending || resendWait > 0) return;
+    setError(null);
+    setResending(true);
+    try {
+      const { error: resendError } = await supabase.auth.resend({
+        type: 'signup',
+        email: confirmEmail,
+        options: { emailRedirectTo: `${window.location.origin}/api/auth/callback` },
+      });
+      if (resendError) throw resendError;
+      setMessage(`Confirmation email sent again to ${confirmEmail}. Check your spam folder too.`);
+      setResendWait(60);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Could not resend the email. Try again in a few minutes.');
+    } finally {
+      setResending(false);
     }
   };
 
@@ -152,6 +196,19 @@ function LoginContent() {
           )}
           {message && (
             <div className="mb-4 p-3 rounded-lg bg-green-50 text-green-700 text-sm">{message}</div>
+          )}
+          {confirmEmail && (
+            <div className="mb-4 text-sm text-[var(--text-sec)]">
+              Didn&apos;t get the email?{' '}
+              <button
+                type="button"
+                onClick={handleResend}
+                disabled={resending || resendWait > 0}
+                className="text-blue-600 font-medium hover:underline disabled:text-[var(--text-sec)] disabled:no-underline disabled:cursor-default"
+              >
+                {resending ? 'Sending…' : resendWait > 0 ? `Resend email (${resendWait}s)` : 'Resend email'}
+              </button>
+            </div>
           )}
 
           {/* OAuth buttons */}

@@ -72,6 +72,14 @@ function recColor(rec: FAEvaluation['recommendation']): string {
   }
 }
 
+const REC_EMOJI: Record<FAEvaluation['recommendation'], string> = {
+  'Must Sign': '🎯',
+  'Strong Target': '✅',
+  'Worth Considering': '🤔',
+  'Depth Only': '📋',
+  'Pass': '❌',
+};
+
 function FAEvaluationPanel({ player, roster, capSpace, marketSalary }: {
   player: Player;
   roster: Player[];
@@ -86,11 +94,7 @@ function FAEvaluationPanel({ player, roster, capSpace, marketSalary }: {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <span className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold rounded-lg border ${recColor(evaluation.recommendation)}`}>
-            {evaluation.recommendation === 'Must Sign' && '🎯'}
-            {evaluation.recommendation === 'Strong Target' && '✅'}
-            {evaluation.recommendation === 'Worth Considering' && '🤔'}
-            {evaluation.recommendation === 'Depth Only' && '📋'}
-            {evaluation.recommendation === 'Pass' && '❌'}
+            {REC_EMOJI[evaluation.recommendation]}
             {' '}{evaluation.recommendation}
           </span>
           <div className="flex items-center gap-1.5">
@@ -1027,6 +1031,9 @@ export default function FreeAgencyPage() {
                     <th className="text-center pb-3 cursor-pointer select-none hover:text-[var(--text)]" onClick={() => toggleSort('ovr')}>OVR{sortArrow('ovr')}</th>
                     <th className="text-center pb-3 cursor-pointer select-none hover:text-[var(--text)] hidden sm:table-cell" onClick={() => toggleSort('pot')} title="Potential — a player's ceiling. Young players show as Elite/High/Average/Low until 3+ seasons played. A declining player's POT may be lower than their OVR.">POT <span className="inline-block w-3 h-3 text-[10px] rounded-full bg-[var(--surface-2)] text-[var(--text-sec)]">?</span>{sortArrow('pot')}</th>
                     <th className="text-left pb-3 hidden md:table-cell">Last Season</th>
+                    {hasScouting && (
+                      <th className="text-center pb-3 hidden sm:table-cell" title="Your front office's read on how well he fits your roster: 🎯 Must Sign, ✅ Strong Target, 🤔 Worth Considering, 📋 Depth Only, ❌ Pass. The full evaluation is in his Intel Report.">Fit <span className="inline-block w-3 h-3 text-[10px] rounded-full bg-[var(--surface-2)] text-[var(--text-sec)]">?</span></th>
+                    )}
                     <th className="text-right pb-3 cursor-pointer select-none hover:text-[var(--text)]" onClick={() => toggleSort('salary')}>Market{sortArrow('salary')}</th>
                     <th className="text-right pb-3 pr-2">Action</th>
                   </tr>
@@ -1037,6 +1044,9 @@ export default function FreeAgencyPage() {
                     const salary = Math.round(baseSal * decay * 10) / 10;
                     const isRefused = faRefusals.includes(p.id);
                     const isExpanded = expandedPlayerId === p.id;
+                    // Same call the Intel Report's evaluation makes, so the
+                    // badge always agrees with the report once it is run.
+                    const fit = hasScouting ? generateFAEvaluation(p, roster, capSpace, salary) : null;
                     return (
                       <React.Fragment key={p.id}>
                       <tr
@@ -1074,6 +1084,18 @@ export default function FreeAgencyPage() {
                         <td className="py-2.5 text-left text-xs text-[var(--text-sec)] hidden md:table-cell">
                           {hasScouting ? positionStats({ position: p.position, stats: p.previousSeasonStats ?? p.stats }) : (p.college ?? '—')}
                         </td>
+                        {fit && (
+                          <td className="py-2.5 text-center hidden sm:table-cell">
+                            <span
+                              role="img"
+                              className="cursor-help"
+                              aria-label={`Fit: ${fit.recommendation}`}
+                              title={`${fit.recommendation} · Fit score ${fit.fitScore}`}
+                            >
+                              {REC_EMOJI[fit.recommendation]}
+                            </span>
+                          </td>
+                        )}
                         <td className="py-2.5 text-right font-mono text-xs sm:text-sm">
                           {hasScouting ? (
                             <>
@@ -1119,7 +1141,7 @@ export default function FreeAgencyPage() {
                       </tr>
                       {isExpanded && (
                         <tr className="border-t border-[var(--border)]">
-                          <td colSpan={8} className="px-4 py-3 bg-[var(--surface-2)]/50">
+                          <td colSpan={hasScouting ? 9 : 8} className="px-4 py-3 bg-[var(--surface-2)]/50">
                             {renderAgentDetails(p, salary)}
                           </td>
                         </tr>
@@ -1129,7 +1151,7 @@ export default function FreeAgencyPage() {
                   })}
                   {agents.length === 0 && (
                     <tr>
-                      <td colSpan={8} className="text-center py-8 text-[var(--text-sec)]">
+                      <td colSpan={hasScouting ? 9 : 8} className="text-center py-8 text-[var(--text-sec)]">
                         {affordableOnly && capSpace < LEAGUE_MINIMUM_SALARY * 2 ? (
                           <div className="space-y-2">
                             <div>No cheap FAs match your filters.</div>
