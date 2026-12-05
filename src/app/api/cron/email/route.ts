@@ -1,9 +1,12 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { isAuthorizedCron } from '@/lib/cronAuth';
-import { runWinbackCampaign } from '@/lib/server/email/campaigns';
+import { runOnboardingCampaigns, runWeeklyCampaign, runWinbackCampaign } from '@/lib/server/email/campaigns';
 
 /**
  * Daily marketing-email run (Vercel Cron, see vercel.json).
+ *
+ * Campaigns: the win-back, the three onboarding emails for new accounts and
+ * the weekly email (EMAIL_LIVE_CAMPAIGNS name: weekly).
  *
  * A campaign sends real email only when it is named in EMAIL_LIVE_CAMPAIGNS
  * and RESEND_API_KEY is set. Otherwise it is a dry run: the response and the
@@ -15,7 +18,8 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   if (!isAuthorizedCron(req)) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
 
-  const winback = await runWinbackCampaign();
-  console.log('[email] run complete', JSON.stringify(winback));
-  return NextResponse.json({ campaigns: [winback] });
+  // New accounts first, so a full day elsewhere never delays a welcome.
+  const campaigns = [...(await runOnboardingCampaigns()), await runWinbackCampaign(), await runWeeklyCampaign()];
+  console.log('[email] run complete', JSON.stringify(campaigns));
+  return NextResponse.json({ campaigns });
 }
