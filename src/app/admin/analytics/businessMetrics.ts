@@ -46,7 +46,7 @@ export function change(current: number, previous: number): Change {
 export interface RevenueDay {
   /** Payments taken. */
   gross: number;
-  /** Refunds and lost disputes. */
+  /** Refunds and lost disputes, on the day of the payment they undo (the day they happened, if that payment is unknown). */
   refunds: number;
   /** Stripe's processing and billing fees. */
   fees: number;
@@ -58,6 +58,7 @@ export interface RevenueReport {
 
 /** The parts of a Stripe balance transaction this report reads. */
 export interface BalanceTransactionFacts {
+  id?: string;
   /** unix seconds */
   created: number;
   reporting_category: string;
@@ -71,11 +72,20 @@ export interface BalanceTransactionFacts {
  * Group Stripe's ledger into money in, money back, and fees per day.
  * Payouts to the bank and other balance movements are not revenue, so only the
  * categories named here count; anything unrecognised is left out, not guessed.
+ *
+ * A refund is booked on the day of the payment it undoes, not the day it was
+ * issued. Duplicate charges taken in late September 2026 were all refunded on
+ * October 14, and booking them by refund date left September looking like a
+ * good month and October like a terrible one, when neither payment was ever
+ * revenue. `paidAt` maps a refund's or dispute's balance transaction id to
+ * when the original payment was taken (unix seconds); one that is missing
+ * from it stays on its own date.
  */
-export function revenueByDay(txs: BalanceTransactionFacts[]): Record<string, RevenueDay> {
+export function revenueByDay(txs: BalanceTransactionFacts[], paidAt: Record<string, number> = {}): Record<string, RevenueDay> {
   const byDay: Record<string, RevenueDay> = {};
   for (const t of txs) {
     const delta: RevenueDay = { gross: 0, refunds: 0, fees: 0 };
+    let at = t.created;
     switch (t.reporting_category) {
       case 'charge':
         delta.gross = t.amount;
@@ -86,10 +96,13 @@ export function revenueByDay(txs: BalanceTransactionFacts[]): Record<string, Rev
       case 'dispute':
         delta.refunds = -t.amount;
         delta.fees = t.fee;
+        at = (t.id && paidAt[t.id]) || t.created;
         break;
       case 'dispute_reversal':
+      case 'refund_failure':
         delta.refunds = -t.amount; // money returned to us: a negative refund
         delta.fees = t.fee;
+        at = (t.id && paidAt[t.id]) || t.created;
         break;
       case 'fee':
         delta.fees = -t.amount + t.fee;
@@ -97,7 +110,7 @@ export function revenueByDay(txs: BalanceTransactionFacts[]): Record<string, Rev
       default:
         continue;
     }
-    const day = dayOf(t.created * 1000);
+    const day = dayOf(at * 1000);
     const d = (byDay[day] ??= { gross: 0, refunds: 0, fees: 0 });
     d.gross += delta.gross;
     d.refunds += delta.refunds;
@@ -107,6 +120,8 @@ export function revenueByDay(txs: BalanceTransactionFacts[]): Record<string, Rev
 }
 
 export const netOf = (d: RevenueDay) => d.gross - d.refunds - d.fees;
+/** Payments that were kept: what was taken, less what was given back. */
+export const keptOf = (d: RevenueDay) => d.gross - d.refunds;
 
 export function revenueInPeriod(byDay: Record<string, RevenueDay>, nowMs: number, days: number, periodsBack = 0): RevenueDay {
   const total: RevenueDay = { gross: 0, refunds: 0, fees: 0 };
