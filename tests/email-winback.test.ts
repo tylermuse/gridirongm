@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FOOTER_ADDRESS, isCampaignLive } from '@/lib/server/email/config';
+import { EMAIL_REPLY_TO, FOOTER_ADDRESS, isCampaignLive } from '@/lib/server/email/config';
 import { buildWinbackEmail } from '@/lib/server/email/templates/winback';
 
 const TOKEN = '3f2b8c1e-9a4d-4e6f-8b2a-1c3d5e7f9a0b';
@@ -52,5 +52,11 @@ describe('isCampaignLive', () => {
     expect(isCampaignLive('winback_v1', '')).toBe(false);
     expect(isCampaignLive('winback_v1', 'weekly')).toBe(false);
     expect(isCampaignLive('winback_v1', 'weekly, winback_v1')).toBe(true);
+  });
+});
+
+describe('reply-to address', () => {
+  it('is the game mailbox, never a personal address', () => {
+    expect(EMAIL_REPLY_TO).toBe('tylergridirongm@gmail.com');
   });
 });

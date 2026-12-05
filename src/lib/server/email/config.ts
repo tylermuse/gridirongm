@@ -4,7 +4,7 @@
  */
 
 export const EMAIL_FROM = 'Tyler from BS Football <tyler@mail.bs-football.com>';
-export const EMAIL_REPLY_TO = process.env.EMAIL_REPLY_TO || 'tylermuse@gmail.com';
+export const EMAIL_REPLY_TO = process.env.EMAIL_REPLY_TO || 'tylergridirongm@gmail.com';
 export const SITE_URL = 'https://bs-football.com';
 
 /** US law (CAN-SPAM) requires a physical mailing address in every marketing email. */
