@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
@@ -14,15 +14,38 @@ import {
   backupSourceFor,
   dismissGuestBackupPrompt,
   finishGuestBackup,
+  guestPromptMoment,
   markDeviceSignedIn,
+  recordGamesPlayed,
   recordGuestVisit,
   setGuestBackupIntent,
-  shouldShowGuestBackupPrompt,
   type BackupSource,
   type GuestBackupOutcome,
+  type GuestPromptMoment,
 } from '@/lib/guestBackup';
 
 type View = 'none' | 'prompt' | 'working' | 'auto-backed-up' | Exclude<GuestBackupOutcome, 'retry-later'>;
+
+const HEADLINE: Record<GuestPromptMoment, string> = {
+  'first-game': 'Your first game is in the books, and your franchise is only saved in this browser.',
+  season: 'You finished a season, and your franchise is only saved in this browser.',
+  returning: 'Your franchise is only saved in this browser.',
+};
+
+const SHOWN_KEY = 'bs-guest-backup-shown';
+
+/** True the first time this tab shows the prompt for a moment, so the shown
+ *  event counts once per visit and not once per page (GameShell remounts the
+ *  banner on every navigation, which logged it about 35 times per device). */
+function firstShowThisVisit(moment: GuestPromptMoment): boolean {
+  try {
+    if (sessionStorage.getItem(SHOWN_KEY) === moment) return false;
+    sessionStorage.setItem(SHOWN_KEY, moment);
+  } catch {
+    /* no session storage: count it */
+  }
+  return true;
+}
 
 // One backup run per page load, shared by every mount of the banner
 // (StrictMode double-invoke, or GameShell remounting between pages).
@@ -48,8 +71,9 @@ function runBackup(source: BackupSource): Promise<GuestBackupOutcome> {
 }
 
 /**
- * Slim banner under the header that asks a returning guest to make an account
- * so their league is backed up, and backs up a signed-in player's league:
+ * Slim banner under the header that asks a guest with a league worth keeping
+ * (a first game played, a return visit or a finished season) to make an account
+ * so it is backed up, and backs up a signed-in player's league:
  * always for one who came from the banner, and for anyone else whose device
  * has never chosen whether to sync. The rules are in @/lib/guestBackup.
  */
@@ -61,7 +85,19 @@ export function GuestBackupPrompt() {
   const seasonsCompleted = useGameStore(s => Math.max(s.seasonHistory?.length ?? 0, s.champions?.length ?? 0));
   // GameShell only mounts this in the browser, once the save has loaded, so
   // localStorage is there to read. Counting the visit is once-a-day idempotent.
-  const [guest] = useState(() => recordGuestVisit());
+  const [visit] = useState(() => recordGuestVisit());
+  // The user's team's games played, to notice a guest's first game.
+  const gamesKey = useGameStore(s => (s.userTeamId ? `${s.userTeamId}:${s.season}` : null));
+  const teamGames = useGameStore(s => {
+    const r = s.teams.find(t => t.id === s.userTeamId)?.record;
+    return r ? r.wins + r.losses + r.ties : null;
+  });
+  // Idempotent for the same inputs, so safe to run during render (and twice in StrictMode).
+  const gamesPlayed = useMemo(
+    () => (gamesKey === null || teamGames === null ? visit.gamesPlayed : recordGamesPlayed(gamesKey, teamGames).gamesPlayed),
+    [gamesKey, teamGames, visit],
+  );
+  const guest = useMemo(() => ({ ...visit, gamesPlayed }), [visit, gamesPlayed]);
   const [authConfigured] = useState(() => !!createClient());
   const [syncPreference] = useState(() => getCloudSyncPreference());
   const [dismissed, setDismissed] = useState(false);
@@ -69,18 +105,21 @@ export function GuestBackupPrompt() {
   const shownTracked = useRef(false);
 
   const signedIn = !loading && !!user;
-  const showPrompt =
-    !loading && !user && hasLeague && authConfigured && !dismissed &&
-    shouldShowGuestBackupPrompt(guest, { seasonsCompleted });
+  const moment =
+    !loading && !user && hasLeague && authConfigured && !dismissed
+      ? guestPromptMoment(guest, { seasonsCompleted })
+      : null;
+  const showPrompt = moment !== null;
   // Signed in: back the league up if they came from the prompt, or if this
   // device has never chosen whether to sync.
   const source = signedIn ? backupSourceFor(guest, syncPreference) : null;
 
   useEffect(() => {
-    if (!showPrompt || shownTracked.current) return;
+    if (!moment || shownTracked.current) return;
     shownTracked.current = true;
-    trackEvent('guest_backup_prompt_shown', { days: guest.days, seasons: seasonsCompleted, dismissals: guest.dismissals });
-  }, [showPrompt, guest, seasonsCompleted]);
+    if (!firstShowThisVisit(moment)) return;
+    trackEvent('guest_backup_prompt_shown', { moment, days: guest.days, seasons: seasonsCompleted, dismissals: guest.dismissals });
+  }, [moment, guest, seasonsCompleted]);
 
   // Signed in: this is no longer a guest device; turn sync on and upload.
   useEffect(() => {
@@ -106,16 +145,17 @@ export function GuestBackupPrompt() {
   if (view === 'none' || pathname?.startsWith('/game/')) return null;
 
   if (view === 'prompt') {
+    if (!moment) return null;
     return (
       <Banner>
         <p className="flex-1 min-w-0 text-sm text-blue-900 dark:text-blue-200">
-          <span className="font-semibold">Your franchise is only saved in this browser.</span>{' '}
+          <span className="font-semibold">{HEADLINE[moment]}</span>{' '}
           Create a free account to back it up and pick it up on any device.
         </p>
         <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={() => {
-              trackEvent('guest_backup_prompt_clicked', { seasons: seasonsCompleted });
+              trackEvent('guest_backup_prompt_clicked', { moment, seasons: seasonsCompleted });
               setGuestBackupIntent();
               flushPendingSave();
               router.push(`/login?mode=signup&reason=backup&next=${encodeURIComponent(pathname || '/')}`);
@@ -127,7 +167,7 @@ export function GuestBackupPrompt() {
           <button
             onClick={() => {
               const state = dismissGuestBackupPrompt();
-              trackEvent('guest_backup_prompt_dismissed', { dismissals: state.dismissals });
+              trackEvent('guest_backup_prompt_dismissed', { moment, dismissals: state.dismissals });
               setDismissed(true);
             }}
             className="rounded-lg px-2 py-1.5 text-xs font-medium text-blue-900/70 hover:text-blue-900 dark:text-blue-200/70 dark:hover:text-blue-200 transition-colors"

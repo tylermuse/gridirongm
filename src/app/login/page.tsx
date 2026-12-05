@@ -108,7 +108,7 @@ function LoginContent() {
         const { error: signUpError } = await supabase.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: `${window.location.origin}/api/auth/callback` },
+          options: { emailRedirectTo: `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(next)}` },
         });
         if (signUpError) throw signUpError;
         setMessage('Check your email for a confirmation link.');
@@ -144,7 +144,7 @@ function LoginContent() {
       const { error: resendError } = await supabase.auth.resend({
         type: 'signup',
         email: confirmEmail,
-        options: { emailRedirectTo: `${window.location.origin}/api/auth/callback` },
+        options: { emailRedirectTo: `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(next)}` },
       });
       if (resendError) throw resendError;
       setMessage(`Confirmation email sent again to ${confirmEmail}. Check your spam folder too.`);

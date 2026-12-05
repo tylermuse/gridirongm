@@ -9,9 +9,11 @@ import {
   SNOOZE_MS,
   dismissGuestBackupPrompt,
   finishGuestBackup,
+  guestPromptMoment,
   localDay,
   markDeviceSignedIn,
   readGuestBackupState,
+  recordGamesPlayed,
   recordGuestVisit,
   setGuestBackupIntent,
   shouldShowGuestBackupPrompt,
@@ -122,6 +124,58 @@ describe('when the prompt shows', () => {
     localStorage.setItem('bs-guest-backup', '{not json');
     expect(readGuestBackupState().days).toBe(0);
     expect(recordGuestVisit(T0).days).toBe(1);
+  });
+});
+
+describe('a first-day guest who has played a game', () => {
+  it('is asked once their team has played a game', () => {
+    recordGuestVisit(T0);
+    recordGamesPlayed('DAL:2026', 0);
+    expect(guestPromptMoment(readGuestBackupState(), { seasonsCompleted: 0, now: T0 })).toBeNull();
+    const s = recordGamesPlayed('DAL:2026', 1);
+    expect(s.gamesPlayed).toBe(1);
+    expect(guestPromptMoment(s, { seasonsCompleted: 0, now: T0 })).toBe('first-game');
+  });
+
+  it('does not count the real record a real-season league starts with', () => {
+    recordGuestVisit(T0);
+    const s = recordGamesPlayed('DAL:2026', 12); // league opens at 8-4
+    expect(s.gamesPlayed).toBe(0);
+    expect(guestPromptMoment(s, { seasonsCompleted: 0, now: T0 })).toBeNull();
+    expect(recordGamesPlayed('DAL:2026', 13).gamesPlayed).toBe(1);
+  });
+
+  it('does not count a switch to another league or season as games played', () => {
+    recordGuestVisit(T0);
+    recordGamesPlayed('DAL:2026', 0);
+    expect(recordGamesPlayed('PHI:2026', 12).gamesPlayed).toBe(0);
+    expect(recordGamesPlayed('PHI:2027', 0).gamesPlayed).toBe(0);
+    expect(recordGamesPlayed('PHI:2027', 3).gamesPlayed).toBe(3);
+  });
+
+  it('never counts down when the record drops', () => {
+    recordGuestVisit(T0);
+    recordGamesPlayed('DAL:2026', 5);
+    recordGamesPlayed('DAL:2026', 6);
+    expect(recordGamesPlayed('DAL:2026', 0).gamesPlayed).toBe(1);
+  });
+
+  it('still respects "Not now"', () => {
+    recordGuestVisit(T0);
+    recordGamesPlayed('DAL:2026', 0);
+    recordGamesPlayed('DAL:2026', 1);
+    const s = dismissGuestBackupPrompt(T0);
+    expect(guestPromptMoment(s, { seasonsCompleted: 0, now: T0 + DAY })).toBeNull();
+    expect(guestPromptMoment(s, { seasonsCompleted: 0, now: T0 + SNOOZE_MS })).toBe('first-game');
+  });
+
+  it('names the strongest reason when several apply', () => {
+    recordGuestVisit(T0);
+    recordGuestVisit(T0 + DAY);
+    recordGamesPlayed('DAL:2026', 0);
+    const s = recordGamesPlayed('DAL:2026', 1);
+    expect(guestPromptMoment(s, { seasonsCompleted: 0, now: T0 + DAY })).toBe('returning');
+    expect(guestPromptMoment(s, { seasonsCompleted: 1, now: T0 + DAY })).toBe('season');
   });
 });
 
