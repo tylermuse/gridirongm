@@ -1,0 +1,185 @@
+/**
+ * Public trade machine (src/lib/tradeMachine). Runs against the real roster
+ * and draft-order files, so a weekly refresh that breaks the tool fails here.
+ */
+import { describe, expect, it } from 'vitest';
+import { playerTradeValue, pickTradeValue } from '@/lib/engine/store';
+import {
+  ACCEPT_RATIO,
+  MAX_ASSETS_PER_SIDE,
+  encodeTradeQuery,
+  evaluateTrade,
+  findTeam,
+  needMultiplier,
+  ordinal,
+  parseTradeQuery,
+  pickEquivalent,
+  pickLabel,
+  pickValue,
+  playerValue,
+  topTradeChips,
+  verdictLine,
+  type TMData,
+  type Trade,
+} from '@/lib/tradeMachine/engine';
+import { getTradeMachineData } from '@/lib/tradeMachine/serverData';
+import type { Player } from '@/types';
+
+const data: TMData = getTradeMachineData();
+const team = (abbrev: string) => findTeam(data, abbrev)!;
+const none = { players: [], picks: [] };
+
+describe('the data', () => {
+  it('has 32 teams, each with a full roster and every pick accounted for', () => {
+    expect(data.teams).toHaveLength(32);
+    for (const t of data.teams) {
+      expect(t.players.length, t.abbrev).toBeGreaterThanOrEqual(45);
+      expect(t.slug).toMatch(/^[a-z0-9-]+$/);
+    }
+    const picks = data.teams.flatMap((t) => t.picks);
+    expect(picks).toHaveLength(224);
+    expect(new Set(picks.map((p) => p.id)).size).toBe(224);
+    expect(new Set(picks.map((p) => p.overall)).size).toBe(224);
+    for (const p of picks) expect(p.from).not.toBe('');
+  });
+
+  it('has sane players', () => {
+    for (const p of data.teams.flatMap((t) => t.players)) {
+      expect(p.name).not.toBe('');
+      expect(p.ovr).toBeGreaterThan(0);
+      expect(p.ovr).toBeLessThanOrEqual(100);
+      expect(p.age).toBeGreaterThanOrEqual(20);
+      expect(p.yearsLeft).toBeGreaterThanOrEqual(1);
+    }
+  });
+});
+
+describe('values match the game', () => {
+  it('values a player exactly as the in-game AI does', () => {
+    for (const p of team('DAL').players.slice(0, 20)) {
+      const inGame = { age: p.age, position: p.pos, potential: p.pot, ratings: { overall: p.ovr }, contract: { yearsLeft: p.yearsLeft } };
+      expect(playerValue(p)).toBe(playerTradeValue(inGame as unknown as Player));
+    }
+  });
+
+  it('values a pick exactly as the in-game chart does', () => {
+    const pick = team('DAL').picks[0];
+    const order = Array.from({ length: 224 }, (_, i) => (i + 1 === pick.overall ? 'x' : `o${i}`));
+    expect(pickValue(pick)).toBe(pickTradeValue({ id: 'x', year: 2027, round: pick.round, originalTeamId: 'a', ownerTeamId: 'a' }, [], order));
+  });
+
+  it('marks a position up for a team that is thin there and down for one that is stacked', () => {
+    const mults = data.teams.map((t) => needMultiplier(data, t, 'QB'));
+    expect(Math.max(...mults)).toBeCloseTo(1.25, 5);
+    expect(Math.min(...mults)).toBeCloseTo(0.85, 5);
+  });
+});
+
+describe('evaluating a trade', () => {
+  const dal = team('DAL');
+  const phi = team('PHI');
+
+  it('is empty until both sides send something', () => {
+    expect(evaluateTrade(data, { a: 'DAL', b: 'PHI', aGives: none, bGives: none })!.verdict).toBe('empty');
+    const oneSided = evaluateTrade(data, { a: 'DAL', b: 'PHI', aGives: { players: [dal.players[0].id], picks: [] }, bGives: none })!;
+    expect(oneSided.verdict).toBe('one-sided');
+    expect(oneSided.suggestion).toBeNull();
+  });
+
+  it('returns null for an unknown team or a team trading with itself', () => {
+    expect(evaluateTrade(data, { a: 'XXX', b: 'PHI', aGives: none, bGives: none })).toBeNull();
+    expect(evaluateTrade(data, { a: 'DAL', b: 'DAL', aGives: none, bGives: none })).toBeNull();
+  });
+
+  it('accepts a swap of the same pick value and applies the 95% rule', () => {
+    const r = evaluateTrade(data, { a: 'DAL', b: 'PHI', aGives: { players: [], picks: [dal.picks[0].id] }, bGives: { players: [], picks: [phi.picks[0].id] } })!;
+    const [early, late] = dal.picks[0].overall < phi.picks[0].overall ? [r.a, r.b] : [r.b, r.a];
+    // The team sending the earlier pick gets less back.
+    expect(early.gets).toBeLessThan(early.gives);
+    expect(late.accepts).toBe(true);
+    expect(early.accepts).toBe(early.gets >= early.gives * ACCEPT_RATIO);
+  });
+
+  it('says no for the team that is fleeced, and suggests an add that fixes it', () => {
+    // Dallas's best player for Philadelphia's last pick.
+    const trade: Trade = { a: 'DAL', b: 'PHI', aGives: { players: [topTradeChips(dal, 1)[0].player.id], picks: [] }, bGives: { players: [], picks: [phi.picks[phi.picks.length - 1].id] } };
+    const r = evaluateTrade(data, trade)!;
+    expect(r.verdict).toBe('a-declines');
+    expect(r.a.shortfall).toBeGreaterThan(0);
+    expect(r.a.grade).toBe('F');
+    expect(verdictLine(r)).toContain('Dallas Cowboys say no');
+    if (r.suggestion) {
+      expect(r.suggestion.from.abbrev).toBe('PHI');
+      const bGives = { players: [...trade.bGives.players], picks: [...trade.bGives.picks] };
+      (r.suggestion.kind === 'pick' ? bGives.picks : bGives.players).push(r.suggestion.id);
+      expect(evaluateTrade(data, { ...trade, bGives })!.verdict).toBe('fair');
+    }
+  });
+
+  it('finds a fix for most lopsided deals across the league', () => {
+    let lopsided = 0;
+    let fixed = 0;
+    for (let i = 0; i < data.teams.length; i++) {
+      const a = data.teams[i];
+      const b = data.teams[(i + 7) % data.teams.length];
+      const trade: Trade = { a: a.abbrev, b: b.abbrev, aGives: { players: [topTradeChips(a, 3)[2].player.id], picks: [] }, bGives: { players: [], picks: [b.picks[b.picks.length - 1].id] } };
+      const r = evaluateTrade(data, trade)!;
+      if (r.verdict !== 'a-declines') continue;
+      lopsided++;
+      if (!r.suggestion) continue;
+      const bGives = { players: [...trade.bGives.players], picks: [...trade.bGives.picks] };
+      (r.suggestion.kind === 'pick' ? bGives.picks : bGives.players).push(r.suggestion.id);
+      // A suggestion must always produce a deal both teams take.
+      expect(evaluateTrade(data, { ...trade, bGives })!.verdict).toBe('fair');
+      fixed++;
+    }
+    expect(lopsided).toBeGreaterThan(20);
+    expect(fixed / lopsided).toBeGreaterThan(0.5);
+  });
+
+  it('ignores assets a team does not own', () => {
+    const r = evaluateTrade(data, { a: 'DAL', b: 'PHI', aGives: { players: [phi.players[0].id], picks: [999999] }, bGives: none })!;
+    expect(r.verdict).toBe('empty');
+  });
+});
+
+describe('share links', () => {
+  const dal = team('DAL');
+  const phi = team('PHI');
+  const trade: Trade = { a: 'DAL', b: 'PHI', aGives: { players: [dal.players[0].id, dal.players[3].id], picks: [dal.picks[0].id] }, bGives: { players: [phi.players[1].id], picks: [] } };
+
+  it('round-trips a trade', () => {
+    expect(parseTradeQuery(data, new URLSearchParams(encodeTradeQuery(trade)))).toEqual(trade);
+  });
+
+  it('accepts a team slug and a lone team', () => {
+    expect(parseTradeQuery(data, new URLSearchParams('a=cowboys'))).toEqual({ a: 'DAL', b: '', aGives: none, bGives: none });
+  });
+
+  it('drops junk, duplicates, other teams\' assets and anything past the limit', () => {
+    expect(parseTradeQuery(data, new URLSearchParams('a=nope'))).toBeNull();
+    expect(parseTradeQuery(data, new URLSearchParams('a=dal&b=dal'))!.b).toBe('');
+    const id = dal.players[0].id;
+    const q = `a=dal&b=phi&ag=p${id}.p${id}.px.d-1.p${phi.players[0].id}.<script>`;
+    expect(parseTradeQuery(data, new URLSearchParams(q))!.aGives).toEqual({ players: [id], picks: [] });
+    const many = dal.players.slice(0, 20).map((p) => `p${p.id}`).join('.');
+    const parsed = parseTradeQuery(data, new URLSearchParams(`a=dal&b=phi&ag=${many}`))!;
+    expect(parsed.aGives.players.length).toBeLessThanOrEqual(MAX_ASSETS_PER_SIDE);
+  });
+});
+
+describe('labels', () => {
+  it('writes ordinals and pick labels', () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 101, 111].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '23rd', '101st', '111th']);
+    const owner = team('DAL');
+    expect(pickLabel({ id: 1, round: 2, overall: 40, from: 'DAL' }, 2027, owner)).toBe('2027 2nd-round pick, #40');
+    expect(pickLabel({ id: 1, round: 2, overall: 40, from: 'NYG' }, 2027, owner)).toBe('2027 2nd-round pick, #40 (via NYG)');
+  });
+
+  it('describes a value as the nearest pick', () => {
+    expect(pickEquivalent(pickValue({ id: 0, round: 1, overall: 2, from: '' }))).toBe('an early 1st-round pick');
+    expect(pickEquivalent(pickValue({ id: 0, round: 2, overall: 60, from: '' }))).toBe('a late 2nd-round pick');
+    expect(pickEquivalent(0)).toBe('less than a 7th-round pick');
+    expect(pickEquivalent(9000)).toBe('more than the #1 overall pick');
+  });
+});

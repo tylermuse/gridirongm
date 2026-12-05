@@ -18,6 +18,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE_URL}/predictions`, lastModified: now, changeFrequency: 'weekly', priority: 0.9 },
     { url: `${BASE_URL}/predictions/playoff-machine`, lastModified: now, changeFrequency: 'weekly', priority: 0.9 },
     { url: `${BASE_URL}/mock-draft`, lastModified: now, changeFrequency: 'weekly', priority: 0.9 },
+    { url: `${BASE_URL}/trade-machine`, lastModified: now, changeFrequency: 'weekly', priority: 0.9 },
     { url: `${BASE_URL}/mock-draft/2027`, lastModified: now, changeFrequency: 'weekly', priority: 0.9 },
     { url: `${BASE_URL}/about`, lastModified: now, changeFrequency: 'monthly', priority: 0.5 },
     { url: `${BASE_URL}/contact`, lastModified: now, changeFrequency: 'yearly', priority: 0.4 },
@@ -52,6 +53,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     }
   }
 
+  const tradeMachineTeamPages: MetadataRoute.Sitemap = getMockDraftData().teams.map((team) => ({
+    url: `${BASE_URL}/trade-machine/${teamSlug(team)}`,
+    lastModified: now,
+    changeFrequency: 'weekly' as const,
+    priority: 0.8,
+  }));
+
   const mockDraftTeamPages: MetadataRoute.Sitemap = getMockDraftData().teams.map((team) => ({
     url: `${BASE_URL}/mock-draft/2027/${teamSlug(team)}`,
     lastModified: now,
@@ -66,5 +74,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.8,
   }));
 
-  return [...staticPages, ...blogPages, ...sectionPages, ...rosterPages, ...mockDraftTeamPages, ...predictionTeamPages];
+  return [...staticPages, ...blogPages, ...sectionPages, ...rosterPages, ...mockDraftTeamPages, ...tradeMachineTeamPages, ...predictionTeamPages];
 }
