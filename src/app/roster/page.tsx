@@ -893,7 +893,7 @@ export default function RosterPage() {
                         className={`transition-colors duration-150 hover:bg-[var(--surface-2)] ${
                           isStarter ? '' : 'opacity-80'
                         } border-t border-[var(--border)] ${
-                          isStarter && p.contract.yearsLeft <= 1 ? 'bg-amber-50/50' : ''
+                          isStarter && p.contract.yearsLeft <= 1 ? 'bg-[var(--amber)]/8' : ''
                         }`}
                       >
                         {/* Name */}
