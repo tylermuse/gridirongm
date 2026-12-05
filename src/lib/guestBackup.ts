@@ -39,6 +39,12 @@ export interface GuestBackupState {
   intent: boolean;
   /** This device has been signed in at some point, so it is not a guest device. */
   everSignedIn: boolean;
+  /** Which league and season gamesLast was read from (see recordGamesPlayed). */
+  gamesKey: string | null;
+  /** The user's team's games played when last looked at. */
+  gamesLast: number;
+  /** Games this guest has played or simmed on this device since we started counting. */
+  gamesPlayed: number;
 }
 
 const EMPTY: GuestBackupState = {
@@ -49,6 +55,9 @@ const EMPTY: GuestBackupState = {
   snoozeUntil: 0,
   intent: false,
   everSignedIn: false,
+  gamesKey: null,
+  gamesLast: 0,
+  gamesPlayed: 0,
 };
 
 export function localDay(ms: number): string {
@@ -71,6 +80,9 @@ export function readGuestBackupState(): GuestBackupState {
       snoozeUntil: Number.isFinite(parsed.snoozeUntil) ? Number(parsed.snoozeUntil) : 0,
       intent: parsed.intent === true,
       everSignedIn: parsed.everSignedIn === true,
+      gamesKey: typeof parsed.gamesKey === 'string' ? parsed.gamesKey : null,
+      gamesLast: Number.isFinite(parsed.gamesLast) ? Number(parsed.gamesLast) : 0,
+      gamesPlayed: Number.isFinite(parsed.gamesPlayed) ? Number(parsed.gamesPlayed) : 0,
     };
   } catch {
     return { ...EMPTY };
@@ -126,17 +138,53 @@ export function recordGuestVisit(now: number = Date.now()): GuestBackupState {
 }
 
 /**
- * Whether to show the prompt to a signed-out player right now. The save has
- * to be worth protecting: they came back on another day, or finished a season.
+ * Count the games a guest has played on this device.
+ *
+ * A league that starts from the real NFL season opens with the team's real
+ * record (say 8-4), so the record alone does not say the guest has played
+ * anything. Instead this remembers the team's games played and adds whatever
+ * it goes up by. A different team or season (a new league, or a rollover that
+ * resets the record) only moves the baseline.
  */
+export function recordGamesPlayed(leagueKey: string, teamGames: number): GuestBackupState {
+  const state = readGuestBackupState();
+  if (!Number.isFinite(teamGames) || teamGames < 0) return state;
+  if (state.gamesKey !== leagueKey) return update({ gamesKey: leagueKey, gamesLast: teamGames });
+  if (teamGames === state.gamesLast) return state;
+  const gained = Math.max(0, teamGames - state.gamesLast);
+  return update({ gamesLast: teamGames, gamesPlayed: state.gamesPlayed + gained });
+}
+
+/** Why the prompt is showing; picks its wording and is sent with its events. */
+export type GuestPromptMoment = 'season' | 'returning' | 'first-game';
+
+/**
+ * Whether to show the prompt to a signed-out player right now, and why. The
+ * save has to be worth protecting: they finished a season, came back on
+ * another day, or have played their first game.
+ *
+ * The first-game case was added 2026-12-05. Until then a guest had to return
+ * on a second day to be asked, and only about 1 new device in 6 does, so most
+ * new players left without ever seeing the prompt.
+ */
+export function guestPromptMoment(
+  state: GuestBackupState,
+  opts: { seasonsCompleted: number; now?: number },
+): GuestPromptMoment | null {
+  if (state.everSignedIn) return null;
+  if (state.dismissals >= MAX_DISMISSALS) return null;
+  if ((opts.now ?? Date.now()) < state.snoozeUntil) return null;
+  if (opts.seasonsCompleted >= 1) return 'season';
+  if (state.days >= 2) return 'returning';
+  if (state.gamesPlayed >= 1) return 'first-game';
+  return null;
+}
+
 export function shouldShowGuestBackupPrompt(
   state: GuestBackupState,
   opts: { seasonsCompleted: number; now?: number },
 ): boolean {
-  if (state.everSignedIn) return false;
-  if (state.dismissals >= MAX_DISMISSALS) return false;
-  if ((opts.now ?? Date.now()) < state.snoozeUntil) return false;
-  return state.days >= 2 || opts.seasonsCompleted >= 1;
+  return guestPromptMoment(state, opts) !== null;
 }
 
 /** "Not now": hide it for a week (and for good after MAX_DISMISSALS). */
