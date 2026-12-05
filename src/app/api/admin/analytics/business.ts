@@ -124,14 +124,50 @@ export async function loadSubscriberGrowth(service: Service): Promise<Loaded<Sub
 
 // ── Revenue ────────────────────────────────────────────────────────────────
 
+/**
+ * When the payment behind each refund and dispute was taken, keyed by the
+ * balance transaction that moved the money back, so revenueByDay() can book it
+ * against that payment's day. Best effort: without it a refund just stays on
+ * the day it was issued, so a failure here must not take the report down.
+ */
+async function paymentTimes(since: number): Promise<Record<string, number>> {
+  const stripe = getStripe();
+  const paidAt: Record<string, number> = {};
+  const idOf = (x: string | { id: string } | null | undefined) => (typeof x === 'string' ? x : x?.id);
+  const createdOf = (c: string | Stripe.Charge | null) => (c && typeof c !== 'string' ? c.created : null);
+  const [refunds, disputes] = await Promise.allSettled([
+    stripe.refunds.list({ limit: 100, created: { gte: since }, expand: ['data.charge'] }).autoPagingToArray({ limit: 10000 }),
+    stripe.disputes.list({ limit: 100, created: { gte: since }, expand: ['data.charge'] }).autoPagingToArray({ limit: 10000 }),
+  ]);
+  if (refunds.status === 'fulfilled') {
+    for (const r of refunds.value) {
+      const paid = createdOf(r.charge);
+      if (paid === null) continue;
+      // A refund that failed after it was sent has a second transaction putting the money back.
+      for (const id of [idOf(r.balance_transaction), idOf(r.failure_balance_transaction)]) if (id) paidAt[id] = paid;
+    }
+  }
+  if (disputes.status === 'fulfilled') {
+    for (const d of disputes.value) {
+      const paid = createdOf(d.charge);
+      if (paid === null) continue;
+      for (const bt of d.balance_transactions) paidAt[bt.id] = paid;
+    }
+  }
+  return paidAt;
+}
+
 /** Money in, refunds and fees per day from Stripe's ledger, for the last two years. */
 export async function loadRevenue(): Promise<Loaded<RevenueReport>> {
   try {
     const since = Math.floor((Date.now() - 730 * DAY_MS) / 1000);
-    const txs = await getStripe()
-      .balanceTransactions.list({ limit: 100, created: { gte: since } })
-      .autoPagingToArray({ limit: 10000 });
-    return { data: { byDay: revenueByDay(txs) }, error: null };
+    const [txs, paidAt] = await Promise.all([
+      getStripe()
+        .balanceTransactions.list({ limit: 100, created: { gte: since } })
+        .autoPagingToArray({ limit: 10000 }),
+      paymentTimes(since),
+    ]);
+    return { data: { byDay: revenueByDay(txs, paidAt) }, error: null };
   } catch (err) {
     return fail(err);
   }

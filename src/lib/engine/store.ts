@@ -20,6 +20,7 @@ import type {
 import { emptyRecord, emptyStats, POSITIONS, ROSTER_LIMITS, DEFAULT_LEAGUE_SETTINGS, calculateDeadCap, calculateCapSavings, generateGuaranteed, getCapHit, getUnamortizedBonus, calculateDeadCapV2, calculateCapSavingsV2, materializeContractYears, deriveSubPosition, backfillTeamSubPositions, isValidSubPositionForPosition, assignOlSlots, assignJerseyNumber, reconcileJerseys, isPracticeSquadEligible, PRACTICE_SQUAD_LIMIT, type Position, type SubPosition, type DeadCapEntry, type ContractYear, type ContractRestructure } from '@/types';
 import { LEAGUE_TEAMS } from '@/lib/data/teams';
 import { loadLeagueFromUrl } from '@/lib/data/leagueImport';
+import { PHOTO_BACKFILL_VERSION, applyPhotoBackfill, loadPhotoIndex, needsPhotoBackfill } from '@/lib/data/photoBackfill';
 import { applyEraHeadCoach } from '@/lib/data/eraCoachingStaff';
 import { applyRealHeadCoach, applyRealStaff } from '@/lib/data/realHeadCoaches';
 import { NFL_2026_FIRST_ROUND, isNfl2026Roster, type MockDraftPick } from '@/lib/data/nfl2026Draft';
@@ -2224,6 +2225,7 @@ export function computeExtensionAskingSalary(player: Player, userTeam: Team, ci:
 }
 
 const EMPTY_LEAGUE_STATE: LeagueState = {
+  photoBackfillVersion: 0,
   season: 2026,
   week: 1,
   phase: 'preseason',
@@ -11340,6 +11342,25 @@ export const useGameStore = create<GameStore>()(
               }
             }
             if (healed) useGameStore.setState({ players: state.players });
+          }
+          // Saves made before a real player's headshot was added keep his
+          // generated face, because photoUrl is stamped once at import. Patch
+          // them from the bundled photo index, once per save and index version.
+          // A failed fetch leaves the save unstamped so the next load retries.
+          if (state && Array.isArray(state.players) && (state.photoBackfillVersion ?? 0) < PHOTO_BACKFILL_VERSION) {
+            if (!needsPhotoBackfill(state.players)) {
+              useGameStore.setState({ photoBackfillVersion: PHOTO_BACKFILL_VERSION });
+            } else {
+              void loadPhotoIndex().then((index) => {
+                if (!index) return;
+                const current = useGameStore.getState();
+                if ((current.photoBackfillVersion ?? 0) >= PHOTO_BACKFILL_VERSION) return;
+                useGameStore.setState({
+                  players: applyPhotoBackfill(current.players, index).players,
+                  photoBackfillVersion: PHOTO_BACKFILL_VERSION,
+                });
+              });
+            }
           }
           // Un-stick any scouting/intel allocations that were frozen at free-tier
           // values before the subscription tier resolved. No-op unless the module

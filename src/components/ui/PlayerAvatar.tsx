@@ -22,7 +22,7 @@ function getDiceBearUrl(seed: string): string {
 }
 
 interface PlayerAvatarProps {
-  player: { id?: string; firstName: string; lastName: string; photoUrl?: string; portraitSeedOverride?: string; position: string };
+  player: { id?: string; firstName: string; lastName: string; photoUrl?: string; realNoPhoto?: boolean; portraitSeedOverride?: string; position: string };
   /** 'fill': fills its parent (e.g. broadcast graphics sized in em). */
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'fill';
   teamColor?: string;
@@ -43,7 +43,10 @@ const sizePx: Record<string, number> = { xs: 16, sm: 24, md: 40, lg: 64, xl: 96 
 export function PlayerAvatar({ player, size = 'md', teamColor = '#555', className = '' }: PlayerAvatarProps) {
   const [imgError, setImgError] = useState(false);
 
-  const seed = player.portraitSeedOverride ?? player.id;
+  // A real player we have no headshot for gets initials, not a made-up face
+  // (unless the user re-rolled one for him in God Mode).
+  const seed = player.portraitSeedOverride
+    ?? (player.realNoPhoto && !player.photoUrl ? undefined : player.id);
   // Real players: their photo. Fictional players: a photoreal headshot from
   // the pool (by position), falling back to the DiceBear cartoon.
   const pooled = !player.photoUrl && seed ? portraitFor(seed, player.position) : null;

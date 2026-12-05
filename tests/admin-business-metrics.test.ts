@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   accountsByDay,
   change,
+  keptOf,
   landingOf,
   money,
   netOf,
@@ -93,6 +94,25 @@ describe('revenue', () => {
       ['2026-10', 0],
       ['2026-11', 100],
     ]);
+  });
+
+  it('books a refund against the month of the payment it undoes, not the month it was issued', () => {
+    // Two charges in late September, one a duplicate refunded in mid October.
+    const ledger = [
+      { id: 'txn_a', created: unix('2026-09-21T10:00:00Z'), reporting_category: 'charge', amount: 499, fee: 44 },
+      { id: 'txn_b', created: unix('2026-09-21T10:00:05Z'), reporting_category: 'charge', amount: 499, fee: 44 },
+      { id: 'txn_r', created: unix('2026-10-14T09:00:00Z'), reporting_category: 'refund', amount: -499, fee: 0 },
+      { id: 'txn_c', created: unix('2026-10-17T09:00:00Z'), reporting_category: 'charge', amount: 499, fee: 44 },
+    ];
+    const months = revenueByMonth(revenueByDay(ledger, { txn_r: unix('2026-09-21T10:00:05Z') }), NOW);
+    expect(months.map((m) => [m.month, keptOf(m), netOf(m)])).toEqual([
+      ['2026-09', 499, 499 - 88],
+      ['2026-10', 499, 499 - 44],
+      ['2026-11', 0, 0],
+    ]);
+    // Without the payment's date the refund stays where Stripe put it.
+    const undated = revenueByMonth(revenueByDay(ledger), NOW);
+    expect(undated.map((m) => keptOf(m))).toEqual([998, 0, 0]);
   });
 
   it('has no months before any money moved', () => {

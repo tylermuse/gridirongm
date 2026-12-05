@@ -200,6 +200,9 @@ export interface Player {
   lastRestructuredSeason?: number;
   /** Optional photo URL (populated from imported league files) */
   photoUrl?: string;
+  /** A real person (imported from a real roster) we have no headshot for.
+   *  PlayerAvatar shows initials instead of giving him a generated face. */
+  realNoPhoto?: boolean;
   /** God Mode override: forces a custom seed for the auto-generated avatar.
    *  When set, PlayerAvatar uses this in place of `id` so users can re-roll
    *  a portrait they don't like. */
@@ -850,6 +853,8 @@ export const DEFAULT_LEAGUE_SETTINGS: LeagueSettings = {
 };
 
 export interface LeagueState {
+  /** Last PHOTO_BACKFILL_VERSION applied to this save (lib/data/photoBackfill). */
+  photoBackfillVersion?: number;
   season: number;
   week: number;
   phase: 'preseason' | 'regular' | 'playoffs' | 'resigning' | 'draft' | 'freeAgency' | 'offseason';

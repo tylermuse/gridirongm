@@ -4,6 +4,7 @@ import { estimateSalary, LEAGUE_MINIMUM_SALARY } from '@/lib/engine/salary';
 import { LEAGUE_TEAMS } from './teams';
 import { realHeadCoachesFromFile, type RealHeadCoachEntry } from './realHeadCoaches';
 import type { RealRosterStatus } from '@/lib/engine/rosterTiers';
+import { flagRealPlayersWithoutPhoto } from './photoBackfill';
 
 function uuid(): string {
   return crypto.randomUUID();
@@ -833,6 +834,7 @@ export function convertFbgmLeague(league: FbgmLeagueFile): ImportedLeagueData {
   // migration so legit same-name teammates (two real "Connor McGovern")
   // survive: only drop a stub that has a real same-name teammate.
   removeDuplicateStubs(finalizedTeams, players);
+  flagRealPlayersWithoutPhoto(players);
 
   // Integrity validator — runs after the import is fully assembled. Catches
   // snapshot-generation bugs where the source roster file was serialized
