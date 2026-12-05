@@ -128,8 +128,10 @@ export async function GET(request: NextRequest) {
     // All aggregation happens in Postgres. Since 20261025_analytics_rollups every
     // report reads the small rollup tables (analytics_device_minutes,
     // analytics_page_hours, analytics_ui_days) that a trigger on analytics_events
-    // keeps current; the raw 650 MB table is only touched for the live feed and
-    // the rare sim3d / signup rows that have their own partial indexes.
+    // keeps current; the raw table is only touched for the live feed and
+    // the rare signup rows. The 3D sim reports read analytics_sim3d_events, the
+    // trigger-fed copy of the sim3d rows (20261205_sim3d_event_rollup): pulling
+    // those from the raw table had grown to 28 s per report.
     //
     // Do NOT be tempted to go back to `.select()`-ing rows and tallying them
     // here: PostgREST caps row-returning requests at `db-max-rows` (1000 on
