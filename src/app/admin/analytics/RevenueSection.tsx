@@ -1,7 +1,7 @@
 'use client';
 
 import { DailyBars } from './DailyBars';
-import { change, money, netOf, revenueByMonth, type RevenueReport } from './businessMetrics';
+import { change, keptOf, money, netOf, revenueByMonth, type RevenueReport } from './businessMetrics';
 import { sampleDays, windowChange, type SubscriberGrowth } from './subscriberGrowth';
 import type { Range } from './periods';
 import { Card, Delta, SectionHeading, Tile } from './ui';
@@ -115,14 +115,14 @@ export function RevenueSection({
           ) : (
             <>
               <DailyBars
-                bars={months.map((m) => ({ day: `${m.month}-01`, value: netOf(m) / 100, backdrop: m.gross / 100 }))}
+                bars={months.map((m) => ({ day: `${m.month}-01`, value: netOf(m) / 100, backdrop: keptOf(m) / 100 }))}
                 valueLabel="Net"
                 backdropLabel="Gross"
                 unit="month"
                 formatValue={(n) => (Number.isInteger(n) ? `$${n.toLocaleString()}` : money(Math.round(n * 100)))}
               />
               <p className="text-xs text-gray-400 mt-3">
-                Gross is every payment taken, including one-off episode packs. Net is what is left after refunds and Stripe fees. The last bar is this month so far.
+                Gross is every payment kept, including one-off episode packs. A refunded payment comes out of the month it was charged in, not the month it was refunded. Net is gross less Stripe fees. The last bar is this month so far.
               </p>
             </>
           )}
