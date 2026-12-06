@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildShowScript, SHOW_CLIPS, type ShowSegment } from '@/lib/spotlight/showScript';
+import { buildShowScript, SHOW_CLIPS, withoutTonyIntro, type ShowSegment } from '@/lib/spotlight/showScript';
 import { PHRASES, ordinalSrc } from '@/lib/spotlight/phrases';
 import type { ShowStatLine } from '@/lib/spotlight/teamStats';
 
@@ -34,11 +34,16 @@ const phrases = (segs: ShowSegment[]) => segs.filter((s): s is Extract<ShowSegme
 describe('buildShowScript', () => {
   const segs = buildShowScript(topics, 'Las Vegas Raiders', stats);
 
-  it('opens with the intro clips, a title card, and a record take', () => {
+  it("opens with Marcus's intro, a title card, and Tony's record take (no Tony intro clip)", () => {
     expect(segs[0]).toMatchObject({ kind: 'clip', clip: 'marcus_intro' });
     expect(segs[1]).toMatchObject({ kind: 'tts', visual: 'title', text: "And today we're breaking down the Las Vegas Raiders." });
-    expect(segs[2]).toMatchObject({ kind: 'clip', clip: 'tony_intro' });
-    expect(segs[3]).toMatchObject({ kind: 'phrase', phraseId: 'marcus_record_losing' });
+    expect(segs[2]).toMatchObject({ kind: 'phrase', phraseId: 'tony_record_losing' });
+    expect(segs.some(s => s.kind === 'clip' && s.clip === 'tony_intro')).toBe(false);
+  });
+
+  it('drops the old Tony intro clip from episodes cached with it', () => {
+    const old = [segs[0], segs[1], { kind: 'clip', clip: 'tony_intro', speaker: 'tony', text: '', speech: { start: 0, end: 1 } } as ShowSegment, ...segs.slice(2)];
+    expect(withoutTonyIntro(old)).toEqual(segs);
   });
 
   it('never shows a listener: generated lines are graphics, phrases are the speaker on camera', () => {

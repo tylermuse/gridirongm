@@ -30,7 +30,7 @@ describe('written episodes', () => {
 
   it('plays the conversation as written: no stock exchanges, record take or "next topic" clip', () => {
     const fixed = segs.filter(s => s.kind === 'clip').map(s => (s as { clip: string }).clip);
-    expect(fixed).toEqual(['marcus_intro', 'tony_intro', 'marcus_outro', 'tony_outro']);
+    expect(fixed).toEqual(['marcus_intro', 'marcus_outro', 'tony_outro']);
     const phrases = segs.filter(s => s.kind === 'phrase').map(s => (s as { phraseId: string }).phraseId);
     expect(phrases).toEqual(['tony_t_draft_now']);
   });
@@ -39,7 +39,7 @@ describe('written episodes', () => {
     const open = buildShowScript([], 'X', stats, { written: true, partial: true });
     const first = buildShowScript(written.slice(0, 1), 'X', stats, { written: true, partial: true });
     for (const part of [open, first]) expect(segs.slice(0, part.length)).toEqual(part);
-    expect(open.map(s => s.kind)).toEqual(['clip', 'tts', 'clip']);
+    expect(open.map(s => s.kind)).toEqual(['clip', 'tts']);
     // Blocks keep their index as the script grows.
     expect(blocksOf(first)).toEqual(blocksOf(segs).slice(0, 2));
   });

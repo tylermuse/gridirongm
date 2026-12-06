@@ -99,7 +99,7 @@ OUTPUT
 One JSON object per spoken line, each on its own single line, nothing else (no array, no prose) — the show starts playing while you write, so write the lines in order:
 {"t":<topic number, from 1>,"speaker":"marcus"|"tony","text":"..."}
 - Cover every topic in the notes, in order; "t" is its position in the notes (the first topic is 1).
-- The first topic comes right after the hosts' intros and Marcus's one-line hook (already written): get straight into it, no greeting, no restating the record. If it's a regular topic, keep it quick (2–4 lines).
+- The first topic comes right after Marcus's intro (he introduces Tony) and his one-line hook (already written): get straight into it, no greeting, no restating the record. If it's a regular topic, keep it quick (2–4 lines).
 - Topics marked "depth":"deep" are the game they just played. Give it real attention, the way a postgame show does, in 4–5 lines each. Walk through how the game was won or lost (the flow, the quarter that swung it, the stretch that decided it), argue about what decided it, and put the real stat lines in the hosts' mouths — specific players, specific numbers, said the way people say them ("thirty-one and twelve", "six of nine from three", "fourteen turnovers"). Here, numbers are welcome: one per line is fine.
 - A topic marked "verdict":true closes a themed episode: follow its notes exactly (they say who goes first and the JSON line to write first).
 - Other topics: 3–4 lines. Keep the whole episode tight — about a minute of talk outside the game breakdown. A topic with little to say can be two lines.

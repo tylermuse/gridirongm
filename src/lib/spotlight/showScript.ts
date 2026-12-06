@@ -160,6 +160,11 @@ const TRANSITIONS: ShowClipId[] = [
 
 const other = (h: Host): Host => (h === 'marcus' ? 'tony' : 'marcus');
 
+/** Tony's "Good to be here, Marcus" clip opened every episode until Dec
+ *  2026. Episodes cached before then still have it: drop it on read. */
+export const withoutTonyIntro = <T extends ShowSegment>(segs: T[]): T[] =>
+  segs.filter(s => !(s.kind === 'clip' && s.clip === 'tony_intro'));
+
 function clip(id: ShowClipId): Extract<ShowSegment, { kind: 'clip' }> {
   const c = SHOW_CLIPS[id];
   return { kind: 'clip', clip: id, speaker: c.speaker, text: c.text, speech: c.speech };
@@ -378,10 +383,9 @@ export function buildShowScript(
     kind: 'tts', speaker: 'marcus', text: hookLine(teamName, stats?.record, opts.moment),
     visual: 'title', topicIdx: -1, headline: teamName, icon: '🎬',
   });
-  segs.push(clip('tony_intro'));
-  // Marcus answers Tony's intro (never two shots of the same host back to
-  // back — that's a jump cut).
-  const record = written ? null : picker.record('marcus');
+  // No "Good to be here, Marcus" clip from Tony: it opened every episode
+  // the same way. Tony's first word is his take on the record instead.
+  const record = written ? null : picker.record('tony');
   if (record) segs.push(record);
   const theme = opts.theme ?? null;
   // A themed episode: both hosts on the two-shot explain the game, under
