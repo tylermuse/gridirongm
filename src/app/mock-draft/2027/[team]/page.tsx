@@ -10,11 +10,13 @@ import {
   findTeamBySlug,
   heightLabel,
   houseMock,
+  inlinePickOption,
   needLabel,
   prospectTier,
   recordLabel,
   teamDraftNeeds,
   teamSlug,
+  type InlinePickOption,
   type MadePick,
   type MockDraftData,
   type MockProspect,
@@ -23,6 +25,9 @@ import {
 import { getMockDraftData } from '@/lib/mockDraft/serverData';
 import { Crumbs, Panel, Tag, TeamBadge, TierPill, textOn } from '@/components/marketing/ToolUi';
 import { TeamStickyCta } from '../../_components/TeamStickyCta';
+import { InlinePickRoot, InlinePickSlot, type InlinePickConfig } from '../../_components/InlinePick';
+/** Prospect chips in the "Make the pick" strip under the intro. */
+const HERO_CHIPS = 4;
 
 const BASE_URL = 'https://bs-football.com';
 const BOARD_PATH = '/mock-draft/2027';
@@ -87,6 +92,11 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   };
 }
 
+/** The mock tool with this prospect as the team's first pick. The inline pick card takes this click over once JS loads. */
+function draftHref(team: MockTeam, p: MockProspect): string {
+  return `/mock-draft?team=${teamSlug(team)}&go=1&pick=${p.pid}`;
+}
+
 /** Opens the simulator already drafting as this team. */
 function mockHref(team: MockTeam): string {
   return `/mock-draft?team=${teamSlug(team)}&go=1`;
@@ -133,12 +143,15 @@ function ProspectTable({
   mockByPid,
   teamsById,
   team,
+  slot,
 }: {
   prospects: MockProspect[];
   mockByPid: Map<number, MadePick>;
   teamsById: Map<number, MockTeam>;
   /** Adds a "Draft" link per row that opens the mock with this prospect as the team's first pick. */
   team?: MockTeam;
+  /** InlinePickSlot that shows the result card for this table's Draft links. Omit to keep them plain links. */
+  slot?: string;
 }) {
   return (
     <div className="relative rounded-xl border border-gray-200 bg-white shadow-sm overflow-x-auto">
@@ -177,8 +190,10 @@ function ProspectTable({
                 {team && (
                   <td className="px-3 py-2 text-right">
                     <Link
-                      href={`/mock-draft?team=${teamSlug(team)}&go=1&pick=${p.pid}`}
+                      href={draftHref(team, p)}
                       prefetch={false}
+                      data-inline-pick={slot ? p.pid : undefined}
+                      data-inline-slot={slot}
                       className="inline-flex items-center whitespace-nowrap rounded-md bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-blue-500"
                     >
                       Draft →
@@ -192,6 +207,10 @@ function ProspectTable({
       </table>
     </div>
   );
+}
+
+function MaybeInlinePick({ config, children }: { config: InlinePickConfig | null; children: React.ReactNode }) {
+  return config ? <InlinePickRoot config={config}>{children}</InlinePickRoot> : <>{children}</>;
 }
 
 export default async function TeamMockDraftPage({ params }: { params: Params }) {
@@ -217,6 +236,26 @@ export default async function TeamMockDraftPage({ params }: { params: Params }) 
     ? data.prospects.filter((p) => p.rank >= firstPick.pick - 3 && p.rank <= firstPick.pick + 4)
     : [];
   const otherTeams = [...data.teams].sort((a, b) => fullName(a).localeCompare(fullName(b)));
+  const heroChips = inRange.slice(0, HERO_CHIPS);
+
+  // Everything the inline pick card shows, worked out here so a pick in the browser needs no data load.
+  let pickConfig: InlinePickConfig | null = null;
+  if (firstPick) {
+    const options: Record<number, InlinePickOption> = {};
+    for (const p of [...inRange, ...prospectsByNeed.flatMap((s) => s.prospects)]) {
+      options[p.pid] ??= inlinePickOption(data, firstPick.pick, needs, p);
+    }
+    const ai = projected?.prospect;
+    pickConfig = {
+      team: { name: team.name, abbrev: team.abbrev, slug, color: team.colors[0] ?? '#334155' },
+      pickNo: firstPick.pick,
+      aiPick: ai ? { pid: ai.pid, name: prospectName(ai), pos: ai.pos, college: ai.college, rank: ai.rank } : null,
+      options,
+      teamPickCount: picks.length,
+      runGmHref: gameHref(team),
+    };
+  }
+  const pickSlot = (id: string) => (pickConfig ? id : undefined);
 
   const pageUrl = `${BASE_URL}${BOARD_PATH}/${slug}`;
   const jsonLd = {
@@ -261,6 +300,7 @@ export default async function TeamMockDraftPage({ params }: { params: Params }) 
 
       <Crumbs items={[{ label: `${data.draftYear} NFL Draft Big Board`, href: BOARD_PATH }, { label: team.name }]} />
 
+      <MaybeInlinePick config={pickConfig}>
       <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
         <div className="flex items-center gap-4 px-5 py-5 sm:px-7 sm:py-6" style={{ backgroundColor: heroColor, color: textOn(heroColor) }}>
           <TeamBadge team={{ abbrev: team.abbrev, colors: team.colors, logo: team.imgURL }} size="lg" />
@@ -300,6 +340,32 @@ export default async function TeamMockDraftPage({ params }: { params: Params }) 
           </>
         )}
       </p>
+      {pickConfig && firstPick && heroChips.length > 0 && (
+        <div className="mt-5 rounded-lg border border-gray-200 bg-gray-50 px-3 py-3 sm:px-4">
+          <p className="text-sm font-bold text-gray-900">
+            Make the {team.name}&apos; No. {firstPick.pick} pick
+          </p>
+          <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {heroChips.map((p) => (
+              <li key={p.pid}>
+                <Link
+                  href={draftHref(team, p)}
+                  prefetch={false}
+                  data-inline-pick={p.pid}
+                  data-inline-slot="hero"
+                  className="flex h-full flex-col rounded-lg border border-gray-200 bg-white px-3 py-2 shadow-sm transition-colors hover:border-blue-500 hover:bg-blue-50"
+                >
+                  <span className="truncate text-sm font-semibold text-gray-900">{prospectName(p)}</span>
+                  <span className="truncate text-xs text-gray-500">
+                    {p.pos} · {p.college} · #{p.rank}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <InlinePickSlot id="hero" />
+        </div>
+      )}
       <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
         <CtaButton team={team} place="top" />
         <Link
@@ -412,7 +478,14 @@ export default async function TeamMockDraftPage({ params }: { params: Params }) 
             {prospectsByNeed.map(({ need, prospects }) => (
               <div key={need.pos}>
                 <h3 className="text-lg font-bold text-gray-900 mb-2">{need.pos}</h3>
-                <ProspectTable prospects={prospects} mockByPid={mockByPid} teamsById={teamsById} team={team} />
+                <ProspectTable
+                  prospects={prospects}
+                  mockByPid={mockByPid}
+                  teamsById={teamsById}
+                  team={team}
+                  slot={pickSlot(`need-${need.pos}`)}
+                />
+                <InlinePickSlot id={`need-${need.pos}`} />
               </div>
             ))}
           </div>
@@ -426,9 +499,11 @@ export default async function TeamMockDraftPage({ params }: { params: Params }) 
             Prospects ranked near the {team.name}&apos; first pick on our {data.draftYear} big board. Hit Draft to take
             one at No. {firstPick.pick} and run the rest of the mock from there.
           </p>
-          <ProspectTable prospects={inRange} mockByPid={mockByPid} teamsById={teamsById} team={team} />
+          <ProspectTable prospects={inRange} mockByPid={mockByPid} teamsById={teamsById} team={team} slot={pickSlot('range')} />
+          <InlinePickSlot id="range" />
         </section>
       )}
+      </MaybeInlinePick>
 
       <div className="mt-10 rounded-xl bg-blue-600 p-6 text-white shadow-sm">
         <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
