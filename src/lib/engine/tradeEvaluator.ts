@@ -324,7 +324,8 @@ export interface CounterPackage {
  * is checked with evaluateTradeOffer before it is returned, so the AI accepts
  * every package this suggests. A few package shapes are tried (a player
  * anchor topped up with picks, picks only, players only); the one that clears
- * the bar by the least wins, so the counter is not a giveaway.
+ * the bar by the least wins, so the counter is not a giveaway. When the user
+ * is over the cap (or would go over), it adds salary going out until it fits.
  */
 export function suggestCounter(state: TradeEvalState, ask: TradeAsk): CounterPackage | null {
   if (ask.receivePlayerIds.length === 0 && ask.receivePickIds.length === 0) return null;
@@ -396,9 +397,41 @@ export function suggestCounter(state: TradeEvalState, ask: TradeAsk): CounterPac
     }
   }
 
+  // A package that is worth enough can still fail the cap check: a team over
+  // the cap has to send out at least as much salary as it takes in. Top such a
+  // package up with salary, adding the players the AI values least first
+  // (preferring one whose salary covers the whole gap), at most three of them.
+  const salaryOf = new Map(state.players.map(p => [p.id, p.contract.salary]));
+  const salaryGap = (pkg: CounterPackage): number => {
+    const sum = (ids: string[]) => ids.reduce((s, id) => s + (salaryOf.get(id) ?? 0), 0);
+    const net = sum(ask.receivePlayerIds) - sum(pkg.sendPlayerIds);
+    if (userTeam.totalPayroll > userTeam.salaryCap) return net;
+    return userTeam.totalPayroll + net - userTeam.salaryCap;
+  };
+  const withSalary = (pkg: CounterPackage): CounterPackage => {
+    const out = { sendPlayerIds: [...pkg.sendPlayerIds], sendPickIds: [...pkg.sendPickIds] };
+    for (let added = 0; added < 3; added++) {
+      const gap = salaryGap(out);
+      if (gap <= 0) break;
+      const pool = players
+        .filter(p => !out.sendPlayerIds.includes(p.id) && (salaryOf.get(p.id) ?? 0) > 0)
+        .sort((a, b) => a.value - b.value);
+      const next = pool.find(p => (salaryOf.get(p.id) ?? 0) >= gap)
+        ?? [...pool].sort((a, b) => (salaryOf.get(b.id) ?? 0) - (salaryOf.get(a.id) ?? 0))[0];
+      if (!next) break;
+      out.sendPlayerIds.push(next.id);
+    }
+    return out;
+  };
+
   let best: { pkg: CounterPackage; ratio: number; size: number } | null = null;
-  for (const pkg of candidates) {
-    const ev = evaluateTradeOffer(state, asOffer(pkg));
+  for (const raw of candidates) {
+    let pkg = raw;
+    let ev = evaluateTradeOffer(state, asOffer(pkg));
+    if (!ev.ok && ev.blocker === 'cap') {
+      pkg = withSalary(pkg);
+      ev = evaluateTradeOffer(state, asOffer(pkg));
+    }
     if (!ev.ok) continue;
     const size = pkg.sendPlayerIds.length + pkg.sendPickIds.length;
     if (!best || ev.ratio < best.ratio - 1e-9 || (Math.abs(ev.ratio - best.ratio) <= 1e-9 && size < best.size)) {

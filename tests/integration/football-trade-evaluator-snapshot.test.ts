@@ -232,5 +232,28 @@ describe('executeTrade verdicts (snapshot taken before the evaluator extraction)
     console.info(`suggestCounter: ${suggested}/80 asks got a counter. generateCounterOffer: ${oldSuggested}/80, of which ${oldRejected} rejected by executeTrade. Median value ratio (AI's view) new ${med(newRatios).toFixed(2)}, old ${med(oldRatios).toFixed(2)}.`);
     expect(suggested).toBeGreaterThan(40);
   });
+
+  it('suggests counters that fit under the cap when the user is over it', () => {
+    useGameStore.setState(base, true);
+    useGameStore.setState({ teams: base.teams.map(t => (t.id === base.userTeamId ? { ...t, totalPayroll: t.salaryCap + 20 } : t)) });
+    const s0 = st();
+    const rng = seeded(123);
+    const others = s0.teams.filter(t => t.id !== s0.userTeamId);
+    let suggested = 0;
+    for (let i = 0; i < 40; i++) {
+      const ai = others[Math.floor(rng() * others.length)];
+      // Players with real salaries, so the user has to send salary back.
+      const roster = s0.players.filter(p => p.teamId === ai.id && !p.retired && p.contract.salary >= 3);
+      const ask = { counterpartTeamId: ai.id, receivePlayerIds: [roster[Math.floor(rng() * roster.length)].id], receivePickIds: [] };
+      const pkg = suggestCounter(s0, ask);
+      if (!pkg) continue;
+      suggested++;
+      expect(runOffer({ ...ask, ...pkg }), `ask #${i}`).toEqual({ success: true });
+      useGameStore.setState(s0, true);
+    }
+    useGameStore.setState(base, true);
+    console.info(`over the cap: ${suggested}/40 asks got a counter`);
+    expect(suggested).toBeGreaterThan(20);
+  });
 });
 
