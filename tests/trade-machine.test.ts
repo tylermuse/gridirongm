@@ -24,6 +24,7 @@ import {
   type Trade,
 } from '@/lib/tradeMachine/engine';
 import { getTradeMachineData } from '@/lib/tradeMachine/serverData';
+import { assetList, tradeStartPlan } from '@/lib/tradeMachine/startInGame';
 import type { Player } from '@/types';
 
 const data: TMData = getTradeMachineData();
@@ -209,5 +210,46 @@ describe('labels', () => {
     expect(pickEquivalent(pickValue({ id: 0, round: 2, overall: 60, from: '' }))).toBe('a late 2nd-round pick');
     expect(pickEquivalent(0)).toBe('less than a 7th-round pick');
     expect(pickEquivalent(9000)).toBe('more than the #1 overall pick');
+  });
+});
+
+describe('carrying a trade into a league', () => {
+  const dal = team('DAL');
+  const phi = team('PHI');
+  // Two picks of the same round swap cleanly; find a pair both teams accept.
+  const fair = (() => {
+    for (const x of dal.picks) for (const y of phi.picks) {
+      const t: Trade = { a: 'DAL', b: 'PHI', aGives: { players: [], picks: [x.id] }, bGives: { players: [], picks: [y.id] } };
+      if (evaluateTrade(data, t)!.verdict === 'fair') return t;
+    }
+    throw new Error('no fair pick swap between DAL and PHI');
+  })();
+
+  it('plans the trade from either team\'s side', () => {
+    const asDal = tradeStartPlan(data, fair, 'dal')!;
+    expect(asDal.team.abbrev).toBe('DAL');
+    expect(asDal.partner.abbrev).toBe('PHI');
+    expect(asDal.send.picks.map((p) => p.id)).toEqual(fair.aGives.picks);
+    expect(asDal.receive.picks.map((p) => p.id)).toEqual(fair.bGives.picks);
+    const asPhi = tradeStartPlan(data, fair, 'PHI')!;
+    expect(asPhi.send.picks.map((p) => p.id)).toEqual(fair.bGives.picks);
+    expect(asPhi.receive.picks.map((p) => p.id)).toEqual(fair.aGives.picks);
+  });
+
+  it('never carries a trade a front office rejected, an empty one, or one for a third team', () => {
+    const lopsided: Trade = { a: 'DAL', b: 'PHI', aGives: { players: [topTradeChips(dal, 1)[0].player.id], picks: [] }, bGives: { players: [], picks: [phi.picks[phi.picks.length - 1].id] } };
+    expect(tradeStartPlan(data, lopsided, 'DAL')).toBeNull();
+    expect(tradeStartPlan(data, lopsided, 'PHI')).toBeNull();
+    expect(tradeStartPlan(data, { a: 'DAL', b: 'PHI', aGives: none, bGives: none }, 'DAL')).toBeNull();
+    expect(tradeStartPlan(data, fair, 'NYG')).toBeNull();
+    expect(tradeStartPlan(data, null, 'DAL')).toBeNull();
+  });
+
+  it('writes the assets as a sentence', () => {
+    const p = dal.players[0];
+    const pk = dal.picks[0];
+    expect(assetList({ players: [p], picks: [] }, 2027, dal)).toBe(`${p.pos} ${p.name}`);
+    expect(assetList({ players: [p], picks: [pk] }, 2027, dal)).toBe(`${p.pos} ${p.name} and the ${pickLabel(pk, 2027, dal)}`);
+    expect(assetList({ players: [], picks: [] }, 2027, dal)).toBe('nothing');
   });
 });

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useGameStore, computeAllLeagueTeams } from '@/lib/engine/store';
 import { PlayerModal } from '@/components/game/PlayerModal';
 import { GameShell } from '@/components/game/GameShell';
+import { TradeArrivalNote } from '@/components/game/TradeArrivalNote';
 import { SpectatorBanner } from '@/components/game/SpectatorBanner';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -596,6 +597,7 @@ export default function RosterPage() {
     <GameShell>
       <div className="max-w-7xl mx-auto">
         <SpectatorBanner />
+        <TradeArrivalNote />
         {/* Header bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-3 sm:mb-4">
           <div className="w-full sm:w-auto">
