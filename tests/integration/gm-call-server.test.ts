@@ -128,6 +128,16 @@ describe('what the browser posts', () => {
     expect(bad({ context: tooMany })).toBe(false);
   });
 
+  it('takes an incoming direction only with the offer it is about', () => {
+    const r = parseGmCallRequest(body({ direction: 'incoming' }));
+    expect(r.ok && r.value.direction).toBe('incoming');
+    if (!r.ok) return;
+    expect(String((buildRealtimeSession(r.value, 'gpt-realtime-2.1') as Record<string, unknown>).instructions)).toContain('YOUR PROPOSAL, ALREADY ON THE TABLE');
+    expect(parseGmCallRequest(body()).ok && (parseGmCallRequest(body()) as { value: { direction: string } }).value.direction).toBe('outgoing');
+    expect(parseGmCallRequest(body({ direction: 'incoming', openingOffer: null })).ok).toBe(false);
+    expect(parseGmCallRequest(body({ direction: 'sideways' })).ok).toBe(false);
+  });
+
   it('mints a voice session with the prompt and tools set, and a text-only one for typed calls', () => {
     const r = parseGmCallRequest(body());
     if (!r.ok) throw new Error('parse');

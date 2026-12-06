@@ -12,7 +12,7 @@ import { GM_CALL_TOOLS } from '@/lib/gmCall/tools';
 import { GM_VOICES, OFF_TOPIC_STRIKE_LIMIT } from '@/lib/gmCall/constants';
 import {
   createCallSession, handleToolCall, confirmableOffer, recordTradeResult, endCallByClient, noteCallerTurn,
-  offerKey, isOnTopic, type CallSession,
+  offerKey, isOnTopic, seedOffer, type CallSession,
 } from '@/lib/gmCall/session';
 import type { Team } from '@/types';
 
@@ -134,6 +134,35 @@ describe('GM call engine', () => {
       s = recordTradeResult(s, true);
       r = call(s, 'end_call', { reason: 'deal_done' });
       expect(r.session.outcome).toBe('deal');
+    });
+
+    it('incoming call: the GM\'s own offer is on the table from the start, and "yes, as is" goes to Confirm', () => {
+      const deal = acceptedDeal();
+      const fresh = createCallSession(persona, ai.id);
+      const s = seedOffer(fresh, deal, st());
+      expect(s.currentOffer).toEqual(deal);
+      expect(s.lastVerdict).toBe('accept');
+      expect(s.offersMade).toBe(0);
+      expect(s.patience).toBe(fresh.patience);
+      const r = call(s, 'request_confirmation');
+      expect(r.output).toEqual({ result: 'shown' });
+      expect(offerKey(confirmableOffer(r.session)!)).toBe(offerKey(deal));
+      // A lowball seeded offer is on the table but not confirmable.
+      const low = seedOffer(fresh, { ...deal, sendPlayerIds: [], sendPickIds: [] }, st());
+      expect(low.acceptedOfferKey).toBeNull();
+      expect(call(low, 'request_confirmation').output).toEqual({ result: 'not_agreed' });
+    });
+
+    it('incoming call: the prompt has the GM pitch their proposal instead of answering a call', () => {
+      const deal = acceptedDeal();
+      const text = buildGmInstructions(persona, ctx, deal, 'incoming');
+      expect(text).toContain('You called the general manager of the');
+      expect(text).toContain('YOUR PROPOSAL, ALREADY ON THE TABLE');
+      expect(text).toContain('pitch your proposal');
+      expect(text).not.toContain('They called to talk about a trade with you.');
+      const outgoing = buildGmInstructions(persona, ctx, deal);
+      expect(outgoing).toContain('They called to talk about a trade with you.');
+      expect(outgoing).toContain('THE OFFER ON THE TABLE WHEN THE CALL STARTS');
     });
 
     it('a changed offer withdraws the acceptance and the Confirm card', () => {

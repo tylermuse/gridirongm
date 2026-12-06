@@ -10,7 +10,7 @@
 import type { CallContext, PacketPick, PacketPlayer, PacketTeam } from './context';
 import { GM_VOICES, type GmVoice } from './constants';
 import { GM_ARCHETYPES, archetypeProfile, type GmArchetype, type GmPersona } from './persona';
-import { buildGmInstructions } from './prompt';
+import { buildGmInstructions, type CallDirection } from './prompt';
 import { GM_CALL_TOOLS } from './tools';
 import type { TradeOffer } from '@/lib/engine/tradeEvaluator';
 import type { TeamStrategy } from '@/lib/engine/teamStrategy';
@@ -96,6 +96,8 @@ export interface GmCallRequest {
   persona: GmPersona;
   context: CallContext;
   openingOffer: TradeOffer | null;
+  /** 'incoming': the GM called about their own trade offer, which is then `openingOffer`. */
+  direction: CallDirection;
 }
 
 class Invalid extends Error {}
@@ -215,7 +217,10 @@ export function parseGmCallRequest(raw: string): { ok: true; value: GmCallReques
         receivePickIds: ids(o.receivePickIds, 'openingOffer.receivePickIds'),
       };
     }
-    return { ok: true, value: { mode, persona, context, openingOffer } };
+    const direction: CallDirection = b.direction == null || b.direction === 'outgoing' ? 'outgoing'
+      : b.direction === 'incoming' ? 'incoming' : fail('direction');
+    if (direction === 'incoming' && !openingOffer) fail('openingOffer');
+    return { ok: true, value: { mode, persona, context, openingOffer, direction } };
   } catch (e) {
     if (e instanceof Invalid) return { ok: false, error: `invalid: ${e.message}` };
     throw e;
@@ -235,7 +240,7 @@ export function buildRealtimeSession(req: GmCallRequest, model: string) {
   const base = {
     type: 'realtime',
     model,
-    instructions: buildGmInstructions(req.persona, req.context, req.openingOffer),
+    instructions: buildGmInstructions(req.persona, req.context, req.openingOffer, req.direction),
     tools: GM_CALL_TOOLS,
     tool_choice: 'auto',
     reasoning: { effort: 'low' },
