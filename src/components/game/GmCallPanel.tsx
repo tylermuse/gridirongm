@@ -8,7 +8,7 @@ import type { TradeOffer } from '@/lib/engine/tradeEvaluator';
 import { connect, type RealtimeConnection, type RealtimeServerEvent } from '@/lib/gmCall/realtimeClient';
 import { buildGmPersona, leagueCoachNames, type GmPersona } from '@/lib/gmCall/persona';
 import { buildCallContext, type CallContext } from '@/lib/gmCall/context';
-import { SIGN_OFF_INSTRUCTIONS } from '@/lib/gmCall/prompt';
+import { SIGN_OFF_INSTRUCTIONS, type CallDirection } from '@/lib/gmCall/prompt';
 import {
   confirmableOffer,
   createCallSession,
@@ -16,6 +16,7 @@ import {
   handleToolCall,
   noteCallerTurn,
   recordTradeResult,
+  seedOffer,
   type CallSession,
 } from '@/lib/gmCall/session';
 import { hasSeenCallNotice, markCallNoticeSeen, markTeamHungUp } from '@/lib/gmCall/callLocal';
@@ -28,6 +29,14 @@ import { hasSeenCallNotice, markCallNoticeSeen, markTeamHungUp } from '@/lib/gmC
  * evaluateTradeOffer in this tab, and a trade only executes when the player
  * taps Confirm on the card, through the page's own executeTrade.
  */
+
+/** The GM of `teamId` in the current league. One place, so the offer card and the panel agree on the name. */
+export function gmPersonaFor(state: ReturnType<typeof useGameStore.getState>, teamId: string): GmPersona | null {
+  const team = state.teams.find(t => t.id === teamId);
+  if (!team) return null;
+  const ages = state.players.filter(p => p.teamId === team.id && !p.retired).map(p => p.age);
+  return buildGmPersona(team, `league:${state.userTeamId}`, { rosterAges: ages, reservedNames: leagueCoachNames(state.teams) });
+}
 
 /** Hard stop per call, and when the GM starts wrapping up (spec §5.4). */
 export const GM_CALL_MAX_MS = 4 * 60_000;
@@ -47,8 +56,10 @@ interface CallerTurn { transcript: string | null; usedTradeTool: boolean; answer
 
 export interface GmCallPanelProps {
   counterpartTeamId: string;
-  /** What the trade builder held when the call started, if anything. */
+  /** What the trade builder held when the call started, or the AI team's trade offer on an incoming call. */
   openingOffer: TradeOffer | null;
+  /** 'incoming': the GM is calling about the trade offer their team sent. */
+  direction?: CallDirection;
   tier: 'free' | 'premium';
   weekKey: string;
   /** Runs the real executeTrade. Only ever called from the Confirm tap. */
@@ -86,20 +97,15 @@ function responseHadToolCalls(ev: RealtimeServerEvent): boolean {
   return Array.isArray(out) && out.some(o => o?.type === 'function_call');
 }
 
-export function GmCallPanel({ counterpartTeamId, openingOffer, tier, weekKey, onConfirmTrade, onClose }: GmCallPanelProps) {
+export function GmCallPanel({ counterpartTeamId, openingOffer, direction = 'outgoing', tier, weekKey, onConfirmTrade, onClose }: GmCallPanelProps) {
+  const incoming = direction === 'incoming' && !!openingOffer;
   const teams = useGameStore(s => s.teams);
   const userTeamId = useGameStore(s => s.userTeamId);
 
   // The GM and the packet are fixed for the call, built from the league as it stood when the panel opened.
   const { persona, ctx } = useMemo(() => {
     const state = useGameStore.getState();
-    const team = state.teams.find(t => t.id === counterpartTeamId);
-    if (!team) return { persona: null, ctx: null };
-    const ages = state.players.filter(p => p.teamId === team.id && !p.retired).map(p => p.age);
-    return {
-      persona: buildGmPersona(team, `league:${state.userTeamId}`, { rosterAges: ages, reservedNames: leagueCoachNames(state.teams) }),
-      ctx: buildCallContext(state, counterpartTeamId),
-    };
+    return { persona: gmPersonaFor(state, counterpartTeamId), ctx: buildCallContext(state, counterpartTeamId) };
   }, [counterpartTeamId]);
 
   const [status, setStatus] = useState<Status>('ready');
@@ -141,8 +147,8 @@ export function GmCallPanel({ counterpartTeamId, openingOffer, tier, weekKey, on
   }, []);
 
   const track = useCallback((event: string, props: Record<string, unknown> = {}) => {
-    trackEvent(event, { mode: modeRef.current, tier, call_id: callIdRef.current, team_id: counterpartTeamId, ...props });
-  }, [tier, counterpartTeamId]);
+    trackEvent(event, { mode: modeRef.current, tier, call_id: callIdRef.current, team_id: counterpartTeamId, direction, ...props });
+  }, [tier, counterpartTeamId, direction]);
 
   const upsertLine = useCallback((key: string, who: Line['who'], text: string, how: 'set' | 'append' = 'set') => {
     setLines(prev => {
@@ -339,7 +345,8 @@ export function GmCallPanel({ counterpartTeamId, openingOffer, tier, weekKey, on
     usageRef.current = { input: 0, output: 0 };
     turnRef.current = null;
     callIdRef.current = null;
-    setSession(createCallSession(persona, counterpartTeamId));
+    const fresh = createCallSession(persona, counterpartTeamId);
+    setSession(incoming && openingOffer ? seedOffer(fresh, openingOffer, useGameStore.getState()) : fresh);
 
     let callMode: Mode = wanted;
     let mic: MediaStream | null = null;
@@ -361,7 +368,7 @@ export function GmCallPanel({ counterpartTeamId, openingOffer, tier, weekKey, on
       const res = await fetch('/api/gm-call/session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: callMode, persona, context: ctx, openingOffer }),
+        body: JSON.stringify({ mode: callMode, persona, context: ctx, openingOffer, direction: incoming ? 'incoming' : 'outgoing' }),
       });
       const json = await res.json().catch(() => ({})) as { key?: string; callId?: string; error?: string };
       if (!res.ok || !json.key || !json.callId) {
@@ -413,7 +420,7 @@ export function GmCallPanel({ counterpartTeamId, openingOffer, tier, weekKey, on
       setError("Couldn't reach the GM. Try again in a moment.");
       setStatus('error');
     }
-  }, [persona, ctx, status, counterpartTeamId, openingOffer, setSession, track, upsertLine, teardown, handleEvent, finish, signOff]);
+  }, [persona, ctx, status, counterpartTeamId, openingOffer, incoming, setSession, track, upsertLine, teardown, handleEvent, finish, signOff]);
 
   // Leaving the page or hiding the tab for 30 seconds ends the call. Bound
   // once through refs, so a prop change mid-call can't run the cleanup.
@@ -512,7 +519,7 @@ export function GmCallPanel({ counterpartTeamId, openingOffer, tier, weekKey, on
       <div className="flex items-start justify-between gap-3 px-4 py-3 border-b border-[var(--border)]">
         <div className="min-w-0">
           <div className="text-[11px] uppercase tracking-wide text-[var(--text-sec)]">
-            {live ? (mode === 'voice' ? 'On the phone with' : 'Messaging') : 'Call the GM'}
+            {live ? (mode === 'voice' ? 'On the phone with' : 'Messaging') : incoming ? 'Incoming call' : 'Call the GM'}
           </div>
           <div className="text-lg font-bold leading-tight truncate">{persona.name}</div>
           <div className="text-xs text-[var(--text-sec)] truncate">
@@ -555,21 +562,27 @@ export function GmCallPanel({ counterpartTeamId, openingOffer, tier, weekKey, on
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-2">
         {status === 'ready' && (
           <div className="space-y-4 py-2">
-            <p className="text-sm">
-              Pitch a trade to {persona.name} and negotiate it out loud. The trade engine judges every offer, and nothing happens until you tap Confirm.
-            </p>
-            {openingOffer && <p className="text-xs text-[var(--text-sec)]">The deal in your trade builder goes on the table as your opening offer.</p>}
+            {incoming ? (
+              <p className="text-sm">
+                {persona.name} is calling about the trade offer the {ctx.ai.name} sent you. Hear the pitch, push back, or ask for more. The trade engine judges every change, and nothing happens until you tap Confirm.
+              </p>
+            ) : (
+              <p className="text-sm">
+                Pitch a trade to {persona.name} and negotiate it out loud. The trade engine judges every offer, and nothing happens until you tap Confirm.
+              </p>
+            )}
+            {openingOffer && !incoming && <p className="text-xs text-[var(--text-sec)]">The deal in your trade builder goes on the table as your opening offer.</p>}
             {showNotice && (
               <p className="text-xs text-[var(--text-sec)] bg-[var(--bg)] border border-[var(--border)] rounded-lg p-3">
                 This conversation is processed by an AI voice provider and is not recorded by BS Football. The GM is a fictional character.
               </p>
             )}
             <div className="flex flex-wrap gap-2">
-              <button onClick={() => startCall('voice')} className="min-h-11 px-5 rounded-lg bg-blue-600 text-white text-sm font-bold hover:bg-blue-700">
-                Call
+              <button onClick={() => startCall('voice')} className={`min-h-11 px-5 rounded-lg text-white text-sm font-bold ${incoming ? 'bg-green-600 hover:bg-green-700' : 'bg-blue-600 hover:bg-blue-700'}`}>
+                {incoming ? 'Answer' : 'Call'}
               </button>
               <button onClick={() => startCall('text')} className="min-h-11 px-5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-sm font-semibold hover:bg-[var(--bg-hover)]">
-                Type instead
+                {incoming ? 'Answer by text' : 'Type instead'}
               </button>
             </div>
             <p className="text-[11px] text-[var(--text-sec)]">Calls last up to 4 minutes.</p>

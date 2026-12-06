@@ -17,7 +17,7 @@ import {
  *
  * GET  → whether the signed-in player may call right now, for the Trades page
  *        button: { enabled, eligible, reason? }. Guests get reason 'sign_in'.
- * POST → starts a call. Body: { mode, persona, context, openingOffer } from
+ * POST → starts a call. Body: { mode, persona, context, openingOffer, direction? } from
  *        the engine in src/lib/gmCall. Checks GM_CALLS, Premium (admins always
  *        pass), the per-user and all-users daily caps, then mints a 60-second
  *        OpenAI Realtime client secret with the GM's prompt and tools set at

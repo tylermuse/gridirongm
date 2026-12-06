@@ -231,6 +231,23 @@ export function handleToolCall(
   }
 }
 
+/**
+ * Incoming call: puts the GM's own trade offer on the table before anyone
+ * speaks, judged by the engine like any other, so the terms card shows it and
+ * "yes, as is" goes straight to request_confirmation. It is the GM's offer, so
+ * it does not count as one of the caller's and costs no patience.
+ */
+export function seedOffer(session: CallSession, offer: TradeOffer, state: TradeEvalState): CallSession {
+  const verdict = verdictFor(evaluateTradeOffer(state, offer));
+  return {
+    ...session,
+    currentOffer: offer,
+    acceptedOfferKey: verdict === 'accept' ? offerKey(offer) : null,
+    confirmShown: false,
+    lastVerdict: verdict,
+  };
+}
+
 /** The offer the Confirm card may execute, or null if there is nothing agreed on screen. */
 export function confirmableOffer(session: CallSession): TradeOffer | null {
   if (!session.confirmShown || !session.currentOffer || !session.acceptedOfferKey) return null;

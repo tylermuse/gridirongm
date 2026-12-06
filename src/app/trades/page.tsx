@@ -16,7 +16,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { useBusyAction } from '@/components/ui/useBusyAction';
 import { TeamRosterModal } from '@/components/game/TeamRosterModal';
-import { GmCallPanel } from '@/components/game/GmCallPanel';
+import { GmCallPanel, gmPersonaFor } from '@/components/game/GmCallPanel';
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
 import { trackEvent } from '@bs/core/analytics/track';
 import { gameWeekKey, isTeamCoolingOff } from '@/lib/gmCall/callLocal';
@@ -954,7 +954,10 @@ function TradesPage() {
   const [gmCallAccess, setGmCallAccess] = useState<{ enabled: boolean; eligible: boolean; reason?: string } | null>(null);
   const [gmCallTeamId, setGmCallTeamId] = useState<string | null>(null);
   const [gmCallOpening, setGmCallOpening] = useState<TradeOffer | null>(null);
-  const [gmCallNote, setGmCallNote] = useState<'sign_in' | 'premium_required' | 'daily_limit' | 'phones_busy' | 'cooloff' | null>(null);
+  // A gate message, shown beside the button that was tapped: 'propose' or an incoming offer's id.
+  const [gmCallNote, setGmCallNote] = useState<{ code: 'sign_in' | 'premium_required' | 'daily_limit' | 'phones_busy' | 'cooloff'; where: string } | null>(null);
+  // Set when the open call is a GM calling about one of their trade offers.
+  const [gmCallProposalId, setGmCallProposalId] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
     fetch('/api/gm-call/session')
@@ -1160,28 +1163,31 @@ function TradesPage() {
   const isTradeOpen = offseasonPhases.includes(phase) || (phase === 'regular' && week <= tradeDeadlineWeek + 1);
 
 
-  function handleCallGm() {
-    if (!selectedTeamId || !gmCallAccess) return;
+  /** The access, cap and cool-off checks before any call. Returns false (and shows why beside `where`) if it can't start. */
+  function gmCallAllowed(teamId: string, where: string): boolean {
+    if (!gmCallAccess) return false;
     const reason = gmCallAccess.eligible ? null : gmCallAccess.reason;
     if (reason === 'sign_in') {
-      setGmCallNote('sign_in');
-      trackEvent('gm_call_signup_prompt', { tier: callTier });
-      return;
+      setGmCallNote({ code: 'sign_in', where });
+      trackEvent('gm_call_signup_prompt', { tier: callTier, direction: where === 'propose' ? 'outgoing' : 'incoming' });
+      return false;
     }
-    if (reason === 'premium_required') {
-      setGmCallNote('premium_required');
+    if (reason === 'premium_required' || reason === 'daily_limit' || reason === 'phones_busy') {
+      setGmCallNote({ code: reason, where });
       trackEvent('gm_call_cap_hit', { tier: callTier, reason });
-      return;
+      return false;
     }
-    if (reason === 'daily_limit' || reason === 'phones_busy') {
-      setGmCallNote(reason);
-      trackEvent('gm_call_cap_hit', { tier: callTier, reason });
-      return;
+    if (reason) return false;
+    if (isTeamCoolingOff(teamId, gmCallWeekKey)) {
+      setGmCallNote({ code: 'cooloff', where });
+      return false;
     }
-    if (isTeamCoolingOff(selectedTeamId, gmCallWeekKey)) {
-      setGmCallNote('cooloff');
-      return;
-    }
+    setGmCallNote(null);
+    return true;
+  }
+
+  function handleCallGm() {
+    if (!selectedTeamId || !gmCallAllowed(selectedTeamId, 'propose')) return;
     // Whatever is in the builder goes in as the opening offer (only if it asks for something).
     const hasAsk = receivedPlayerIds.length > 0 || receivedPickIds.length > 0;
     setGmCallOpening(hasAsk ? {
@@ -1189,8 +1195,21 @@ function TradesPage() {
       sendPlayerIds: offeredPlayerIds, sendPickIds: offeredPickIds,
       receivePlayerIds: receivedPlayerIds, receivePickIds: receivedPickIds,
     } : null);
-    setGmCallNote(null);
+    setGmCallProposalId(null);
     setGmCallTeamId(selectedTeamId);
+  }
+
+  /** "Answer" on an incoming offer: the GM calls to pitch the offer their team sent. */
+  function handleAnswerCall(proposal: { id: string; proposingTeamId: string; offeredPlayerIds: string[]; offeredPickIds: string[]; requestedPlayerIds: string[]; requestedPickIds: string[] }) {
+    if (!gmCallAllowed(proposal.proposingTeamId, proposal.id)) return;
+    // Seen from the user's side: they send what the AI asked for and receive what it offered.
+    setGmCallOpening({
+      counterpartTeamId: proposal.proposingTeamId,
+      sendPlayerIds: proposal.requestedPlayerIds, sendPickIds: proposal.requestedPickIds,
+      receivePlayerIds: proposal.offeredPlayerIds, receivePickIds: proposal.offeredPickIds,
+    });
+    setGmCallProposalId(proposal.id);
+    setGmCallTeamId(proposal.proposingTeamId);
   }
 
   function handleCallConfirm(offer: TradeOffer) {
@@ -1201,6 +1220,8 @@ function TradesPage() {
     );
     if (result.success) {
       recordCompletedTrade('call', offer.counterpartTeamId, offer.sendPlayerIds, offer.sendPickIds, offer.receivePlayerIds, offer.receivePickIds);
+      // The deal done on the phone replaces the written offer it started from.
+      if (gmCallProposalId) respondToTradeProposal(gmCallProposalId, false);
       setTradeResult(null);
       setOfferedPlayerIds([]);
       setOfferedPickIds([]);
@@ -1212,7 +1233,7 @@ function TradesPage() {
 
   function handleCallClose(lastOffer: TradeOffer | null, tradeDone: boolean) {
     // A deal walked away from stays in the builder, so Send Offer is one tap away.
-    if (!tradeDone && lastOffer && lastOffer.counterpartTeamId === selectedTeamId) {
+    if (!tradeDone && !gmCallProposalId && lastOffer && lastOffer.counterpartTeamId === selectedTeamId) {
       setOfferedPlayerIds(lastOffer.sendPlayerIds);
       setOfferedPickIds(lastOffer.sendPickIds);
       setReceivedPlayerIds(lastOffer.receivePlayerIds);
@@ -1220,6 +1241,21 @@ function TradesPage() {
       setTradeResult(null);
     }
     setGmCallTeamId(null);
+    setGmCallProposalId(null);
+  }
+
+  function gmCallNoteBox(where: string) {
+    if (!gmCallNote || gmCallNote.where !== where) return null;
+    const code = gmCallNote.code;
+    return (
+      <div className="mt-2 bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm text-blue-800">
+        {code === 'sign_in' && (<><Link href="/login" className="font-semibold underline">Sign up or sign in</Link> to call GMs and negotiate trades out loud.</>)}
+        {code === 'premium_required' && (<>Calling GMs is a Premium feature. <Link href="/pricing" onClick={() => trackEvent('gm_call_upsell_click', { tier: callTier })} className="font-semibold underline">See Premium</Link></>)}
+        {code === 'daily_limit' && <>{"You've made today's GM calls. Try again tomorrow."}</>}
+        {code === 'phones_busy' && <>The phones are busy, try again tomorrow.</>}
+        {code === 'cooloff' && <>{"This GM hung up on you and won't take another call until next week."}</>}
+      </div>
+    );
   }
   const userTeamObj = teams.find(t => t.id === userTeamId);
   const pendingProposals = tradeProposals.filter(p => {
@@ -1683,7 +1719,7 @@ function TradesPage() {
                 </div>
               </Card>
             ) : (
-              pendingProposals.map(proposal => {
+              pendingProposals.map((proposal, proposalIdx) => {
                 const proposingTeam = teams.find(t => t.id === proposal.proposingTeamId);
                 const offPlayers = proposal.offeredPlayerIds.map(id => players.find(p => p.id === id)).filter(Boolean) as Player[];
                 const reqPlayers = proposal.requestedPlayerIds.map(id => players.find(p => p.id === id)).filter(Boolean) as Player[];
@@ -1738,8 +1774,34 @@ function TradesPage() {
                 const proposalGrade = computeTradeGrade(proposalReceiveValue, proposalSendValue);
                 const proposalCardExtra = tradeGradeCardStyle(proposalGrade);
 
+                // GM Trade Calls: the proposing GM "calls" about their offer. The newest one rings.
+                const callGm = gmCallAccess?.enabled && isTradeOpen ? gmPersonaFor(useGameStore.getState(), proposal.proposingTeamId) : null;
+
                 return (
                   <Card key={proposal.id} className={proposalCardExtra}>
+                    {callGm && (
+                      <div className="-mt-1 mb-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-green-200 bg-green-50 px-3 py-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-green-600 text-white" aria-hidden>
+                              {proposalIdx === 0 && <span className="absolute inset-0 rounded-full bg-green-500 opacity-60 animate-ping" />}
+                              <svg viewBox="0 0 24 24" className="relative h-4 w-4 fill-current"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" /></svg>
+                            </span>
+                            <div className="min-w-0 text-sm">
+                              <div className="font-bold text-green-800 leading-tight">Incoming call</div>
+                              <div className="text-xs text-green-800/80 truncate">{callGm.name}, {proposingTeam?.abbreviation ?? ''} GM, wants to talk about this offer</div>
+                            </div>
+                          </div>
+                          <button
+                            onClick={() => handleAnswerCall(proposal)}
+                            className="min-h-10 px-4 rounded-lg bg-green-600 text-white text-sm font-bold hover:bg-green-700"
+                          >
+                            Answer
+                          </button>
+                        </div>
+                        {gmCallNoteBox(proposal.id)}
+                      </div>
+                    )}
                     <div className="mb-3">
                       <div className="flex items-start justify-between">
                         <div className="flex items-center gap-2">
@@ -2553,15 +2615,7 @@ function TradesPage() {
                           </p>
                         );
                       })()}
-                      {gmCallNote && (
-                        <div className="mt-2 bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm text-blue-800">
-                          {gmCallNote === 'sign_in' && (<><Link href="/login" className="font-semibold underline">Sign up or sign in</Link> to call GMs and negotiate trades out loud.</>)}
-                          {gmCallNote === 'premium_required' && (<>Calling GMs is a Premium feature. <Link href="/pricing" onClick={() => trackEvent('gm_call_upsell_click', { tier: callTier })} className="font-semibold underline">See Premium</Link></>)}
-                          {gmCallNote === 'daily_limit' && <>{"You've made today's GM calls. Try again tomorrow."}</>}
-                          {gmCallNote === 'phones_busy' && <>The phones are busy, try again tomorrow.</>}
-                          {gmCallNote === 'cooloff' && <>{"This GM hung up on you and won't take another call until next week."}</>}
-                        </div>
-                      )}
+                      {gmCallNoteBox('propose')}
                       {tradeResult === 'rejected' && (
                         <div className="mt-2 bg-amber-50 border border-amber-200 rounded-lg p-3">
                           <p className="text-sm text-amber-700">
@@ -2591,7 +2645,8 @@ function TradesPage() {
                         Send Offer
                       </Button>
                       {showGmCallButton && (
-                        <Button variant="secondary" onClick={handleCallGm}>
+                        <Button onClick={handleCallGm} className="bg-green-600 hover:bg-green-700 text-white gap-1.5">
+                          <svg viewBox="0 0 24 24" aria-hidden className="h-4 w-4 fill-current"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" /></svg>
                           Call the GM
                         </Button>
                       )}
@@ -2643,9 +2698,10 @@ function TradesPage() {
       <PlayerModal playerId={selectedPlayerId} onClose={() => setSelectedPlayerId(null)} />
       {gmCallTeamId && (
         <GmCallPanel
-          key={gmCallTeamId}
+          key={`${gmCallTeamId}:${gmCallProposalId ?? 'out'}`}
           counterpartTeamId={gmCallTeamId}
           openingOffer={gmCallOpening}
+          direction={gmCallProposalId ? 'incoming' : 'outgoing'}
           tier={callTier}
           weekKey={gmCallWeekKey}
           onConfirmTrade={handleCallConfirm}

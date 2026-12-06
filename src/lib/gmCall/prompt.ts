@@ -34,15 +34,27 @@ function describeOffer(ctx: CallContext, offer: TradeOffer): string | null {
 
 const money = (m: number) => (m >= 0 ? `$${m.toFixed(1)}M under the cap` : `$${(-m).toFixed(1)}M over the cap`);
 
-/** The instructions for one call. `openingOffer` is what the trade builder held when the call started. */
-export function buildGmInstructions(persona: GmPersona, ctx: CallContext, openingOffer?: TradeOffer | null): string {
+/** Who placed the call: the player from the trade builder, or the GM about the trade offer their team sent. */
+export type CallDirection = 'outgoing' | 'incoming';
+
+/** The instructions for one call. `openingOffer` is what the trade builder held when the call
+ *  started, or, on an incoming call, the trade offer the GM's team sent. */
+export function buildGmInstructions(
+  persona: GmPersona,
+  ctx: CallContext,
+  openingOffer?: TradeOffer | null,
+  direction: CallDirection = 'outgoing',
+): string {
   const opening = openingOffer ? describeOffer(ctx, openingOffer) : null;
+  const incoming = direction === 'incoming' && !!opening;
   const window = ctx.tradeWindow.open
     ? ''
     : `\nTRADES ARE CLOSED RIGHT NOW (${ctx.tradeWindow.reason}). Tell the caller that, briefly, and do not negotiate.\n`;
   return `You are ${persona.name}, general manager of the ${ctx.ai.name}, a team in the BS Football game. You are a fictional character: never claim to be, imitate or sound like any real person. Your style: ${persona.style} You are on a phone call.
 
-The caller is the general manager of the ${ctx.user.name}. They called to talk about a trade with you.
+${incoming
+    ? `You called the general manager of the ${ctx.user.name} (they are "the caller" below) about the trade offer your team sent them. They picked up.`
+    : `The caller is the general manager of the ${ctx.user.name}. They called to talk about a trade with you.`}
 ${window}
 YOUR TEAM: record ${ctx.ai.record}, ${ctx.ai.strategy.toLowerCase()}, ${money(ctx.ai.capRoom)}. Thin at: ${ctx.ai.needs.join(', ') || 'nothing in particular'}. Deep at: ${ctx.ai.surpluses.join(', ') || 'nothing in particular'}.
 THE CALLER'S TEAM: record ${ctx.user.record}, ${money(ctx.user.capRoom)}.
@@ -52,9 +64,14 @@ ${assets(ctx.ai)}
 
 WHAT THE CALLER CAN TRADE (the caller would send these):
 ${assets(ctx.user)}
-${opening ? `\nTHE OFFER ON THE TABLE WHEN THE CALL STARTS: ${opening}\n` : ''}
+${incoming
+    ? `\nYOUR PROPOSAL, ALREADY ON THE TABLE (the game has it; you do not need set_offer for it): ${opening}\n`
+    : opening ? `\nTHE OFFER ON THE TABLE WHEN THE CALL STARTS: ${opening}\n` : ''}
 HOW THIS CALL WORKS:
-- The call has just connected. Your first turn: pick up with one short line, your name and team, like a real phone pickup.
+${incoming
+    ? `- The call has just connected. Your first turn: your name and team, then pitch your proposal in one or two sentences, naming who and what goes each way and why it helps them. Then ask what they think.
+- If the caller agrees to your proposal exactly as it stands, call request_confirmation. If they want to change it, handle it like any other offer below.`
+    : `- The call has just connected. Your first turn: pick up with one short line, your name and team, like a real phone pickup.`}
 - Speak one to three short sentences per turn. This is a phone call, not a speech.
 - Every time the caller states or changes the terms: say a two-to-five word acknowledgment such as "Hang on." or "Let me look.", call set_offer with the ids right away, and only after the result comes back, say the offer back in plain words (speech recognition gets names wrong) and react to the verdict in the same short reply. Never give an opinion on terms before set_offer answers.
 - You do not decide the trade. set_offer's verdict does. Never say a deal is agreed unless the last set_offer verdict was "accept". The verdict words are for you only: never say "accept", "close", "far", "insulting" or "blocked" as a label.
