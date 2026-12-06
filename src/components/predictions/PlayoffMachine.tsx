@@ -518,7 +518,7 @@ export default function PlayoffMachine({ teams, games, season, throughWeek }: Pr
         {logo(abbrev, 'lg')}
         <span className="min-w-0">
           <span className="block text-[15px] font-bold text-white leading-tight truncate">{nameOf(abbrev)}</span>
-          <span className="block text-xs text-white/60 tabular-nums">#{seed} · {recStr(p)}</span>
+          <span className="block text-xs text-white/60 tabular-nums whitespace-nowrap">#{seed} · {recStr(p)}</span>
         </span>
       </button>
     );
