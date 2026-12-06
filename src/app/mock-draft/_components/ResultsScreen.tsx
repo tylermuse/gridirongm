@@ -239,30 +239,32 @@ export function ResultsScreen({
   const leagueHref = `/?roster=/rosters/${ROSTER_FILE}?v=${asOf}&startMode=regular${
     primaryTeam ? `&team=${primaryTeam.abbrev}&mock=${encodeURIComponent(shareQuery)}` : ''
   }`;
+  // One team: play the real season from this week with the class queued for its draft (/mock-draft/play).
+  const playHref = primaryTeam ? `/mock-draft/play?mock=${encodeURIComponent(shareQuery)}` : leagueHref;
 
   return (
     <div className="space-y-6">
       <div className="rounded-xl bg-blue-600 p-5 text-white shadow-sm sm:p-6">
         <h2 className="text-lg font-bold">
           {primaryTeam
-            ? `Keep going: start a ${primaryTeam.name} league at this draft, with these picks on your roster`
+            ? `Keep going: run the ${primaryTeam.name} from Week ${data.currentWeek}, with this class queued for the ${data.draftYear} draft`
             : `Take over any team at Week ${data.currentWeek} and draft this class for real next spring`}
         </h2>
         <p className="text-sm text-blue-50 mt-1 mb-4 max-w-3xl">
           {primaryTeam
-            ? `BS Football sims the rest of the ${data.season} season and the offseason, then opens the ${data.draftYear} draft in this order with your picks made. Finish the draft, then run the team. It's free to play in your browser.`
+            ? `Take over the real ${primaryTeam.name} roster as it stands this week. When the ${data.draftYear} draft reaches your picks, it takes these players if they're still on the board. You can always pick by hand. Free, in your browser, no sign-up.`
             : `In BS Football, the ${data.draftYear} draft comes after you finish the ${data.season} season. It's free to play in your browser.`}
         </p>
         <div className="flex flex-wrap items-start gap-3">
           <Link
-            href={leagueHref}
+            href={playHref}
             onClick={() => {
               trackEvent('mock_draft_cta_click', { team: primaryTeam?.abbrev ?? null, rounds: settings.rounds });
               if (primaryTeam) trackEvent('mock_bridge', { team: primaryTeam.abbrev, action: 'play', signedIn: !!user });
             }}
             className="inline-flex items-center justify-center px-6 py-3 rounded-lg bg-white text-blue-700 hover:bg-blue-50 font-semibold shadow-sm transition-colors"
           >
-            {primaryTeam ? 'Start at the draft in BS Football →' : 'Play this class in BS Football →'}
+            {primaryTeam ? `Play the ${primaryTeam.name} season with this class →` : 'Play this class in BS Football →'}
           </Link>
           {saver.enabled && (
             <Button variant="secondary" size="lg" onClick={saver.save} disabled={saver.status === 'saving' || saver.status === 'saved'}>
@@ -277,9 +279,18 @@ export function ResultsScreen({
         {saver.status === 'prompt' && savedMock && primaryTeam && (
           <SaveMockPrompt mock={savedMock} teamName={primaryTeam.name} shareQuery={shareQuery} onDismiss={saver.dismiss} />
         )}
-        {user && (
-          <p className="mt-3 text-xs text-blue-50">
-            <Link href="/mock-draft/mine" className="font-semibold underline">My Mocks</Link>
+        {(primaryTeam || user) && (
+          <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-blue-50">
+            {primaryTeam && (
+              <Link
+                href={leagueHref}
+                onClick={() => trackEvent('mock_draft_cta_click', { team: primaryTeam.abbrev, rounds: settings.rounds, variant: 'start_at_draft' })}
+                className="underline"
+              >
+                Or skip ahead: sim to the {data.draftYear} draft with these picks made
+              </Link>
+            )}
+            {user && <Link href="/mock-draft/mine" className="font-semibold underline">My Mocks</Link>}
           </p>
         )}
       </div>
