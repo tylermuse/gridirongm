@@ -201,7 +201,7 @@ selA.value = 0; selB.value = 1;
 const BASE_SPEED = Math.min(3, Math.max(.5, +new URLSearchParams(location.search).get('speed') || 1));
 const RUN_RATE = Math.min(2, Math.max(.5, +new URLSearchParams(location.search).get('run') || 1));
 const G = { fieldPos:25, down:1, toGo:10, quarter:1, clock:900, score:[0,0], off:0, busy:false, speed:BASE_SPEED };
-const SIM_BUILD='b22z'; window.__SIM_BUILD=SIM_BUILD;
+const SIM_BUILD='b23a'; window.__SIM_BUILD=SIM_BUILD;
 const EMBED = new URLSearchParams(location.search).get('embed')==='1'; if(EMBED) document.body.classList.add('embed');
 const EMB_TEAMS = [null,null];
 let PLAY_OVR = [];   /* in-game: put the man the play-by-play names on the body that makes the play (set per play, cleared after) */
@@ -1173,20 +1173,20 @@ const ESC_X = 8.6, ESC_DZ = 0;   /* where he throws from: yards out from the bal
    linemen still locked up beside him come off their blocks and finish the tackle with the backers: three or four men on the pile, the
    blockers they left standing over it. (?runpile=0: as before) */
 const RUN_PILE = new URLSearchParams(location.search).get('runpile') !== '0';
-/* b22z: the defense bites on play action (Tyler 12/6: "the defensive players don't seem to bite on the play action, they drop back for a
+/* b23a: the defense bites on play action (Tyler 12/6: "the defensive players don't seem to bite on the play action, they drop back for a
    pass immediately"). The backers' step at the fake peaked 0.8 s after the snap, but the ball gets to the back's belly at 1.05 s from the
    gun and 1.3 s under center, so they were already bailing when the fake happened. Now they read it: settle for a beat, come downhill at
    the fake while the QB rides the back (two yards for the middle backer, a yard and a half outside), and only plant and bail when he pulls
    it, a step late into their drops. The safeties take a read step up and hold it through the mesh, then get back. (?pabite=0: as before) */
 const PA_BITE = new URLSearchParams(location.search).get('pabite') !== '0';
-/* b22z: the back ran through people (Tyler 12/6: "fix the run-through bug"). His path is a planned line from the mesh to the hole to the
+/* b23a: the back ran through people (Tyler 12/6: "fix the run-through bug"). His path is a planned line from the mesh to the hole to the
    spot the game gave him, and nothing on it moved him: on 9 of 30 seeded runs he went through one of his own linemen, a defender locked
    on one, or his fullback, inside half a yard. Worst on a stuffed run, where the double team at the hole is driven back past the spot he
    is stopped at. Now he picks his way like a kick returner does (weaveStep): he looks a few yards ahead and slides off his line, up to a
    yard and a half, to keep a yard of room from a block or one of his own and a bit more from a free man. The man the play has tackling
    him is not something to avoid. (?runweave=0: as before) */
 const RUN_WEAVE = new URLSearchParams(location.search).get('runweave') !== '0';
-/* b22z: officials (Tyler 12/6: "refs still look weird with their hats and hands"). On the game's player model an official kept every piece of the
+/* b23a: officials (Tyler 12/6: "refs still look weird with their hats and hands"). On the game's player model an official kept every piece of the
    group that holds a player's socks, pads, arm sleeve, wristbands and finger tape (only the helmet bits were cut): one white sleeve shoulder to
    wrist, a white band on a wrist and white tape round the fingers. And the cap was fitted to the head's width at its lower edge, so the skull,
    wider at the temples, came through the crown at the sides and the forehead through the band; from the front all that read of the bill was a
