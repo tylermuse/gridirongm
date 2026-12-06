@@ -104,7 +104,7 @@ export default async function TeamTradeMachinePage({ params }: { params: Params 
           Trade value on the open market, before any one buyer&apos;s needs. It weighs overall rating, age, position
           and contract length, so a young starter signed for years ranks above an older star on an expiring deal.
         </p>
-        <div className="overflow-x-auto border border-gray-300 bg-white">
+        <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
           <table className="w-full text-sm">
             <thead className="bg-gray-50 text-left text-xs text-[var(--text-sec)]">
               <tr>
@@ -143,7 +143,7 @@ export default async function TeamTradeMachinePage({ params }: { params: Params 
         {team.picks.length === 0 ? (
           <p className="text-gray-700">The {team.name} do not own a {data.draftYear} pick.</p>
         ) : (
-          <div className="overflow-x-auto border border-gray-300 bg-white">
+          <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
             <table className="w-full text-sm">
               <thead className="bg-gray-50 text-left text-xs text-[var(--text-sec)]">
                 <tr>
@@ -185,13 +185,13 @@ export default async function TeamTradeMachinePage({ params }: { params: Params 
           from strength.
         </p>
 
-        <div className="mt-10 border border-gray-300 bg-white p-4">
+        <div className="mt-10 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
           <h2 className="text-lg font-bold text-gray-900">Make the trade for real</h2>
           <p className="text-gray-700 leading-relaxed mt-1 mb-3">
             Take over the {team.name} in BS Football with this exact roster, make your trades, and play out the
             season. Free, no login.
           </p>
-          <Link href={`/?team=${team.abbrev}`} prefetch={false} data-track="Trade machine team CTA" className="inline-block bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">
+          <Link href={`/trade-machine/play?team=${team.abbrev.toLowerCase()}`} prefetch={false} data-track="Trade machine team CTA" className="inline-block rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700">
             Run the {team.name} →
           </Link>
         </div>

@@ -223,7 +223,7 @@ interface GameStore extends LeagueState {
    *  save storage (runtime only). */
   simTelemetry?: SimTelemetryRecord[];
   /** `source: 'exhibition'` tags the analytics event for a /live exhibition, which loads a league only to play one game. */
-  newLeague: (teamId: string, leagueFileUrl?: string, startMode?: 'offseason' | 'regular', isSpectator?: boolean, opts?: { source?: 'exhibition'; entry?: 'home_real' | 'home_fictional' }) => Promise<void>;
+  newLeague: (teamId: string, leagueFileUrl?: string, startMode?: 'offseason' | 'regular', isSpectator?: boolean, opts?: { source?: 'exhibition'; entry?: 'home_real' | 'home_fictional' | 'trade_machine' }) => Promise<void>;
   /**
    * New league that opens at the draft a /mock-draft just ran: starts at the
    * current real week, has the AI run every team (user's included) through the
@@ -2974,7 +2974,7 @@ export const useGameStore = create<GameStore>()(
       initialized: false,
       ...EMPTY_LEAGUE_STATE,
 
-      newLeague: async (userTeamId: string, leagueFileUrl?: string, startMode?: 'offseason' | 'regular', isSpectator?: boolean, opts?: { source?: 'exhibition'; entry?: 'home_real' | 'home_fictional' }) => {
+      newLeague: async (userTeamId: string, leagueFileUrl?: string, startMode?: 'offseason' | 'regular', isSpectator?: boolean, opts?: { source?: 'exhibition'; entry?: 'home_real' | 'home_fictional' | 'trade_machine' }) => {
         try {
           resetUsedNames();
           if (!leagueFileUrl) throw new Error('No league file URL provided');
