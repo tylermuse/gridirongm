@@ -201,7 +201,7 @@ selA.value = 0; selB.value = 1;
 const BASE_SPEED = Math.min(3, Math.max(.5, +new URLSearchParams(location.search).get('speed') || 1));
 const RUN_RATE = Math.min(2, Math.max(.5, +new URLSearchParams(location.search).get('run') || 1));
 const G = { fieldPos:25, down:1, toGo:10, quarter:1, clock:900, score:[0,0], off:0, busy:false, speed:BASE_SPEED };
-const SIM_BUILD='b22y'; window.__SIM_BUILD=SIM_BUILD;
+const SIM_BUILD='b23a'; window.__SIM_BUILD=SIM_BUILD;
 const EMBED = new URLSearchParams(location.search).get('embed')==='1'; if(EMBED) document.body.classList.add('embed');
 const EMB_TEAMS = [null,null];
 let PLAY_OVR = [];   /* in-game: put the man the play-by-play names on the body that makes the play (set per play, cleared after) */
@@ -656,6 +656,14 @@ let BOT = null;
 // toward the chosen skin tone instead. Reference means measured from the source maps.
 const KEYREF = { torso:[[.69,.08,.09],[.96,.94,.94]], pants:[[.58,.11,.10],[.90,.89,.89]], helmet:[[.59,.06,.06],[.85,.83,.82]], shoe:[[.64,.11,.10],[.88,.85,.84]] };
 const SKINBASE = { head:[.645,.425,.334], hand:[.78,.49,.40] };
+/* REF_KIT: short hair on an official's scalp below the cap, in the Head bone's space (cm) where the cap is fitted: down to the nape at the back, only a
+   few millimetres at the sides (the top of the ear is right at the cap's edge) and none at the brow. Painted on the skin, so it follows the head exactly;
+   a separate shell of hair cut into the back of the skull in a ragged line. a: the angle round the head from the back */
+const HAIR_GLSL = `
+          if (uHair > 0.5) { vec3 hp = (uHairM * vec4(vBind, 1.0)).xyz; vec2 n = vec2((hp.x - uHairP.x) / uHairP.z, (hp.z - uHairP.y) / uHairP.w);
+            float a = abs(atan(n.x, -n.y)), L = 0.3 + 7.0 * (1.0 - smoothstep(0.35, 1.3, a)) - 1.2 * smoothstep(2.0, 2.5, a);
+            float h = smoothstep(uHairY - L - 0.4, uHairY - L + 0.4, hp.y);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.013, 0.010, 0.008) * (0.75 + 0.5 * lum / uRef.r), h); }`;
 function teamMaterial(src, part, t, skin, kit={}){
   /* look=2: the shell and the visor are clear-coated paint / polished plastic (MeshPhysical); everything else keeps the standard material but takes less of the
      environment's diffuse light (the hemisphere light already is the ambient term — full strength would wash the uniforms out) */
@@ -663,6 +671,7 @@ function teamMaterial(src, part, t, skin, kit={}){
   const m = coat ? (()=>{ const pm=new THREE.MeshPhysicalMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(pm, src); pm.defines={STANDARD:'',PHYSICAL:''}; return pm; })() : src.clone();
   m.skinning = true; m.envMapIntensity = LOOK2? .5 : 1;
   const C = c=>new THREE.Color(c); const U = { uA:{value:new THREE.Color(1,1,1)}, uB:{value:new THREE.Color(1,1,1)}, uRef:{value:new THREE.Vector3(1,1,1)}, uRefW:{value:new THREE.Vector3(1,1,1)}, uMode:{value:0} };
+  if(REF_KIT) Object.assign(U, { uHair:{value:0}, uHairM:{value:new THREE.Matrix4()}, uHairP:{value:new THREE.Vector4(0,0,1,1)}, uHairY:{value:0} });   /* an official's hair, painted on below his cap (makePlayer sets these) */
   const lin = v => Math.pow(v, 2.2);
   const darkSkin = MH2 && (part==='head' || part==='mhHand') && skinLum(skin) < (window.__darkSkinL ?? .1);   /* deep tones: the dark-skinned MakeHuman texture, scaled to the tone */
   if(darkSkin && window.__PLAYER_TEXMAP?.mh_skin_dark){ m.map = window.__PLAYER_TEXMAP.mh_skin_dark; }
@@ -671,12 +680,15 @@ function teamMaterial(src, part, t, skin, kit={}){
   else if(part==='mhSleeve'){ m.color.set(kit.sleeveCol||'#111318'); m.roughness=.7; m.envMapIntensity=.4; U.uMode.value=3; }
   else if(MH && (part==='head' || part==='mhHand')){ U.uA.value.copy(C(skin)); U.uRef.value.fromArray((darkSkin? BOT.userData.skinRefDark : BOT.userData.skinRef)||[.74,.4,.25]); U.uMode.value = 5; m.roughness = .58; }
   else if(MH && part==='head'){ U.uA.value.copy(C(skin)); U.uRef.value.fromArray((BOT.userData.skinRef)||[.74,.4,.25]); U.uMode.value = 5; m.roughness = .58; }   /* photographic skin: scale it to the player's tone, keeping lips, shading and stubble */
-  else if(part==='head' || part==='hand'){ const b=(modelChoice==='fp27'? [.72,.52,.42] : SKINBASE[part]).map(lin); U.uA.value.copy(C(skin)); U.uRef.value.setScalar(b[0]*.3+b[1]*.59+b[2]*.11); U.uMode.value = 1; m.roughness = modelChoice==='fp27'? .75 : .62; }
+  else if(part==='head' || part==='hand'){ const b=(modelChoice==='fp27'? [.72,.52,.42] : SKINBASE[part]).map(lin); U.uA.value.copy(C(skin)); U.uRef.value.setScalar(b[0]*.3+b[1]*.59+b[2]*.11); U.uMode.value = 1; m.roughness = modelChoice==='fp27'? .75 : .62;
+    if(REF_KIT && t.id==='REF' && part==='head') m.userData.hairU = U; }
   else if(part==='helmetSolid'){ m.color.set(t.helmet); m.metalness=.55; m.roughness=.3; U.uMode.value=3;
     if(LOOK2){ m.metalness=.3; m.roughness=.42; m.clearcoat=1; m.clearcoatRoughness=.07; m.envMapIntensity=1.25; } }   /* painted shell under a gloss coat: a broad coloured sheen plus a sharp reflection of the sky and the lights */
   else if(part==='mask'){ m.color.set(t.stripe); m.metalness=.15; m.roughness=.45; U.uMode.value=3; if(LOOK2){ m.metalness=.55; m.roughness=.36; m.envMapIntensity=1; } }
   else if(part==='trim'){ m.color.set(t.jersey); U.uMode.value=3; }
   else if(part==='visor'){ m.color.set('#141a22'); m.metalness=.5; m.roughness=.12; U.uMode.value=3; if(LOOK2){ m.metalness=.85; m.roughness=.06; m.clearcoat=1; m.clearcoatRoughness=.03; m.envMapIntensity=1.5; } }
+  else if(part==='refSkin'){ m.map=null; m.normalMap=null; m.roughnessMap=null; m.color.set(skin); m.roughness=.75; m.envMapIntensity=LOOK2? .5 : 1; U.uMode.value=3; }   /* REF_KIT: the arm pieces of 'plain' (see makePlayer) in his skin tone */
+  else if(part==='plain' && t.id==='REF' && REF_KIT){ m.map=null; m.color.set('#17181c'); m.roughness=.9; m.envMapIntensity=.3; U.uMode.value=3; }   /* an official's socks are black */
   else if(part==='plain'){ U.uMode.value=3; }
   else if(part==='mhJersey' && t.id!=='REF'){ m.color.set(t.jersey); m.roughness=.88; m.envMapIntensity=.3; U.uMode.value=3; }
   else if(part==='mhPants'){ m.color.set(t.id==='REF'? '#17181c' : t.pants); m.roughness=.6; m.envMapIntensity=.35; U.uMode.value=3; }
@@ -694,7 +706,7 @@ function teamMaterial(src, part, t, skin, kit={}){
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = 'varying vec3 vBind;\n' + sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n vBind = position;');
-    sh.fragmentShader = 'uniform vec3 uA, uB, uRef, uRefW; uniform float uMode; varying vec3 vBind;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    sh.fragmentShader = 'uniform vec3 uA, uB, uRef, uRefW; uniform float uMode; varying vec3 vBind;\n' + (REF_KIT? 'uniform float uHair, uHairY; uniform mat4 uHairM; uniform vec4 uHairP;\n' : '') + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       { vec3 c = diffuseColor.rgb;
         if (uMode > 4.5) { diffuseColor.rgb = clamp(c * uA / uRef, 0.0, 1.0); }
         else if (uMode > 3.5) { float mx = max(c.r, max(c.g, c.b)); float shade = clamp(0.3 + 0.7 * mx / uRef.r, 0.0, 1.05);
@@ -707,7 +719,7 @@ function teamMaterial(src, part, t, skin, kit={}){
           float isNavy = smoothstep(0.25, 0.5, sat) * step(c.r * 1.4, c.b) * step(c.g * 1.15, c.b) * (1.0 - smoothstep(0.12, 0.3, lum));
           vec3 outW = uA * clamp(mx / uRefW.r, 0.0, 1.1); vec3 outN = uB * clamp(0.35 + 0.65 * lum / uRef.r, 0.0, 1.3);
           diffuseColor.rgb = mix(mix(c, outW, isWhite), outN, isNavy); }
-        else if (uMode > 0.5) { float lum = dot(c, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = clamp(uA * (0.25 + 0.75 * lum / uRef.r), 0.0, 1.0); }   // skin: palette tone, texture keeps the shading
+        else if (uMode > 0.5) { float lum = dot(c, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = clamp(uA * (0.25 + 0.75 * lum / uRef.r), 0.0, 1.0);${REF_KIT? HAIR_GLSL : ''} }   // skin: palette tone, texture keeps the shading
         else {
           float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)); float sat = (mx - mn) / max(mx, 1e-4);
           float isRed = smoothstep(0.3, 0.5, sat) * step(c.g * 1.5, c.r) * step(c.b * 1.5, c.r);
@@ -754,9 +766,19 @@ function makePlayer(t, number, big, opts={}){
       if(opts.ref && (['helmetSolid','mask','trim','visor'].includes(part) || (MH && part==='plain') || /HELMET|FACEMASK|CHINSTRAP/.test(o.name))){ o.visible=false; return; }
       if(opts.ref && modelChoice==='fp27' && part==='plain'){ // this group mixes helmet shell pieces with socks and pads: keep only the triangles not bound to the Head bone
         const g=o.geometry.clone(), hi=o.skeleton.bones.findIndex(b=>/Head$/.test(b.name)), si=g.attributes.skinIndex.array, idx=g.index.array, keep=[];
-        const py=g.attributes.position; for(let i=0;i<idx.length;i+=3){ let head=false; for(let k=0;k<3;k++){ if(si[idx[i+k]*4]===hi || py.getY(idx[i+k])>1.58) head=true; } if(!head) keep.push(idx[i],idx[i+1],idx[i+2]); }
-        g.setIndex(keep); o.geometry=g; }
-      o.material = teamMaterial(o.material, part, t, part==='hand' && kit.gloves ? kit.gloveCol : skin, kit);
+        /* REF_KIT: his socks stay (black); the sleeve, wristband and finger tape are drawn in his skin tone, not cut: the body has no forearm under
+           the sleeve and a hole under the band, so cutting them left a floating hand. The pads go (under the shirt) */
+        const py=g.attributes.position, armT=[];
+        if(!REF_KIT){ for(let i=0;i<idx.length;i+=3){ let head=false; for(let k=0;k<3;k++){ if(si[idx[i+k]*4]===hi || py.getY(idx[i+k])>1.58) head=true; } if(!head) keep.push(idx[i],idx[i+1],idx[i+2]); } }
+        else { /* by each vertex's main bone. (skinIndex is interleaved in this model: .array[i*4] is not vertex i's first bone, so the check above only
+             ever cut the helmet by its height) */
+          const SI=g.attributes.skinIndex, SW=g.attributes.skinWeight, G=['getX','getY','getZ','getW'], main=v=>{ let bi=SI.getX(v), bw=SW.getX(v); for(let k=1;k<4;k++){ const w=SW[G[k]](v); if(w>bw){ bw=w; bi=SI[G[k]](v); } } return bi; };
+          const bset = re => new Set(o.skeleton.bones.map((b,i)=>re.test(b.name)? i : -1).filter(i=>i>=0)), heads = bset(/(Head|Eye)/), legs = bset(/(UpLeg|Leg|Foot|Toe)/), arms = bset(/(Arm|Hand)/);
+          for(let i=0;i<idx.length;i+=3){ let drop=false, nL=0, nA=0; for(let k=0;k<3;k++){ const v=idx[i+k], b=main(v); if(heads.has(b) || py.getY(v)>1.58) drop=true; if(legs.has(b)) nL++; else if(arms.has(b)) nA++; }
+            if(drop) continue; if(nL===3) keep.push(idx[i],idx[i+1],idx[i+2]); else if(nA && nL+nA===3) armT.push(idx[i],idx[i+1],idx[i+2]); } }
+        g.setIndex(keep.concat(armT)); if(armT.length){ g.clearGroups(); g.addGroup(0, keep.length, 0); g.addGroup(keep.length, armT.length, 1); o.userData.refSkin=true; } o.geometry=g; }
+      const src=o.material; o.material = teamMaterial(src, part, t, part==='hand' && kit.gloves ? kit.gloveCol : skin, kit);
+      if(o.userData.refSkin) o.material = [o.material, teamMaterial(src, 'refSkin', t, skin, kit)];
       if(MH2 && o.morphTargetInfluences && o.morphTargetInfluences.length>2){ const L=skinLum(skin); o.morphTargetInfluences[2] = clamp((.16 - L)/.1, 0, 1)*(window.__faceK ?? .85); } }   /* deeper tones: African-ancestry facial structure (MakeHuman target), scaled with the tone */
   });
   if(opts.ref){ /* official's cap, built to the measured skull in the Head bone's own space (cm) so it fits whatever the model's scale. The old one was a
@@ -765,20 +787,40 @@ function makePlayer(t, number, big, opts={}){
     let top=-1e9; const hv=[], v3=new THREE.Vector3();
     model.traverse(o=>{ if(!o.isSkinnedMesh || !o.visible) return; const hi=o.skeleton.bones.findIndex(b=>/Head$/.test(b.name)); if(hi<0) return;
       const inv=o.skeleton.boneInverses[hi], pos=o.geometry.attributes.position, si=o.geometry.attributes.skinIndex.array, used=o.geometry.index? new Set(o.geometry.index.array) : null;   /* indexed triangles only: fp27's helmet verts stay in the buffer after its shell is cut away */
-      for(let i=0;i<pos.count;i++){ if(si[i*4]!==hi || (used && !used.has(i))) continue; v3.fromBufferAttribute(pos,i).applyMatrix4(inv); hv.push(v3.x,v3.y,v3.z); top=Math.max(top,v3.y); } });
+      const SI=o.geometry.attributes.skinIndex, SW=o.geometry.attributes.skinWeight, G=['getX','getY','getZ','getW'];   /* REF_KIT: the vertex's real weight on the Head bone (skinIndex is interleaved: .array[i*4] is not its first bone) */
+      const onHead = REF_KIT? i=>{ let w=0; for(let k=0;k<4;k++) if(SI[G[k]](i)===hi) w+=SW[G[k]](i); return w>=.5; } : i=>si[i*4]===hi;
+      for(let i=0;i<pos.count;i++){ if(!onHead(i) || (used && !used.has(i))) continue; v3.fromBufferAttribute(pos,i).applyMatrix4(inv); hv.push(v3.x,v3.y,v3.z); top=Math.max(top,v3.y); } });
     if(hv.length){ const yb=top-(window.__capDrop ?? 8.6); let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;   // the cap's lower edge: a finger above the brow
       for(let i=0;i<hv.length;i+=3){ if(hv[i+1]<yb) continue; x0=Math.min(x0,hv[i]); x1=Math.max(x1,hv[i]); z0=Math.min(z0,hv[i+2]); z1=Math.max(z1,hv[i+2]); }
-      const cx=(x0+x1)/2, cz=(z0+z1)/2, rx=(x1-x0)/2+.7, rz=(z1-z0)/2+.7, ye=yb+2.6, ry=top-ye+.8;
+      const cx=(x0+x1)/2, cz=(z0+z1)/2, ye=yb+2.6; let rx=(x1-x0)/2+.7, rz=(z1-z0)/2+.7, ry=top-ye+.8;
+      if(REF_KIT){ /* the skull is widest at the temples, above the band: size the band and crown so every bit of it is inside, with a little room */
+        let k=1; for(let i=0;i<hv.length;i+=3){ if(hv[i+1]<yb) continue; const dy=Math.max(0, hv[i+1]-ye); k=Math.max(k, Math.hypot((hv[i]-cx)/rx, dy/ry, (hv[i+2]-cz)/rz)); }
+        k*=1.03; rx*=k; rz*=k; ry*=k; }
       /* the two men under the posts are the field judge and back judge: black caps (only the referee's is white, and a white dome on a bare head read as a bald man) */
       const capMat=new THREE.MeshLambertMaterial({color:opts.cap||'#17181c', side:THREE.DoubleSide}), cap=new THREE.Group();
       const crown=new THREE.Mesh(new THREE.SphereGeometry(1,24,10,0,Math.PI*2,0,Math.PI*.5), capMat); crown.scale.set(rx,ry,rz); crown.position.set(cx,ye,cz); cap.add(crown);
       const band=new THREE.Mesh(new THREE.CylinderGeometry(1,1,2.6,24,1,true), capMat); band.scale.set(rx,1,rz); band.position.set(cx,ye-1.3,cz); cap.add(band);
-      const w=rx*.84, zb=cz+rz*.5, zf=zb+(rz*.5+6.5)/.75, sh=new THREE.Shape(); sh.moveTo(-w,zb); sh.bezierCurveTo(-w,zf, w,zf, w,zb); sh.closePath();   // bill: 6.5 cm out over the brow, drooping a little at the sides and the front
-      const bg=new THREE.ShapeGeometry(sh,14); bg.rotateX(Math.PI/2); { const q=bg.attributes.position; for(let i=0;i<q.count;i++) q.setY(i, -.014*q.getX(i)**2 - .07*Math.max(0,q.getZ(i)-zb)); } bg.computeVertexNormals();
-      const brim=new THREE.Mesh(bg, capMat); brim.position.set(cx, yb+.25, 0); cap.add(brim);
+      const w=rx*.84, zb=cz+rz*.5, zf=zb+(rz*.5+(REF_KIT? 7.5 : 6.5))/.75, sh=new THREE.Shape(); sh.moveTo(-w,zb); sh.bezierCurveTo(-w,zf, w,zf, w,zb); sh.closePath();   // bill: 6.5 cm out over the brow, drooping a little at the sides and the front
+      /* REF_KIT: a bill with some thickness, pitched down over the eyes and curved at the sides, so it reads from the front as a bill */
+      let bg;
+      if(REF_KIT){ /* a grid, root to edge, so the bill can stay flush with the band where it comes out of it and only curl and pitch down in front of the
+           head (the shape's root edge is one straight line between its corners: curling those pulled the whole root a centimetre below the band,
+           and that strip of forehead between the cap and the bill was what made it read as a band across the brow) */
+        const N=18, M=6, T=.55, pitch=.2, side=.035, P=[], I=[], drop=(x,z)=>{ const e=z-(cz+rz*Math.sqrt(Math.max(0,1-(x/rx)**2))); return e<=0? 0 : pitch*e + side*x*x*Math.min(1,e/3); };
+        const edge=s=>{ const u=1-s; return [-w*(u*u*u+3*u*u*s) + w*(3*u*s*s+s*s*s), zb*(u*u*u+s*s*s) + zf*(3*u*u*s+3*u*s*s)]; };
+        for(const top of [1,0]) for(let i=0;i<=N;i++){ const [ex,ez]=edge(i/N); for(let j=0;j<=M;j++){ const v=j/M, x=ex, z=zb+(ez-zb)*v; P.push(x, (top? 0 : -T)-drop(x,z), z); } }
+        const at=(top,i,j)=>(1-top)*(N+1)*(M+1)+i*(M+1)+j;   /* faces wound outward: top up, underside down, the edge forward */
+        for(let i=0;i<N;i++) for(let j=0;j<M;j++) for(const top of [1,0]){ const a=at(top,i,j), b=at(top,i+1,j), c=at(top,i+1,j+1), d=at(top,i,j+1); if(top) I.push(a,c,b, a,d,c); else I.push(a,b,c, a,c,d); }
+        for(let i=0;i<N;i++){ const a=at(1,i,M), b=at(1,i+1,M), c=at(0,i+1,M), d=at(0,i,M); I.push(a,c,b, a,d,c); }   /* the edge: its thickness */
+        bg=new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(P,3)); bg.setIndex(I); }
+      else { bg=new THREE.ShapeGeometry(sh,14); bg.rotateX(Math.PI/2); const q=bg.attributes.position; for(let i=0;i<q.count;i++) q.setY(i, -.014*q.getX(i)**2 - .07*Math.max(0,q.getZ(i)-zb)); }
+      bg.computeVertexNormals();
+      const brim=new THREE.Mesh(bg, capMat); brim.position.set(cx, yb+(REF_KIT? .6 : .25), 0); cap.add(brim);
       if(MH){ /* short hair below the cap, round the back from temple to temple: the helmetless player head is shaved, and a shaved head under a cap is half of what looked off */
         const hair=new THREE.Mesh(new THREE.SphereGeometry(1,20,6, Math.PI*1.5-1.95, 3.9, Math.PI*.5, .8), new THREE.MeshLambertMaterial({color:opts.hair||'#241c17', side:THREE.DoubleSide})); hair.scale.set(rx-.45, 13, rz-.45); hair.position.set(cx, ye-1.5, cz); cap.add(hair); }
-      cap.traverse(o=>{ if(o.isMesh) o.castShadow=true; }); bones.Head.add(cap); }
+      cap.traverse(o=>{ if(o.isMesh) o.castShadow=true; }); bones.Head.add(cap);
+      if(REF_KIT) model.traverse(o=>{ const U=o.material?.userData?.hairU; if(!U || !o.isSkinnedMesh) return; const hi=o.skeleton.bones.findIndex(b=>/Head$/.test(b.name)); if(hi<0) return;   /* the painted hair (HAIR_GLSL), fitted to the cap */
+        U.uHair.value=1; U.uHairM.value.copy(o.skeleton.boneInverses[hi]).multiply(o.bindMatrix); U.uHairP.value.set(cx, cz, rx, rz); U.uHairY.value=yb; }); }
   }
   // proportions (broad shoulders, thick limbs, smaller helmet, shorter arms) are baked into player.glb by model/proportion.py — no runtime bone scaling, which sheared the limbs
   // jersey numbers: decal planes just off the chest and back (model chest is ~0.32 m wide at number height)
@@ -1131,6 +1173,32 @@ const ESC_X = 8.6, ESC_DZ = 0;   /* where he throws from: yards out from the bal
    linemen still locked up beside him come off their blocks and finish the tackle with the backers: three or four men on the pile, the
    blockers they left standing over it. (?runpile=0: as before) */
 const RUN_PILE = new URLSearchParams(location.search).get('runpile') !== '0';
+/* b23a: the defense bites on play action (Tyler 12/6: "the defensive players don't seem to bite on the play action, they drop back for a
+   pass immediately"). The backers' step at the fake peaked 0.8 s after the snap, but the ball gets to the back's belly at 1.05 s from the
+   gun and 1.3 s under center, so they were already bailing when the fake happened. Now they read it: settle for a beat, come downhill at
+   the fake while the QB rides the back (two yards for the middle backer, a yard and a half outside), and only plant and bail when he pulls
+   it, a step late into their drops. The safeties take a read step up and hold it through the mesh, then get back. (?pabite=0: as before) */
+const PA_BITE = new URLSearchParams(location.search).get('pabite') !== '0';
+/* b23a: the back ran through people (Tyler 12/6: "fix the run-through bug"). His path is a planned line from the mesh to the hole to the
+   spot the game gave him, and nothing on it moved him: on 9 of 30 seeded runs he went through one of his own linemen, a defender locked
+   on one, or his fullback, inside half a yard. Worst on a stuffed run, where the double team at the hole is driven back past the spot he
+   is stopped at. Now he picks his way like a kick returner does (weaveStep): he looks a few yards ahead and slides off his line, up to a
+   yard and a half, to keep a yard of room from a block or one of his own and a bit more from a free man. The man the play has tackling
+   him is not something to avoid. (?runweave=0: as before) */
+const RUN_WEAVE = new URLSearchParams(location.search).get('runweave') !== '0';
+/* b23a: officials (Tyler 12/6: "refs still look weird with their hats and hands"). On the game's player model an official kept every piece of the
+   group that holds a player's socks, pads, arm sleeve, wristbands and finger tape (only the helmet bits were cut): one white sleeve shoulder to
+   wrist, a white band on a wrist and white tape round the fingers. And the cap was fitted to the head's width at its lower edge, so the skull,
+   wider at the temples, came through the crown at the sides and the forehead through the band; from the front all that read of the bill was a
+   black line across the forehead, a headband under a beanie (the bill's root sat a centimetre below the band, with forehead between). His hands kept
+   the idle clip's roll: overhead the palms faced forward and the thumbs stood out sideways. Now his socks are black, the sleeve, band and tape are
+   his skin (the body has no forearm under the sleeve: cutting it left a floating hand), the cap is fitted to every vertex of the skull (it was a
+   random sample: skinIndex is interleaved in this model) and clears it, the bill is a real bill flush with the band (7.5 cm, some thickness,
+   pitched down over the eyes), there is short hair painted on below the cap, and his palms face in, thumbs along the hand. (?refkit=0: as before) */
+const REF_KIT = new URLSearchParams(location.search).get('refkit') !== '0';
+/* how far into a bite (b.bite, PA_BITE) a defender is at time t: 0 before t0, eased up to 1 by t1, held to t2, eased back to 0 by t3 */
+const biteAt = (bt, t) => { if(!bt || t<=bt.t0 || t>=bt.t3) return 0; const ss = u => u*u*(3-2*u);
+  return t<bt.t1? ss((t-bt.t0)/(bt.t1-bt.t0)) : t<=bt.t2? 1 : 1-ss((t-bt.t2)/(bt.t3-bt.t2)); };
 const SB = (target, start, speed) => ({...F(target, start, speed, [0,-.9], STALK? .2 : 1.0), stalk:STALK});
 const EASE_HITS = new URLSearchParams(location.search).get('hitease') !== '0', AIM_HITS = new URLSearchParams(location.search).get('hitaim') !== '0';
 function place(a){ a.root.position.set(a.x,a.y,a.z); a.root.rotation.y=a.face;
@@ -1368,8 +1436,17 @@ function choreograph(res){
     O.rb.behav = UC? P([0,rbX0,rbZ0],[snap,rbX0,rbZ0],[tMesh,.6,z0-3.15],[tPull,.5,z0-2.5],[tPull+.45,fakeX,z0-1.0],[tPull+1.0,fakeX*1.1,z0-.5])
       : P([0,1.6,z0-6.6],[snap,1.6,z0-6.6],[tMesh,.75,z0-4.35],[tPull,.55,z0-3.8],[tPull+.5,fakeX,z0-1.6],[tPull+1.1,fakeX*1.1,z0-1.0]);
     if(FM.fb) O.slot.behav = P([snap,O.slot.x,O.slot.z],[snap+.5,fakeX*.5,z0-2.6],[snap+1.1,fakeX*.8,z0-1.2]);   /* the fullback sells it too: a lead step at the hole, then he blocks there */
-    D.lb.forEach((a,i)=>{ a.behav = P([snap,a.x,a.z],[snap+.8,a.x+(fakeX-a.x)*.2,a.z-1.4],[snap+1.9,a.x*1.3,a.z+2.6],[snap+2.8,a.x*1.3+(i-1)*2.2,a.z+4.6],[snap+3.9,a.x*1.1,a.z+6.2]);
+    D.lb.forEach((a,i)=>{ if(PA_BITE){ /* PA_BITE: settle and read, downhill at the fake through the ride (never closer than 1.6 yd to the ball: a backer walked up
+           in the blitz look has less room), plant as he pulls it, then bail */
+        const b = clamp(a.z-(z0+1.6), .5, i===1? 2.0 : 1.5), lat = clamp((fakeX-a.x)*.3, -1.4, 1.4), tR = tPull+.25;
+        a.behav = P([snap,a.x,a.z],[snap+.45,a.x,a.z+.1],[tMesh+.1,a.x+lat*.75,a.z-b*.85],[tR,a.x+lat,a.z-b],[tR+.3,a.x+lat*.9,a.z-b+.25],
+          [tR+1.2,a.x*1.25,a.z+2.4],[tR+2.1,a.x*1.3+(i-1)*2.2,a.z+4.4],[tR+3.2,a.x*1.1,a.z+6.0]);
+        a.faceLock = {angle:Math.PI, until:tR+.3}; return; }
+      a.behav = P([snap,a.x,a.z],[snap+.8,a.x+(fakeX-a.x)*.2,a.z-1.4],[snap+1.9,a.x*1.3,a.z+2.6],[snap+2.8,a.x*1.3+(i-1)*2.2,a.z+4.6],[snap+3.9,a.x*1.1,a.z+6.2]);
       a.faceLock = {angle:Math.PI, until:snap+1.8}; });
+    /* PA_BITE: the safeties step up and hold through the mesh (eyes in the backfield), then get back to where their coverage has them */
+    if(PA_BITE) [D.sL, D.sR].forEach(sf=>{ if(sf.behav && (sf.behav.type==='path' || sf.behav.type==='follow'))
+      sf.behav.bite = {ax:sf.x, az:sf.z, dx:clamp((fakeX-sf.x)*.1, -.6, .6), dz:-1.1, t0:snap+.3, t1:tMesh, t2:tPull+.15, t3:tPull+1.35}; });
     /* the ball: QB's hands -> the back's belly for the ride -> pulled back into the QB's hands. These go in ahead of the QB's own
        hold (the first segment that covers a moment wins) — `fake` keeps the camera from zooming in on the back as if he had it */
     const q = pathAt(O.qb.behav.k, tPull+.14);
@@ -1491,14 +1568,26 @@ function choreograph(res){
       const xr = clamp(ret.x + R(-4,4), -14, 14), zr = res.catchAt!=null ? 50 - clamp(res.catchAt,1,99) : ret.z - R(0,3), hang = 4.0, tCatch = tPunt+hang;
       ballPlan.push({t0:tPunt, t1:tCatch, flight:{x0:kx,y0:.38,z0:kz, x1:xr,y1:1.45,z1:zr, h:15}}); res.puntCatch = tCatch; res.puntLand = [xr, zr]; res.puntFrom = kz;
       ret.catchT = tCatch; ret.faceLock={angle:Math.PI, until:tCatch+.1}; ret.mocapAct = {clip:'football_puntcatch', t0:tCatch-1.6, start:0, end:2.3};
-      const retY = res.catchAt!=null ? Math.max(0, (res.endAt ?? res.catchAt) - res.catchAt) : (res.ret ?? Math.round(R(2,10))), zEnd = zr - retY, endX = clamp(xr + R(-2.5,2.5), -22, 22);
-      tEnd = tCatch + .35 + retY/6.6;
-      ret.behav = P([snap, ret.x, ret.z], [tCatch-1.7, xr, zr], [tCatch+.65, xr, zr], [tCatch+.95, xr, zr-.6], [tEnd, endX, zEnd]);   /* set under it, field it, then go */
-      carrier = ret; tackleT = tEnd; endPos=[endX,zEnd]; res.puntEndZ = zEnd;
+      const retY = res.catchAt!=null ? Math.max(0, (res.endAt ?? res.catchAt) - res.catchAt) : (res.ret ?? Math.round(R(2,10)));
+      /* b22z: a punt run all the way back (Tyler 12/5: "I never saw the play happen in 3D", the sim had no picture for it and the game
+         went from his punt call straight to the other team's kickoff). The near gunner gets there first and misses, the returner cuts
+         away from him, picks his way through the coverage (weaveStep) and nobody catches him: the touchdown ending is the shared one. */
+      td = !!res.td; const nearSide = xr < 0 ? -1 : 1;
+      const zEnd = td? -52.5 : zr - retY, endX = td? clamp(xr - nearSide*R(7,11), -20, 20) : clamp(xr + R(-2.5,2.5), -22, 22);
+      tEnd = td? tCatch + .95 + Math.abs(zr-.6-zEnd)/7.8 : tCatch + .35 + retY/6.6;
+      const rk = td? [[snap, ret.x, ret.z], [tCatch-1.7, xr, zr], [tCatch+.65, xr, zr], [tCatch+.95, xr, zr-.6], [tCatch+1.75, xr-nearSide*4.5, zr-5.5], [tCatch+.95+(tEnd-tCatch-.95)*.5, endX+R(-2,2), zr-.6+(zEnd-zr+.6)*.5], [tEnd, endX, zEnd]]
+        : [[snap, ret.x, ret.z], [tCatch-1.7, xr, zr], [tCatch+.65, xr, zr], [tCatch+.95, xr, zr-.6], [tEnd, endX, zEnd]];
+      ret.behav = P(...rk);   /* set under it, field it, then go */
+      if(td && KO_LANES) ret.weave = {t0:tCatch+1.0, t1:tEnd, max:3, cur:0, tail:0};
+      carrier = ret; tackleT = td? null : tEnd; endPos=[endX,zEnd]; res.puntEndZ = zEnd;
       ballPlan.push({t0:tCatch, t1:1e9, held:ret});
       // coverage: the gunners release at the snap and get downfield in time; the near-side gunner makes the tackle, the other overruns
-      const gunners = [O.wrL, O.wrR]; tackler = xr < 0 ? O.wrL : O.wrR; const other = tackler===O.wrL ? O.wrR : O.wrL; const side = tackler===O.wrL ? -1 : 1;
-      tackler.behav = P([snap, tackler.x, tackler.z], [snap+.4, tackler.x*.9, tackler.z+2.5], [tCatch-.5, xr+side*3.2, zr-5.5], [tEnd, endX, zEnd]);
+      const gunners = [O.wrL, O.wrR], near = xr < 0 ? O.wrL : O.wrR; const other = near===O.wrL ? O.wrR : O.wrL; const side = near===O.wrL ? -1 : 1;
+      if(td){ /* the near gunner comes in hot at the catch, the returner steps away from him and he runs past, then turns and trails the play */
+        near.behav = P([snap, near.x, near.z], [snap+.4, near.x*.9, near.z+2.5], [tCatch-.5, xr+side*3.2, zr-5.5], [tCatch+1.15, xr+side*.8, zr-1.2], [tCatch+1.75, xr+side*1.4, zr+1.6]);
+        ev(tCatch+1.75, ()=>{ if(near.down==null && !near.engage) near.behav = F(ret, playT, 6.4, [side*1.5, 2.5], 1.5); }); }
+      else { tackler = near;
+        tackler.behav = P([snap, tackler.x, tackler.z], [snap+.4, tackler.x*.9, tackler.z+2.5], [tCatch-.5, xr+side*3.2, zr-5.5], [tEnd, endX, zEnd]); }
       other.behav = P([snap, other.x, other.z], [snap+.4, other.x*.9, other.z+2.5], [tCatch, xr-side*5, zr-7], [tCatch+1.2, xr-side*2, zr-1]);
       [D.cbL,D.cbR].forEach((c,i)=>{ const g=gunners[i]; c.behav = P([snap,c.x,c.z],[snap+.5,c.x,c.z-.4],[snap+1.1,c.x*.9,c.z+1.2]); ev(snap+1.1, ()=>{ c.faceLock=null; c.behav = F(g, playT, 7.2, [c.x<0?1.2:-1.2, 1.4], 1.2); }); });
       ev(tPunt+.3, ()=>{ [...lineO, O.slot, PP].forEach((o,i)=>{ o.faceLock=null; o.behav = F(ret, playT+.1*(i%4), 5.4+(i%3)*.4, [R(-4,4), -R(2,6)], 2.0); });
@@ -1618,6 +1707,8 @@ function choreograph(res){
         tEnd = tackleT = tHole+.4;
       }
     }
+    /* RUN_WEAVE: from the handoff (the snap, on a QB run) he picks his way through the line; see the note at RUN_WEAVE */
+    if(RUN_WEAVE && !C.weave && C.behav?.type==='path') C.weave = {t0:(scr? qbRecv : tHand)+.15, t1:tackleT ?? tEnd, max:1.5, cur:0, tail:0, need:.95, berth:1.15, ahead:4.0, behind:-.3, noTk:true, run:true};
     /* second level: a gain needs the play-side backer blocked. Without this he scrapes straight into the hole and the back runs past him
        at arm's length with nothing happening. The center (inside) or tight end (outside right) climbs to him; the backer takes on the block
        off the lane, then sheds once the back is by and pursues. Stuffs and short gains leave him free to fill. */
@@ -1846,6 +1937,11 @@ function choreograph(res){
       ev(tThrow+.08, qbHit); }
     ev(tThrow,()=>{flightSeg.captureHand=O.qb;});
     const cover = rec===O.rb? D.lb[res.screenSide<0? 0 : 2] : rec===O.wrL? D.cbL : rec===O.wrR? D.cbR : rec===O.te? D.lb[1] : D.sL;
+    /* PA_BITE: the backer who has the tight end bites too (that is what leaves him open). He is back on his path 0.7 s before the catch, so
+       the catch (and any contest at it) plays out exactly as planned */
+    if(PA_BITE && pa && D.lb.includes(cover)) ev(snap+.05, ()=>{ const b = cover.behav, t2 = tPull+.15, t3 = Math.min(tPull+1.35, tCatch-.7);
+      if(!b || b.type!=='path' || b.bite || t3-t2 < .7) return;
+      b.bite = {ax:cover.x, az:cover.z, dx:0, dz:-clamp(cover.z-(z0+1.6), .5, 1.6), t0:snap+.3, t1:tMesh+.1, t2, t3}; cover.faceLock = {angle:Math.PI, until:t2+.2}; });
     /* a blitz was called: the outside backers rush (see sendBlitz). A screen keeps its cover man and the back is the receiver; a play-action
        fake takes both backs out of the protection; on a roll-out the back takes the back-side man and the roll-side one comes off the edge at him */
     sendBlitz(tThrow+.12, [hx,hz], {skip: scn? cover : null, pickSide: roll? -rSide : 1, rbBusy: scn || pa, fbBusy: pa, tRel: tThrow+.5, off: roll? sd=>[-sd*.5, 1.5] : null});
@@ -2330,7 +2426,8 @@ function choreograph(res){
     if(!b || b.type!=='follow' || b.target!==w || !w.behav || w.behav.type!=='path') return;
     let tGo = snap+3; for(let t=snap; t<snap+3; t+=.05){ const q=pathAt(w.behav.k, t, w.behav.acc); if(q[1]+b.off[1] >= c.z + .8*(t-snap) - .4){ tGo=t; break; } }
     if(tGo <= b.start + .05) return;
-    const pre = P([snap,c.x,c.z],[tGo,c.x,c.z+.8*(tGo-snap)]); c.behav = pre; b.start = tGo; ev(tGo, ()=>{ if(c.behav===pre) c.behav = b; }); });
+    const pre = P([snap,c.x,c.z],[tGo,c.x,c.z+.8*(tGo-snap)]); if(b.bite) pre.bite = b.bite;   /* PA_BITE: the read step happens during the backpedal */
+    c.behav = pre; b.start = tGo; ev(tGo, ()=>{ if(c.behav===pre) c.behav = b; }); });
   const runFast = isRun && !scr && RUN_RATE!==1, paFast = pa && paFastUntil > 0 && RUN_RATE!==1;   /* see RUN_RATE */
   if(BOUNCE && (res.kind==='incomplete' || (res.kind==='kickoff' && res.touchback))){ /* A ball that hits the turf bounces. Every incompletion ended with the ball stopping dead where it landed (two branches skipped it once, then dead),
        and so did a kickoff into the end zone. A kick comes down steep, so its first hop is the big one (about two feet up, three quarters of a second).
@@ -2487,7 +2584,25 @@ function refPose(a, t){
     B[side+'ForeArm'].getWorldPosition(_ra); B[side+'Hand'].getWorldPosition(_rb); _rh.subVectors(_rb,_ra).normalize();
     aimBone(B[side+'Hand'], mid, _rh, .9);
     for(const f of ['Index','Middle','Ring','Pinky']) for(let i=1;i<4;i++){ const b0=B[side+'Hand'+f+i], b1=B[side+'Hand'+f+(i+1)]; if(b0 && b1) aimBone(b0, b1, _rh, flat); } }
+  if(REF_KIT) refPalms(a, fr, sig==='refno'? smooth01(k/.25) : 0, flat);
 }
+/* REF_KIT: the hands were aimed down the forearm but never rolled, so they kept the idle clip's roll: overhead, the palms faced forward and the thumb
+   stood out sideways at a right angle (Tyler 12/6: "refs still look weird with their hats and hands"). An official's palms face in: against his thighs
+   at his sides, toward each other overhead (touchdown, field goal good), and down as he waves it off. The roll is shared by the forearm and the wrist
+   (all of it at the wrist pinches it), and the thumb is laid along the hand */
+const _pq1=new THREE.Quaternion(), _pq2=new THREE.Quaternion(), _pv=[0,1,2,3,4,5].map(()=>new THREE.Vector3());
+function refRoll(bone, axis, ang){ _pq1.setFromAxisAngle(axis, ang); bone.getWorldQuaternion(_pq2); _pq1.multiply(_pq2); bone.parent.getWorldQuaternion(_pq2); bone.quaternion.copy(_pq2.invert().multiply(_pq1)); bone.updateMatrixWorld(true); }
+function refPalms(a, fr, down, flat){ const B=a.bones, [fa, h, s, n, T, x]=_pv;
+  for(const [side, m] of [['Right',1],['Left',-1]]){ const H=B[side+'Hand'], I=B[side+'HandIndex1'], P=B[side+'HandPinky1'], M=B[side+'HandMiddle1']; if(!H || !I || !P || !M) continue;
+    const roll = (bone, part)=>{ B[side+'ForeArm'].getWorldPosition(fa); H.getWorldPosition(x); fa.subVectors(x, fa).normalize(); M.getWorldPosition(h); h.sub(x).normalize();
+      I.getWorldPosition(s); P.getWorldPosition(x); s.sub(x); n.copy(fr.R).multiplyScalar(-m).lerp(_pv[5].set(0,-1,0), down).normalize();
+      if(m>0) T.crossVectors(h, n); else T.crossVectors(n, h);   /* where his thumb side should point, for the palm to face n (right hand: fingers x palm) */
+      s.addScaledVector(fa, -s.dot(fa)); T.addScaledVector(fa, -T.dot(fa)); if(s.lengthSq()<1e-8 || T.lengthSq()<1e-8) return;
+      s.normalize(); T.normalize(); const ang = Math.atan2(x.crossVectors(s, T).dot(fa), s.dot(T)); refRoll(bone, fa, ang*part); };
+    roll(B[side+'ForeArm'], .6); roll(H, 1);
+    H.getWorldPosition(x); M.getWorldPosition(h); h.sub(x).normalize(); I.getWorldPosition(s); P.getWorldPosition(x); s.sub(x); s.addScaledVector(h, -s.dot(h)).normalize();
+    const t1=B[side+'HandThumb1'], t2=B[side+'HandThumb2'], t3=B[side+'HandThumb3'], t4=B[side+'HandThumb4'];
+    if(t1 && t2) aimBone(t1, t2, x.copy(h).addScaledVector(s, .6).normalize(), flat); if(t2 && t3) aimBone(t2, t3, x.copy(h).addScaledVector(s, .2).normalize(), flat); if(t3 && t4) aimBone(t3, t4, h, flat); } }
 function blendPose(fr, A, B, u){ // interpolate in body coordinates; poseArm mirrors the left side exactly once
   return A.map((v,i)=>v.map((x,j)=>x+(B[i][j]-x)*u));
 }
@@ -2774,26 +2889,31 @@ function stalkShed(a, b, t){ const d=b.stalk.db, C=play && play.carrier; if(!C) 
    where the tackler meets him and the return ends at the game's spot. Returns the sideways offset to add (x, z). No random numbers are drawn. */
 function weaveStep(a, k, acc, x, z, t, dt){ const w=a.weave;
   const [ax,az] = pathAt(k, t+.3, acc); let fx=ax-x, fz=az-z; const fl=Math.hypot(fx,fz); if(fl < .3) return w.vec || [0,0];   /* the line has ended (a touchdown): he stays where the slide left him */
-  fx/=fl; fz/=fl; const rx=fz, rz=-fx;   /* his heading on the planned line, and the side-to-side axis across it */
+  fx/=fl; fz/=fl; const rx = w.run? 1 : fz, rz = w.run? 0 : -fx;   /* his heading on the planned line, and the side-to-side axis across it (RUN_WEAVE: straight across the field, so the spot he goes down at is the game's) */
   const cap = w.max*smooth01((t-w.t0)/.5)*(w.tail? smooth01((w.t1-t-.15)/w.tail) : 1);
   let best=0, bestC=1e9;
   for(let c=-w.max; c<=w.max+1e-6; c+=.5){ if(Math.abs(c) > cap+1e-6) continue; if(Math.abs(x+rx*c) > 24.5) continue;
     let cost = .05*c*c + .6*Math.abs(c-w.cur);   /* stay near the line, and don't change his mind every step */
-    for(const o of actors){ if(o===a || o.isRef || o.down!=null) continue; if(play.tackler===o && t > w.t1-(w.tail||0)) continue;
-      const dx=o.x-x, dz=o.z-z, al=dx*fx+dz*fz; if(al < .2 || al > 8) continue;
-      const need = (o.engage || o.teamId===a.teamId)? 1.7 : (w.berth ?? 1.7);   /* w.berth: the room he gives a free man on the other side. In the open field (a run to the boundary) that is wider than for a block or one of his own: nobody runs past an unblocked defender at arm's length. In the crush of a kickoff the gaps are what they are. */
+    for(const o of actors){ if(o===a || o.isRef || o.down!=null) continue; if(play.tackler===o && (w.noTk || t > w.t1-(w.tail||0))) continue;
+      const dx=o.x-x, dz=o.z-z, al=dx*fx+dz*fz; if(al < (w.behind ?? .2) || al > (w.ahead ?? 8)) continue;   /* RUN_WEAVE: in traffic he looks a few yards ahead, and at the man at his hip */
+      const need = (o.engage || o.teamId===a.teamId)? (w.need ?? 1.7) : (w.berth ?? 1.7);   /* w.berth: the room he gives a free man on the other side. In the open field (a run to the boundary) that is wider than for a block or one of his own: nobody runs past an unblocked defender at arm's length. In the crush of a kickoff the gaps are what they are. */
       const gap=Math.abs(dx*rx+dz*rz-c); if(gap < need) cost += (need-gap)*(need-gap)/(.6+al*.35); }
     if(cost < bestC){ bestC=cost; best=c; } }
-  w.cur += clamp(best-w.cur, -3.2*dt, 3.2*dt); if(Math.abs(w.cur) > cap) w.cur = Math.sign(w.cur)*cap;
+  if(w.run){ const want = clamp((best-w.cur)*5, -3.2, 3.2); w.v = (w.v||0) + clamp(want-(w.v||0), -16*dt, 16*dt); w.cur += w.v*dt; }   /* RUN_WEAVE: he leans into a cut (about 16 yd/s2), not a step change of sideways speed */
+  else w.cur += clamp(best-w.cur, -3.2*dt, 3.2*dt);
+  if(Math.abs(w.cur) > cap){ w.cur = Math.sign(w.cur)*cap; w.v = 0; }
   return w.vec = [rx*w.cur, rz*w.cur]; }
 function stepActor(a, t, dt){
   const b = a.behav; let nx=a.x, nz=a.z;
   if(b){
     if(b.type==='path'){ [nx,nz] = pathAt(b.k, t, b.acc);
-      if(a.weave && play && play.carrier===a && a.carrying && t >= a.weave.t0 && (t < a.weave.t1 || !a.weave.tail) && dt > 0){ const [wx,wz] = weaveStep(a, b.k, b.acc, nx, nz, t, dt); nx += wx; nz += wz; }
+      if(b.bite){ const e = biteAt(b.bite, t); if(e>0){ nx += (b.bite.ax+b.bite.dx-nx)*e; nz += (b.bite.az+b.bite.dz-nz)*e; } }   /* PA_BITE */
+      if(b.shove){ nx += b.shove[0]; nz += b.shove[1]; }   /* RUN_WEAVE: where the ball carrier moved him (yieldToCarrier) */
+      if(a.weave && play && play.carrier===a && a.carrying && t >= a.weave.t0 && (t < a.weave.t1 || !a.weave.tail) && (a.down==null || !a.weave.run) && dt > 0){ const [wx,wz] = weaveStep(a, b.k, b.acc, nx, nz, t, dt); nx += wx; nz += wz; }
       if(play && play.tackler===a && play.tackleAt && play.carrier && t>1.2 && Math.hypot(play.carrier.x-nx, play.carrier.z-nz) < 1.2 && play.carrier.carrying) play.tackleAt(t); }
     else if(b.type==='follow' && t>=b.start && b.stalk && stalkStep(a, b, t)){ /* locked up, or turned to trail the play: nothing more this step */ }
     else if(b.type==='follow' && t>=b.start){ const tg=b.target; let tx=tg.x+b.off[0], tz=tg.z+b.off[1], spd=b.speed;
+      const eB = b.bite? biteAt(b.bite, t) : 0; if(eB>0){ tx += (b.bite.ax+b.bite.dx-tx)*eB; tz += (b.bite.az+b.bite.dz-tz)*eB; }   /* PA_BITE: the read step */
       if(b.stalk){ tx=b.sx; tz=b.sz; spd=Math.min(spd, b.sv); }
       const plain = b.free || (!b.off[0] && !b.off[1]);   /* b.free (b22x): a kickoff cover man keeps his lane offset on the way down and still plays the runner like any free defender */
       if(tg.vx!=null && plain){ const rx=a.x-tg.x, rz=a.z-tg.z; const ahead = rx*tg.vx + rz*tg.vz > 0;
@@ -2813,7 +2933,8 @@ function stepActor(a, t, dt){
       if(RUN_FIT && play && play.losHold!=null && tg===play.carrier && tg.carrying && play.tackler!==a && !b.off[0] && !b.off[1] && tg.z < play.losHold-1.2){
         tx = play.holeX + (Math.sign(a.x-play.holeX) || (actors.indexOf(a)%2? 1:-1))*LANE; tz = play.losHold; }   /* beside the hole, on his own side of it */
       const dx=tx-a.x, dz=tz-a.z, d=Math.hypot(dx,dz);
-      if(d>b.reach){ const s=Math.min(d-b.reach, spd*dt); nx=a.x+dx/d*s; nz=a.z+dz/d*s; } }
+      const rch = eB>0? b.reach + (.15-b.reach)*eB : b.reach;   /* a read step is to the spot, not to within his usual cushion of it */
+      if(d>rch){ const s=Math.min(d-rch, spd*dt); nx=a.x+dx/d*s; nz=a.z+dz/d*s; } }
     else if(b.type==='chase' && t>=b.start){ const c=b.tgt, cvx=c.vx||0, cvz=c.vz||0, cs=Math.hypot(cvx,cvz);
       const fx=cs>.5? cvx/cs:0, fz=cs>.5? cvz/cs:1;
       const tx=c.x - fx*.5 + fz*b.lat*.45, tz=c.z - fz*.5 - fx*b.lat*.45;
@@ -2834,7 +2955,7 @@ function stepActor(a, t, dt){
     else if(b.type==='line' && b.stalk && stalkShed(a, b, t)){ /* the block is over */ }
     else if(b.type==='line'){ const pr=b.pr, [tx,tz] = lineAt(b, t, play?.tEnd ?? 99);
       const u = clamp((t-pr.start)/.32, 0, 1);   // fire off the ball into contact
-      nx = b.x0 + (tx-b.x0)*u; nz = b.z0 + (tz-b.z0)*u; }
+      nx = b.x0 + (tx-b.x0)*u + (pr.shx||0); nz = b.z0 + (tz-b.z0)*u + (pr.shz||0); }   /* pr.sh: the fight moved over by the ball carrier (yieldToCarrier) */
   }
   if(b && b.type==='run'){ nx=a.x+b.vx*dt; nz=a.z+b.vz*dt; if(play && !play.td && play.goalZ!=null && nz > play.goalZ-.6) nz = play.goalZ-.6; }
   if(b && b.type==='coast'){ // whistle: bleed off speed, nobody freezes mid-stride
@@ -3054,7 +3175,7 @@ function frame(now){
     if(!play.whistled && playT >= (play.whistleT ?? play.tEnd)) blowWhistle();
     actors.forEach(a=>{ if(a.celebAt!=null && playT>=a.celebAt && (a.celebrate==null || a.celebrate===false)){ a.celebrate=playT; a.celebAt=null; a.behav={type:'coast', vx:(a.vx||0)*.5, vz:(a.vz||0)*.5, t0:playT}; } });
     actors.forEach(a=>stepActor(a, playT, dt)); refObjs.forEach(r=>r.update(playT, dt)); if(QUALITY.cur().bench) sideline.players.forEach(a=>{ a.mixer.update(dt); });
-    separate();
+    separate(dt);
     updateBall(playT);
     if(playT > play.tEnd + (play.td ? (play.tdHold ?? 3.4) : EMBED? 1.0 : 1.3)){ running=false; finishPlay(); } }
   } else if(preSnap){ preT += dtReal; actors.forEach(a=>stepActor(a, 0, dtReal)); if(QUALITY.cur().bench) sideline.players.forEach(a=>{ a.mixer.update(dtReal); });
@@ -3356,14 +3477,30 @@ function log(text){ const li=document.createElement('li'); li.textContent=text; 
 function setBusy(b){ G.busy=b; if(!b && window.__onIdle) setTimeout(window.__onIdle, 0); document.querySelectorAll('button[data-call],button[data-force]').forEach(x=>x.disabled=b); $('hint').textContent = b? 'Live' : EMBED? 'Pre-snap · '+SIM_BUILD : 'Pre-snap'; }   /* build tag so a stale cached sim is obvious */
 
 // Keep standing players out of each other's bodies (blocking pairs, wraps and dives are meant to touch)
-function separate(){
+function separate(dt=.05){
   const MIN=.6;
   for(let i=0;i<actors.length;i++) for(let j=i+1;j<actors.length;j++){ const a=actors[i], b=actors[j];
     if(a.down!=null || b.down!=null || a.engage===b || b.engage===a || a.wrap===b || b.wrap===a) continue;
     if((a.behav?.type==='lunge' && a.behav.tgt===b) || (b.behav?.type==='lunge' && b.behav.tgt===a)) continue;
     const dx=b.x-a.x, dz=b.z-a.z, d=Math.hypot(dx,dz); if(d>=MIN || d<1e-4) continue;
     const push=Math.min(.07, (MIN-d)/2), ux=dx/d, uz=dz/d;   /* gentle: never a visible shove */ a.x-=ux*push; a.z-=uz*push; b.x+=ux*push; b.z+=uz*push; place(a); place(b); }
+  yieldToCarrier(dt);
 }
+/* RUN_WEAVE: the ball carrier on a run keeps the line the play planned for him (the game's gain is at the end of it), and he cannot go
+   through a body on it. Where his cut (weaveStep) leaves no room, whoever is in the way gives: a block in the hole is driven aside as he
+   squeezes past (both men in it move together), a blocker standing in the hole is bumped off it. Out of his way, sideways, at up to
+   4.5 yd/s (7 for a man on the move), and it stays moved. Not the man tackling him, nor anyone on the ground or already on him. */
+function yieldToCarrier(dt){ const c = play?.carrier; if(!RUN_WEAVE || !running || !c?.weave?.run || !c.carrying || c.down!=null) return;
+  const cs = Math.hypot(c.vx||0, c.vz||0), fx = cs>.5? c.vx/cs : 0, fz = cs>.5? c.vz/cs : 1, sg = Math.sign(c.weave.cur)||1;
+  for(const a of actors){ if(a===c || a.isRef || a.down!=null || a===play.tackler || a.wrap===c || a.behav?.type==='lunge') continue;
+    const dx = a.x-c.x, dz = a.z-c.z, d = Math.hypot(dx,dz), al = dx*fx+dz*fz, R = al>0? .7 : .62; if(d >= R) continue;
+    let ux = dx/(d||1), uz = dz/(d||1);
+    if(al > 0){ const px = ux-(al/(d||1))*fx, pz = uz-(al/(d||1))*fz, pl = Math.hypot(px,pz);   /* in front of him: aside, not up the field */
+      if(pl > .15){ ux = px/pl; uz = pz/pl; } else { ux = -sg*fz; uz = sg*fx; } }   /* dead ahead: to the side away from his cut */
+    const b = a.behav, st = Math.min(R-d, (b?.type==='follow'? 7 : 4.5)*dt), sx = ux*st, sz = uz*st;   /* a man running his own way (a lead blocker on his man) steps aside quicker */
+    if(b?.type==='line'){ b.pr.shx = (b.pr.shx||0)+sx; b.pr.shz = (b.pr.shz||0)+sz; if(a.engage){ a.engage.x += sx; a.engage.z += sz; place(a.engage); } }
+    else if(b?.type==='path') b.shove = [(b.shove?.[0]||0)+sx, (b.shove?.[1]||0)+sz];
+    a.x += sx; a.z += sz; place(a); } }
 // Whistle: the play is over — blockers let go and step apart, everyone slows to a stop and looks at the ball.
 // ---------- Audio: recorded SFX (sfx/*.mp3, ElevenLabs) over a procedural Web Audio fallback + PA announcer (speech synthesis). ----------
 window.SND = { on: !EMBED && new URLSearchParams(location.search).get('sound')!=='0', pa:false,   /* silent inside the game (the page has its own audio); ?sound=0 elsewhere */ ctx:null, master:null, crowd:null, crowdGain:null, roar:null, roarGain:null, level:.18, target:.18 };
@@ -3464,6 +3601,9 @@ function finishPlay(){
     if(play.td){ text='Kick return TOUCHDOWN!'; cls='big'; G.score[1-G.off]+=EMBED?6:7; log(`${team(1-G.off).id}: kickoff returned for a TOUCHDOWN`); G.fieldPos=35; }   /* they kick next */
     else { const N = r.touchback? 25 : clamp(Math.round(r.ret ?? 25),1,99); text = r.touchback? 'Touchback' : `Returned to the ${N}`; log(`${team(1-G.off).id}: kickoff ${r.touchback? 'touchback' : 'returned to the '+N}`); G.off=1-G.off; G.fieldPos=N; }
     G.down=1; G.toGo=10; newDrive=true;
+  } else if(r.kind==='punt' && play.td){
+    text='Punt return TOUCHDOWN!'; cls='big'; G.score[1-G.off]+=7;   /* the game scores a return as 7, with no try (returns.ts) */ log(`${team(1-G.off).id}: punt returned for a TOUCHDOWN`);
+    G.fieldPos=35; G.down=1; G.toGo=10; newDrive=true;   /* the punting team gets the kickoff */
   } else if(r.kind==='punt'){
     const newFP = Math.max(1, Math.min(99, Math.round(50 - r.puntEndZ)));
     text='Punt'; log(`${t.id}: punt, returned to the ${newFP<=50? team(1-G.off).id+' '+newFP : t.id+' '+(100-newFP)}`);
@@ -3503,7 +3643,7 @@ function finishPlay(){
     if(play.td) sndRoar(.9,.4,2.5,4,'roar'); else if(big) sndRoar(.6,.35,1.2,3,'cheer'); else if(r.kind==='int') sndRoar(.5,.3,.9,2.5,'groan'); else if(r.kind==='sack') sndRoar(.45,.3,.9,2.5,'cheer'); else if(Math.random()<.5) sndRoar(.15,.3,.4,1.5,'cheer');
     sndCrowd(.18, 3);
     const num = play.carrier? ' by number '+(play.carrier.number||'') : '';
-    const words = play.td? (r.kind==='int'? `Pick six! Touchdown, ${team(1-G.off).name}!` : `Touchdown, ${t.name}!`) : r.kind==='fg'? (r.xp? (r.good? `The extra point is good.` : `The extra point is no good.`) : r.good? `The kick is good.` : `The kick is no good.`) : r.kind==='int'? `Pass intercepted by ${team(G.off).name}.` : r.kind==='sack'? `Quarterback sacked.` : r.kind==='incomplete'? `Pass incomplete.` : r.kind==='punt'? `Punt.` : text.replace('·',',').replace('−','minus ').replace('+','gain of ');
+    const words = play.td? (r.kind==='int'? `Pick six! Touchdown, ${team(1-G.off).name}!` : (r.kind==='punt' || r.kind==='kickoff')? `Touchdown, ${team(1-G.off).name}!` : `Touchdown, ${t.name}!`) : r.kind==='fg'? (r.xp? (r.good? `The extra point is good.` : `The extra point is no good.`) : r.good? `The kick is good.` : `The kick is no good.`) : r.kind==='int'? `Pass intercepted by ${team(G.off).name}.` : r.kind==='sack'? `Quarterback sacked.` : r.kind==='incomplete'? `Pass incomplete.` : r.kind==='punt'? `Punt.` : text.replace('·',',').replace('−','minus ').replace('+','gain of ');
     setTimeout(()=>sndSay(words), 500); }
   /* in-game, a made XP / FG is followed by the scoring team's kickoff: line the kick unit up at its 35 straight away. Lining up a scrimmage
      formation here showed a fake line-up that the kickoff then replaced (Tyler 11/15: "a fake lineup for the kickoff, then after a pause it reloads") */

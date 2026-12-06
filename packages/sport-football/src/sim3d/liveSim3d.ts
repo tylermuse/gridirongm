@@ -191,8 +191,14 @@ function baseSimResult(e: PlayEvent): SimPlayResult | null {
     case 'field_goal_miss':
       return { kind: 'fg', good: false };
     case 'punt': {
-      // muffs / return TDs have no choreography yet: the 2D field shows them
-      if (/muff|touchdown/i.test(e.description)) return null;
+      // muffs have no choreography yet: the 2D field shows them
+      if (/muff/i.test(e.description)) return null;
+      // run all the way back: fielded where the engine says (older events: where the punt came down) and taken to the house.
+      // With no picture for it the 3D sim skipped the play: the game went from the punt call straight to the next kickoff.
+      if (isReturnTouchdown(e) || /touchdown/i.test(e.description)) {
+        const at = e.returnFrom != null && e.returnFrom > 0 ? e.returnFrom : 100 - e.fieldPos - (e.yardsGained ?? 0);
+        return { kind: 'punt', catchAt: Math.max(1, Math.min(99, Math.round(at))), endAt: 100, td: true };
+      }
       // the engine's own catch spot and end of the return (returns.ts); a touchback has nothing to field
       if (e.returnFrom != null && e.returnTo != null) {
         if (e.returnFrom <= 0) return null;
