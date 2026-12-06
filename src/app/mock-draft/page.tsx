@@ -56,17 +56,18 @@ export default async function MockDraftPage({ searchParams }: { searchParams: Se
   const query = toQuery(await searchParams);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
       <header className="mb-5">
-        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">{data.draftYear} NFL Mock Draft Simulator</h1>
-        <p className="text-sm text-[var(--text-sec)] mt-1">
-          Draft order as of Week {data.currentWeek} ({asOfLabel(data.asOf)})
+        <p className="mb-3 inline-flex rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-blue-700">
+          Draft order as of Week {data.currentWeek} · {asOfLabel(data.asOf)}
         </p>
+        <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 leading-tight">{data.draftYear} NFL Mock Draft Simulator</h1>
+        <p className="mt-2 text-gray-600">Draft for any team against an AI that drafts for need. Free, no login.</p>
       </header>
 
       <MockDraftTool asOf={data.asOf} initialQuery={query} />
 
-      <section className="mt-12 max-w-3xl">
+      <section className="mt-8 max-w-3xl rounded-xl border border-gray-200 bg-white px-5 py-6 shadow-sm sm:px-8">
         <h2 className="text-xl font-bold text-gray-900 mb-2">How the mock draft works</h2>
         <p className="text-gray-700 leading-relaxed mb-3">
           Pick one team, several, or all 32, then choose 1, 3, or 7 rounds. The AI drafts for every other team, weighing

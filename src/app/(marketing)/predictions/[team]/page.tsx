@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import { getNflOdds, type NflGame, type NflOdds, type NflTeamOdds } from '@/lib/predictions/nflOdds';
 import { teamSlug } from '@/lib/mockDraft/engine';
 import { getMockDraftData } from '@/lib/mockDraft/serverData';
-import { TeamLogo } from '@/components/ui/TeamLogo';
+import { Bar, Crumbs, Delta, Panel, SolidCta, Tag, TeamBadge, teamColor, textOn, type TeamLook } from '@/components/marketing/ToolUi';
 
 /**
  * /predictions/[team] — one team's playoff, division and Super Bowl odds, its
@@ -115,12 +115,23 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   };
 }
 
-function StatCard({ label, value, sub }: { label: string; value: string; sub?: string | null }) {
+function StatCard({
+  label, value, bar, lead, children,
+}: {
+  label: string;
+  value: string;
+  /** 0 to 100: draws a bar under the number. */
+  bar?: number;
+  /** The headline number on the page. */
+  lead?: boolean;
+  children?: React.ReactNode;
+}) {
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-4">
-      <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">{label}</div>
-      <div className="text-2xl font-bold text-gray-900 tabular-nums mt-1">{value}</div>
-      {sub && <div className="text-xs text-gray-500 mt-0.5">{sub}</div>}
+    <div className={`rounded-xl border bg-white p-4 shadow-sm ${lead ? 'border-blue-300 ring-1 ring-blue-100' : 'border-gray-200'}`}>
+      <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{label}</div>
+      <div className={`mt-1 text-2xl font-bold tabular-nums ${lead ? 'text-blue-700' : 'text-gray-900'}`}>{value}</div>
+      {bar !== undefined && <Bar value={bar} className="mt-2" />}
+      {children && <div className="mt-1.5">{children}</div>}
     </div>
   );
 }
@@ -138,7 +149,11 @@ export default async function TeamPredictionsPage({ params }: { params: Params }
   const slug = teamSlug(team);
   const name = `${team.city} ${team.name}`;
   const byAbbrev = new Map(odds.teams.map((t) => [t.abbrev, t]));
-  const mockTeam = getMockDraftData().teams.find((t) => t.abbrev === team.abbrev);
+  // Logos and colours come from the same team list the mock draft uses.
+  const looks = new Map<string, TeamLook>(getMockDraftData().teams.map((t) => [t.abbrev, { abbrev: t.abbrev, colors: t.colors, logo: t.imgURL }]));
+  const look = looks.get(team.abbrev);
+  const color = teamColor(look);
+  const onColor = textOn(color);
 
   const conf = odds.teams.filter((t) => t.conference === team.conference).sort((a, b) => b.playoffs - a.playoffs);
   const confRank = conf.findIndex((t) => t.abbrev === team.abbrev) + 1;
@@ -185,137 +200,159 @@ export default async function TeamPredictionsPage({ params }: { params: Params }
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
-      <article className="max-w-5xl mx-auto px-4 sm:px-6 py-12">
-        <nav className="text-sm text-gray-500 mb-6">
-          <Link href="/" className="hover:text-gray-700">Home</Link>
-          <span className="mx-2">/</span>
-          <Link href="/predictions" className="hover:text-gray-700">NFL Playoff Odds</Link>
-          <span className="mx-2">/</span>
-          <span className="text-gray-900">{team.name}</span>
-        </nav>
+      <article className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+        <Crumbs items={[{ label: 'Home', href: '/' }, { label: 'NFL Playoff Odds', href: '/predictions' }, { label: team.name }]} />
 
-        <div className="flex items-center gap-4">
-          {mockTeam && (
-            <TeamLogo
-              abbreviation={mockTeam.abbrev}
-              primaryColor={mockTeam.colors[0]}
-              secondaryColor={mockTeam.colors[1]}
-              logoUrl={mockTeam.imgURL || undefined}
-              logoOnWhite
-              size="xl"
-            />
-          )}
-          <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 leading-tight">
-            {name} Playoff Chances {odds.season}
-          </h1>
-        </div>
-
-        <p className="text-lg text-gray-700 leading-relaxed mt-4 max-w-3xl">
-          Entering Week {odds.week}, the {team.name} ({team.record}) make the playoffs in{' '}
-          <strong className="text-gray-900">{pct(team.playoffs)}</strong> of our {odds.sims.toLocaleString('en-US')} simulations of the
-          rest of the {odds.season} season{lastWeek ? `, ${lastWeek}` : ''}. They win the {team.division} {pct(team.division_title)} of
-          the time and the Super Bowl {pct(team.champion)}, and finish with {team.projectedWins.toFixed(1)} wins on average. That&apos;s the{' '}
-          {ordinal(confRank)}-best playoff outlook in the {confName}.
-        </p>
-        <p className="text-sm text-gray-500 mt-2">
-          Results through {fmtLong(odds.resultsThrough)} · {odds.remainingGames} games left league-wide · updated every Tuesday.
-        </p>
-
-        <section className="mt-8 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          <StatCard label="Make playoffs" value={pct(team.playoffs)} sub={lastWeek ? (team.playoffsChange! > 0 ? `▲ ${team.playoffsChange!.toFixed(1)} this week` : `▼ ${Math.abs(team.playoffsChange!).toFixed(1)} this week`) : null} />
-          <StatCard label={`Win ${team.division}`} value={pct(team.division_title)} />
-          <StatCard label="#1 seed" value={pct(team.topSeed)} />
-          <StatCard label={`Win ${confName}`} value={pct(team.conference_title)} />
-          <StatCard label="Win Super Bowl" value={pct(team.champion)} />
-          <StatCard label="Projected wins" value={team.projectedWins.toFixed(1)} sub={`Now ${team.record}`} />
-        </section>
-
-        <section className="mt-12">
-          <h2 className="text-2xl font-bold text-gray-900 mb-4">{team.division} race</h2>
-          <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
-            <table className="w-full text-sm">
-              <thead className="bg-gray-50 text-gray-600">
-                <tr>
-                  <th className="text-left font-semibold px-3 py-2.5">Team</th>
-                  <th className="text-right font-semibold px-3 py-2.5">Record</th>
-                  <th className="text-right font-semibold px-3 py-2.5">Proj. W</th>
-                  <th className="text-right font-semibold px-3 py-2.5">Win Div.</th>
-                  <th className="text-right font-semibold px-3 py-2.5">Playoffs</th>
-                  <th className="text-right font-semibold px-3 py-2.5">Win SB</th>
-                </tr>
-              </thead>
-              <tbody>
-                {division.map((t) => (
-                  <tr key={t.abbrev} className={`border-t border-gray-100 ${t.abbrev === team.abbrev ? 'bg-blue-50' : ''}`}>
-                    <td className="px-3 py-2.5 font-semibold text-gray-900 whitespace-nowrap">
-                      {t.abbrev === team.abbrev ? (
-                        `${t.city} ${t.name}`
-                      ) : (
-                        <Link href={`/predictions/${teamSlug(t)}`} className="text-blue-600 hover:underline">
-                          {t.city} {t.name}
-                        </Link>
-                      )}
-                    </td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">{t.record}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">{t.projectedWins.toFixed(1)}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">{pct(t.division_title)}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">{pct(t.playoffs)}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">{pct(t.champion)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex items-center gap-4 px-5 py-5 sm:px-7 sm:py-6" style={{ backgroundColor: color, color: onColor }}>
+            <TeamBadge team={look} size="lg" />
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-wider opacity-80">
+                Week {odds.week} · {team.division} · {team.record}
+              </p>
+              <h1 className="mt-1 text-2xl font-bold leading-tight sm:text-4xl">
+                {name} Playoff Chances {odds.season}
+              </h1>
+            </div>
+          </div>
+          <div className="px-5 py-5 sm:px-7 sm:py-6">
+            <p className="max-w-3xl text-lg leading-relaxed text-gray-700">
+              Entering Week {odds.week}, the {team.name} ({team.record}) make the playoffs in{' '}
+              <strong className="text-gray-900">{pct(team.playoffs)}</strong> of our {odds.sims.toLocaleString('en-US')} simulations of the
+              rest of the {odds.season} season{lastWeek ? `, ${lastWeek}` : ''}. They win the {team.division} {pct(team.division_title)} of
+              the time and the Super Bowl {pct(team.champion)}, and finish with {team.projectedWins.toFixed(1)} wins on average. That&apos;s the{' '}
+              {ordinal(confRank)}-best playoff outlook in the {confName}.
+            </p>
+            <p className="mt-2 text-sm text-gray-500">
+              Results through {fmtLong(odds.resultsThrough)} · {odds.remainingGames} games left league-wide · updated every Tuesday.
+            </p>
           </div>
         </section>
 
+        <section className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <StatCard label="Make playoffs" value={pct(team.playoffs)} bar={team.playoffs} lead>
+            {lastWeek && <span className="text-xs"><Delta value={team.playoffsChange} /> <span className="text-gray-500">this week</span></span>}
+          </StatCard>
+          <StatCard label={`Win ${team.division}`} value={pct(team.division_title)} bar={team.division_title} />
+          <StatCard label="#1 seed" value={pct(team.topSeed)} bar={team.topSeed} />
+          <StatCard label={`Win ${confName}`} value={pct(team.conference_title)} bar={team.conference_title} />
+          <StatCard label="Win Super Bowl" value={pct(team.champion)} bar={team.champion} />
+          <StatCard label="Projected wins" value={team.projectedWins.toFixed(1)}>
+            <span className="text-xs text-gray-500">Now {team.record}</span>
+          </StatCard>
+        </section>
+
+        <Panel title={`${team.division} race`} className="mt-6">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-gray-50 text-[11px] uppercase tracking-wide text-gray-500">
+                <tr>
+                  <th className="py-2.5 pl-4 pr-3 text-left font-semibold sm:pl-5">Team</th>
+                  <th className="px-3 py-2.5 text-right font-semibold">Record</th>
+                  <th className="px-3 py-2.5 text-right font-semibold">Proj. W</th>
+                  <th className="px-3 py-2.5 text-left font-semibold">Win Div.</th>
+                  <th className="px-3 py-2.5 text-right font-semibold">Playoffs</th>
+                  <th className="py-2.5 pl-3 pr-4 text-right font-semibold sm:pr-5">Win SB</th>
+                </tr>
+              </thead>
+              <tbody>
+                {division.map((t) => {
+                  const me = t.abbrev === team.abbrev;
+                  return (
+                    <tr key={t.abbrev} className={`border-t border-gray-100 ${me ? 'bg-blue-50' : ''}`}>
+                      <td className="whitespace-nowrap py-2.5 pl-4 pr-3 sm:pl-5">
+                        <span className="flex items-center gap-2.5">
+                          <TeamBadge team={looks.get(t.abbrev)} />
+                          {me ? (
+                            <span className="font-bold text-gray-900">{t.city} {t.name}</span>
+                          ) : (
+                            <Link href={`/predictions/${teamSlug(t)}`} className="font-semibold text-gray-900 hover:text-blue-600 hover:underline">
+                              {t.city} {t.name}
+                            </Link>
+                          )}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2.5 text-right tabular-nums text-gray-700">{t.record}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums text-gray-700">{t.projectedWins.toFixed(1)}</td>
+                      <td className="px-3 py-2.5">
+                        <span className="flex items-center gap-2">
+                          <span className="w-14 shrink-0 text-right font-bold tabular-nums text-gray-900">{pct(t.division_title)}</span>
+                          <Bar value={t.division_title} className="hidden w-24 sm:block" />
+                        </span>
+                      </td>
+                      <td className="px-3 py-2.5 text-right tabular-nums text-gray-700">{pct(t.playoffs)}</td>
+                      <td className="py-2.5 pl-3 pr-4 text-right tabular-nums text-gray-700 sm:pr-5">{pct(t.champion)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
+
         {games.length > 0 && (
-          <section className="mt-12">
-            <h2 className="text-2xl font-bold text-gray-900 mb-1">{team.name} remaining schedule and win chances</h2>
-            {remaining.length > 0 ? (
-              <p className="text-sm text-gray-500 mb-4">
-                The model gives the {team.name} about {expectedRemainingWins.toFixed(1)} more wins in their last {remaining.length}{' '}
-                {remaining.length === 1 ? 'game' : 'games'}.
-                {toughest && easiest && toughest !== easiest && (
-                  <>
-                    {' '}Toughest: {toughest.home ? 'vs' : 'at'} {byAbbrev.get(toughest.opponent)?.name ?? toughest.opponent} in Week{' '}
-                    {toughest.game.week} ({pct(toughest.winProb! * 100)}). Most winnable: {easiest.home ? 'vs' : 'at'}{' '}
-                    {byAbbrev.get(easiest.opponent)?.name ?? easiest.opponent} in Week {easiest.game.week} ({pct(easiest.winProb! * 100)}).
-                  </>
-                )}
-              </p>
-            ) : (
-              <p className="text-sm text-gray-500 mb-4">The {team.name}&apos; regular season is complete.</p>
-            )}
-            <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
+          <Panel title={`${team.name} remaining schedule and win chances`} className="mt-6">
+            <p className="border-b border-gray-200 px-4 py-3 text-sm text-gray-600 sm:px-5">
+              {remaining.length > 0 ? (
+                <>
+                  The model gives the {team.name} about {expectedRemainingWins.toFixed(1)} more wins in their last {remaining.length}{' '}
+                  {remaining.length === 1 ? 'game' : 'games'}.
+                  {toughest && easiest && toughest !== easiest && (
+                    <>
+                      {' '}Toughest: {toughest.home ? 'vs' : 'at'} {byAbbrev.get(toughest.opponent)?.name ?? toughest.opponent} in Week{' '}
+                      {toughest.game.week} ({pct(toughest.winProb! * 100)}). Most winnable: {easiest.home ? 'vs' : 'at'}{' '}
+                      {byAbbrev.get(easiest.opponent)?.name ?? easiest.opponent} in Week {easiest.game.week} ({pct(easiest.winProb! * 100)}).
+                    </>
+                  )}
+                </>
+              ) : (
+                <>The {team.name}&apos; regular season is complete.</>
+              )}
+            </p>
+            <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="bg-gray-50 text-gray-600">
+                <thead className="bg-gray-50 text-[11px] uppercase tracking-wide text-gray-500">
                   <tr>
-                    <th className="text-left font-semibold px-3 py-2.5">Week</th>
-                    <th className="text-left font-semibold px-3 py-2.5">Opponent</th>
-                    <th className="text-left font-semibold px-3 py-2.5">Date</th>
-                    <th className="text-right font-semibold px-3 py-2.5">Result / win chance</th>
+                    <th className="py-2.5 pl-4 pr-3 text-left font-semibold sm:pl-5">Week</th>
+                    <th className="px-3 py-2.5 text-left font-semibold">Opponent</th>
+                    <th className="px-3 py-2.5 text-left font-semibold">Date</th>
+                    <th className="py-2.5 pl-3 pr-4 text-right font-semibold sm:pr-5">Result / win chance</th>
                   </tr>
                 </thead>
                 <tbody>
                   {games.map((g) => {
                     const opp = byAbbrev.get(g.opponent);
+                    const outcome = g.result?.[0];
                     return (
-                      <tr key={`${g.game.week}-${g.opponent}`} className={`border-t border-gray-100 ${g.result ? 'text-gray-500' : ''}`}>
-                        <td className="px-3 py-2.5 tabular-nums">{g.game.week}</td>
-                        <td className="px-3 py-2.5 whitespace-nowrap">
-                          {g.game.neutral ? 'vs' : g.home ? 'vs' : '@'}{' '}
-                          {opp ? (
-                            <Link href={`/predictions/${teamSlug(opp)}`} className="font-semibold text-gray-900 hover:underline">
-                              {opp.city} {opp.name}
-                            </Link>
-                          ) : (
-                            g.opponent
-                          )}
-                          {g.game.neutral && <span className="text-xs text-gray-500"> (neutral site)</span>}
+                      <tr key={`${g.game.week}-${g.opponent}`} className="border-t border-gray-100">
+                        <td className="py-2.5 pl-4 pr-3 tabular-nums text-gray-500 sm:pl-5">{g.game.week}</td>
+                        <td className="whitespace-nowrap px-3 py-2.5">
+                          <span className="flex items-center gap-2">
+                            <span className="w-5 shrink-0 text-xs text-gray-400">{g.game.neutral ? 'vs' : g.home ? 'vs' : '@'}</span>
+                            <TeamBadge team={looks.get(g.opponent)} />
+                            {opp ? (
+                              <Link href={`/predictions/${teamSlug(opp)}`} className={`font-semibold hover:underline ${g.result ? 'text-gray-600' : 'text-gray-900'}`}>
+                                {opp.city} {opp.name}
+                              </Link>
+                            ) : (
+                              g.opponent
+                            )}
+                            {g.game.neutral && <span className="text-xs text-gray-500">(neutral site)</span>}
+                          </span>
                         </td>
-                        <td className="px-3 py-2.5 whitespace-nowrap">{fmtDay(g.game.date)}</td>
-                        <td className={`px-3 py-2.5 text-right tabular-nums font-semibold ${g.winProb !== null ? probClass(g.winProb) : ''}`}>
-                          {g.result ?? pct(g.winProb! * 100)}
+                        <td className="whitespace-nowrap px-3 py-2.5 text-gray-500">{fmtDay(g.game.date)}</td>
+                        <td className="py-2.5 pl-3 pr-4 text-right sm:pr-5">
+                          {g.result ? (
+                            <span className="inline-flex items-center justify-end gap-2 tabular-nums text-gray-600">
+                              <Tag tone={outcome === 'W' ? 'bg-emerald-100 text-emerald-800' : outcome === 'L' ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-700'}>{outcome}</Tag>
+                              {g.result.slice(2)}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center justify-end gap-2">
+                              <Bar value={g.winProb! * 100} tone={g.winProb! >= 0.65 ? 'bg-emerald-500' : g.winProb! >= 0.45 ? 'bg-blue-500' : 'bg-red-400'} className="hidden w-24 sm:block" />
+                              <span className={`w-14 font-bold tabular-nums ${probClass(g.winProb!)}`}>{pct(g.winProb! * 100)}</span>
+                            </span>
+                          )}
                         </td>
                       </tr>
                     );
@@ -324,86 +361,77 @@ export default async function TeamPredictionsPage({ params }: { params: Params }
               </table>
             </div>
             {played.length > 0 && remaining.length > 0 && (
-              <p className="text-xs text-gray-500 mt-2">Win chances account for home field and current injuries.</p>
+              <p className="border-t border-gray-200 bg-gray-50 px-4 py-2 text-xs text-gray-500 sm:px-5">Win chances account for home field and current injuries.</p>
             )}
-          </section>
+          </Panel>
         )}
 
-        <div className="mt-12 py-8 px-6 rounded-2xl bg-gradient-to-br from-blue-50 to-blue-100 border border-blue-200 text-center">
-          <h2 className="text-xl font-bold text-gray-900 mb-2">Think the {team.name} deserve better odds?</h2>
-          <p className="text-gray-600 mb-5">
-            Take over the {team.name} at Week {odds.week} with their real roster and run the rest of the season yourself. Free, in your browser.
-          </p>
-          <Link
+        <div className="mt-6 space-y-3">
+          <SolidCta
+            title={`Think the ${team.name} deserve better odds?`}
+            body={`Take over the ${team.name} at Week ${odds.week} with their real roster and run the rest of the season yourself. Free, in your browser.`}
             href={`/?roster=/rosters/${ROSTER_FILE}&startMode=regular&team=${team.abbrev}`}
             prefetch={false}
-            className="inline-block px-6 py-3 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition-colors"
-          >
-            Take Over the {team.name} →
-          </Link>
+            label={`Take over the ${team.name} →`}
+          />
+          <SolidCta
+            tone="light"
+            title={`What do the ${team.name} need?`}
+            body="Pick their remaining games, and everyone else's, in the playoff machine."
+            href={`/predictions/playoff-machine?team=${team.abbrev.toLowerCase()}`}
+            label="Run scenarios →"
+          />
         </div>
 
-        <Link
-          href={`/predictions/playoff-machine?team=${team.abbrev.toLowerCase()}`}
-          className="mt-8 flex items-center justify-between gap-4 rounded-xl border border-blue-200 bg-blue-50 px-5 py-4 hover:bg-blue-100 transition-colors"
-        >
-          <span>
-            <span className="block font-bold text-gray-900">What do the {team.name} need?</span>
-            <span className="block text-sm text-gray-600">Pick their remaining games, and everyone else&apos;s, in the playoff machine.</span>
-          </span>
-          <span className="text-blue-600 font-semibold whitespace-nowrap">Run scenarios →</span>
-        </Link>
-
-        <section className="mt-10">
-          <h2 className="text-xl font-bold text-gray-900 mb-3">More on the {team.name}</h2>
-          <ul className="list-disc pl-5 text-gray-700 space-y-1">
-            <li>
-              <Link href={`/mock-draft/2027/${slug}`} className="text-blue-600 hover:underline">
-                {name} 2027 mock draft
-              </Link>
-              : every pick, team needs and the prospects in range
-            </li>
-            <li>
-              <Link href={`/rosters/2026/${team.abbrev.toLowerCase()}`} className="text-blue-600 hover:underline">
-                {name} 2026 roster
-              </Link>
-              , with BS Football ratings
-            </li>
-            <li>
-              <Link href="/predictions" className="text-blue-600 hover:underline">
-                Playoff odds for all 32 teams
-              </Link>
-              , and how the model works
-            </li>
+        <Panel title={`More on the ${team.name}`} className="mt-6">
+          <ul className="divide-y divide-gray-100 text-sm">
+            {[
+              { href: `/mock-draft/2027/${slug}`, label: `${name} 2027 mock draft`, note: 'Every pick, team needs and the prospects in range' },
+              { href: `/trade-machine/${slug}`, label: `${name} trade machine`, note: 'Their most valuable trade chips and what each pick is worth' },
+              { href: `/rosters/2026/${team.abbrev.toLowerCase()}`, label: `${name} 2026 roster`, note: 'With BS Football ratings' },
+              { href: '/predictions', label: 'Playoff odds for all 32 teams', note: 'And how the model works' },
+            ].map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} className="group flex items-center justify-between gap-4 px-4 py-3 hover:bg-gray-50 sm:px-5">
+                  <span>
+                    <span className="block font-semibold text-gray-900 group-hover:text-blue-600">{l.label}</span>
+                    <span className="block text-gray-500">{l.note}</span>
+                  </span>
+                  <span className="text-gray-400" aria-hidden="true">→</span>
+                </Link>
+              </li>
+            ))}
           </ul>
-        </section>
+        </Panel>
 
-        <section className="mt-10">
-          <h2 className="text-xl font-bold text-gray-900 mb-3">Playoff chances for every team</h2>
-          {(['AFC', 'NFC'] as const).map((c) => (
-            <div key={c} className="mb-4">
-              <h3 className="text-sm font-bold uppercase tracking-wider text-gray-500 mb-1">{c}</h3>
-              <ul className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-1 text-sm">
-                {odds.teams
-                  .filter((t) => t.conference === c)
-                  .sort((a, b) => a.city.localeCompare(b.city) || a.name.localeCompare(b.name))
-                  .map((t) => (
-                    <li key={t.abbrev}>
-                      {t.abbrev === team.abbrev ? (
-                        <span className="font-semibold text-gray-900">{t.city} {t.name}</span>
-                      ) : (
-                        <Link href={`/predictions/${teamSlug(t)}`} className="text-blue-600 hover:underline">
-                          {t.city} {t.name}
-                        </Link>
-                      )}
-                    </li>
-                  ))}
-              </ul>
-            </div>
-          ))}
-        </section>
+        <Panel title="Playoff chances for every team" className="mt-6">
+          <div className="grid gap-x-8 gap-y-5 px-4 py-4 sm:grid-cols-2 sm:px-5">
+            {(['AFC', 'NFC'] as const).map((c) => (
+              <div key={c}>
+                <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-gray-500">{c}</h3>
+                <ul className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
+                  {odds.teams
+                    .filter((t) => t.conference === c)
+                    .sort((a, b) => a.city.localeCompare(b.city) || a.name.localeCompare(b.name))
+                    .map((t) => (
+                      <li key={t.abbrev} className="flex items-center gap-2">
+                        <TeamBadge team={looks.get(t.abbrev)} />
+                        {t.abbrev === team.abbrev ? (
+                          <span className="font-bold text-gray-900">{t.name}</span>
+                        ) : (
+                          <Link href={`/predictions/${teamSlug(t)}`} className="text-gray-800 hover:text-blue-600 hover:underline">
+                            {t.name}
+                          </Link>
+                        )}
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </Panel>
 
-        <p className="mt-10 text-xs text-gray-400 max-w-3xl">
+        <p className="mt-6 text-xs text-gray-400 max-w-3xl">
           Simulations for fun, not betting advice. BS Football is an independent simulation and is not affiliated with or endorsed by
           the National Football League.
         </p>

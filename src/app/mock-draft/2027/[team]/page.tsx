@@ -21,7 +21,7 @@ import {
   type MockTeam,
 } from '@/lib/mockDraft/engine';
 import { getMockDraftData } from '@/lib/mockDraft/serverData';
-import { TeamLogo } from '@/components/ui/TeamLogo';
+import { Crumbs, Panel, Tag, TeamBadge, TierPill, textOn } from '@/components/marketing/ToolUi';
 import { TeamStickyCta } from '../../_components/TeamStickyCta';
 
 const BASE_URL = 'https://bs-football.com';
@@ -105,7 +105,9 @@ function CtaButton({ team, place }: { team: MockTeam; place: 'top' | 'bottom' })
       prefetch={false}
       data-team-cta
       data-track={`Run a mock draft (${place})`}
-      className="inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold transition-colors"
+      className={`inline-flex shrink-0 items-center justify-center px-5 py-2.5 rounded-lg font-semibold shadow-sm transition-colors ${
+        place === 'bottom' ? 'bg-white text-blue-700 hover:bg-blue-50' : 'bg-blue-600 hover:bg-blue-500 text-white'
+      }`}
     >
       Run a mock draft as the {team.name} →
     </Link>
@@ -139,7 +141,7 @@ function ProspectTable({
   team?: MockTeam;
 }) {
   return (
-    <div className="rounded-xl border border-gray-200 bg-white overflow-x-auto">
+    <div className="relative rounded-xl border border-gray-200 bg-white shadow-sm overflow-x-auto">
       <table className="w-full text-sm text-left">
         <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
           <tr>
@@ -163,12 +165,12 @@ function ProspectTable({
             const mockTeam = mocked ? teamsById.get(mocked.slot.tid) : undefined;
             return (
               <tr key={p.pid}>
-                <td className="px-3 py-2 tabular-nums font-semibold">{p.rank}</td>
+                <td className="px-3 py-2 tabular-nums font-semibold text-gray-500">{p.rank}</td>
                 <td className="px-3 py-2 font-semibold text-gray-900 whitespace-nowrap">{prospectName(p)}</td>
-                <td className="px-3 py-2">{p.pos}</td>
+                <td className="px-3 py-2"><Tag>{p.pos}</Tag></td>
                 <td className="px-3 py-2 whitespace-nowrap">{p.college}</td>
                 <td className="px-3 py-2 tabular-nums whitespace-nowrap">{heightLabel(p.hgt)} / {p.weight}</td>
-                <td className="px-3 py-2 whitespace-nowrap">{prospectTier(p.pot)}</td>
+                <td className="px-3 py-2 whitespace-nowrap"><TierPill tier={prospectTier(p.pot)} /></td>
                 <td className="px-3 py-2 whitespace-nowrap tabular-nums">
                   {mocked && mockTeam ? `No. ${mocked.slot.pick}, ${mockTeam.abbrev}` : 'Undrafted'}
                 </td>
@@ -248,28 +250,31 @@ export default async function TeamMockDraftPage({ params }: { params: Params }) 
     ],
   };
 
+  const heroColor = team.colors[0] ?? '#334155';
+
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
 
-      <nav aria-label="Breadcrumb" className="text-sm text-gray-500 mb-4">
-        <Link href={BOARD_PATH} className="hover:underline">
-          {data.draftYear} NFL Draft Big Board
-        </Link>{' '}
-        / <span className="text-gray-700">{team.name}</span>
-      </nav>
+      <Crumbs items={[{ label: `${data.draftYear} NFL Draft Big Board`, href: BOARD_PATH }, { label: team.name }]} />
 
-      <div className="flex items-center gap-4">
-        <TeamLogo abbreviation={team.abbrev} primaryColor={team.colors[0]} secondaryColor={team.colors[1]} logoUrl={team.imgURL || undefined} logoOnWhite size="lg" />
-        <h1 className="text-3xl sm:text-4xl font-bold text-gray-900">
-          {name} {data.draftYear} Mock Draft
-        </h1>
-      </div>
-
-      <p className="text-lg text-gray-700 leading-relaxed mt-4 max-w-3xl">
+      <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div className="flex items-center gap-4 px-5 py-5 sm:px-7 sm:py-6" style={{ backgroundColor: heroColor, color: textOn(heroColor) }}>
+          <TeamBadge team={{ abbrev: team.abbrev, colors: team.colors, logo: team.imgURL }} size="lg" />
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wider opacity-80">
+              {recordLabel(team)} · Week {data.currentWeek}{firstPick ? ` · first pick No. ${firstPick.pick}` : ''}
+            </p>
+            <h1 className="mt-1 text-2xl font-bold leading-tight sm:text-4xl">
+              {name} {data.draftYear} Mock Draft
+            </h1>
+          </div>
+        </div>
+        <div className="px-5 py-5 sm:px-7 sm:py-6">
+      <p className="text-lg text-gray-700 leading-relaxed max-w-3xl">
         The {team.name} are {recordLabel(team)} through Week {data.currentWeek} of the {data.season} season (as of{' '}
         {asOfLabel(data.asOf)}).{' '}
         {firstPick && firstPick.round === 1 ? (
@@ -306,6 +311,8 @@ export default async function TeamMockDraftPage({ params }: { params: Params }) 
           or run the {team.name} as GM →
         </Link>
       </div>
+        </div>
+      </section>
 
       <section className="mt-10">
         <h2 className="text-2xl font-bold text-gray-900 mb-1">
@@ -323,7 +330,7 @@ export default async function TeamMockDraftPage({ params }: { params: Params }) 
             No 1st-round pick
           </p>
         )}
-        <div className="rounded-xl border border-gray-200 bg-white overflow-x-auto">
+        <div className="relative rounded-xl border border-gray-200 bg-white shadow-sm overflow-x-auto">
           <table className="w-full text-sm text-left">
             <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
               <tr>
@@ -337,7 +344,7 @@ export default async function TeamMockDraftPage({ params }: { params: Params }) 
                 const via = slot.originalTid !== slot.tid ? teamsById.get(slot.originalTid) : undefined;
                 return (
                   <tr key={slot.pick}>
-                    <td className="px-3 py-2 tabular-nums font-semibold">{slot.round}</td>
+                    <td className="px-3 py-2"><Tag>R{slot.round}</Tag></td>
                     <td className="px-3 py-2 tabular-nums whitespace-nowrap">
                       No. {slot.pick}
                       {via && <span className="text-gray-500"> (via {via.abbrev})</span>}
@@ -362,7 +369,7 @@ export default async function TeamMockDraftPage({ params }: { params: Params }) 
         )}
       </section>
 
-      <section className="mt-10">
+      <section className="mt-6 rounded-xl border border-gray-200 bg-white px-5 py-5 shadow-sm">
         <h2 className="text-2xl font-bold text-gray-900 mb-3">
           {team.name} team needs
         </h2>
@@ -371,8 +378,8 @@ export default async function TeamMockDraftPage({ params }: { params: Params }) 
             <span
               key={pos}
               title={`${team.countByPosition[pos] ?? 0} on the roster, minimum ${ROSTER_LIMITS[pos].min}`}
-              className={`px-2 py-1 rounded text-sm font-semibold tabular-nums ${
-                needPositions.has(pos) ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-600'
+              className={`rounded-lg px-2.5 py-1.5 text-sm font-semibold tabular-nums ${
+                needPositions.has(pos) ? 'bg-red-600 text-white' : 'bg-gray-100 text-gray-600'
               }`}
             >
               {pos} {team.countByPosition[pos] ?? 0}
@@ -423,59 +430,61 @@ export default async function TeamMockDraftPage({ params }: { params: Params }) 
         </section>
       )}
 
-      <div className="mt-10 rounded-xl border border-blue-200 bg-blue-50 p-6 text-center">
-        <h2 className="text-xl font-bold text-gray-900 mb-1">Draft for the {team.name} yourself</h2>
-        <p className="text-gray-700 mb-4">
-          Make every {team.abbrev} pick against the AI, then see how your class grades out. It&apos;s free, with no login.
-        </p>
-        <CtaButton team={team} place="bottom" />
-        <p className="text-sm text-gray-700 mt-4">
+      <div className="mt-10 rounded-xl bg-blue-600 p-6 text-white shadow-sm">
+        <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-xl font-bold">Draft for the {team.name} yourself</h2>
+            <p className="mt-1 text-blue-50">
+              Make every {team.abbrev} pick against the AI, then see how your class grades out. It&apos;s free, with no login.
+            </p>
+          </div>
+          <CtaButton team={team} place="bottom" />
+        </div>
+        <p className="mt-4 border-t border-white/20 pt-4 text-sm text-blue-50">
           Want more than the draft?{' '}
-          <Link
-            href={gameHref(team)}
-            prefetch={false}
-            data-track="Play as GM (bottom)"
-            className="font-semibold text-blue-600 hover:underline"
-          >
+          <Link href={gameHref(team)} prefetch={false} data-track="Play as GM (bottom)" className="font-semibold text-white underline">
             Take over the {team.name} as GM
           </Link>{' '}
           from Week {data.currentWeek} of the real {data.season} season: trades, the cap, free agency and every game.
         </p>
       </div>
 
-      <section className="mt-10">
-        <h2 className="text-xl font-bold text-gray-900 mb-3">More on the {team.name}</h2>
-        <ul className="list-disc pl-5 text-gray-700 space-y-1">
-          <li>
-            <Link href={`/predictions/${slug}`} prefetch={false} className="text-blue-600 hover:underline">
-              {name} playoff chances
-            </Link>
-            : playoff, division and Super Bowl odds, plus win chances for every remaining game
-          </li>
-          <li>
-            <Link href={`/rosters/2026/${team.abbrev.toLowerCase()}`} prefetch={false} className="text-blue-600 hover:underline">
-              {name} 2026 roster
-            </Link>
-          </li>
+      <Panel title={`More on the ${team.name}`} className="mt-6">
+        <ul className="divide-y divide-gray-100 text-sm">
+          {[
+            { href: `/predictions/${slug}`, label: `${name} playoff chances`, note: 'Playoff, division and Super Bowl odds, plus win chances for every remaining game' },
+            { href: `/trade-machine/${slug}`, label: `${name} trade machine`, note: 'Their most valuable trade chips and what each pick is worth' },
+            { href: `/rosters/2026/${team.abbrev.toLowerCase()}`, label: `${name} 2026 roster`, note: 'With BS Football ratings' },
+          ].map((l) => (
+            <li key={l.href}>
+              <Link href={l.href} prefetch={false} className="group flex items-center justify-between gap-4 px-4 py-3 hover:bg-gray-50 sm:px-5">
+                <span>
+                  <span className="block font-semibold text-gray-900 group-hover:text-blue-600">{l.label}</span>
+                  <span className="block text-gray-500">{l.note}</span>
+                </span>
+                <span className="text-gray-400" aria-hidden="true">→</span>
+              </Link>
+            </li>
+          ))}
         </ul>
-      </section>
+      </Panel>
 
-      <section className="mt-12">
-        <h2 className="text-xl font-bold text-gray-900 mb-3">{data.draftYear} mock drafts for every team</h2>
-        <ul className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-x-4 gap-y-1 text-sm">
+      <Panel title={`${data.draftYear} mock drafts for every team`} className="mt-6">
+        <ul className="grid grid-cols-2 gap-x-4 gap-y-2 px-4 py-4 text-sm sm:grid-cols-3 sm:px-5 md:grid-cols-4">
           {otherTeams.map((t) => (
-            <li key={t.tid}>
+            <li key={t.tid} className="flex items-center gap-2">
+              <TeamBadge team={{ abbrev: t.abbrev, colors: t.colors, logo: t.imgURL }} />
               {t.tid === team.tid ? (
-                <span className="font-semibold text-gray-900">{fullName(t)}</span>
+                <span className="font-bold text-gray-900">{t.name}</span>
               ) : (
-                <Link href={`${BOARD_PATH}/${teamSlug(t)}`} prefetch={false} className="text-blue-600 hover:underline">
-                  {fullName(t)}
+                <Link href={`${BOARD_PATH}/${teamSlug(t)}`} prefetch={false} className="text-gray-800 hover:text-blue-600 hover:underline">
+                  {t.name}
                 </Link>
               )}
             </li>
           ))}
         </ul>
-      </section>
+      </Panel>
 
       <TeamStickyCta href={mockHref(team)} teamName={team.name} />
     </div>

@@ -34,8 +34,8 @@ function Segmented<T extends string | number>({
 }) {
   return (
     <div role="group" aria-label={label}>
-      <div className="text-xs font-semibold text-[var(--text-sec)] mb-1">{label}</div>
-      <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--surface)] p-0.5">
+      <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-500">{label}</div>
+      <div className="inline-flex rounded-lg bg-gray-100 p-1">
         {options.map((option) => (
           <button
             key={option.id}
@@ -43,7 +43,7 @@ function Segmented<T extends string | number>({
             aria-pressed={option.id === value}
             onClick={() => onChange(option.id)}
             className={`px-4 py-1.5 text-sm font-semibold rounded-md transition-colors ${
-              option.id === value ? 'bg-blue-600 text-white' : 'text-[var(--text-sec)] hover:bg-[var(--surface-2)]'
+              option.id === value ? 'bg-white text-gray-900 shadow-sm ring-1 ring-black/5' : 'text-gray-600 hover:text-gray-900'
             }`}
           >
             {option.label}
@@ -99,14 +99,14 @@ export function SetupScreen({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
       {notice && (
-        <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <p role="status" className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 sm:px-5">
           {notice}
         </p>
       )}
 
-      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+      <div className="flex flex-wrap items-end gap-x-8 gap-y-3 border-b border-gray-200 px-4 py-4 sm:px-5">
         <Segmented
           label="Rounds"
           options={ROUND_OPTIONS.map((r) => ({ id: r, label: String(r) }))}
@@ -116,9 +116,12 @@ export function SetupScreen({
         <Segmented label="Speed" options={SPEEDS} value={speed} onChange={setSpeed} />
       </div>
 
-      <div>
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-          <h2 className="text-lg font-bold text-gray-900">Pick your team</h2>
+      <div className="px-4 py-4 sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 className="text-lg font-bold text-gray-900">Pick your team</h2>
+            <p className="text-sm text-gray-500">One, several, or all 32. Listed in draft order.</p>
+          </div>
           <button
             type="button"
             aria-pressed={allTeams}
@@ -129,10 +132,10 @@ export function SetupScreen({
             className={`px-3 py-1.5 text-sm font-semibold rounded-lg border transition-colors ${
               allTeams
                 ? 'bg-blue-600 border-blue-600 text-white'
-                : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text)] hover:border-blue-500'
+                : 'bg-white border-gray-300 text-gray-800 hover:border-blue-500'
             }`}
           >
-            All 32
+            {allTeams ? 'All 32 ✓' : 'All 32'}
           </button>
         </div>
 
@@ -150,28 +153,30 @@ export function SetupScreen({
                 aria-pressed={isSelected}
                 disabled={!hasPick}
                 onClick={() => toggleTeam(team.tid)}
-                className={`flex items-center gap-2 p-2 rounded-xl border text-left transition-all ${
+                className={`relative flex items-center gap-2.5 overflow-hidden rounded-lg border py-2 pl-3.5 pr-2 text-left transition-colors ${
                   isSelected
-                    ? 'border-blue-500 ring-2 ring-blue-500 bg-blue-50'
-                    : 'border-[var(--border)] bg-[var(--surface)] hover:border-blue-400'
+                    ? 'border-blue-600 bg-blue-50 ring-1 ring-blue-600'
+                    : 'border-gray-200 bg-white hover:border-blue-400 hover:bg-gray-50'
                 } ${hasPick ? '' : 'opacity-50 cursor-not-allowed'}`}
               >
+                <span className="absolute inset-y-0 left-0 w-1.5" style={{ backgroundColor: team.colors[0] }} aria-hidden="true" />
                 <TeamLogo abbreviation={team.abbrev} primaryColor={team.colors[0]} secondaryColor={team.colors[1]} logoUrl={team.imgURL || undefined} logoOnWhite size="md" />
                 <span className="min-w-0">
-                  <span className="block text-sm font-bold text-[var(--text)] truncate">
-                    {team.abbrev} <span className="font-normal text-[var(--text-sec)]">{recordLabel(team)}</span>
+                  <span className="block text-sm font-bold text-gray-900 truncate">
+                    {team.abbrev} <span className="font-normal text-gray-500">{recordLabel(team)}</span>
                   </span>
-                  <span className="block text-xs text-[var(--text-sec)] truncate">
+                  <span className="block text-xs text-gray-500 truncate tabular-nums">
                     {hasPick ? `${shown}${extra > 0 ? ` +${extra}` : ''}` : rounds === 1 ? 'No 1st-round pick' : 'No pick'}
                   </span>
                 </span>
+                {isSelected && <span className="ml-auto text-sm font-bold text-blue-700" aria-hidden="true">✓</span>}
               </button>
             );
           })}
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 border-t border-gray-200 bg-gray-50 px-4 py-3 sm:px-5">
         <Button
           size="lg"
           disabled={!canStart}
@@ -182,6 +187,13 @@ export function SetupScreen({
         <Button variant="ghost" onClick={() => onStart({ rounds, speed, userTids: [] })}>
           Or watch the AI draft
         </Button>
+        <span className="ml-auto text-sm text-gray-500">
+          {allTeams
+            ? `Drafting for all 32 teams · ${rounds} ${rounds === 1 ? 'round' : 'rounds'}`
+            : eligibleSelected.length > 0
+              ? `Drafting for ${eligibleSelected.length} ${eligibleSelected.length === 1 ? 'team' : 'teams'} · ${rounds} ${rounds === 1 ? 'round' : 'rounds'}`
+              : 'Choose a team to start'}
+        </span>
       </div>
     </div>
   );
