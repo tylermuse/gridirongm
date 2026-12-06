@@ -16,6 +16,11 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { useBusyAction } from '@/components/ui/useBusyAction';
 import { TeamRosterModal } from '@/components/game/TeamRosterModal';
+import { GmCallPanel } from '@/components/game/GmCallPanel';
+import { useSubscription } from '@/components/providers/SubscriptionProvider';
+import { trackEvent } from '@bs/core/analytics/track';
+import { gameWeekKey, isTeamCoolingOff } from '@/lib/gmCall/callLocal';
+import type { TradeOffer } from '@/lib/engine/tradeEvaluator';
 import { formatRecord, type Player, type DraftPick, type Position, type Team } from '@/types';
 import { POSITIONS, getUnamortizedBonus } from '@/types';
 import { TeamLogo } from '@/components/ui/TeamLogo';
@@ -853,7 +858,7 @@ function TradesPage() {
     teamId: string;
     got: string[];
     gave: string[];
-    via: 'offer' | 'incoming' | 'counter';
+    via: 'offer' | 'incoming' | 'counter' | 'call';
   } | null>(null);
   const completedTradeRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -940,6 +945,26 @@ function TradesPage() {
   const userTeam = teams.find(t => t.id === userTeamId);
   const aiTeams = teams.filter(t => t.id !== userTeamId).sort((a, b) => a.abbreviation.localeCompare(b.abbreviation));
   const selectedAITeam = teams.find(t => t.id === selectedTeamId);
+
+  // ─── GM Trade Calls (spec §5.4) ───
+  // The server says whether this player can call right now; Premium only,
+  // and GM_CALLS=admin hides the button from everyone but admins.
+  const { hasFeature } = useSubscription();
+  const callTier: 'free' | 'premium' = hasFeature('ai_commentary') ? 'premium' : 'free';
+  const [gmCallAccess, setGmCallAccess] = useState<{ enabled: boolean; eligible: boolean; reason?: string } | null>(null);
+  const [gmCallTeamId, setGmCallTeamId] = useState<string | null>(null);
+  const [gmCallOpening, setGmCallOpening] = useState<TradeOffer | null>(null);
+  const [gmCallNote, setGmCallNote] = useState<'sign_in' | 'premium_required' | 'daily_limit' | 'phones_busy' | 'cooloff' | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/gm-call/session')
+      .then(r => (r.ok ? r.json() : null))
+      .then(j => { if (!cancelled && j && typeof j.enabled === 'boolean') setGmCallAccess(j); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [gmCallTeamId]);
+  const gmCallWeekKey = gameWeekKey(season, phase, week);
+  const gmCallButtonViewed = useRef(false);
 
   // Compute pick number label (e.g., "#21") for current-year picks.
   // During draft phase, derive from `draftOrder` (the authoritative source the
@@ -1036,6 +1061,18 @@ function TradesPage() {
     return map;
   }, [phase, draftOrder, teams, upcomingDraftYear]);
 
+  // GM call button: these hooks sit above the spectator early return.
+  const gmTradeOpen = ['resigning', 'draft', 'freeAgency', 'offseason', 'preseason'].includes(phase)
+    || (phase === 'regular' && week <= (leagueSettings?.tradeDeadlineWeek ?? 12) + 1);
+  const showGmCallButton = !!selectedTeamId && gmTradeOpen && !isSpectator && !!gmCallAccess?.enabled;
+  useEffect(() => {
+    if (showGmCallButton && !gmCallButtonViewed.current) {
+      gmCallButtonViewed.current = true;
+      trackEvent('gm_call_button_view', { tier: callTier });
+    }
+  }, [showGmCallButton, callTier]);
+  useEffect(() => { setGmCallNote(null); }, [selectedTeamId]);
+
   // Spectator early-return placed AFTER all hooks to keep React's hooks
   // contract (same hook count every render). Tofftanaut report 4/27 PM:
   // /trades was crashing the GameShell error boundary in spectator leagues.
@@ -1071,7 +1108,7 @@ function TradesPage() {
   // are this render's (pre-trade) values, so labels resolve even though the
   // store has already moved the assets.
   function recordCompletedTrade(
-    via: 'offer' | 'incoming' | 'counter',
+    via: 'offer' | 'incoming' | 'counter' | 'call',
     teamId: string,
     gavePlayerIds: string[], gavePickIds: string[],
     gotPlayerIds: string[], gotPickIds: string[],
@@ -1121,6 +1158,69 @@ function TradesPage() {
   const tradeDeadlineWeek = leagueSettings?.tradeDeadlineWeek ?? 12;
   // Trades stay open through the deadline week + 1 (close after simming the week after deadline)
   const isTradeOpen = offseasonPhases.includes(phase) || (phase === 'regular' && week <= tradeDeadlineWeek + 1);
+
+
+  function handleCallGm() {
+    if (!selectedTeamId || !gmCallAccess) return;
+    const reason = gmCallAccess.eligible ? null : gmCallAccess.reason;
+    if (reason === 'sign_in') {
+      setGmCallNote('sign_in');
+      trackEvent('gm_call_signup_prompt', { tier: callTier });
+      return;
+    }
+    if (reason === 'premium_required') {
+      setGmCallNote('premium_required');
+      trackEvent('gm_call_cap_hit', { tier: callTier, reason });
+      return;
+    }
+    if (reason === 'daily_limit' || reason === 'phones_busy') {
+      setGmCallNote(reason);
+      trackEvent('gm_call_cap_hit', { tier: callTier, reason });
+      return;
+    }
+    if (isTeamCoolingOff(selectedTeamId, gmCallWeekKey)) {
+      setGmCallNote('cooloff');
+      return;
+    }
+    // Whatever is in the builder goes in as the opening offer (only if it asks for something).
+    const hasAsk = receivedPlayerIds.length > 0 || receivedPickIds.length > 0;
+    setGmCallOpening(hasAsk ? {
+      counterpartTeamId: selectedTeamId,
+      sendPlayerIds: offeredPlayerIds, sendPickIds: offeredPickIds,
+      receivePlayerIds: receivedPlayerIds, receivePickIds: receivedPickIds,
+    } : null);
+    setGmCallNote(null);
+    setGmCallTeamId(selectedTeamId);
+  }
+
+  function handleCallConfirm(offer: TradeOffer) {
+    const result = executeTrade(
+      offer.sendPlayerIds, offer.sendPickIds,
+      offer.receivePlayerIds, offer.receivePickIds,
+      offer.counterpartTeamId,
+    );
+    if (result.success) {
+      recordCompletedTrade('call', offer.counterpartTeamId, offer.sendPlayerIds, offer.sendPickIds, offer.receivePlayerIds, offer.receivePickIds);
+      setTradeResult(null);
+      setOfferedPlayerIds([]);
+      setOfferedPickIds([]);
+      setReceivedPlayerIds([]);
+      setReceivedPickIds([]);
+    }
+    return result;
+  }
+
+  function handleCallClose(lastOffer: TradeOffer | null, tradeDone: boolean) {
+    // A deal walked away from stays in the builder, so Send Offer is one tap away.
+    if (!tradeDone && lastOffer && lastOffer.counterpartTeamId === selectedTeamId) {
+      setOfferedPlayerIds(lastOffer.sendPlayerIds);
+      setOfferedPickIds(lastOffer.sendPickIds);
+      setReceivedPlayerIds(lastOffer.receivePlayerIds);
+      setReceivedPickIds(lastOffer.receivePickIds);
+      setTradeResult(null);
+    }
+    setGmCallTeamId(null);
+  }
   const userTeamObj = teams.find(t => t.id === userTeamId);
   const pendingProposals = tradeProposals.filter(p => {
     if (p.status !== 'pending') return false;
@@ -1352,7 +1452,8 @@ function TradesPage() {
 
   return (
     <GameShell>
-      <div className="max-w-6xl mx-auto">
+      {/* pb-24: the trade builder's buttons are the last thing on the page; leave room to scroll them clear of the floating Booth pill. */}
+      <div className="max-w-6xl mx-auto pb-24">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
           <div>
             <TeamQuickNav currentPage="trades" />
@@ -1492,7 +1593,7 @@ function TradesPage() {
               <span className="text-2xl leading-none">✅</span>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-bold text-green-700">
-                  {completedTrade.via === 'counter' ? 'Counter accepted' : 'Trade accepted'}
+                  {completedTrade.via === 'counter' ? 'Counter accepted' : completedTrade.via === 'call' ? 'Deal done on the phone' : 'Trade accepted'}
                   {partner ? ` — deal done with ${partner.city} ${partner.name}` : ' — the deal is done'}
                 </p>
                 <p className="text-xs text-green-700 mt-1">
@@ -2452,6 +2553,15 @@ function TradesPage() {
                           </p>
                         );
                       })()}
+                      {gmCallNote && (
+                        <div className="mt-2 bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm text-blue-800">
+                          {gmCallNote === 'sign_in' && (<><Link href="/login" className="font-semibold underline">Sign up or sign in</Link> to call GMs and negotiate trades out loud.</>)}
+                          {gmCallNote === 'premium_required' && (<>Calling GMs is a Premium feature. <Link href="/pricing" onClick={() => trackEvent('gm_call_upsell_click', { tier: callTier })} className="font-semibold underline">See Premium</Link></>)}
+                          {gmCallNote === 'daily_limit' && <>{"You've made today's GM calls. Try again tomorrow."}</>}
+                          {gmCallNote === 'phones_busy' && <>The phones are busy, try again tomorrow.</>}
+                          {gmCallNote === 'cooloff' && <>{"This GM hung up on you and won't take another call until next week."}</>}
+                        </div>
+                      )}
                       {tradeResult === 'rejected' && (
                         <div className="mt-2 bg-amber-50 border border-amber-200 rounded-lg p-3">
                           <p className="text-sm text-amber-700">
@@ -2480,6 +2590,11 @@ function TradesPage() {
                       >
                         Send Offer
                       </Button>
+                      {showGmCallButton && (
+                        <Button variant="secondary" onClick={handleCallGm}>
+                          Call the GM
+                        </Button>
+                      )}
                       {godMode && (
                         <Button
                           onClick={handleForceTrade}
@@ -2526,6 +2641,17 @@ function TradesPage() {
       </div>
       <TeamRosterModal teamId={viewTeamId} onClose={() => setViewTeamId(null)} onPlayerClick={(id) => setSelectedPlayerId(id)} />
       <PlayerModal playerId={selectedPlayerId} onClose={() => setSelectedPlayerId(null)} />
+      {gmCallTeamId && (
+        <GmCallPanel
+          key={gmCallTeamId}
+          counterpartTeamId={gmCallTeamId}
+          openingOffer={gmCallOpening}
+          tier={callTier}
+          weekKey={gmCallWeekKey}
+          onConfirmTrade={handleCallConfirm}
+          onClose={handleCallClose}
+        />
+      )}
     </GameShell>
   );
 }
