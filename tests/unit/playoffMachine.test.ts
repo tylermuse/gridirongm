@@ -93,3 +93,69 @@ describe('projectSeason (bracket view)', () => {
     expect(flipped.teams.get(fav)!.l).toBe(base.teams.get(fav)!.l + 1);
   });
 });
+
+describe('ties and tiebreakers', () => {
+  const mk = (abbrev: string, division: string, rating = 0): MachineTeam => ({
+    abbrev, city: abbrev, name: abbrev, conference: division.slice(0, 3), division, rating,
+  });
+  const played = (week: number, away: string, home: string, awayPts: number, homePts: number): MachineGame => ({
+    week, date: '2026-09-13T17:00Z', home, away, neutral: false, done: true, homePts, awayPts, homeWinProb: null,
+  });
+
+  it('a picked tie adds to both teams\' tie column and survives a share link', async () => {
+    const { TIE, projectSeason, encodeScenario, decodeScenario } = await import('@/lib/predictions/playoffMachine');
+    const g = remaining[0];
+    const picks: Picks = { ...{}, [gameKey(g)]: TIE };
+    const base = projectSeason(teams, games, {});
+    const p = projectSeason(teams, games, picks);
+    expect(p.teams.get(g.home)!.t).toBe(base.teams.get(g.home)!.t + 1);
+    expect(p.teams.get(g.away)!.t).toBe(base.teams.get(g.away)!.t + 1);
+    for (const t of p.teams.values()) expect(t.w + t.l + t.t).toBe(17);
+    expect(recordWithPicks(g.home, games, picks).t).toBe(recordWithPicks(g.home, games, {}).t + 1);
+
+    for (const base of ['favorites', 'none'] as const) {
+      const start: Picks = base === 'favorites' ? { ...(await import('@/lib/predictions/playoffMachine')).favoritePicks(games), ...picks } : picks;
+      const enc = encodeScenario(games, start, base);
+      expect(enc.t).toBe(`${g.week}${g.home}`);
+      expect(decodeScenario(games, enc.p, enc.u, enc.t)).toEqual(start);
+    }
+
+    // The sim counts it as half a win for each side.
+    const sim = runPlayoffMachine(teams, games, { ...picks }, 200);
+    expect(sim.teams.every((t) => Number.isFinite(t.playoffs))).toBe(true);
+  });
+
+  it('breaks a two-team division tie on head-to-head and records why', async () => {
+    const { projectSeason } = await import('@/lib/predictions/playoffMachine');
+    // A and B both finish 2-1; A beat B. B has the better rating, which must not matter.
+    const ts = [mk('AAA', 'AFC East', -5), mk('BBB', 'AFC East', 9), mk('CCC', 'AFC East'), mk('DDD', 'AFC East')];
+    const gs = [
+      played(1, 'AAA', 'BBB', 20, 10), played(2, 'AAA', 'CCC', 20, 10), played(3, 'DDD', 'AAA', 20, 10),
+      played(2, 'BBB', 'DDD', 20, 10), played(3, 'BBB', 'CCC', 20, 10), played(1, 'CCC', 'DDD', 20, 10),
+    ];
+    const p = projectSeason(ts, gs, {});
+    expect(p.divisions['AFC East'][0]).toBe('AAA');
+    expect(p.ties.find((t) => t.kind === 'division' && t.winner === 'AAA')).toMatchObject({ losers: ['BBB'], step: 'h2h' });
+  });
+
+  it('falls through to conference record when wild-card clubs never met', async () => {
+    const { projectSeason } = await import('@/lib/predictions/playoffMachine');
+    // Two divisions. XXX and YYY (different divisions, never met) both go 2-1;
+    // XXX's wins are in conference, one of YYY's is against the NFC.
+    const ts = [
+      mk('TOP', 'AFC East'), mk('XXX', 'AFC East'), mk('LOW', 'AFC East'),
+      mk('WIN', 'AFC West'), mk('YYY', 'AFC West'), mk('BAD', 'AFC West'),
+      mk('NFC', 'NFC East'),
+    ];
+    const gs = [
+      played(1, 'XXX', 'LOW', 20, 10), played(2, 'XXX', 'BAD', 20, 10), played(3, 'XXX', 'TOP', 10, 20),
+      played(1, 'YYY', 'BAD', 20, 10), played(2, 'YYY', 'NFC', 20, 10), played(3, 'YYY', 'WIN', 10, 20),
+      played(4, 'TOP', 'LOW', 20, 10), played(4, 'WIN', 'BAD', 20, 10),
+    ];
+    const p = projectSeason(ts, gs, {});
+    const note = p.ties.find((t) => t.kind === 'seed' && t.winner === 'XXX');
+    expect(note).toMatchObject({ losers: ['YYY'], step: 'conference' });
+    expect(p.teams.get('XXX')!.confRank).toBeLessThan(p.teams.get('YYY')!.confRank);
+  });
+});
+
