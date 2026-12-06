@@ -53,6 +53,7 @@ import { repairSaveCareerStats } from './careerStatsRepair';
 import { isDraftPickSpent, resolvePickOnClock } from './draftPicks';
 import { makeRookieTest } from './rookies';
 import { settleRosterTiers, describeRosterSettle, type SettleRosterResult } from './rosterTiers';
+import { basePlayerTradeValue, draftPickPointValue, needMultiplierFromShare, positionalStrength } from './tradeValue';
 
 const SAVE_VERSION = 38;
 const AUTOSAVE_KEY = 'gridiron-gm-autosave';
@@ -987,15 +988,7 @@ function generateWeekNews(
 // Trade value formula (PRD-04)
 // ---------------------------------------------------------------------------
 
-// Draft pick value chart — exponential decay by overall pick number.
-// Inspired by NFL draft value charts (Jimmy Johnson). Pick #1 ≈ 3000, pick #10 ≈ 1670, pick #32 ≈ 400.
-// Value = 3000 * e^(-0.065 * (pickNum - 1)) for picks 1-224.
-// Steeper decay (was -0.032) so pick #1 (3000) is ~1.8x pick #10 (1670) rather than
-// only 1.33x — the AI no longer accepts pick #1 for pick #10 with a minimal sweetener
-// (kodak6lack). Still prevents exploits like trading pick #30 for pick #2.
-function draftPickPointValue(overallPick: number): number {
-  return Math.round(3000 * Math.exp(-0.065 * (overallPick - 1)));
-}
+// The pick value chart (draftPickPointValue) lives in ./tradeValue.
 
 // Estimate overall pick number from round + team record.
 //
@@ -1030,48 +1023,27 @@ function estimateOverallPick(round: number, teams: Team[], originalTeamId: strin
   return (round - 1) * numTeams + slot + 1;
 }
 
-const POSITION_VALUE_MULT: Record<string, number> = {
-  QB: 1.5, RB: 0.9, WR: 1.1, TE: 0.85, OL: 0.95,
-  DL: 1.05, LB: 1.0, CB: 1.1, S: 0.95, K: 0.4, P: 0.35,
-};
-
 export function playerTradeValue(player: Player): number {
-  const ageMultiplier =
-    player.age <= 25 ? 1.3 :
-    player.age <= 27 ? 1.1 :
-    player.age <= 29 ? 1.0 :
-    player.age <= 31 ? 0.7 :
-    player.age <= 33 ? 0.45 : 0.2;
-  const posMultiplier = POSITION_VALUE_MULT[player.position] ?? 1.0;
-  // Blindside-tackle premium (§1.4): a true OT is worth more than an interior
-  // lineman. QB already carries the top positional mult (1.5) in POSITION_VALUE_MULT.
-  const subPosPremium = player.position === 'OL' && player.subPosition === 'OT' ? 1.2 : 1.0;
-  // Cubic curve floored at 50 OVR. Calibration follow-up from 305mike +
-  // milkytoad (4/27 PM): "50s should max at 5th-rd, 60s should max at 3rd-rd."
-  // Anchored to pick-chart values (5th rd ≈ 50, 3rd rd ≈ 250-400).
-  // Targets: 59 → ~36, 65 → ~167, 69 → ~339, 75 → ~772, 80 → ~1333, 90 → ~3160.
-  const normalized = Math.max(0, (player.ratings.overall - 50) / 45);
-  const base = Math.pow(normalized, 3) * 4500;
-  const potBonus = Math.max(0, player.potential - player.ratings.overall) * 5;
-  const rawValue = (base + potBonus) * ageMultiplier * posMultiplier * subPosPremium;
-  // Contract multiplier — expiring players are nearly worthless in trades
-  let contractMult = 1.0;
-  if (player.contract.yearsLeft <= 0) contractMult = 0.10;        // expiring / FA — almost no value
-  else if (player.contract.yearsLeft === 1) contractMult = 0.40;  // 1 year left — heavy discount
-  else if (player.contract.yearsLeft === 2) contractMult = 0.70;  // 2 years — moderate discount
-  return rawValue * contractMult;
+  // The formula lives in ./tradeValue so the public trade machine uses the same one.
+  return basePlayerTradeValue({
+    age: player.age,
+    position: player.position,
+    isOT: player.subPosition === 'OT',
+    overall: player.ratings.overall,
+    potential: player.potential,
+    yearsLeft: player.contract.yearsLeft,
+  });
 }
 
 /** A team's strength at a position: the average of its top-2 OVRs there (a thin
  *  or empty position scores low). Used to gauge positional need for trades. */
 function teamPositionalStrength(team: Team, position: Position, playersById: Map<string, Player>): number {
-  const ovrs = team.roster
-    .map(id => playersById.get(id))
-    .filter((p): p is Player => !!p && p.position === position)
-    .map(p => p.ratings.overall)
-    .sort((a, b) => b - a);
-  if (ovrs.length === 0) return 0;
-  return (ovrs[0] + (ovrs[1] ?? Math.max(0, ovrs[0] - 12))) / 2;
+  return positionalStrength(
+    team.roster
+      .map(id => playersById.get(id))
+      .filter((p): p is Player => !!p && p.position === position)
+      .map(p => p.ratings.overall),
+  );
 }
 
 /** How much a team values acquiring/keeping a player at `position`, from how its
@@ -1091,7 +1063,7 @@ export function positionalNeedMultiplier(
     t => t.id !== team.id && teamPositionalStrength(t, position, playersById) < mine,
   ).length;
   const pct = weaker / (allTeams.length - 1); // 0 = weakest (need) .. 1 = strongest (stacked)
-  return 1.25 - pct * 0.4; // need 1.25 → stacked 0.85
+  return needMultiplierFromShare(pct); // need 1.25 → stacked 0.85
 }
 
 /** Player trade value from a specific team's perspective — base value scaled by
@@ -1175,7 +1147,7 @@ export function generateDraftClassPreview(season: number): { season: number; gro
 }
 
 /** Pick value based on estimated overall pick number.
- *  Uses exponential curve: pick #1 ≈ 3000, #10 ≈ 1670, #20 ≈ 870, #32 ≈ 400, #64 ≈ 50. */
+ *  Chart (./tradeValue): pick #1 = 3000, #10 ≈ 1300, #20 ≈ 833, #32 ≈ 593, #64 ≈ 265, #100 ≈ 108. */
 export function pickTradeValue(pick: DraftPick, teams?: Team[], draftPickOrder?: string[]): number {
   if (draftPickOrder && draftPickOrder.length > 0) {
     const idx = draftPickOrder.indexOf(pick.id);
@@ -1187,7 +1159,7 @@ export function pickTradeValue(pick: DraftPick, teams?: Team[], draftPickOrder?:
   }
   // Fallback: no draftPickOrder match and no teams list. This path values every
   // pick in a round identically (round-midpoint, assumes 32 teams), which makes
-  // AI pick-for-pick trades exploitable (a round-1 #1 and #16 both score ~1670).
+  // AI pick-for-pick trades exploitable (a round-1 #1 and #16 would score the same).
   // Every real caller passes state.teams, so this should not run in practice —
   // warn (in dev) so a future caller that forgets `teams` is caught before it ships.
   if (process.env.NODE_ENV !== 'production') {
@@ -8243,8 +8215,8 @@ export const useGameStore = create<GameStore>()(
           let offeredValue = 0;
           // What this team will pay. The ceiling used to be 2.0x the value coming
           // back, and the offer is built from the team's most valuable asset down,
-          // so it led with the best thing it had under double: pick #10 (1670)
-          // straight up for pick #20 (873) (gucci flipflops, #general). Each team
+          // so it led with the best thing it had under double: pick #10 straight
+          // up for pick #20, about twice its value (gucci flipflops, #general). Each team
           // now has its own price between 97% and 108% of what it is getting, and
           // stops adding once it is within 10% of that price.
           const hardCeiling = totalBlockedValue * (0.97 + Math.random() * 0.11);

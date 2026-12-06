@@ -124,6 +124,13 @@ export function RevenueSection({
               <p className="text-xs text-gray-400 mt-3">
                 Gross is every payment kept, including one-off episode packs. A refunded payment comes out of the month it was charged in, not the month it was refunded. Net is gross less Stripe fees. The last bar is this month so far.
               </p>
+              {revenue.undatedRefunds && (
+                <p className="text-xs text-amber-700 mt-2">
+                  {revenue.undatedRefunds.count} refund{revenue.undatedRefunds.count === 1 ? '' : 's'} couldn&rsquo;t be matched to {revenue.undatedRefunds.count === 1 ? 'its' : 'their'} payment,
+                  so {revenue.undatedRefunds.count === 1 ? 'it sits' : 'they sit'} in the month {revenue.undatedRefunds.count === 1 ? 'it was' : 'they were'} issued
+                  {revenue.undatedRefunds.reason ? ` (${revenue.undatedRefunds.reason})` : ''}.
+                </p>
+              )}
             </>
           )}
         </Card>

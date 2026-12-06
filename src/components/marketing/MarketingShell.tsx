@@ -4,6 +4,7 @@ const NAV_ITEMS = [
   { label: 'NFL Playoff Odds', href: '/predictions' },
   { label: 'Playoff Machine', href: '/predictions/playoff-machine' },
   { label: 'Mock Draft', href: '/mock-draft' },
+  { label: 'Trade Machine', href: '/trade-machine' },
   { label: 'Blog', href: '/blog' },
   { label: 'vs Competitors', href: '/vs/football-gm' },
   { label: 'Best Of', href: '/best/football-gm-games' },
@@ -16,6 +17,7 @@ const FOOTER_COLS = [
     links: [
       { label: 'Play Now', href: '/' },
       { label: 'Mock Draft', href: '/mock-draft' },
+      { label: 'NFL Trade Machine', href: '/trade-machine' },
       { label: 'Pricing', href: '/pricing' },
     ],
   },
@@ -83,12 +85,12 @@ export default function MarketingShell({
             <span className="text-gray-900">Football</span>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-6">
+          <nav className="hidden md:flex items-center gap-3 lg:gap-6">
             {NAV_ITEMS.map(item => (
               <Link
                 key={item.href}
                 href={item.href}
-                className="text-sm text-gray-600 hover:text-gray-900 transition-colors"
+                className="text-xs lg:text-sm whitespace-nowrap text-gray-600 hover:text-gray-900 transition-colors"
               >
                 {item.label}
               </Link>

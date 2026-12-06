@@ -124,17 +124,28 @@ export async function loadSubscriberGrowth(service: Service): Promise<Loaded<Sub
 
 // ── Revenue ────────────────────────────────────────────────────────────────
 
+const MOVES_MONEY_BACK = new Set(['refund', 'partial_capture_reversal', 'dispute', 'dispute_reversal', 'refund_failure']);
+/** Look up at most this many refunds one at a time when the lists did not cover them. */
+const MAX_SINGLE_LOOKUPS = 40;
+
 /**
  * When the payment behind each refund and dispute was taken, keyed by the
  * balance transaction that moved the money back, so revenueByDay() can book it
  * against that payment's day. Best effort: without it a refund just stays on
- * the day it was issued, so a failure here must not take the report down.
+ * the day it was issued, so a failure here must not take the report down. It
+ * is reported instead, as `undated` and `reason`.
  */
-async function paymentTimes(since: number): Promise<Record<string, number>> {
+async function paymentTimes(txs: Stripe.BalanceTransaction[], since: number): Promise<{ paidAt: Record<string, number>; undated: number; reason?: string }> {
   const stripe = getStripe();
   const paidAt: Record<string, number> = {};
+  const reasons: string[] = [];
+  const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
   const idOf = (x: string | { id: string } | null | undefined) => (typeof x === 'string' ? x : x?.id);
-  const createdOf = (c: string | Stripe.Charge | null) => (c && typeof c !== 'string' ? c.created : null);
+  const createdOf = (c: unknown): number | null =>
+    c && typeof c === 'object' && typeof (c as { created?: unknown }).created === 'number' ? (c as { created: number }).created : null;
+  const wanted = txs.filter(t => MOVES_MONEY_BACK.has(t.reporting_category));
+  if (wanted.length === 0) return { paidAt, undated: 0 };
+
   const [refunds, disputes] = await Promise.allSettled([
     stripe.refunds.list({ limit: 100, created: { gte: since }, expand: ['data.charge'] }).autoPagingToArray({ limit: 10000 }),
     stripe.disputes.list({ limit: 100, created: { gte: since }, expand: ['data.charge'] }).autoPagingToArray({ limit: 10000 }),
@@ -146,6 +157,8 @@ async function paymentTimes(since: number): Promise<Record<string, number>> {
       // A refund that failed after it was sent has a second transaction putting the money back.
       for (const id of [idOf(r.balance_transaction), idOf(r.failure_balance_transaction)]) if (id) paidAt[id] = paid;
     }
+  } else {
+    reasons.push(`refunds list: ${messageOf(refunds.reason)}`);
   }
   if (disputes.status === 'fulfilled') {
     for (const d of disputes.value) {
@@ -153,21 +166,38 @@ async function paymentTimes(since: number): Promise<Record<string, number>> {
       if (paid === null) continue;
       for (const bt of d.balance_transactions) paidAt[bt.id] = paid;
     }
+  } else {
+    reasons.push(`disputes list: ${messageOf(disputes.reason)}`);
   }
-  return paidAt;
+
+  // Whatever the lists missed, ask for directly: each transaction knows the refund or dispute behind it.
+  const missed = wanted.filter(t => !paidAt[t.id]);
+  for (const t of missed.slice(0, MAX_SINGLE_LOOKUPS)) {
+    try {
+      const full = await stripe.balanceTransactions.retrieve(t.id, { expand: ['source.charge'] });
+      const source = full.source;
+      const paid = source && typeof source === 'object' && 'charge' in source ? createdOf(source.charge) : null;
+      if (paid !== null) paidAt[t.id] = paid;
+      else reasons.push(`${t.id}: no payment on its ${source && typeof source === 'object' ? source.object : 'source'}`);
+    } catch (err) {
+      reasons.push(`${t.id}: ${messageOf(err)}`);
+    }
+  }
+
+  const undated = wanted.filter(t => !paidAt[t.id]).length;
+  if (undated > 0) console.error('[admin analytics] refunds not matched to a payment:', reasons);
+  return { paidAt, undated, ...(undated > 0 ? { reason: [...new Set(reasons)].slice(0, 3).join('; ') || 'no reason given' } : {}) };
 }
 
 /** Money in, refunds and fees per day from Stripe's ledger, for the last two years. */
 export async function loadRevenue(): Promise<Loaded<RevenueReport>> {
   try {
     const since = Math.floor((Date.now() - 730 * DAY_MS) / 1000);
-    const [txs, paidAt] = await Promise.all([
-      getStripe()
-        .balanceTransactions.list({ limit: 100, created: { gte: since } })
-        .autoPagingToArray({ limit: 10000 }),
-      paymentTimes(since),
-    ]);
-    return { data: { byDay: revenueByDay(txs, paidAt) }, error: null };
+    const txs = await getStripe()
+      .balanceTransactions.list({ limit: 100, created: { gte: since } })
+      .autoPagingToArray({ limit: 10000 });
+    const { paidAt, undated, reason } = await paymentTimes(txs, since);
+    return { data: { byDay: revenueByDay(txs, paidAt), ...(undated > 0 ? { undatedRefunds: { count: undated, reason } } : {}) }, error: null };
   } catch (err) {
     return fail(err);
   }
