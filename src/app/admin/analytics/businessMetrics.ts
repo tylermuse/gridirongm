@@ -54,6 +54,8 @@ export interface RevenueDay {
 
 export interface RevenueReport {
   byDay: Record<string, RevenueDay>;
+  /** Refunds whose original payment could not be found, so they sit on the day they were issued. */
+  undatedRefunds?: { count: number; reason?: string };
 }
 
 /** The parts of a Stripe balance transaction this report reads. */

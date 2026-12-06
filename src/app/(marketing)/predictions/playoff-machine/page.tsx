@@ -11,7 +11,7 @@ import type { MachineGame } from '@/lib/predictions/playoffMachine';
  * and re-simulate playoff odds in the browser. Uses the same weekly build-time
  * data as /predictions (game win probabilities + team ratings from nflOdds.ts);
  * the simulation itself runs client-side (src/lib/predictions/playoffMachine.ts).
- * Scenarios are shareable: ?p=13BUF.14KC (week + winner) & ?team=buf.
+ * Scenarios are shareable: ?p=13BUF.14KC (week + winner), ?t=13BUF (ties) & ?team=buf.
  */
 
 export const dynamic = 'force-static';
@@ -78,27 +78,14 @@ export default async function PlayoffMachinePage() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
-      <article className="max-w-7xl mx-auto px-4 sm:px-6 pt-5 pb-12 sm:pt-8">
-        <nav className="hidden sm:block text-sm text-gray-500 mb-4">
-          <Link href="/" className="hover:text-gray-700">Home</Link>
-          <span className="mx-2">/</span>
-          <Link href="/predictions" className="hover:text-gray-700">NFL Playoff Odds</Link>
-          <span className="mx-2">/</span>
-          <span className="text-gray-900">Playoff Machine</span>
-        </nav>
-
-        <div className="mb-5 sm:mb-6">
-          <h1 className="text-[1.75rem] sm:text-4xl font-extrabold tracking-tight text-gray-900 leading-tight">NFL Playoff Machine {odds.season}</h1>
-          <p className="text-gray-600 mt-1.5 max-w-2xl text-[15px] sm:text-base">
-            Every game left starts with the favorite picked (or switch to no picks). Flip any of the {odds.remainingGames} games and watch the playoff picture and every team&apos;s odds update.{' '}
-            <span className="text-gray-400 whitespace-nowrap">Through Week {odds.week - 1} · Updated Tuesdays</span>
-          </p>
-        </div>
-
+      <article className="max-w-7xl mx-auto px-4 sm:px-6 pt-3 pb-12 sm:pt-4">
         {games.length ? (
-          <PlayoffMachine teams={teams} games={games} />
+          <PlayoffMachine teams={teams} games={games} season={odds.season} throughWeek={odds.week - 1} />
         ) : (
-          <p className="text-gray-600">The schedule is updating. Check back shortly, or see the <Link href="/predictions" className="text-blue-600 hover:underline">current playoff odds</Link>.</p>
+          <>
+            <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 mb-2">NFL Playoff Machine {odds.season}</h1>
+            <p className="text-gray-600">The schedule is updating. Check back shortly, or see the <Link href="/predictions" className="text-blue-600 hover:underline">current playoff odds</Link>.</p>
+          </>
         )}
 
         <div className="mt-14 flex flex-wrap items-center gap-4 border-t border-gray-200 pt-6">
@@ -113,25 +100,24 @@ export default async function PlayoffMachinePage() {
         <section className="mt-12 max-w-3xl prose prose-gray prose-p:text-gray-700 prose-li:text-gray-700 prose-headings:text-gray-900">
           <h2>How the playoff machine works</h2>
           <p>
-            Every game starts with the favorite picked. Every game you pick is locked in. Every game you clear is simulated using the same win chances as our{' '}
-            <Link href="/predictions">weekly NFL playoff odds</Link>. Those chances come from BS Football&apos;s player ratings for each team&apos;s
-            healthy starters, blended with each team&apos;s real point differential. We then play out the rest of the season{' '}
-            {(2000).toLocaleString('en-US')} times in your browser and count how often each team gets in.
+            Every game left starts with the favorite picked. Tap the other team for an upset, tap <strong>Tie</strong> for a tie, or tap a picked team again to leave
+            the game open. The playoff picture and standings show the season your picks produce, with the favorite winning anything you leave open, so every team
+            reads <strong>In</strong>, <strong>Out</strong> or <strong>Bye</strong>.
           </p>
           <ul>
-            <li><strong>Seeding</strong> follows the NFL format: four division winners and three wild cards per conference. The #1 seed gets a bye, and the bracket reseeds after the wild-card round.</li>
-            <li><strong>Tiebreakers are simplified:</strong> win percentage, then head-to-head, then division record (for division rivals), then conference record, then a coin flip. The NFL&apos;s full procedure has more steps, so razor-thin races can differ.</li>
-            <li><strong>Playoff games</strong> use each team&apos;s current strength, with about two points for home field. The Super Bowl is neutral.</li>
-            <li>A team at 100% or 0% got in, or missed, in every one of your simulated seasons. That doesn&apos;t mean it has officially clinched or been eliminated.</li>
+            <li><strong>Seeding</strong> follows the NFL format: four division winners and three wild cards per conference. The #1 seed gets a bye.</li>
+            <li><strong>Tiebreakers</strong> follow the NFL procedure in order: head-to-head, division record, common games, conference record, strength of victory, then strength of schedule. The league&apos;s later steps use points scored, which a picked game doesn&apos;t have, so a tie that survives all of that goes to the stronger team.</li>
+            <li><strong>Follow one team</strong> with the button at the top right (or tap any team) to see its seed, why it landed there, and every game it has left. <strong>Win out</strong> picks that team in all of them.</li>
+            <li><strong>Odds</strong> appear when you leave games open. Open games are played out {(2000).toLocaleString('en-US')} times in your browser using the same win chances as our <Link href="/predictions">weekly NFL playoff odds</Link>, which come from BS Football&apos;s player ratings for each team&apos;s healthy starters blended with real point differential. The odds use a shorter tiebreaker list than the picture, so a razor-thin race can differ by a few points.</li>
           </ul>
 
           <h2>Frequently asked questions</h2>
           <h3>Can I share my scenario?</h3>
           <p>Yes. Your picks are saved in the page address as you go. Copy the address from your browser and anyone who opens it sees the same picks.</p>
-          <h3>Why does the playoff picture differ from the odds?</h3>
-          <p>The playoff picture is one season: your picks, plus the favorite winning every game you haven&apos;t picked. The playoff % numbers come from 2,000 simulated seasons in which unpicked games can go either way, so an underdog can still sneak in. Because every game starts picked, the odds start at 100% or 0%. Switch to <strong>No picks</strong>, or hit <strong>Clear week</strong>, to leave games open and see real odds.</p>
-          <h3>What does &quot;Win out&quot; do?</h3>
-          <p>Choose a team under <strong>Follow a team</strong>, then <strong>Win out</strong> marks them as the winner of every game they have left, so you can see if that gets them in.</p>
+          <h3>Why don&apos;t I see playoff percentages?</h3>
+          <p>When every game is picked there is only one possible season, so each team is simply in or out. Switch <strong>Start from</strong> to <strong>No picks</strong>, or tap a picked team to leave that game open, and a playoff odds column appears in the standings.</p>
+          <h3>What does &quot;What your picks change&quot; show?</h3>
+          <p>It compares your scenario with every favorite winning. Each team listed moved: into the playoffs, out of them, or to a different seed.</p>
           <h3>How is this different from the playoff odds page?</h3>
           <p>
             The <Link href="/predictions">playoff odds page</Link> is our straight forecast with no picks, run 10,000 times. Each team also has its own page, like the{' '}
