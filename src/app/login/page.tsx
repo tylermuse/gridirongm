@@ -45,6 +45,8 @@ function LoginContent() {
   // people here to make one); ?reason=backup says why they were sent.
   const [isSignUp, setIsSignUp] = useState(() => searchParams.get('mode') === 'signup');
   const forBackup = searchParams.get('reason') === 'backup';
+  // ?reason=mock: "Save this mock" on /mock-draft sent a guest here (the mock is stashed until they're signed in).
+  const forMock = searchParams.get('reason') === 'mock';
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   // Which OAuth provider we're handing off to. The redirect to Google/Discord
@@ -186,6 +188,11 @@ function LoginContent() {
           {forBackup && (
             <p className="text-sm text-[var(--text-sec)] mt-2 px-4">
               Your franchise will be backed up to your account as soon as you&apos;re signed in. It stays on this device too.
+            </p>
+          )}
+          {forMock && (
+            <p className="text-sm text-[var(--text-sec)] mt-2 px-4">
+              Your mock draft will be saved to My Mocks as soon as you&apos;re signed in.
             </p>
           )}
         </div>

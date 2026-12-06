@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { trackEvent } from '@bs/core/analytics/track';
 import {
+  classGrade,
   encodeShareQuery,
   parseQuickStart,
   parseShareQuery,
@@ -115,7 +116,9 @@ function initialState(data: MockDraftData, initialQuery: string): State {
       settings: quick.settings,
       speed: 'fast',
       userPicks: quick.userPicks,
-      revealed: 0,
+      // With the first pick already made (`pick=`), open on the team's next pick: replaying the
+      // AI picks around it one by one reads as starting over from pick 1.
+      revealed: quick.prefilled ? replayDraft(data, quick.settings, quick.userPicks).picks.length : 0,
       paused: false,
       fromShare: false,
       notice: quick.goneNotice,
@@ -182,7 +185,17 @@ function MockDraftSession({ data, asOf, initialQuery }: { data: MockDraftData; a
     if (!shareQuery || !settings || fromShare || trackedCompletion.current === shareQuery) return;
     trackedCompletion.current = shareQuery;
     trackEvent('mock_draft_complete', { rounds: settings.rounds, teams: settings.userTids.length });
-  }, [shareQuery, settings, fromShare]);
+    // Funnel event: one team's class (team-page visitors). All-AI and multi-team mocks have no one team.
+    if (settings.userTids.length === 1 && replay) {
+      const tid = settings.userTids[0];
+      const mine = replay.picks.filter((p) => p.slot.tid === tid);
+      trackEvent('mock_complete', {
+        team: data.teams.find((t) => t.tid === tid)?.abbrev ?? null,
+        picks: mine.length,
+        grade: classGrade(mine),
+      });
+    }
+  }, [shareQuery, settings, fromShare, replay, data]);
 
   function handleStart(next: { rounds: MockRounds; userTids: number[]; speed: Speed }) {
     const nextSettings: DraftSettings = { seed: randomSeed(), rounds: next.rounds, userTids: next.userTids };
