@@ -86,16 +86,48 @@ const PLAIN_REASON: Record<Exclude<Verdict, 'blocked'>, string> = {
   insulting: 'Not a serious offer.',
 };
 
-/** Positions or asset types that could close the gap: the AI team's needs the
- *  caller has players at, then a draft pick if the caller has one. */
-function gmWants(ctx: CallContext, offer: TradeOffer): string[] {
+/** A need-fit add-on may overshoot the gap by this much before the plain
+ *  cheapest package wins instead: a GM asks for his need, not a giveaway. */
+const NEED_FIT_MAX_RATIO = 1.3;
+
+export interface CounterAsk { add_players: { id: string; name: string; position: string }[]; add_picks: { id: string; label: string }[] }
+
+/**
+ * The GM's specific counter: what the caller would have to add to `offer` for
+ * the front office to sign off, with everything already in it staying in.
+ * First choice is one of the caller's players at a position the AI team needs
+ * (most needed first) that gets it done without overpaying; otherwise the
+ * cheapest package the engine finds. Every answer is checked with
+ * evaluateTradeOffer. Null when nothing the caller could add would do it.
+ */
+export function counterAsk(state: TradeEvalState, ctx: CallContext, offer: TradeOffer): CounterAsk | null {
   const sending = new Set(offer.sendPlayerIds);
-  const wants: string[] = ctx.ai.needs
-    .filter(pos => ctx.user.players.some(p => p.position === pos && !sending.has(p.id)))
-    .slice(0, 2)
-    .map(pos => `a ${pos}`);
-  if (ctx.user.picks.some(pk => !offer.sendPickIds.includes(pk.id))) wants.push('a draft pick');
-  return wants;
+  let pick: { sendPlayerIds: string[]; sendPickIds: string[] } | null = null;
+  let bestRatio = Infinity;
+  for (const pos of ctx.ai.needs) {
+    for (const p of ctx.user.players) {
+      if (p.position !== pos || sending.has(p.id)) continue;
+      const ev = evaluateTradeOffer(state, { ...offer, sendPlayerIds: [...offer.sendPlayerIds, p.id] });
+      if (ev.ok && ev.ratio <= NEED_FIT_MAX_RATIO && ev.ratio < bestRatio) {
+        bestRatio = ev.ratio;
+        pick = { sendPlayerIds: [p.id], sendPickIds: [] };
+      }
+    }
+    if (pick) break; // the most-needed position that works wins
+  }
+  pick ??= suggestCounter(state, {
+    counterpartTeamId: offer.counterpartTeamId,
+    receivePlayerIds: offer.receivePlayerIds,
+    receivePickIds: offer.receivePickIds,
+    sendPlayerIds: offer.sendPlayerIds,
+    sendPickIds: offer.sendPickIds,
+  });
+  if (!pick || (pick.sendPlayerIds.length === 0 && pick.sendPickIds.length === 0)) return null;
+  const player = (id: string) => ctx.user.players.find(p => p.id === id);
+  return {
+    add_players: pick.sendPlayerIds.map(id => ({ id, name: player(id)?.name ?? id, position: player(id)?.position ?? '' })),
+    add_picks: pick.sendPickIds.map(id => ({ id, label: ctx.user.picks.find(p => p.id === id)?.label ?? id })),
+  };
 }
 
 type ToolOutput = Record<string, unknown>;
@@ -175,24 +207,24 @@ function handleSetOffer(session: CallSession, args: Record<string, unknown>, sta
     patience_left: left,
   };
   if (verdict === 'blocked') output.blocker = ev.blocker;
-  if (verdict === 'close' || verdict === 'far' || verdict === 'insulting') output.gm_wants = gmWants(ctx, offer);
+  if (verdict === 'close' || verdict === 'far' || verdict === 'insulting') {
+    const counter = counterAsk(state, ctx, offer);
+    output.counter = counter ?? { none_possible: true, why: 'Nothing the caller could add would get this done.' };
+  }
   return { session: next, output };
 }
 
 function handleGetCounter(session: CallSession, state: TradeEvalState, ctx: CallContext): ToolResult {
   const offer = session.currentOffer;
   if (!offer) return { session, output: { result: 'none_possible', why: 'The caller has not named what they want yet.' } };
-  const pkg = suggestCounter(state, { counterpartTeamId: offer.counterpartTeamId, receivePlayerIds: offer.receivePlayerIds, receivePickIds: offer.receivePickIds });
-  if (!pkg) return { session, output: { result: 'none_possible', why: 'Nothing the caller has would get this done.' } };
-  const name = (id: string) => ctx.user.players.find(p => p.id === id)?.name ?? id;
-  const label = (id: string) => ctx.user.picks.find(p => p.id === id)?.label ?? id;
+  if (session.acceptedOfferKey === offerKey(offer)) {
+    return { session, output: { result: 'already_enough', why: 'The current offer already works. Nothing needs to be added.' } };
+  }
+  const counter = counterAsk(state, ctx, offer);
+  if (!counter) return { session, output: { result: 'none_possible', why: 'Nothing the caller could add would get this done.' } };
   return {
     session,
-    output: {
-      result: 'package',
-      send_players: pkg.sendPlayerIds.map(id => ({ id, name: name(id) })),
-      send_picks: pkg.sendPickIds.map(id => ({ id, label: label(id) })),
-    },
+    output: { result: 'add_to_offer', note: 'Add these on top of what the caller already offers. Everything already in the offer stays in.', ...counter },
   };
 }
 

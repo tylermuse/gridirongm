@@ -12,7 +12,7 @@ import { GM_CALL_TOOLS } from '@/lib/gmCall/tools';
 import { GM_VOICES, OFF_TOPIC_STRIKE_LIMIT } from '@/lib/gmCall/constants';
 import {
   createCallSession, handleToolCall, confirmableOffer, recordTradeResult, endCallByClient, noteCallerTurn,
-  offerKey, isOnTopic, seedOffer, type CallSession,
+  offerKey, isOnTopic, seedOffer, counterAsk, type CallSession, type CounterAsk,
 } from '@/lib/gmCall/session';
 import type { Team } from '@/types';
 
@@ -216,19 +216,44 @@ describe('GM call engine', () => {
       expect(call(s, 'set_offer', offerArgs({ receivePlayerIds: [star.id] })).output).toEqual({ error: 'call_over' });
     });
 
-    it('a close offer asks for more and says what would help', () => {
+    it('a close offer comes back with a specific add-on that closes it, keeping what was offered', () => {
       // Find a single player of the caller's the AI values at 85-95% of the ask.
-      let found: Record<string, unknown> | null = null;
+      let found: { offer: TradeOffer; output: Record<string, unknown> } | null = null;
       for (const target of ctx.ai.players.slice(0, 15)) {
         for (const mine of ctx.user.players) {
-          const r = call(createCallSession(persona, ai.id), 'set_offer', offerArgs({ sendPlayerIds: [mine.id], receivePlayerIds: [target.id] }));
-          if (r.output.verdict === 'close') { found = r.output; break; }
+          const offer: TradeOffer = { counterpartTeamId: ai.id, sendPlayerIds: [mine.id], sendPickIds: [], receivePlayerIds: [target.id], receivePickIds: [] };
+          const r = call(createCallSession(persona, ai.id), 'set_offer', offerArgs(offer));
+          if (r.output.verdict === 'close') { found = { offer, output: r.output }; break; }
         }
         if (found) break;
       }
       expect(found).not.toBeNull();
-      expect(found!.patience_left).toBe('plenty');
-      expect(Array.isArray(found!.gm_wants) && (found!.gm_wants as string[]).length).toBeGreaterThan(0);
+      const { offer, output } = found!;
+      expect(output.patience_left).toBe('plenty');
+      const counter = output.counter as CounterAsk;
+      const added = [...counter.add_players.map(p => p.id), ...counter.add_picks.map(p => p.id)];
+      expect(added.length).toBeGreaterThan(0);
+      // Specific, named, and never something already in the offer.
+      expect(counter.add_players.every(p => p.name && ctx.user.players.some(u => u.id === p.id))).toBe(true);
+      expect(added.some(id => offer.sendPlayerIds.includes(id))).toBe(false);
+      // Taking the counter as stated gets the deal done.
+      const withCounter = { ...offer, sendPlayerIds: [...offer.sendPlayerIds, ...counter.add_players.map(p => p.id)], sendPickIds: counter.add_picks.map(p => p.id) };
+      expect(call(createCallSession(persona, ai.id), 'set_offer', offerArgs(withCounter)).output.verdict).toBe('accept');
+      // A near-miss never asks for a whole new package (the "two firsts" bug).
+      expect(added.length).toBeLessThanOrEqual(2);
+    });
+
+    it('the counter prefers a player at a position the GM needs', () => {
+      const need = ctx.ai.needs[0];
+      const mine = ctx.user.players.find(p => p.position === need);
+      if (!need || !mine) return;
+      // Ask for an AI player worth a bit more than one of the caller's players at that position.
+      for (const target of ctx.ai.players) {
+        const offer: TradeOffer = { counterpartTeamId: ai.id, sendPlayerIds: [], sendPickIds: [], receivePlayerIds: [target.id], receivePickIds: [] };
+        const c = counterAsk(st(), ctx, offer);
+        if (c && c.add_players.length === 1 && c.add_picks.length === 0 && c.add_players[0].position === need) return;
+      }
+      throw new Error(`no counter ever asked for a ${need}`);
     });
 
     it('a blocked trade reports the blocker: cap, then deadline', () => {
@@ -246,13 +271,13 @@ describe('GM call engine', () => {
       expect(r.output).toMatchObject({ verdict: 'blocked', blocker: 'deadline', plain_reason: 'Trade deadline has passed' });
     });
 
-    it('get_counter names a package that set_offer then accepts', () => {
+    it('get_counter names an add-on that set_offer then accepts', () => {
       const target = ctx.ai.players[2];
       let s = call(createCallSession(persona, ai.id), 'set_offer', offerArgs({ receivePlayerIds: [target.id] })).session;
       const r = call(s, 'get_counter');
-      expect(r.output.result).toBe('package');
-      const sendPlayers = (r.output.send_players as { id: string; name: string }[]);
-      const sendPicks = (r.output.send_picks as { id: string; label: string }[]);
+      expect(r.output.result).toBe('add_to_offer');
+      const sendPlayers = (r.output.add_players as { id: string; name: string }[]);
+      const sendPicks = (r.output.add_picks as { id: string; label: string }[]);
       expect(sendPlayers.every(p => ctx.user.players.some(u => u.id === p.id && u.name === p.name))).toBe(true);
       s = r.session;
       const accepted = call(s, 'set_offer', offerArgs({ receivePlayerIds: [target.id], sendPlayerIds: sendPlayers.map(p => p.id), sendPickIds: sendPicks.map(p => p.id) }));
