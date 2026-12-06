@@ -108,7 +108,7 @@ select{font:inherit;font-size:14px;padding:6px 8px;border-radius:6px;border:1px 
         <button data-force="incomplete">Incomplete</button>
         <button data-force="sack">Sack</button>
         <button data-force="fg_good">FG good</button>
-        <button data-force="fg_miss">FG miss</button><button data-force="scramble">QB scramble</button><button data-force="screen">Screen</button><button data-force="playaction">Play action</button><button data-force="pasack">PA sack</button>
+        <button data-force="fg_miss">FG miss</button><button data-force="scramble">QB scramble</button><button data-force="screen">Screen</button><button data-force="playaction">Play action</button><button data-force="paescape">PA, pocket escape</button><button data-force="pasack">PA sack</button>
         <button data-force="punt">Punt</button>
         <button data-force="int">Interception</button>
         <button data-force="batted">Batted at the line</button>
@@ -201,7 +201,7 @@ selA.value = 0; selB.value = 1;
 const BASE_SPEED = Math.min(3, Math.max(.5, +new URLSearchParams(location.search).get('speed') || 1));
 const RUN_RATE = Math.min(2, Math.max(.5, +new URLSearchParams(location.search).get('run') || 1));
 const G = { fieldPos:25, down:1, toGo:10, quarter:1, clock:900, score:[0,0], off:0, busy:false, speed:BASE_SPEED };
-const SIM_BUILD='b22x'; window.__SIM_BUILD=SIM_BUILD;
+const SIM_BUILD='b22y'; window.__SIM_BUILD=SIM_BUILD;
 const EMBED = new URLSearchParams(location.search).get('embed')==='1'; if(EMBED) document.body.classList.add('embed');
 const EMB_TEAMS = [null,null];
 let PLAY_OVR = [];   /* in-game: put the man the play-by-play names on the body that makes the play (set per play, cleared after) */
@@ -1115,6 +1115,22 @@ const OOB_UP = new URLSearchParams(location.search).get('oobup') !== '0';
    - the returner looks ahead and slides to the widest gap between the bodies in front of him (weaveStep), back on his line for the
      tackle. Where the return ends, and when, are unchanged. (?kolanes=0: as before) */
 const KO_LANES = new URLSearchParams(location.search).get('kolanes') !== '0';
+/* b22y: play action, the pocket collapses and the QB escapes (Tyler 12/5, reference: Texas vs Georgia, SEC Championship: "the pocket
+   collapses on the quarterback, and he moves into an open spot and makes the pass"). Every play-action throw came from a clean pocket.
+   On about four in ten that are not bootlegs: the edge on one side beats his tackle and comes at the QB, and the back, back out of the
+   fake, picks him up a couple of yards from the quarterback; the tackle inside him sheds the guard and dives at the QB's feet as he
+   slips out the other way. He runs to open grass outside the tackle box, gets his feet set and throws there (not on the run, as on the
+   roll-out). The man inside him on that side comes off his block and is a step late. Throws come about 4 s after the snap, as in the
+   reference (4.3). (?paescape=0: as before) */
+const PA_ESCAPE = new URLSearchParams(location.search).get('paescape') !== '0';
+const ESC_X = 8.6, ESC_DZ = 0;   /* where he throws from: yards out from the ball (outside the tackle's hip, clear of the block there), yards upfield of his drop */
+/* b22y: an inside run ends in a scrum (Tyler 12/5, reference: Texas vs Georgia, SEC Championship, a 3-yard run on 1st and 10). On a
+   run between the tackles the blocks stayed spread across the field in five separate pairs, and one or two men finished the tackle while
+   the linemen beside the hole stayed locked up. Now the fights on the line work in toward the hole as the back gets there (never into his
+   lane: a gain keeps a yard and a half either side of it), so the line reads as one mass, and on a gain of four or less the defensive
+   linemen still locked up beside him come off their blocks and finish the tackle with the backers: three or four men on the pile, the
+   blockers they left standing over it. (?runpile=0: as before) */
+const RUN_PILE = new URLSearchParams(location.search).get('runpile') !== '0';
 const SB = (target, start, speed) => ({...F(target, start, speed, [0,-.9], STALK? .2 : 1.0), stalk:STALK});
 const EASE_HITS = new URLSearchParams(location.search).get('hitease') !== '0', AIM_HITS = new URLSearchParams(location.search).get('hitaim') !== '0';
 function place(a){ a.root.position.set(a.x,a.y,a.z); a.root.rotation.y=a.face;
@@ -1515,6 +1531,13 @@ function choreograph(res){
       if(D.sR.fit0 && D.sR.behav===D.sR.fit0){ const sx = D.sR.x*.72;
         D.sR.behav = P([snap,D.sR.x,D.sR.z],[snap+.3,D.sR.x,D.sR.z],[snap+.9+dRun,toHole(sx,1.2,1.0),D.sR.z-2.5]); }
     }
+    /* RUN_PILE: the blocks between the tackles work in toward the hole as the back gets there. A gain keeps its lane (1.5 yd either side
+       of the hole); a stuffed run is closed down. Bounded at 1.3 yd, so a tackle never leaves his spot to cross the formation. */
+    if(RUN_PILE && !scr && Math.abs(gapX) <= lx(3.2)){
+      const keep = Y>0? 1.5 : .6, t0 = snap+.35+dRun*.6, dur = 1.1+dRun*.6;
+      [...O.ol, ...D.dl].forEach(a=>{ const b=a.behav; if(b?.type!=='line') return; const x = b.pr.bx + (b.dx||0), d = gapX - x;
+        const m = Math.min(Math.abs(d) - keep, Math.abs(d)*.35, 1.3); if(m > .05) b.slide = {dx: Math.sign(d)*m, t0, dur}; });
+    }
     /* under center the back takes it about three yards deep on the play side (the QB opens to him) instead of beside a shotgun QB */
     const tHand = snap+HAND, meshAt = UC? [(Math.sign(gapX)||1)*.55, z0-3.1] : [.7, z0-4.4];
     tHole = scr? snap+(UC? 1.35 : 2.0) : tHand + Math.max(UC? .6 : .7, Math.hypot(gapX-meshAt[0], (z0-.6)-meshAt[1])/4.2);   /* real backs reach the line about 2.5 s after the snap, at about 5 yd/s */   // mesh -> hole at a real speed (was a 12-20 yd/s burst); scramble: snap and go, at the line by ~1.45 s (a keeper from under center: ~1.05 s)
@@ -1697,7 +1720,11 @@ function choreograph(res){
        and throws on the run — instead of the planted drop-back throw on every pass */
     /* a deep roll-out used to exist only as the overthrown lay-out, so every roll-out deep shot fell incomplete (Tyler 10/27): deep completions now roll out at about the same rate, so the roll-out doesn't telegraph the result */
     const roll = (!deep || layout || res.kind==='complete') && !scn && !bat && !comeback && res.kind!=='int' && (res.rollout ?? (window.__roll ?? Math.random() < (layout? .5 : deep? .35 : .22))), rSide = Math.sign(catchX) || 1;
-    const hx = roll? rSide*4.4 : 0, hz = roll? dropZ+.9 : dropZ+.2;
+    /* PA_ESCAPE: he gets out to the side he is throwing to (eSide); the pressure comes from the other (-eSide). escAt: where he sets his feet
+       and throws, out past the tackles' feet and a step shallower than his drop, clear of the blocks on that side */
+    const esc = PA_ESCAPE && pa && !roll && !scn && !bat && !comeback && (res.kind==='complete' || res.kind==='incomplete') && !!(res.escape ?? (window.__esc ?? Math.random() < .4));
+    const eSide = rSide, escAt = [eSide*lx(ESC_X), dropZ+ESC_DZ];
+    const hx = roll? rSide*4.4 : esc? escAt[0] : 0, hz = roll? dropZ+.9 : esc? escAt[1] : dropZ+.2;
     const flight = Math.max(.45, Math.min(1.7, Math.hypot(catchX-hx, cz-hz)/(deep?21:19)));
     { // the QB holds the ball until the receiver can actually get there at a real sprint (deep shots are thrown late, not fast)
       const moved = (rec===O.slot && FM.fb) || (rec===O.wrL && FM.te2) || (rec===O.te && FM.teOut);   /* a body this formation lined up somewhere else starts from there */
@@ -1705,6 +1732,10 @@ function choreograph(res){
       const need = comeback? Math.hypot(cbStem[0]-rx0, cbStem[1]-rz0)/7.0 + ROUTE_ACC/2 + .6 : Math.hypot(catchX-rx0, cz-rz0)/7.4 + ROUTE_ACC/2 + .05;   /* a comeback: up to the stem, plant, and ~.55 s back to the ball */
       tThrow = Math.max(tThrow, snap + need - flight); }
     if(roll) tThrow = Math.max(tThrow, tSet + 1.15);   /* time to get out of the pocket */
+    /* escape: he sets and looks for half a second while the pocket closes (tE0), gets out at a QB's scramble speed (about 6 yd/s) and is
+       set at escAt by tE1; the ball comes out a beat after his feet are down */
+    const tE0 = tSet + .45, tE1 = tE0 + Math.hypot(escAt[0], escAt[1]-dropZ)/6.3 + .15;
+    if(esc) tThrow = Math.max(tThrow, tE1 + .45);
     const tCatch = tThrow + flight; if(res.kind==='complete') res.catchT = tCatch;
     // drop, settle, rock back to load, then step into the throw on the front foot
     const plantZ=dropZ+(deep?.65:0), loadTime=deep?.8:.60;
@@ -1716,8 +1747,13 @@ function choreograph(res){
     if(roll){ O.qb.behav = P(...qb0,[tSet,0,dropZ],[tSet+.35,-rSide*.35,dropZ+.15],[tThrow,hx,hz],[tThrow+.7,rSide*lx(5.7),hz+.9],[tThrow+1.7,rSide*lx(6.2),hz+1.8]);   /* set, hitch away from the pressure, then out and throw on the move */
       O.qb.faceLock={angle:0,until:tSet+.3};
       ev(tThrow-.3, ()=>{ O.qb.faceLock={angle:Math.atan2(catchX-hx, cz-hz), until:tThrow+.35}; }); }
+    else if(esc){ /* set, a hitch away from the pressure as it closes, then out to his throwing spot (turned to run), feet set, throw */
+      const [ex, ez] = escAt;
+      O.qb.behav = P(...qb0,[tSet,0,dropZ],[tE0,-eSide*.2,dropZ+.1],[tE0+.4,eSide*1.4,dropZ+.05],[tE1,ex,ez],[tThrow+.38,ex,ez],[tThrow+1.2,ex+eSide*.3,ez+.3],[tThrow+2.5,ex+eSide*.6,ez+1.2]);   /* after the throw he drifts toward the sideline, away from the man who was chasing */
+      O.qb.faceLock={angle:0,until:tE0+.15};   /* eyes downfield until he has to go; then he turns and runs */
+      ev(tE1-.25, ()=>{ O.qb.faceLock={angle:Math.atan2(catchX-ex, cz-ez), until:tThrow+.9}; }); }   /* squares up to the throw as he gathers */
     else ev(tThrow-loadTime-.12,()=>{O.qb.faceLock={angle:aimAngle,until:tThrow+.9};});
-    if(pa) runFake(res.fakeGap ?? (roll? -rSide*R(1.5,3) : (Math.random()<.5? -1 : 1)*R(1,3)));   /* a play-action roll-out is a bootleg: he boots away from the fake */
+    if(pa) runFake(res.fakeGap ?? (roll? -rSide*R(1.5,3) : esc? -eSide*R(1,2) : (Math.random()<.5? -1 : 1)*R(1,3)));   /* a play-action roll-out is a bootleg: he boots away from the fake */   /* escape: the fake goes to the pressure side, where the back will pick up the edge */
     // receiver route arrives at catch spot on time
     if(scn){ const side=res.screenSide; routeKeys = [[snap,rbX0,rbZ0],[snap+.5,side*3.2,z0-5.6],[tCatch-.4,catchX-side*.6,cz-.3],[tCatch,catchX,cz]];   // chip, swing wide to the flat, throttle down and turn to the QB for the ball
       ev(tCatch-.5, ()=>{ rec.faceLock = {angle: Math.atan2(O.qb.x-rec.x, O.qb.z-rec.z), until: tCatch+.1}; });   /* he turns back for the throw, then turns upfield with the ball */
@@ -1767,6 +1803,39 @@ function choreograph(res){
     if(roll){ const rush = rSide>0? D.dl[0] : D.dl[3], blk = rSide>0? O.ol[0] : O.ol[4];   /* the back-side end beats his man and flushes him; a step late */
       ev(tSet-.1, ()=>{ rush.engage=null; blk.engage=null; rush.faceLock=null; rush.behav = F(O.qb, playT, 6.9, [0,0], .9); blk.behav = P([playT,blk.x,blk.z],[playT+.5,blk.x+rSide*.6,blk.z-1.2]); });
       ev(tThrow+.45, ()=>{ rush.behav = {type:'coast', vx:(rush.vx||0)*.7, vz:(rush.vz||0)*.7, t0:playT}; }); }
+    else if(esc){ /* PA_ESCAPE: the pocket closes from the -eSide (sP) side */
+      const sP = -eSide, unC = d => { if(d===D.dl[2]) O.ol[2].engage = null; };   /* the center doubles dl[2] */
+      const edge = sP<0? D.dl[0] : D.dl[3], tk = sP<0? O.ol[0] : O.ol[4];      /* that side's end, and the tackle he beats */
+      const dt3 = sP<0? D.dl[1] : D.dl[2], gd = sP<0? O.ol[1] : O.ol[3];      /* the man inside him, who dives at the QB's feet */
+      const lt3 = sP<0? D.dl[2] : D.dl[1], gd2 = sP<0? O.ol[3] : O.ol[1];     /* the inside man on the escape side: off his block, a step late */
+      const M = [sP*lx(2.7), dropZ+.75], tMeet = tE0-.05, tFree = tMeet-1.0;  /* the back meets the edge a couple of yards off the QB's shoulder, just as he starts to go */
+      ev(tFree, ()=>{ edge.engage=null; tk.engage=null; edge.faceLock=null; tk.faceLock=null;
+        edge.behav = P([playT,edge.x,edge.z],[tMeet,M[0]+sP*.3,M[1]+.55]);
+        tk.behav = P([playT,tk.x,tk.z],[playT+.55,tk.x-sP*.25,tk.z-1.1],[tMeet+.5,M[0]+sP*1.5,M[1]+1.4]); });   /* beaten: he turns and runs after him */
+      /* the back rides the mesh, carries the fake out a step, then turns back to the pressure and meets the edge */
+      const k0 = O.rb.behav.k.filter(p=>p[0] <= tPull+1e-6), fk = pathAt(O.rb.behav.k, tPull+.3);
+      O.rb.behav = P(...k0, [tPull+.3, fk[0], fk[1]], [tMeet-.1, M[0]-sP*.25, M[1]-.35]);
+      ev(tMeet-.15, ()=>{ O.rb.faceLock = {angle: Math.atan2(edge.x-O.rb.x, edge.z-O.rb.z), until: tThrow+.4}; });
+      ev(tMeet, ()=>{ const pr = {bx:(O.rb.x+edge.x)/2, bz:(O.rb.z+edge.z)/2, dv:-.5, dur:1.1, seed:R(0,3), start:playT};
+        O.rb.behav = {type:'line', pr, side:-1, x0:O.rb.x, z0:O.rb.z, dx:0}; edge.behav = {type:'line', pr, side:1, x0:edge.x, z0:edge.z, dx:0};
+        O.rb.engage = edge; edge.engage = O.rb; edge.faceLock = {angle:Math.PI, until:tThrow+.35}; sndThump(.35,.3); });
+      ev(tThrow+.35, ()=>{ if(edge.engage!==O.rb) return; edge.engage=null; O.rb.engage=null; edge.faceLock=null; O.rb.faceLock=null;
+        edge.behav = P([playT,edge.x,edge.z],[playT+.9, edge.x+(O.qb.x-edge.x)*.4, edge.z+(O.qb.z-edge.z)*.4]); O.rb.behav = {type:'coast', vx:0, vz:0, t0:playT}; });
+      /* the inside man gets off the guard as the QB sets and dives at his feet where he started from: he is already going */
+      const tShed = tE0-.55, tDive = tE0+.42, qs = pathAt(O.qb.behav.k, tE0+.05);
+      ev(tShed, ()=>{ dt3.engage=null; gd.engage=null; unC(dt3); dt3.faceLock=null; dt3.whiff=true;
+        const sw = [dt3.x-sP*1.1, dt3.z-1.0], dx=qs[0]-sw[0], dz=qs[1]-sw[1], d=Math.hypot(dx,dz)||1;   /* swims over the guard's inside shoulder first */
+        dt3.behav = P([playT,dt3.x,dt3.z],[playT+.35,...sw],[tDive, qs[0]-dx/d*1.0, qs[1]-dz/d*1.0]);
+        gd.behav = P([playT,gd.x,gd.z],[playT+.6,gd.x+sP*.35,gd.z-1.0]); });   /* the guard he got off is a step slow to recover */
+      ev(tDive, ()=>{ if(dt3.down!=null) return; dt3.face = Math.atan2(qs[0]-dt3.x, qs[1]-dt3.z); dt3.down=playT; dt3.fallDir=1;
+        dt3.mocapFall={clip:'football_tackle', t0:playT, start:(window.__tackStart??.58), side:-sP}; sndThump(.4,.3); });
+      /* the inside man on the escape side sees him get out, comes off his block and gets there a step after the ball */
+      ev(tE1-.45, ()=>{ lt3.engage=null; gd2.engage=null; unC(lt3); lt3.faceLock=null;
+        const rp = [lt3.x+eSide*1.2, lt3.z-.6], [ex,ez]=escAt, dx=rp[0]-ex, dz=rp[1]-ez, d=Math.hypot(dx,dz)||1;   /* rips outside the guard, then at him */
+        lt3.behav = P([playT,lt3.x,lt3.z],[playT+.3,...rp],[tThrow+.2, ex+dx/d*1.9, ez+dz/d*1.9]);
+        gd2.behav = P([playT,gd2.x,gd2.z],[playT+.7,gd2.x-eSide*.35,gd2.z-1.0]); });
+      ev(tThrow, ()=>{ const dx=lt3.x-O.qb.x, dz=lt3.z-O.qb.z, d=Math.hypot(dx,dz)||1;   /* too late: the ball is out, he pulls up a stride off the QB */
+        lt3.behav = d>1.7? P([playT,lt3.x,lt3.z],[playT+Math.max(.25,(d-1.6)/4.5), O.qb.x+dx/d*1.6, O.qb.z+dz/d*1.6]) : {type:'coast', vx:0, vz:0, t0:playT}; }); }
     else if((tThrow - snap > 3.2 + late || Math.random() < .14) && res.kind!=='int'){ const rush = D.dl[3], blk = O.ol[4];   /* about one dropback in seven, and any ball held past 3.2 s */   /* a held ball draws a free rusher (play action: held past the fake's extra beat) */
       ev(tThrow-1.0, ()=>{ rush.engage=null; blk.engage=null; rush.faceLock=null; rush.behav = F(O.qb, playT, 7.0, [0,0], .9); blk.behav = P([playT,blk.x,blk.z],[playT+.5,blk.x-.6,blk.z-1.2]); });
       ev(tThrow+.05, ()=>{ if(Math.hypot(rush.x-O.qb.x, rush.z-O.qb.z) < 3.2){ rush.wrap=O.qb; rush.wrapT=playT; rush.behav={type:'lunge', x0:rush.x, z0:rush.z, t0:playT, t1:playT+.4, tgt:O.qb}; } });
@@ -2098,10 +2167,16 @@ function choreograph(res){
     const gangOn = ()=>{ const stuffed = res.kind==='run' && (res.yards||0) <= 1;
       const cx0 = carrier.x, cz0 = carrier.z;
       const foes = D.all.includes(carrier)? O.all : D.all, big = D.all.includes(carrier)? O.ol : D.dl;
-      const cands = foes.filter(d=>d!==tackler && d.down==null && !d.truck && !d.engage && (stuffed || !big.includes(d)))
+      /* RUN_PILE: on a run of four yards or less a defensive lineman still locked up within 2.8 yd of the back sheds and joins the pile */
+      const pileRun = RUN_PILE && res.kind==='run' && !D.all.includes(carrier) && (res.yards||0) <= 4;
+      const shed = d => pileRun && D.dl.includes(d) && d.engage && d.behav?.type==='line' && Math.hypot(d.x-cx0, d.z-cz0) < 2.8;
+      const cands = foes.filter(d=>d!==tackler && d.down==null && !d.truck && (!d.engage || shed(d)) && (stuffed || !big.includes(d) || shed(d)))
         .map(d=>({d, dist:Math.hypot(d.x-cx0, d.z-cz0)})).filter(o=>o.dist < (stuffed? 4.2 : 5.0)).sort((a,b)=>a.dist-b.dist)
-        .slice(0, stuffed? 3 : 2);
+        .slice(0, stuffed || pileRun? 3 : 2);
       cands.forEach(({d,dist},i)=>{ const t = playT + .16 + i*.2 + Math.max(0, dist-1.6)/7.5; const ang = Math.atan2(cx0-d.x, cz0-d.z);
+        if(d.engage) O.all.filter(o=>o===d.engage || o.engage===d).forEach(o=>{ o.engage = null; o.faceLock = null;   /* the blockers he came off (the center too, on a double) finish on their feet, standing over the pile */
+          const dx = o.x-cx0, dz = o.z-cz0, dd = Math.hypot(dx,dz)||1, st = Math.max(1.7, Math.min(dd, 2.3));
+          o.behav = dd > st+.1? P([playT,o.x,o.z],[playT+Math.max(.3,(dd-st)/3.5), cx0+dx/dd*st, cz0+dz/dd*st]) : {type:'coast', vx:0, vz:0, t0:playT}; });
         d.engage=null; d.wrap=null; d.faceLock=null; d.whiff=true;
         d.behav = P([playT, d.x, d.z], [t, cx0-Math.sin(ang)*1.15, cz0-Math.cos(ang)*1.15]);
         ev(t, ()=>{ if(d.down!=null) return; d.face=Math.atan2(cx0-d.x, cz0-d.z); d.down=playT; d.fallDir=1; d.mocapFall={clip:'football_tackle', t0:playT, start:(window.__tackStart??.58), side: i%2? 1 : -1}; sndThump(.35,.3); }); });
@@ -3253,6 +3328,7 @@ const FORCED = {
   catchkept:()=>({kind:'complete', depth:'short', yards:Math.round(R(7,13)), fumble:true, kept:true}),
   playaction:()=>{ const deep = Math.random()<.35; return {kind:'complete', style:'play_action', depth: deep? 'deep' : 'short', yards: Math.round(deep? R(20,40) : R(6,16))}; },   /* the fake to the back, then the throw */
   pasack:()=>({kind:'sack', style:'play_action', yards:-Math.round(R(5,9)), depth:'short'}),
+  paescape:()=>{ const deep = Math.random()<.4; return {kind:'complete', style:'play_action', depth: deep? 'deep' : 'short', yards: Math.round(deep? R(20,40) : R(8,16)), rollout:false, escape:true}; },   /* PA_ESCAPE: the pocket caves, he gets out, sets and throws */
 };
 
 // ---------- Flow ----------

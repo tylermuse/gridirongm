@@ -1147,7 +1147,7 @@ export function generateDraftClassPreview(season: number): { season: number; gro
 }
 
 /** Pick value based on estimated overall pick number.
- *  Uses exponential curve: pick #1 ≈ 3000, #10 ≈ 1670, #20 ≈ 870, #32 ≈ 400, #64 ≈ 50. */
+ *  Chart (./tradeValue): pick #1 = 3000, #10 ≈ 1300, #20 ≈ 833, #32 ≈ 593, #64 ≈ 265, #100 ≈ 108. */
 export function pickTradeValue(pick: DraftPick, teams?: Team[], draftPickOrder?: string[]): number {
   if (draftPickOrder && draftPickOrder.length > 0) {
     const idx = draftPickOrder.indexOf(pick.id);
@@ -1159,7 +1159,7 @@ export function pickTradeValue(pick: DraftPick, teams?: Team[], draftPickOrder?:
   }
   // Fallback: no draftPickOrder match and no teams list. This path values every
   // pick in a round identically (round-midpoint, assumes 32 teams), which makes
-  // AI pick-for-pick trades exploitable (a round-1 #1 and #16 both score ~1670).
+  // AI pick-for-pick trades exploitable (a round-1 #1 and #16 would score the same).
   // Every real caller passes state.teams, so this should not run in practice —
   // warn (in dev) so a future caller that forgets `teams` is caught before it ships.
   if (process.env.NODE_ENV !== 'production') {
@@ -8215,8 +8215,8 @@ export const useGameStore = create<GameStore>()(
           let offeredValue = 0;
           // What this team will pay. The ceiling used to be 2.0x the value coming
           // back, and the offer is built from the team's most valuable asset down,
-          // so it led with the best thing it had under double: pick #10 (1670)
-          // straight up for pick #20 (873) (gucci flipflops, #general). Each team
+          // so it led with the best thing it had under double: pick #10 straight
+          // up for pick #20, about twice its value (gucci flipflops, #general). Each team
           // now has its own price between 97% and 108% of what it is getting, and
           // stops adding once it is within 10% of that price.
           const hardCeiling = totalBlockedValue * (0.97 + Math.random() * 0.11);
