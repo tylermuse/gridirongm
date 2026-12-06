@@ -7,6 +7,7 @@ import { useSearchParams } from 'next/navigation';
 import { useRouter } from 'next/navigation';
 import { useGameStore, flushToStorage, pickTradeValue } from '@/lib/engine/store';
 import { getTeamStrategy } from '@/lib/engine/teamStrategy';
+import { evaluateTradeOffer } from '@/lib/engine/tradeEvaluator';
 import { PlayerModal } from '@/components/game/PlayerModal';
 import { GameShell } from '@/components/game/GameShell';
 import { SpectatorBanner } from '@/components/game/SpectatorBanner';
