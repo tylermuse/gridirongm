@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useRouter } from 'next/navigation';
 import { useGameStore, flushToStorage, pickTradeValue } from '@/lib/engine/store';
+import { evaluateTradeOffer } from '@/lib/engine/tradeEvaluator';
 import { PlayerModal } from '@/components/game/PlayerModal';
 import { GameShell } from '@/components/game/GameShell';
 import { SpectatorBanner } from '@/components/game/SpectatorBanner';
@@ -1244,9 +1245,22 @@ function TradesPage() {
       setOfferedPickIds(counter.sendPickIds);
       setTradeResult(null);
       setRejectionReason(null);
-    } else {
-      setRejectionReason('"We don\'t see a package that works. You may not have enough assets to acquire these players."');
+      return;
     }
+    // No package can fix a trade blocked for another reason (deadline, playoffs,
+    // a used pick): say that reason instead of blaming the user's assets.
+    const bare = evaluateTradeOffer(useGameStore.getState(), {
+      counterpartTeamId: selectedTeamId,
+      sendPlayerIds: [], sendPickIds: [],
+      receivePlayerIds: receivedPlayerIds, receivePickIds: receivedPickIds,
+    });
+    const blocked = bare.blocker && bare.blocker !== 'value' && bare.blocker !== 'cap';
+    // 'rejected' is what shows the message under the offer. Without it the
+    // button did nothing visible when no package was found.
+    setTradeResult('rejected');
+    setRejectionReason(blocked
+      ? bare.reason ?? null
+      : '"We don\'t see a package that works. You may not have enough assets to acquire these players."');
   }
 
   function handleStartCounter(proposalId: string) {
