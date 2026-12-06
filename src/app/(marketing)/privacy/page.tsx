@@ -62,6 +62,7 @@ export default function PrivacyPage() {
           <li>To authenticate you and keep your account secure.</li>
           <li>To process subscriptions and prevent fraud.</li>
           <li>To generate in-game content. Some features use third-party AI providers (such as OpenAI and Google) to produce simulated news, recaps, and commentary. Game context is sent to these providers to generate that content; we do not send them your password or payment details.</li>
+          <li>For GM Trade Calls. When you call a GM, your voice (or typed messages) and the trade details are sent to OpenAI in real time to run the conversation. BS Football does not record or store the audio or the transcript; we keep only that a call happened, how long it lasted, how it ended, and how many offers were made.</li>
           <li>To respond to your support requests.</li>
           <li>To display advertising that helps keep the core game free.</li>
         </ul>
