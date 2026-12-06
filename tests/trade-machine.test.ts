@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { playerTradeValue, pickTradeValue } from '@/lib/engine/store';
+import { basePlayerTradeValue, draftPickCurve, draftPickPointValue, pickNumberForValue } from '@/lib/engine/tradeValue';
 import {
   ACCEPT_RATIO,
   MAX_ASSETS_PER_SIDE,
@@ -165,6 +166,33 @@ describe('share links', () => {
     const many = dal.players.slice(0, 20).map((p) => `p${p.id}`).join('.');
     const parsed = parseTradeQuery(data, new URLSearchParams(`a=dal&b=phi&ag=${many}`))!;
     expect(parsed.aGives.players.length).toBeLessThanOrEqual(MAX_ASSETS_PER_SIDE);
+  });
+});
+
+describe('the pick chart', () => {
+  it('falls with every pick and never reaches zero', () => {
+    for (let n = 2; n <= 224; n++) expect(draftPickCurve(n)).toBeLessThan(draftPickCurve(n - 1));
+    expect(draftPickPointValue(224)).toBeGreaterThan(0);
+  });
+
+  it('keeps a real premium at the top and real value in the later rounds', () => {
+    expect(draftPickPointValue(1)).toBe(3000);
+    expect(draftPickPointValue(1) / draftPickPointValue(10)).toBeGreaterThan(2);   // #1 for #10 plus a throw-in must fail
+    expect(draftPickPointValue(32)).toBeGreaterThan(500);
+    expect(draftPickPointValue(79)).toBeGreaterThan(150);                          // a 3rd-rounder was worth 19
+    expect(draftPickPointValue(128)).toBeGreaterThan(40);
+  });
+
+  it('lines up with the player curve: a 59 overall is a 5th-round pick, a 65 a 3rd', () => {
+    const value = (ovr: number) => basePlayerTradeValue({ age: 28, position: 'LB', overall: ovr, potential: ovr, yearsLeft: 3 });
+    expect(Math.ceil(pickNumberForValue(value(59)) / 32)).toBe(5);
+    expect(Math.ceil(pickNumberForValue(value(65)) / 32)).toBe(3);
+  });
+
+  it('no stack of late picks buys a first-round pick', () => {
+    // A team's own 4th through 7th together are worth less than the last pick of round 2.
+    const lateRounds = [4, 5, 6, 7].reduce((s, round) => s + draftPickPointValue((round - 1) * 32 + 1), 0);
+    expect(lateRounds).toBeLessThan(draftPickPointValue(64));
   });
 });
 

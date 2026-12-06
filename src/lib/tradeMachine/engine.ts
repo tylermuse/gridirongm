@@ -9,7 +9,7 @@
  *
  * No React and no server imports here, so it runs in the browser and in tests.
  */
-import { basePlayerTradeValue, draftPickPointValue, needMultiplierFromShare, positionalStrength } from '@/lib/engine/tradeValue';
+import { basePlayerTradeValue, draftPickCurve, draftPickPointValue, needMultiplierFromShare, pickNumberForValue, positionalStrength } from '@/lib/engine/tradeValue';
 
 export interface TMPlayer {
   id: number;
@@ -334,20 +334,12 @@ export function topTradeChips(team: TMTeam, count: number): Array<{ player: TMPl
     .slice(0, count);
 }
 
-/**
- * The pick a value is closest to on the chart, as "a late 2nd-round pick".
- * Uses the chart's curve before rounding: the rounded chart is 0 or 1 for most
- * of the last three rounds, which would make every small value "a 5th".
- */
+/** The pick a value is closest to on the chart, as "a late 2nd-round pick". */
 export function pickEquivalent(value: number, teamCount = 32): string {
-  const curve = (n: number) => 3000 * Math.exp(-0.065 * (n - 1));
   const last = 7 * teamCount;
-  if (value < curve(last)) return 'less than a 7th-round pick';
-  if (value > curve(1) * 1.15) return 'more than the #1 overall pick';
-  let best = 1;
-  for (let n = 1; n <= last; n++) {
-    if (Math.abs(curve(n) - value) < Math.abs(curve(best) - value)) best = n;
-  }
+  if (value < draftPickCurve(last)) return 'less than a 7th-round pick';
+  if (value > draftPickCurve(1) * 1.15) return 'more than the #1 overall pick';
+  const best = pickNumberForValue(value, last);
   const round = Math.ceil(best / teamCount);
   const inRound = best - (round - 1) * teamCount;
   const third = teamCount / 3;

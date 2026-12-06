@@ -5,13 +5,45 @@
  */
 
 /**
- * Draft pick value chart: exponential decay by overall pick number.
- * Pick #1 ≈ 3000, #10 ≈ 1670, #32 ≈ 400.
- * The decay is steep (-0.065, was -0.032) so pick #1 is about 1.8x pick #10
- * and the AI no longer takes #10 plus a small sweetener for #1.
+ * Draft pick value chart, before rounding.
+ *
+ * Two curves added together: a steep one for the premium at the very top of
+ * the draft and a slow one that carries value through the later rounds.
+ *
+ *   pick     1     5    10    16    32    47    64    79   100   128   160   224
+ *   value 3000  1925  1300   963   593   405   265   182   108    54    24     5
+ *
+ * This tracks the chart NFL front offices have traded on for decades (Jimmy
+ * Johnson's: #1 3000, #10 1300, #32 590, #64 270, #100 100).
+ *
+ * History, because both earlier charts broke something:
+ *  - 3000 * e^(-0.032n): the top was too flat. #1 was only 1.33x #10, so the AI
+ *    gave up #1 for #10 and a small sweetener (kodak6lack).
+ *  - 3000 * e^(-0.065n) (until 2026-12): fixed the top and flattened everything
+ *    else. A 3rd-round pick was worth 19 and rounds 4 to 7 were worth 0 to 2,
+ *    while a 65-overall player was worth 167. Mid- and late-round picks were
+ *    throw-ins the AI gave away, and no pick could balance a deal for a role
+ *    player.
+ * Now #1 is 2.3x #10, and the player curve's own anchors hold again (a 59
+ * overall ≈ a 5th-round pick, a 65 ≈ a 3rd).
  */
+export function draftPickCurve(overallPick: number): number {
+  const n = Math.max(1, overallPick) - 1;
+  return 1720 * Math.exp(-0.202 * n) + 1280 * Math.exp(-0.025 * n);
+}
+
+/** Draft pick value by overall pick number (see draftPickCurve). */
 export function draftPickPointValue(overallPick: number): number {
-  return Math.round(3000 * Math.exp(-0.065 * (overallPick - 1)));
+  return Math.round(draftPickCurve(overallPick));
+}
+
+/** The overall pick whose chart value is closest to `value` (1 to `lastPick`). */
+export function pickNumberForValue(value: number, lastPick = 224): number {
+  let best = 1;
+  for (let n = 2; n <= lastPick; n++) {
+    if (Math.abs(draftPickCurve(n) - value) < Math.abs(draftPickCurve(best) - value)) best = n;
+  }
+  return best;
 }
 
 export const POSITION_VALUE_MULT: Record<string, number> = {
