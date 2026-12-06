@@ -29,6 +29,7 @@ import { afterPaint } from '@/components/ui/useBusyAction';
 import { LEAGUE_TEAMS, type TeamTemplate } from '@/lib/data/teams';
 import type { PickerTeam } from '@/lib/data/leagueImport';
 import { takeStashedUpload } from '@/lib/engine/exhibition';
+import { backupLeagueToFreeSlot } from '@/lib/saves/backupToFreeSlot';
 import { type ImportedLeagueData, loadLeagueFromUrl, loadNativeSaveIntoApp, BsfNativeSaveImportError, readUploadedLeagueFile, LeagueFileUploadError } from '@/lib/data/leagueImport';
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import { SpectatorBanner, useIsSpectator } from '@/components/game/SpectatorBanner';
@@ -298,19 +299,8 @@ function TeamPicker({ realTeams = [] }: { realTeams?: PickerTeam[] }) {
   async function handlePick(abbr: string, spectator: boolean = false, plan: MockDraftStartPlan | null = null) {
     // Auto-save current league to next available slot before starting new one
     if (savedGame) {
-      const { saveToSlot } = useGameStore.getState();
-      // Find an empty slot (1-5), or use slot 5 as overflow
-      let savedToSlot = 0;
-      for (let slot = 1; slot <= 5; slot++) {
-        try {
-          const existing = await idbGetItem(`gridiron-gm-save-${slot}`);
-          if (!existing) {
-            await saveToSlot(slot);
-            savedToSlot = slot;
-            break;
-          }
-        } catch { /* skip */ }
-      }
+      // An empty slot (1-5), or 0 when all five are taken.
+      const savedToSlot = await backupLeagueToFreeSlot();
       if (savedToSlot === 0) {
         // All slots full — ask user
         if (!window.confirm(`All 5 save slots are full. Your current league (${savedGame.teamAbbr}, Season ${savedGame.season}, ${formatRecord({ wins: savedGame.wins, losses: savedGame.losses })}) will be overwritten. Use Save/Load to free a slot first, or continue to overwrite.`)) {
