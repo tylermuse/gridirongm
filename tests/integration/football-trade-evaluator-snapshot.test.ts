@@ -6,10 +6,14 @@
 // of both rosters after a trade goes through, then puts the league back.
 // The committed snapshot was written by the code before the extraction; the
 // same snapshot has to pass after it.
+//
+// It also checks that evaluateTradeOffer agrees with executeTrade on every
+// offer, and that every suggestCounter package is one executeTrade accepts.
 import { describe, it, expect, vi, beforeAll } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { useGameStore } from '@/lib/engine/store';
+import { evaluateTradeOffer, suggestCounter } from '@/lib/engine/tradeEvaluator';
 import type { Player, Team } from '@/types';
 
 const root = path.resolve(__dirname, '../../public');
@@ -123,6 +127,17 @@ const scenarios: { name: string; count: number; setup: (s: GameState) => Partial
   { name: 'resigning', count: 30, setup: () => ({ phase: 'resigning' }) },
 ];
 
+const blockerFor = (reason: string) =>
+  reason === 'Trade deadline has passed' ? 'deadline'
+    : reason === 'No trades during playoffs' ? 'playoffs'
+    : reason === 'Team not found' ? 'not_found'
+    : reason === 'That draft pick has already been used' ? 'spent_pick'
+    : reason.startsWith('Trade value too low') ? 'value'
+    : reason.startsWith('Roster data error') ? 'integrity'
+    : 'cap';
+
+const med = (xs: number[]) => { const a = [...xs].sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] : NaN; };
+
 describe('executeTrade verdicts (snapshot taken before the evaluator extraction)', () => {
   beforeAll(async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
@@ -147,7 +162,10 @@ describe('executeTrade verdicts (snapshot taken before the evaluator extraction)
       const scenarioState = st();
       for (let i = 0; i < sc.count; i++) {
         const offer = randomOffer(rng, scenarioState);
+        const verdict = evaluateTradeOffer(scenarioState, offer, offer);
         const result = runOffer(offer);
+        expect({ ok: verdict.ok, reason: verdict.reason }, `${sc.name} #${i}`).toEqual({ ok: result.success, reason: result.reason });
+        if (!verdict.ok) expect(verdict.blocker, verdict.reason).toBe(blockerFor(verdict.reason!));
         let line = `${sc.name} #${i}: ${result.success ? 'ok' : `no: ${result.reason}`}`;
         if (result.success) {
           line += ` ${JSON.stringify(fingerprint(st(), offer.counterpartTeamId))}`;
@@ -168,4 +186,51 @@ describe('executeTrade verdicts (snapshot taken before the evaluator extraction)
     }
     await expect(text + '\n').toMatchFileSnapshot('./__snapshots__/football-trade-evaluator-snapshot.txt');
   });
+
+  it('suggests counters the AI accepts', () => {
+    useGameStore.setState(base, true);
+    const rng = seeded(99);
+    const s0 = st();
+    const others = s0.teams.filter(t => t.id !== s0.userTeamId);
+    let suggested = 0;
+    let oldSuggested = 0;
+    let oldRejected = 0;
+    const newRatios: number[] = [];
+    const oldRatios: number[] = [];
+    for (let i = 0; i < 80; i++) {
+      const ai = others[Math.floor(rng() * others.length)];
+      const roster = s0.players.filter(p => p.teamId === ai.id && !p.retired).sort((a, b) => b.ratings.overall - a.ratings.overall).slice(0, 30);
+      const wantPick = rng() < 0.3;
+      const ask = {
+        counterpartTeamId: ai.id,
+        receivePlayerIds: wantPick ? [] : [roster[Math.floor(rng() * roster.length)].id],
+        receivePickIds: wantPick ? [ai.draftPicks[Math.floor(rng() * ai.draftPicks.length)].id] : [],
+      };
+      const pkg = suggestCounter(s0, ask);
+      if (pkg) {
+        suggested++;
+        const offer = { ...ask, ...pkg };
+        const ev = evaluateTradeOffer(s0, offer);
+        expect(ev.ok, `ask #${i}`).toBe(true);
+        newRatios.push(ev.ratio);
+        expect(runOffer(offer), `ask #${i}`).toEqual({ success: true });
+        // The user's own assets only, nothing they asked for.
+        const mine = new Set(s0.players.filter(p => p.teamId === s0.userTeamId).map(p => p.id));
+        expect(pkg.sendPlayerIds.every(id => mine.has(id))).toBe(true);
+        useGameStore.setState(s0, true);
+      }
+      // For the PR notes: how often the trades page's counter builder suggests a package executeTrade turns down.
+      const old = st().generateCounterOffer(ask.receivePlayerIds, ask.receivePickIds, ask.counterpartTeamId);
+      if (old) {
+        oldSuggested++;
+        oldRatios.push(evaluateTradeOffer(s0, { ...ask, ...old }).ratio);
+        const r = runOffer({ ...ask, ...old });
+        if (!r.success) oldRejected++;
+        useGameStore.setState(s0, true);
+      }
+    }
+    console.info(`suggestCounter: ${suggested}/80 asks got a counter. generateCounterOffer: ${oldSuggested}/80, of which ${oldRejected} rejected by executeTrade. Median value ratio (AI's view) new ${med(newRatios).toFixed(2)}, old ${med(oldRatios).toFixed(2)}.`);
+    expect(suggested).toBeGreaterThan(40);
+  });
 });
+
