@@ -1,5 +1,5 @@
-import Link from 'next/link';
 import type { Metadata } from 'next';
+import { ARTICLE_PROSE, ContentPage, PlayCta } from '@/components/marketing/ContentPage';
 
 export const metadata: Metadata = {
   title: 'About BS Football — Our Story and Mission',
@@ -8,29 +8,10 @@ export const metadata: Metadata = {
   alternates: { canonical: 'https://bs-football.com/about' },
 };
 
-const PROSE = `prose prose-gray prose-lg max-w-none
-  prose-headings:font-bold prose-headings:text-gray-900
-  prose-h2:text-2xl prose-h2:mt-10 prose-h2:mb-4
-  prose-p:text-gray-700 prose-p:leading-relaxed
-  prose-li:text-gray-700
-  prose-strong:text-gray-900
-  prose-a:text-blue-600 prose-a:no-underline hover:prose-a:underline`;
-
 export default function AboutPage() {
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12">
-      <nav className="text-sm text-gray-500 mb-6">
-        <Link href="/" className="hover:text-gray-700">Home</Link>
-        <span className="mx-2">/</span>
-        <span className="text-gray-900">About</span>
-      </nav>
-
-      <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 mb-2">About BS Football</h1>
-      <p className="text-lg text-gray-600 mb-10">
-        A free, modern football management game you can play right in your browser.
-      </p>
-
-      <div className={PROSE}>
+    <ContentPage crumbs={[{ label: 'About' }]} eyebrow="About" title="About BS Football" dek="A free, modern football management game you can play right in your browser.">
+      <div className={ARTICLE_PROSE}>
         <h2>What BS Football Is</h2>
         <p>
           BS Football is a browser-based American football management simulation. You take control of a franchise as
@@ -83,13 +64,7 @@ export default function AboutPage() {
         </p>
       </div>
 
-      <div className="mt-12 py-8 px-6 rounded-2xl bg-gradient-to-br from-blue-50 to-blue-100 border border-blue-200 text-center">
-        <h2 className="text-xl font-bold text-gray-900 mb-2">Ready to build your dynasty?</h2>
-        <p className="text-gray-600 mb-5">BS Football is free, runs in your browser, and you&apos;ll be drafting in 60 seconds.</p>
-        <Link href="/" className="inline-block px-6 py-3 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition-colors">
-          Play Now — It&apos;s Free
-        </Link>
-      </div>
-    </div>
+      <PlayCta title="Ready to build your dynasty?" />
+    </ContentPage>
   );
 }

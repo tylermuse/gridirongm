@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
+import { ARTICLE_PROSE, ContentPage } from '@/components/marketing/ContentPage';
 
 export const metadata: Metadata = {
   title: 'Terms of Service — BS Football',
@@ -13,28 +14,10 @@ const STATE = 'Texas';
 const CONTACT_EMAIL = 'support@bs-football.com';
 const LAST_UPDATED = 'August 28, 2026';
 
-const PROSE = `prose prose-gray prose-lg max-w-none
-  prose-headings:font-bold prose-headings:text-gray-900
-  prose-h2:text-2xl prose-h2:mt-10 prose-h2:mb-4
-  prose-h3:text-xl prose-h3:mt-8 prose-h3:mb-3
-  prose-p:text-gray-700 prose-p:leading-relaxed
-  prose-li:text-gray-700
-  prose-strong:text-gray-900
-  prose-a:text-blue-600 prose-a:no-underline hover:prose-a:underline`;
-
 export default function TermsPage() {
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12">
-      <nav className="text-sm text-gray-500 mb-6">
-        <Link href="/" className="hover:text-gray-700">Home</Link>
-        <span className="mx-2">/</span>
-        <span className="text-gray-900">Terms of Service</span>
-      </nav>
-
-      <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 mb-2">Terms of Service</h1>
-      <p className="text-sm text-gray-400 mb-10">Last updated: {LAST_UPDATED}</p>
-
-      <div className={PROSE}>
+    <ContentPage crumbs={[{ label: 'Terms of Service' }]} eyebrow="Legal" title="Terms of Service" meta={<span>Last updated: {LAST_UPDATED}</span>}>
+      <div className={ARTICLE_PROSE}>
         <p>
           These Terms of Service (&ldquo;Terms&rdquo;) govern your access to and use of <strong>bs-football.com</strong>{' '}
           and the BS Football game and related pages (the &ldquo;Service&rdquo;), operated by {COMPANY}
@@ -140,6 +123,6 @@ export default function TermsPage() {
           <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
         </p>
       </div>
-    </div>
+    </ContentPage>
   );
 }

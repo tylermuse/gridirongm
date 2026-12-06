@@ -15,7 +15,7 @@ const PORTAL_LOGIN_URL = process.env.NEXT_PUBLIC_STRIPE_PORTAL_LOGIN_URL;
 
 export default function ContactPage() {
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12">
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
       <nav className="text-sm text-gray-500 mb-6">
         <Link href="/" className="hover:text-gray-700">Home</Link>
         <span className="mx-2">/</span>
@@ -29,7 +29,7 @@ export default function ContactPage() {
       </p>
 
       <div className="grid gap-6 sm:grid-cols-2">
-        <div className="rounded-2xl border border-gray-200 bg-white p-6">
+        <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
           <h2 className="text-lg font-bold text-gray-900 mb-2">Email</h2>
           <p className="text-gray-600 mb-4">
             For support, billing, privacy requests, or anything else, email us and we&apos;ll get back to you as soon
@@ -43,7 +43,7 @@ export default function ContactPage() {
           </a>
         </div>
 
-        <div className="rounded-2xl border border-gray-200 bg-white p-6">
+        <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
           <h2 className="text-lg font-bold text-gray-900 mb-2">Community</h2>
           <p className="text-gray-600 mb-4">
             Join our Discord to talk strategy with other GMs, report bugs, and help shape what we build next. It&apos;s
@@ -60,7 +60,7 @@ export default function ContactPage() {
         </div>
       </div>
 
-      <div className="mt-8 rounded-2xl border border-gray-200 bg-white p-6">
+      <div className="mt-8 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
         <h2 className="text-lg font-bold text-gray-900 mb-2">Manage or cancel your Premium subscription</h2>
         <p className="text-gray-600 mb-3">
           You can cancel at any time &mdash; no email required. Sign in, open{' '}
@@ -84,7 +84,7 @@ export default function ContactPage() {
         </p>
       </div>
 
-      <div className="mt-8 rounded-2xl border border-gray-200 bg-white p-6">
+      <div className="mt-8 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
         <h2 className="text-lg font-bold text-gray-900 mb-2">Business & Legal</h2>
         <p className="text-gray-600">
           BS Football is operated by <strong>BS Sports GM LLC</strong>. For privacy or data requests, see our{' '}
