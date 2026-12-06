@@ -113,9 +113,9 @@ describe('a themed episode', () => {
   const segs = buildShowScript(topics, 'Dallas Wranglers', null, { written: true, theme: plan });
   const k = kinds(segs);
 
-  it('opens on the theme two-shot (with its title card) right after the intros', () => {
+  it("opens on the theme two-shot (with its title card) right after Marcus's intro and hook", () => {
     const at = k.indexOf(`wide:${plan.opener}`);
-    expect(at).toBe(k.indexOf('tony_intro') + 1);
+    expect(k.slice(0, at)).toEqual(['marcus_intro', 'tts:marcus']);
     const opener = segs[at] as Extract<ShowSegment, { kind: 'phrase' }>;
     expect(opener.wide).toBe(true);
     expect(opener.themeCard).toBe('panic');
