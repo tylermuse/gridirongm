@@ -58,6 +58,15 @@ const ARCHETYPES: Record<GmArchetype, { label: string; style: string; patience: 
   },
 };
 
+export const GM_ARCHETYPES = Object.keys(ARCHETYPES) as GmArchetype[];
+
+/** The label, style and starting patience for an archetype. The server rebuilds
+ *  the prompt's style line from this rather than trusting text from the browser. */
+export function archetypeProfile(archetype: GmArchetype): { label: string; style: string; patience: number } {
+  const { label, style, patience } = ARCHETYPES[archetype];
+  return { label, style, patience };
+}
+
 // Invented combinations. Checked against the league's coaches at build time,
 // and rerolled on a match, so a real-roster league never gets a real name.
 const FIRST_NAMES = [
