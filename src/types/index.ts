@@ -890,6 +890,10 @@ export interface LeagueState {
    *  team.draftPicks slot — without this, leftover unused picks from prior
    *  drafts can be wrongly consumed by current-draft picks. */
   currentDraftYear?: number;
+  /** Prospects the user lined up for a future draft (a finished /mock-draft, "Play the season with this
+   *  class"), in pick order. When that draft makes an automatic pick for the user's team, it takes the
+   *  first one still on the board; manual picks ignore it. Player ids match the roster file's pids. */
+  queuedDraftClass?: { draftYear: number; playerIds: string[]; source: 'mock' };
   draftResults: DraftSelection[];
   freeAgents: string[];
   /** Current day within the 30-day free agency window (0 = not in FA) */

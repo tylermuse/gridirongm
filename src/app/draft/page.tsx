@@ -1174,6 +1174,9 @@ export default function DraftPage() {
 
   const { hasScouting, scoutingAllocations, tier } = useSubscription();
   const scoutPlayer = useGameStore(s => s.scoutPlayer);
+  // A class queued from /mock-draft for this draft: badge those prospects, and offer the next one on the clock.
+  const queuedDraftClass = useGameStore(s => s.queuedDraftClass);
+  const currentDraftYearForQueue = useGameStore(s => s.currentDraftYear);
 
   const ss = scoutingState;
 
@@ -1259,6 +1262,10 @@ export default function DraftPage() {
   const totalPicks = draftPickOrder?.length || picksPerRound * totalRounds;
   const currentPickTeamId = draftOrder[0];
   const isUserPick = currentPickTeamId === userTeamId;
+  const queuedIds = queuedDraftClass && queuedDraftClass.draftYear === currentDraftYearForQueue ? queuedDraftClass.playerIds : [];
+  const queuedRank = new Map(queuedIds.map((id, i) => [id, i + 1]));
+  const queuedNow = isUserPick ? queuedIds.find(id => freeAgents.includes(id)) : undefined;
+  const queuedNowPlayer = queuedNow ? players.find(p => p.id === queuedNow) : undefined;
   // Every pick made, or nobody left to pick: same rule as the top bar and the store.
   const draftComplete = isDraftOver({ draftOrder, freeAgents, players });
   // Older (1999-era) save formats can carry a draftOrder longer than totalPicks,
@@ -1563,6 +1570,21 @@ export default function DraftPage() {
               className="px-3 py-1.5 text-xs font-bold text-white bg-amber-600 rounded-lg hover:bg-amber-700 transition-colors shrink-0"
             >
               Recover Picks
+            </button>
+          </div>
+        )}
+
+        {queuedNowPlayer && !draftComplete && (
+          <div role="status" className="mb-3 flex flex-col gap-2 rounded-xl border border-blue-500/40 bg-blue-500/10 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
+            <p className="min-w-0 flex-1 text-sm text-[var(--text)]">
+              <span className="font-semibold">Your queued pick: {queuedNowPlayer.firstName} {queuedNowPlayer.lastName}</span>{' '}
+              <span className="text-[var(--text-sec)]">({queuedNowPlayer.position}{queuedNowPlayer.college ? `, ${queuedNowPlayer.college}` : ''}), from your mock draft. Or pick anyone below.</span>
+            </p>
+            <button
+              onClick={() => draftPlayer(queuedNowPlayer.id)}
+              className="shrink-0 rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700 transition-colors"
+            >
+              Draft {queuedNowPlayer.lastName}
             </button>
           </div>
         )}
@@ -1902,6 +1924,9 @@ export default function DraftPage() {
                                 <>
                                   <div className="flex items-center gap-1.5 flex-wrap">
                                     <span className="font-semibold truncate max-w-full">{player.firstName} {player.lastName}</span>
+                                    {queuedRank.has(player.id) && (
+                                      <span className="text-[9px] bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded font-bold shrink-0" title="Queued from your mock draft">Queued #{queuedRank.get(player.id)}</span>
+                                    )}
                                     {hasRealNeed && (
                                       <span className="text-[9px] bg-green-100 text-green-700 px-1.5 py-0.5 rounded font-medium shrink-0">Fills Need</span>
                                     )}
