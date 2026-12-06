@@ -395,9 +395,12 @@ export function parseQuickStart(data: MockDraftData, params: URLSearchParams, se
   const firstSlot = data.order.find((slot) => slot.tid === tid);
   if (!firstSlot) return null;
 
-  const pid = Number(params.get('pick'));
+  const rawPick = params.get('pick');
+  const pid = rawPick === null ? NaN : Number(rawPick);
   const prospect = Number.isInteger(pid) ? data.prospects.find((p) => p.pid === pid) : undefined;
-  const minRounds = prospect ? Math.max(3, firstSlot.round) : Math.max(preselect.rounds, firstSlot.round);
+  // `r` (the inline pick card's "Keep drafting" link asks for 7) can only lengthen the mock.
+  const askedRounds = parseRounds(params.get('r')) ?? 0;
+  const minRounds = Math.max(prospect ? 3 : preselect.rounds, firstSlot.round, askedRounds);
   const rounds = ROUND_OPTIONS.find((r) => r >= minRounds) ?? 7;
   const settings: DraftSettings = { seed, rounds, userTids: [tid] };
   if (!prospect) return { settings, userPicks: [], goneNotice: null, prefilled: false };
@@ -514,6 +517,71 @@ export function needLabel(need: TeamNeed, teamCount = 32): string {
     case 'thin':
       return `${need.pos}: ${need.value} on the roster, fewer than most teams (${need.bar})`;
   }
+}
+
+/* ─── Inline pick on a team page ────────────────────────────── */
+
+/** Short reason a need position is a need, for the inline pick card: "starters 27th of 32". */
+export function needDetail(need: TeamNeed, teamCount = 32): string {
+  switch (need.reason) {
+    case 'qb':
+      return need.rank !== undefined
+        ? `best QB ${need.value} OVR, ${ordinal(need.rank)} of ${teamCount}`
+        : `best QB ${need.value} OVR`;
+    case 'below-min':
+      return `only ${need.value} on the roster`;
+    case 'weak':
+      return need.rank !== undefined ? `starters ${ordinal(need.rank)} of ${teamCount}` : `starters average ${need.value} OVR`;
+    case 'thin':
+      return `${need.value} on the roster, most teams have ${need.bar}`;
+  }
+}
+
+/** "Fills your #2 need: S (starters 27th of 32)", or null when the position isn't a need. */
+export function needFitLabel(needs: TeamNeed[], pos: Position, teamCount = 32): string | null {
+  const index = needs.findIndex((n) => n.pos === pos);
+  if (index < 0) return null;
+  return `Fills your #${index + 1} need: ${pos} (${needDetail(needs[index], teamCount)})`;
+}
+
+/**
+ * The user's pick against the AI's, in big-board spots. Positive = the user's
+ * player is ranked higher (more value), negative = a reach by comparison.
+ */
+export function boardDeltaLabel(userRank: number, aiRank: number): string {
+  const diff = aiRank - userRank;
+  if (diff === 0) return 'Same board rank as our AI’s pick';
+  const spots = Math.abs(diff) === 1 ? 'board spot' : 'board spots';
+  return diff > 0 ? `+${diff} ${spots} of value` : `${diff} ${spots} vs our AI’s pick`;
+}
+
+/** One pickable prospect on a team page, with everything the result card shows, computed on the server. */
+export interface InlinePickOption {
+  pid: number;
+  name: string;
+  pos: Position;
+  college: string;
+  rank: number;
+  grade: string;
+  /** needFitLabel, or null for "Not a need position". */
+  needFit: string | null;
+}
+
+export function inlinePickOption(
+  data: MockDraftData,
+  pickNo: number,
+  needs: TeamNeed[],
+  prospect: MockProspect,
+): InlinePickOption {
+  return {
+    pid: prospect.pid,
+    name: `${prospect.firstName} ${prospect.lastName}`,
+    pos: prospect.pos,
+    college: prospect.college,
+    rank: prospect.rank,
+    grade: gradePick(data, pickNo, prospect),
+    needFit: needFitLabel(needs, prospect.pos, data.teams.length),
+  };
 }
 
 /**
