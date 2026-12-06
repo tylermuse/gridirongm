@@ -201,7 +201,7 @@ selA.value = 0; selB.value = 1;
 const BASE_SPEED = Math.min(3, Math.max(.5, +new URLSearchParams(location.search).get('speed') || 1));
 const RUN_RATE = Math.min(2, Math.max(.5, +new URLSearchParams(location.search).get('run') || 1));
 const G = { fieldPos:25, down:1, toGo:10, quarter:1, clock:900, score:[0,0], off:0, busy:false, speed:BASE_SPEED };
-const SIM_BUILD='b22y'; window.__SIM_BUILD=SIM_BUILD;
+const SIM_BUILD='b22z'; window.__SIM_BUILD=SIM_BUILD;
 const EMBED = new URLSearchParams(location.search).get('embed')==='1'; if(EMBED) document.body.classList.add('embed');
 const EMB_TEAMS = [null,null];
 let PLAY_OVR = [];   /* in-game: put the man the play-by-play names on the body that makes the play (set per play, cleared after) */
@@ -1491,14 +1491,26 @@ function choreograph(res){
       const xr = clamp(ret.x + R(-4,4), -14, 14), zr = res.catchAt!=null ? 50 - clamp(res.catchAt,1,99) : ret.z - R(0,3), hang = 4.0, tCatch = tPunt+hang;
       ballPlan.push({t0:tPunt, t1:tCatch, flight:{x0:kx,y0:.38,z0:kz, x1:xr,y1:1.45,z1:zr, h:15}}); res.puntCatch = tCatch; res.puntLand = [xr, zr]; res.puntFrom = kz;
       ret.catchT = tCatch; ret.faceLock={angle:Math.PI, until:tCatch+.1}; ret.mocapAct = {clip:'football_puntcatch', t0:tCatch-1.6, start:0, end:2.3};
-      const retY = res.catchAt!=null ? Math.max(0, (res.endAt ?? res.catchAt) - res.catchAt) : (res.ret ?? Math.round(R(2,10))), zEnd = zr - retY, endX = clamp(xr + R(-2.5,2.5), -22, 22);
-      tEnd = tCatch + .35 + retY/6.6;
-      ret.behav = P([snap, ret.x, ret.z], [tCatch-1.7, xr, zr], [tCatch+.65, xr, zr], [tCatch+.95, xr, zr-.6], [tEnd, endX, zEnd]);   /* set under it, field it, then go */
-      carrier = ret; tackleT = tEnd; endPos=[endX,zEnd]; res.puntEndZ = zEnd;
+      const retY = res.catchAt!=null ? Math.max(0, (res.endAt ?? res.catchAt) - res.catchAt) : (res.ret ?? Math.round(R(2,10)));
+      /* b22z: a punt run all the way back (Tyler 12/5: "I never saw the play happen in 3D", the sim had no picture for it and the game
+         went from his punt call straight to the other team's kickoff). The near gunner gets there first and misses, the returner cuts
+         away from him, picks his way through the coverage (weaveStep) and nobody catches him: the touchdown ending is the shared one. */
+      td = !!res.td; const nearSide = xr < 0 ? -1 : 1;
+      const zEnd = td? -52.5 : zr - retY, endX = td? clamp(xr - nearSide*R(7,11), -20, 20) : clamp(xr + R(-2.5,2.5), -22, 22);
+      tEnd = td? tCatch + .95 + Math.abs(zr-.6-zEnd)/7.8 : tCatch + .35 + retY/6.6;
+      const rk = td? [[snap, ret.x, ret.z], [tCatch-1.7, xr, zr], [tCatch+.65, xr, zr], [tCatch+.95, xr, zr-.6], [tCatch+1.75, xr-nearSide*4.5, zr-5.5], [tCatch+.95+(tEnd-tCatch-.95)*.5, endX+R(-2,2), zr-.6+(zEnd-zr+.6)*.5], [tEnd, endX, zEnd]]
+        : [[snap, ret.x, ret.z], [tCatch-1.7, xr, zr], [tCatch+.65, xr, zr], [tCatch+.95, xr, zr-.6], [tEnd, endX, zEnd]];
+      ret.behav = P(...rk);   /* set under it, field it, then go */
+      if(td && KO_LANES) ret.weave = {t0:tCatch+1.0, t1:tEnd, max:3, cur:0, tail:0};
+      carrier = ret; tackleT = td? null : tEnd; endPos=[endX,zEnd]; res.puntEndZ = zEnd;
       ballPlan.push({t0:tCatch, t1:1e9, held:ret});
       // coverage: the gunners release at the snap and get downfield in time; the near-side gunner makes the tackle, the other overruns
-      const gunners = [O.wrL, O.wrR]; tackler = xr < 0 ? O.wrL : O.wrR; const other = tackler===O.wrL ? O.wrR : O.wrL; const side = tackler===O.wrL ? -1 : 1;
-      tackler.behav = P([snap, tackler.x, tackler.z], [snap+.4, tackler.x*.9, tackler.z+2.5], [tCatch-.5, xr+side*3.2, zr-5.5], [tEnd, endX, zEnd]);
+      const gunners = [O.wrL, O.wrR], near = xr < 0 ? O.wrL : O.wrR; const other = near===O.wrL ? O.wrR : O.wrL; const side = near===O.wrL ? -1 : 1;
+      if(td){ /* the near gunner comes in hot at the catch, the returner steps away from him and he runs past, then turns and trails the play */
+        near.behav = P([snap, near.x, near.z], [snap+.4, near.x*.9, near.z+2.5], [tCatch-.5, xr+side*3.2, zr-5.5], [tCatch+1.15, xr+side*.8, zr-1.2], [tCatch+1.75, xr+side*1.4, zr+1.6]);
+        ev(tCatch+1.75, ()=>{ if(near.down==null && !near.engage) near.behav = F(ret, playT, 6.4, [side*1.5, 2.5], 1.5); }); }
+      else { tackler = near;
+        tackler.behav = P([snap, tackler.x, tackler.z], [snap+.4, tackler.x*.9, tackler.z+2.5], [tCatch-.5, xr+side*3.2, zr-5.5], [tEnd, endX, zEnd]); }
       other.behav = P([snap, other.x, other.z], [snap+.4, other.x*.9, other.z+2.5], [tCatch, xr-side*5, zr-7], [tCatch+1.2, xr-side*2, zr-1]);
       [D.cbL,D.cbR].forEach((c,i)=>{ const g=gunners[i]; c.behav = P([snap,c.x,c.z],[snap+.5,c.x,c.z-.4],[snap+1.1,c.x*.9,c.z+1.2]); ev(snap+1.1, ()=>{ c.faceLock=null; c.behav = F(g, playT, 7.2, [c.x<0?1.2:-1.2, 1.4], 1.2); }); });
       ev(tPunt+.3, ()=>{ [...lineO, O.slot, PP].forEach((o,i)=>{ o.faceLock=null; o.behav = F(ret, playT+.1*(i%4), 5.4+(i%3)*.4, [R(-4,4), -R(2,6)], 2.0); });
@@ -3464,6 +3476,9 @@ function finishPlay(){
     if(play.td){ text='Kick return TOUCHDOWN!'; cls='big'; G.score[1-G.off]+=EMBED?6:7; log(`${team(1-G.off).id}: kickoff returned for a TOUCHDOWN`); G.fieldPos=35; }   /* they kick next */
     else { const N = r.touchback? 25 : clamp(Math.round(r.ret ?? 25),1,99); text = r.touchback? 'Touchback' : `Returned to the ${N}`; log(`${team(1-G.off).id}: kickoff ${r.touchback? 'touchback' : 'returned to the '+N}`); G.off=1-G.off; G.fieldPos=N; }
     G.down=1; G.toGo=10; newDrive=true;
+  } else if(r.kind==='punt' && play.td){
+    text='Punt return TOUCHDOWN!'; cls='big'; G.score[1-G.off]+=7;   /* the game scores a return as 7, with no try (returns.ts) */ log(`${team(1-G.off).id}: punt returned for a TOUCHDOWN`);
+    G.fieldPos=35; G.down=1; G.toGo=10; newDrive=true;   /* the punting team gets the kickoff */
   } else if(r.kind==='punt'){
     const newFP = Math.max(1, Math.min(99, Math.round(50 - r.puntEndZ)));
     text='Punt'; log(`${t.id}: punt, returned to the ${newFP<=50? team(1-G.off).id+' '+newFP : t.id+' '+(100-newFP)}`);
@@ -3503,7 +3518,7 @@ function finishPlay(){
     if(play.td) sndRoar(.9,.4,2.5,4,'roar'); else if(big) sndRoar(.6,.35,1.2,3,'cheer'); else if(r.kind==='int') sndRoar(.5,.3,.9,2.5,'groan'); else if(r.kind==='sack') sndRoar(.45,.3,.9,2.5,'cheer'); else if(Math.random()<.5) sndRoar(.15,.3,.4,1.5,'cheer');
     sndCrowd(.18, 3);
     const num = play.carrier? ' by number '+(play.carrier.number||'') : '';
-    const words = play.td? (r.kind==='int'? `Pick six! Touchdown, ${team(1-G.off).name}!` : `Touchdown, ${t.name}!`) : r.kind==='fg'? (r.xp? (r.good? `The extra point is good.` : `The extra point is no good.`) : r.good? `The kick is good.` : `The kick is no good.`) : r.kind==='int'? `Pass intercepted by ${team(G.off).name}.` : r.kind==='sack'? `Quarterback sacked.` : r.kind==='incomplete'? `Pass incomplete.` : r.kind==='punt'? `Punt.` : text.replace('·',',').replace('−','minus ').replace('+','gain of ');
+    const words = play.td? (r.kind==='int'? `Pick six! Touchdown, ${team(1-G.off).name}!` : (r.kind==='punt' || r.kind==='kickoff')? `Touchdown, ${team(1-G.off).name}!` : `Touchdown, ${t.name}!`) : r.kind==='fg'? (r.xp? (r.good? `The extra point is good.` : `The extra point is no good.`) : r.good? `The kick is good.` : `The kick is no good.`) : r.kind==='int'? `Pass intercepted by ${team(G.off).name}.` : r.kind==='sack'? `Quarterback sacked.` : r.kind==='incomplete'? `Pass incomplete.` : r.kind==='punt'? `Punt.` : text.replace('·',',').replace('−','minus ').replace('+','gain of ');
     setTimeout(()=>sndSay(words), 500); }
   /* in-game, a made XP / FG is followed by the scoring team's kickoff: line the kick unit up at its 35 straight away. Lining up a scrimmage
      formation here showed a fake line-up that the kickoff then replaced (Tyler 11/15: "a fake lineup for the kickoff, then after a pause it reloads") */
