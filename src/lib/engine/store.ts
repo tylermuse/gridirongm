@@ -53,7 +53,7 @@ import { repairSaveCareerStats } from './careerStatsRepair';
 import { isDraftPickSpent, resolvePickOnClock } from './draftPicks';
 import { makeRookieTest } from './rookies';
 import { settleRosterTiers, describeRosterSettle, type SettleRosterResult } from './rosterTiers';
-import { evaluateTradeOffer, playerTradeValue, pickTradeValue } from './tradeEvaluator';
+import { evaluateTradeOffer, suggestCounter, playerTradeValue, pickTradeValue } from './tradeEvaluator';
 export { playerTradeValue, positionalNeedMultiplier, playerTradeValueForTeam, pickTradeValue } from './tradeEvaluator';
 
 const SAVE_VERSION = 38;
@@ -7825,100 +7825,14 @@ export const useGameStore = create<GameStore>()(
         return { success: true };
       },
 
-      generateCounterOffer: (receivedPlayerIds, receivedPickIds, counterpartTeamId) => {
-        const state = get();
-        const userTeam = state.teams.find(t => t.id === state.userTeamId);
-        const aiTeam = state.teams.find(t => t.id === counterpartTeamId);
-        if (!userTeam || !aiTeam) return null;
-
-        // Calculate what the AI wants (value of players/picks the user is asking for)
-        const targetValue = receivedPlayerIds.reduce((sum, id) => {
-          const p = state.players.find(pl => pl.id === id);
-          return sum + (p ? playerTradeValue(p) : 0);
-        }, 0) + receivedPickIds.reduce((sum, id) => {
-          const pick = aiTeam.draftPicks.find(pk => pk.id === id);
-          return sum + (pick ? pickTradeValue(pick, state.teams, state.draftPickOrder) : 0);
-        }, 0);
-
-        // AI wants at least 90% of the value
-        const neededValue = targetValue * 0.95;
-
-        // Collect user's available assets sorted by value
-        const userRoster = state.players
-          .filter(p => p.teamId === state.userTeamId && !p.retired && !receivedPlayerIds.includes(p.id))
-          .map(p => ({ id: p.id, value: playerTradeValue(p), salary: p.contract.salary, ovr: p.ratings.overall }))
-          .sort((a, b) => a.value - b.value); // ascending — prefer sending lower value players
-
-        const userPicks = userTeam.draftPicks
-          .filter(pk => pk.year >= state.season && !pk.playerId)
-          .map(pk => ({ id: pk.id, value: pickTradeValue(pk, state.teams, state.draftPickOrder), round: pk.round }))
-          .sort((a, b) => b.round - a.round); // prefer sending later picks first
-
-        const sendPlayerIds: string[] = [];
-        const sendPickIds: string[] = [];
-        let accumulated = 0;
-
-        // Strategy: build a realistic package — mix of a player + 1-2 picks
-        // First, find the best player match (closest to target value without massive overshoot)
-        const sortedByCloseness = [...userRoster]
-          .filter(p => p.ovr >= 55 && p.value <= neededValue * 1.3)
-          .sort((a, b) => b.value - a.value); // highest value first
-
-        // Add the best player match as anchor
-        if (sortedByCloseness.length > 0 && neededValue > 100) {
-          const anchor = sortedByCloseness[0];
-          sendPlayerIds.push(anchor.id);
-          accumulated += anchor.value;
-        }
-
-        // Fill remaining gap with high-value picks first (max 3 picks)
-        const picksByValue = [...userPicks].sort((a, b) => b.value - a.value);
-        for (const pk of picksByValue) {
-          if (accumulated >= neededValue || sendPickIds.length >= 3) break;
-          sendPickIds.push(pk.id);
-          accumulated += pk.value;
-        }
-
-        // If still short, add another player
-        if (accumulated < neededValue) {
-          for (const p of sortedByCloseness) {
-            if (accumulated >= neededValue) break;
-            if (sendPlayerIds.includes(p.id)) continue;
-            sendPlayerIds.push(p.id);
-            accumulated += p.value;
-          }
-        }
-
-        // Last resort: more picks (still capped at 5 total)
-        if (accumulated < neededValue) {
-          for (const pk of picksByValue) {
-            if (accumulated >= neededValue || sendPickIds.length >= 5) break;
-            if (sendPickIds.includes(pk.id)) continue;
-            sendPickIds.push(pk.id);
-            accumulated += pk.value;
-          }
-        }
-
-        if (accumulated < neededValue) return null; // can't match
-
-        // Trim excess: remove the last added asset if we're way over
-        while (sendPickIds.length > 1) {
-          const lastPick = userPicks.find(pk => pk.id === sendPickIds[sendPickIds.length - 1]);
-          if (lastPick && accumulated - lastPick.value >= neededValue) {
-            sendPickIds.pop();
-            accumulated -= lastPick.value;
-          } else break;
-        }
-        while (sendPlayerIds.length > 1) {
-          const lastPlayer = userRoster.find(p => p.id === sendPlayerIds[sendPlayerIds.length - 1]);
-          if (lastPlayer && accumulated - lastPlayer.value >= neededValue) {
-            sendPlayerIds.pop();
-            accumulated -= lastPlayer.value;
-          } else break;
-        }
-
-        return { sendPlayerIds, sendPickIds };
-      },
+      // "What makes this work?" on the trades page. suggestCounter values the
+      // user's assets the way the evaluator does (through the AI team's
+      // positional need) and checks its package with it, so the AI accepts
+      // every counter it fills in. It also keeps the package close to the ask:
+      // the builder this replaced added the user's best pick first and could
+      // hand back a first-rounder for a backup (median 27x the ask's value).
+      generateCounterOffer: (receivedPlayerIds, receivedPickIds, counterpartTeamId) =>
+        suggestCounter(get(), { counterpartTeamId, receivePlayerIds: receivedPlayerIds, receivePickIds: receivedPickIds }),
 
       respondToTradeProposal: (proposalId: string, accept: boolean) => {
         const state = get();

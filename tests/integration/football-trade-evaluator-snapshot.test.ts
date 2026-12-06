@@ -193,10 +193,7 @@ describe('executeTrade verdicts (snapshot taken before the evaluator extraction)
     const s0 = st();
     const others = s0.teams.filter(t => t.id !== s0.userTeamId);
     let suggested = 0;
-    let oldSuggested = 0;
-    let oldRejected = 0;
     const newRatios: number[] = [];
-    const oldRatios: number[] = [];
     for (let i = 0; i < 80; i++) {
       const ai = others[Math.floor(rng() * others.length)];
       const roster = s0.players.filter(p => p.teamId === ai.id && !p.retired).sort((a, b) => b.ratings.overall - a.ratings.overall).slice(0, 30);
@@ -219,18 +216,13 @@ describe('executeTrade verdicts (snapshot taken before the evaluator extraction)
         expect(pkg.sendPlayerIds.every(id => mine.has(id))).toBe(true);
         useGameStore.setState(s0, true);
       }
-      // For the PR notes: how often the trades page's counter builder suggests a package executeTrade turns down.
-      const old = st().generateCounterOffer(ask.receivePlayerIds, ask.receivePickIds, ask.counterpartTeamId);
-      if (old) {
-        oldSuggested++;
-        oldRatios.push(evaluateTradeOffer(s0, { ...ask, ...old }).ratio);
-        const r = runOffer({ ...ask, ...old });
-        if (!r.success) oldRejected++;
-        useGameStore.setState(s0, true);
-      }
+      // The trades page's "What makes this work?" goes through the store and must give the same package.
+      expect(st().generateCounterOffer(ask.receivePlayerIds, ask.receivePickIds, ask.counterpartTeamId), `ask #${i}`).toEqual(pkg);
     }
-    console.info(`suggestCounter: ${suggested}/80 asks got a counter. generateCounterOffer: ${oldSuggested}/80, of which ${oldRejected} rejected by executeTrade. Median value ratio (AI's view) new ${med(newRatios).toFixed(2)}, old ${med(oldRatios).toFixed(2)}.`);
+    console.info(`suggestCounter: ${suggested}/80 asks got a counter. Median value ratio (AI's view) ${med(newRatios).toFixed(2)}.`);
     expect(suggested).toBeGreaterThan(40);
+    // Close to the ask, not a giveaway (the old builder's median was 27x).
+    expect(med(newRatios)).toBeLessThan(1.2);
   });
 
   it('suggests counters that fit under the cap when the user is over it', () => {

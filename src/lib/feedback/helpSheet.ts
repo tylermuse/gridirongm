@@ -67,7 +67,7 @@ INJURIES
 
 TRADES
 - Open "Trades" in the sidebar. Tabs: "Incoming Offers", "Trading Block", "Propose Trade", "🔍 Trade Finder".
-- To propose: "Propose Trade", pick a team under "Select Trade Partner", tick players and draft picks under "Your Offer" and "You Receive", then "Send Offer". The answer is immediate. "What makes this work?" fills in a package the other team would accept.
+- To propose: "Propose Trade", pick a team under "Select Trade Partner", tick players and draft picks under "Your Offer" and "You Receive", then "Send Offer". The answer is immediate. "What makes this work?" fills in the smallest package of your players and picks the other team would accept, valued the way that team values them; if it finds none, it says why.
 - Trading block: "Trading Block" tab, tick players or picks, choose what you want under "Seeking in Return", then "Ask for Proposals". Or Roster, "Actions ▾", "Add to Trade Block".
 - AI teams send you offers too: a count appears on "Trades". Answer with "Accept Trade", "Counter" or "Reject".
 - Draft picks can be traded (current season or later, unused).
