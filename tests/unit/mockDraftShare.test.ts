@@ -208,7 +208,11 @@ describe('performance and isolation', () => {
     const walk = (dir: string) => {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         const full = path.join(dir, entry.name);
-        if (entry.isDirectory()) walk(full);
+        // /mock-draft/play is the hand-off into the game (like /trade-machine/play): it has to start a
+        // league, and it's its own route, so the tool and team pages never load it.
+        if (entry.isDirectory()) {
+          if (full !== path.join(root, 'app/mock-draft/play')) walk(full);
+        }
         else if (/\.tsx?$/.test(entry.name)) files.push(full);
       }
     };

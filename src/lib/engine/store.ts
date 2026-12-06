@@ -53,7 +53,8 @@ import { repairSaveCareerStats } from './careerStatsRepair';
 import { isDraftPickSpent, resolvePickOnClock } from './draftPicks';
 import { makeRookieTest } from './rookies';
 import { settleRosterTiers, describeRosterSettle, type SettleRosterResult } from './rosterTiers';
-import { basePlayerTradeValue, draftPickPointValue, needMultiplierFromShare, positionalStrength } from './tradeValue';
+import { evaluateTradeOffer, playerTradeValue, pickTradeValue } from './tradeEvaluator';
+export { playerTradeValue, positionalNeedMultiplier, playerTradeValueForTeam, pickTradeValue } from './tradeEvaluator';
 
 const SAVE_VERSION = 38;
 const AUTOSAVE_KEY = 'gridiron-gm-autosave';
@@ -223,7 +224,7 @@ interface GameStore extends LeagueState {
    *  save storage (runtime only). */
   simTelemetry?: SimTelemetryRecord[];
   /** `source: 'exhibition'` tags the analytics event for a /live exhibition, which loads a league only to play one game. */
-  newLeague: (teamId: string, leagueFileUrl?: string, startMode?: 'offseason' | 'regular', isSpectator?: boolean, opts?: { source?: 'exhibition'; entry?: 'home_real' | 'home_fictional' | 'trade_machine' }) => Promise<void>;
+  newLeague: (teamId: string, leagueFileUrl?: string, startMode?: 'offseason' | 'regular', isSpectator?: boolean, opts?: { source?: 'exhibition'; entry?: 'home_real' | 'home_fictional' | 'trade_machine' | 'mock_draft' }) => Promise<void>;
   /**
    * New league that opens at the draft a /mock-draft just ran: starts at the
    * current real week, has the AI run every team (user's included) through the
@@ -274,6 +275,8 @@ interface GameStore extends LeagueState {
   advanceToDraft: () => void;
   draftPlayer: (playerId: string) => void;
   simDraftPick: () => void;
+  /** Line up prospects for the user's picks in a future draft (see LeagueState.queuedDraftClass). Null clears it. */
+  setQueuedDraftClass: (queue: LeagueState['queuedDraftClass'] | null) => void;
   simToUserDraftPick: () => void;
   simToEndDraft: (options?: { skipAdvance?: boolean }) => void;
   /** Detect draftResults entries whose player no longer resolves and restore
@@ -511,7 +514,18 @@ function gameLineup(team: Team | undefined, roster: Player[]): { roster: Player[
 // Auto-draft helper
 // ---------------------------------------------------------------------------
 
+/** The user's queued prospect (from a mock) for this draft: the first in pick order still on the board. */
+export function queuedDraftPick(state: Pick<LeagueState, 'queuedDraftClass' | 'currentDraftYear' | 'freeAgents' | 'players' | 'userTeamId'>, pickingTeamId: string): string | undefined {
+  const queue = state.queuedDraftClass;
+  if (!queue || pickingTeamId !== state.userTeamId || queue.draftYear !== state.currentDraftYear) return undefined;
+  const available = new Set(state.freeAgents);
+  return queue.playerIds.find((id) => available.has(id) && state.players.some((p) => p.id === id));
+}
+
 function autoDraftPlayerId(state: LeagueState, pickingTeamId: string): string | undefined {
+  // A class the user queued from a mock comes first for their own picks. Gone? The next queued player, then the usual logic.
+  const queued = queuedDraftPick(state, pickingTeamId);
+  if (queued) return queued;
   const totalPicks = state.draftPickOrder?.length || state.teams.length * 7;
   // Clamp to >=1: historical-era saves can carry a draftOrder longer than draftPickOrder (stale totalPicks), which made this go <=0 and surface a phantom "pick #0". (football-draft-pick-zero)
   const overallPick = Math.max(1, totalPicks - state.draftOrder.length + 1);
@@ -984,98 +998,9 @@ function generateWeekNews(
   return news;
 }
 
-// ---------------------------------------------------------------------------
-// Trade value formula (PRD-04)
-// ---------------------------------------------------------------------------
-
-// The pick value chart (draftPickPointValue) lives in ./tradeValue.
-
-// Estimate overall pick number from round + team record.
-//
-// Two things this has to get right (it did neither before Nov 2026):
-//  - Tied teams share a slot. Sorting put tied teams in list order, so at 0-0
-//    (every preseason, and week 1) the first team in the league file had the
-//    "#1 pick" worth 3000 and the last had "#32" worth 400. Same round, same
-//    record, 7.5x apart, and the AI traded on those numbers.
-//  - A thin record says little. One game moved a first-round pick from 3000 to
-//    1060. The estimate now starts at the middle of the round and moves out to
-//    the standings as games are played: a tenth of the way per game, all the way
-//    by ten games. From then on, and all offseason, it is the standings order.
-function estimateOverallPick(round: number, teams: Team[], originalTeamId: string): number {
-  const numTeams = teams.length || 32;
-  const mid = (numTeams - 1) / 2;
-  const games = (t: Team) => t.record.wins + t.record.losses + (t.record.ties ?? 0);
-  const winPct = (t: Team) => (t.record.wins + 0.5 * (t.record.ties ?? 0)) / Math.max(1, games(t));
-  const me = teams.find(t => t.id === originalTeamId);
-  if (!me) return (round - 1) * numTeams + Math.floor(numTeams / 2) + 1; // unknown team: middle of the round
-  const myPct = winPct(me);
-  // Rank from the bottom of the standings; a tie takes the middle of the tied group.
-  let worse = 0, tied = 0;
-  for (const t of teams) {
-    const d = winPct(t) - myPct;
-    if (d < -1e-9) worse++;
-    else if (Math.abs(d) <= 1e-9) tied++;
-  }
-  const rank = worse + (tied - 1) / 2;
-  const avgGames = teams.reduce((s, t) => s + games(t), 0) / Math.max(1, teams.length);
-  const trust = Math.min(1, avgGames / 10);
-  const slot = mid + (rank - mid) * trust;
-  return (round - 1) * numTeams + slot + 1;
-}
-
-export function playerTradeValue(player: Player): number {
-  // The formula lives in ./tradeValue so the public trade machine uses the same one.
-  return basePlayerTradeValue({
-    age: player.age,
-    position: player.position,
-    isOT: player.subPosition === 'OT',
-    overall: player.ratings.overall,
-    potential: player.potential,
-    yearsLeft: player.contract.yearsLeft,
-  });
-}
-
-/** A team's strength at a position: the average of its top-2 OVRs there (a thin
- *  or empty position scores low). Used to gauge positional need for trades. */
-function teamPositionalStrength(team: Team, position: Position, playersById: Map<string, Player>): number {
-  return positionalStrength(
-    team.roster
-      .map(id => playersById.get(id))
-      .filter((p): p is Player => !!p && p.position === position)
-      .map(p => p.ratings.overall),
-  );
-}
-
-/** How much a team values acquiring/keeping a player at `position`, from how its
- *  positional strength ranks league-wide: STACKED at the spot → ~0.85x (won't
- *  overpay for a redundant body), in NEED → ~1.25x (bids up to fill a hole).
- *  §1.4 (yo46363): the Dolphins (#1 LBs) and Rams (#32 LBs) used to value Roquan
- *  Smith identically. */
-export function positionalNeedMultiplier(
-  team: Team,
-  position: Position,
-  allTeams: Team[],
-  playersById: Map<string, Player>,
-): number {
-  if (allTeams.length <= 1) return 1.0;
-  const mine = teamPositionalStrength(team, position, playersById);
-  const weaker = allTeams.filter(
-    t => t.id !== team.id && teamPositionalStrength(t, position, playersById) < mine,
-  ).length;
-  const pct = weaker / (allTeams.length - 1); // 0 = weakest (need) .. 1 = strongest (stacked)
-  return needMultiplierFromShare(pct); // need 1.25 → stacked 0.85
-}
-
-/** Player trade value from a specific team's perspective — base value scaled by
- *  that team's positional need. */
-export function playerTradeValueForTeam(
-  player: Player,
-  team: Team,
-  allTeams: Team[],
-  playersById: Map<string, Player>,
-): number {
-  return playerTradeValue(player) * positionalNeedMultiplier(team, player.position, allTeams, playersById);
-}
+// The trade value formula (playerTradeValue, positionalNeedMultiplier,
+// playerTradeValueForTeam, pickTradeValue) lives in ./tradeEvaluator, next to
+// the evaluator that judges offers with it. Re-exported below for old importers.
 
 /** Generates a position-by-position preview grade for the upcoming draft class.
  *  Uses a fresh sample-generated draft class to preview class quality without
@@ -1144,34 +1069,6 @@ export function generateDraftClassPreview(season: number): { season: number; gro
   });
 
   return { season, groups };
-}
-
-/** Pick value based on estimated overall pick number.
- *  Chart (./tradeValue): pick #1 = 3000, #10 ≈ 1300, #20 ≈ 833, #32 ≈ 593, #64 ≈ 265, #100 ≈ 108. */
-export function pickTradeValue(pick: DraftPick, teams?: Team[], draftPickOrder?: string[]): number {
-  if (draftPickOrder && draftPickOrder.length > 0) {
-    const idx = draftPickOrder.indexOf(pick.id);
-    if (idx >= 0) return draftPickPointValue(idx + 1);
-  }
-  if (teams && teams.length > 0) {
-    const overallPick = estimateOverallPick(pick.round, teams, pick.originalTeamId);
-    return draftPickPointValue(overallPick);
-  }
-  // Fallback: no draftPickOrder match and no teams list. This path values every
-  // pick in a round identically (round-midpoint, assumes 32 teams), which makes
-  // AI pick-for-pick trades exploitable (a round-1 #1 and #16 would score the same).
-  // Every real caller passes state.teams, so this should not run in practice —
-  // warn (in dev) so a future caller that forgets `teams` is caught before it ships.
-  if (process.env.NODE_ENV !== 'production') {
-    console.warn(
-      `[pickTradeValue] fallback hit — no draftPickOrder match and empty/undefined teams; ` +
-      `all round-${pick.round} picks collapse to the same value. Pass state.teams to fix.`,
-      { pickId: pick.id, round: pick.round, originalTeamId: pick.originalTeamId },
-    );
-  }
-  // Fallback: use round midpoint estimate (assumes 32 teams)
-  const midPick = (pick.round - 1) * 32 + 16;
-  return draftPickPointValue(midPick);
 }
 
 // ---------------------------------------------------------------------------
@@ -2974,7 +2871,7 @@ export const useGameStore = create<GameStore>()(
       initialized: false,
       ...EMPTY_LEAGUE_STATE,
 
-      newLeague: async (userTeamId: string, leagueFileUrl?: string, startMode?: 'offseason' | 'regular', isSpectator?: boolean, opts?: { source?: 'exhibition'; entry?: 'home_real' | 'home_fictional' | 'trade_machine' }) => {
+      newLeague: async (userTeamId: string, leagueFileUrl?: string, startMode?: 'offseason' | 'regular', isSpectator?: boolean, opts?: { source?: 'exhibition'; entry?: 'home_real' | 'home_fictional' | 'trade_machine' | 'mock_draft' }) => {
         try {
           resetUsedNames();
           if (!leagueFileUrl) throw new Error('No league file URL provided');
@@ -3193,6 +3090,7 @@ export const useGameStore = create<GameStore>()(
             phase: isSpectator || isRegularStart ? 'regular' : 'resigning',
             userTeamId: userTeam.id,
             isSpectator: !!isSpectator,
+            queuedDraftClass: undefined,
             teams: seatedTeams,
             players: reconcileJerseys(seatedPlayers, seatedTeams),
             schedule,
@@ -3405,6 +3303,7 @@ export const useGameStore = create<GameStore>()(
           phase: genRegularStart ? 'regular' : 'resigning',
           userTeamId: userTeam.id,
           isSpectator: !!isSpectator,
+          queuedDraftClass: undefined,
           teams: genTeamsWithApproval,
           players: reconcileJerseys(allPlayers, genTeamsWithApproval),
           schedule,
@@ -5663,6 +5562,10 @@ export const useGameStore = create<GameStore>()(
         // Draft complete — no auto-advance; user clicks "Start New Season"
       },
 
+      setQueuedDraftClass: (queue) => {
+        set({ queuedDraftClass: queue ?? undefined });
+      },
+
       simDraftPick: () => {
         const state = get();
         if (state.phase !== 'draft') return;
@@ -7671,99 +7574,30 @@ export const useGameStore = create<GameStore>()(
         forceGodMode,
       ) => {
         const state = get();
-        // God Mode force: skip deadline and playoff checks
-        if (!forceGodMode) {
-          const tradeDeadline = (state.leagueSettings ?? DEFAULT_LEAGUE_SETTINGS).tradeDeadlineWeek;
-          if (state.phase === 'regular' && state.week > tradeDeadline + 1) return { success: false, reason: 'Trade deadline has passed' };
-          if (state.phase === 'playoffs') return { success: false, reason: 'No trades during playoffs' };
-        }
+        // The checks (deadline, playoffs, teams, used picks, value, cap, roster
+        // integrity) live in evaluateTradeOffer so a GM call can judge an offer
+        // without making it. Same order, same reasons as before the move.
+        const verdict = evaluateTradeOffer(
+          state,
+          {
+            counterpartTeamId,
+            sendPlayerIds: offeredPlayerIds,
+            sendPickIds: offeredPickIds,
+            receivePlayerIds: receivedPlayerIds,
+            receivePickIds: receivedPickIds,
+          },
+          { skipValueCheck, forceGodMode },
+        );
+        if (!verdict.ok) return { success: false, reason: verdict.reason };
 
-        const userTeam = state.teams.find(t => t.id === state.userTeamId);
-        const aiTeam = state.teams.find(t => t.id === counterpartTeamId);
-        if (!userTeam || !aiTeam) return { success: false, reason: 'Team not found' };
-
-        // A pick that has already been used (or whose draft is over) is worth
-        // nothing to either side, so it can't be part of a trade.
-        const offeredPickIdSet = new Set(offeredPickIds);
-        const receivedPickIdSet = new Set(receivedPickIds);
-        const spentPickInTrade =
-          userTeam.draftPicks.some(pk => offeredPickIdSet.has(pk.id) && isDraftPickSpent(pk, state)) ||
-          aiTeam.draftPicks.some(pk => receivedPickIdSet.has(pk.id) && isDraftPickSpent(pk, state));
-        if (spentPickInTrade) return { success: false, reason: 'That draft pick has already been used' };
-
-        // Evaluate trade values from the AI's perspective (§1.4): it values every
-        // player through its OWN positional need — paying up for a spot it's thin
-        // at (whether acquiring the player or giving one up) and discounting a
-        // redundant one. Pick values account for team record.
-        const playersById = new Map(state.players.map(p => [p.id, p]));
-        const aiValueOf = (p: Player) => playerTradeValueForTeam(p, aiTeam, state.teams, playersById);
-        const offeredValue = offeredPlayerIds.reduce((sum, id) => {
-          const p = state.players.find(pl => pl.id === id);
-          return sum + (p ? aiValueOf(p) : 0);
-        }, 0) + offeredPickIds.reduce((sum, id) => {
-          const pick = userTeam.draftPicks.find(pk => pk.id === id);
-          return sum + (pick ? pickTradeValue(pick, state.teams, state.draftPickOrder) : 0);
-        }, 0);
-
-        const receivedValue = receivedPlayerIds.reduce((sum, id) => {
-          const p = state.players.find(pl => pl.id === id);
-          return sum + (p ? aiValueOf(p) : 0);
-        }, 0) + receivedPickIds.reduce((sum, id) => {
-          const pick = aiTeam.draftPicks.find(pk => pk.id === id);
-          return sum + (pick ? pickTradeValue(pick, state.teams, state.draftPickOrder) : 0);
-        }, 0);
-
-        // AI accepts if within 5% value (skip for AI-initiated proposals or God Mode force)
-        if (!skipValueCheck && !forceGodMode && offeredValue < receivedValue * 0.95) return { success: false, reason: 'Trade value too low — AI rejected' };
-
-        // Cap check (skipped in God Mode force)
-        const offeredSalaryTotal = offeredPlayerIds.reduce((sum, id) => {
-          const p = state.players.find(pl => pl.id === id);
-          return sum + (p ? p.contract.salary : 0);
-        }, 0);
-        const receivedSalaryTotal = receivedPlayerIds.reduce((sum, id) => {
-          const p = state.players.find(pl => pl.id === id);
-          return sum + (p ? p.contract.salary : 0);
-        }, 0);
-        const netSalaryChange = receivedSalaryTotal - offeredSalaryTotal;
-        if (!forceGodMode) {
-          const currentlyOverCap = userTeam.totalPayroll > userTeam.salaryCap;
-          const newPayroll = userTeam.totalPayroll + netSalaryChange;
-          if (currentlyOverCap) {
-            if (netSalaryChange > 0) {
-              return { success: false, reason: `Trade adds $${Math.round(netSalaryChange * 10) / 10}M in salary — must shed salary or stay flat when over the cap` };
-            }
-          } else {
-            if (newPayroll > userTeam.salaryCap) {
-              return { success: false, reason: `Trade would put you $${Math.round((newPayroll - userTeam.salaryCap) * 10) / 10}M over the cap — send more salary out or receive less` };
-            }
-          }
-        }
+        const userTeam = state.teams.find(t => t.id === state.userTeamId)!;
+        const aiTeam = state.teams.find(t => t.id === counterpartTeamId)!;
 
         // Execute the trade
         const offeredPlayerIdsSet = new Set(offeredPlayerIds);
         const receivedPlayerIdsSet = new Set(receivedPlayerIds);
         const offeredPickIdsSet = new Set(offeredPickIds);
         const receivedPickIdsSet = new Set(receivedPickIds);
-
-        // Roster-integrity guard (P1, reported by tofftanaut): every player id in
-        // a trade must resolve to exactly ONE player. If a corrupted save contains
-        // two players sharing an id, the id-based roster mutations below would pull
-        // an unrelated rostered player along with the intended one — the reporter's
-        // "put Diggs on the block, lost Milroe instead" bug. Fail safe rather than
-        // silently moving a player the user never agreed to trade.
-        const involvedPlayerIds = [...offeredPlayerIds, ...receivedPlayerIds];
-        if (involvedPlayerIds.length > 0) {
-          const involvedIdSet = new Set(involvedPlayerIds);
-          const idOccurrences = new Map<string, number>();
-          for (const p of state.players) {
-            if (involvedIdSet.has(p.id)) idOccurrences.set(p.id, (idOccurrences.get(p.id) ?? 0) + 1);
-          }
-          const ambiguousId = involvedPlayerIds.find(id => (idOccurrences.get(id) ?? 0) > 1);
-          if (ambiguousId) {
-            return { success: false, reason: 'Roster data error: a player in this trade could not be uniquely identified. Trade blocked to protect your roster.' };
-          }
-        }
 
         // Calculate dead money from restructured players being traded away
         // When trading a restructured player, the sending team eats the unamortized bonus as dead cap

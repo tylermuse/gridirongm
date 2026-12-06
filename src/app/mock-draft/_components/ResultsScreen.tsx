@@ -1,8 +1,14 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { trackEvent } from '@bs/core/analytics/track';
+import { createClient } from '@bs/core/supabase/client';
+import { useSubscription } from '@/components/providers/SubscriptionProvider';
+import { SavedMockToast } from '@/components/mock/SavedMockToast';
+import { MOCK_SAVED_EVENT, saveMock, stashPendingMock, type SavedMockInput } from '@/lib/savedMocks';
+import { savedMockFor } from '@/lib/mockDraft/savedMock';
 import { GradePill } from './GradePill';
 import {
   classGrade,
@@ -48,8 +54,10 @@ function PickRow({ pick, team, via }: { pick: MadePick; team?: MockTeam; via?: s
 function ShareButton({ data, shareQuery, primaryTeam }: { data: MockDraftData; shareQuery: string; primaryTeam?: MockTeam }) {
   const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [shareUrl, setShareUrl] = useState('');
+  const { user } = useSubscription();
 
   async function handleShare() {
+    if (primaryTeam) trackEvent('mock_bridge', { team: primaryTeam.abbrev, action: 'share', signedIn: !!user });
     const url = `${window.location.origin}/mock-draft?${shareQuery}`;
     const title = primaryTeam
       ? `My ${data.draftYear} ${primaryTeam.name} mock draft`
@@ -97,6 +105,93 @@ function ShareButton({ data, shareQuery, primaryTeam }: { data: MockDraftData; s
   );
 }
 
+/**
+ * "Save this mock". Signed in, it saves on the spot. A guest gets the same
+ * slim prompt the game shows after a first game (GuestBackupPrompt, PR #794),
+ * worded for this mock; the mock is stashed in localStorage before they leave
+ * for sign-up, and PendingMockSaver writes it once they're back signed in.
+ */
+function useSaveMock(mock: SavedMockInput | null) {
+  const { user, loading } = useSubscription();
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'prompt'>('idle');
+  const [toast, setToast] = useState<{ message: string; tone: 'ok' | 'error' } | null>(null);
+  const [enabled] = useState(() => !!createClient());
+
+  // Back from sign-up: PendingMockSaver saves the stashed copy of this mock, so don't offer to save it twice.
+  const shareParams = mock?.shareParams;
+  useEffect(() => {
+    if (!shareParams) return;
+    const onSaved = (e: Event) => {
+      if ((e as CustomEvent<string>).detail === shareParams) setStatus('saved');
+    };
+    window.addEventListener(MOCK_SAVED_EVENT, onSaved);
+    return () => window.removeEventListener(MOCK_SAVED_EVENT, onSaved);
+  }, [shareParams]);
+
+  async function save() {
+    if (!mock || loading || status === 'saving' || status === 'saved') return;
+    trackEvent('mock_bridge', { team: mock.team, action: 'save', signedIn: !!user });
+    if (!user) {
+      setStatus('prompt');
+      return;
+    }
+    setStatus('saving');
+    const res = await saveMock(mock);
+    if (res.ok) {
+      setStatus('saved');
+      setToast({ message: 'Saved to My Mocks', tone: 'ok' });
+      trackEvent('mock_saved', { team: mock.team, postAuth: false });
+    } else {
+      setStatus('idle');
+      setToast({ message: 'Couldn’t save this mock. Try again.', tone: 'error' });
+    }
+  }
+
+  const clearToast = useCallback(() => setToast(null), []);
+  return { enabled: enabled && !!mock, status, save, dismiss: () => setStatus('idle'), toast, clearToast };
+}
+
+function SaveMockPrompt({ mock, teamName, shareQuery, onDismiss }: { mock: SavedMockInput; teamName: string; shareQuery: string; onDismiss: () => void }) {
+  const router = useRouter();
+  const next = encodeURIComponent(`/mock-draft?${shareQuery}`);
+  function go(mode: 'signup' | 'signin') {
+    stashPendingMock(mock);
+    trackEvent('mock_save_prompt_clicked', { team: mock.team, mode });
+    router.push(`/login?${mode === 'signup' ? 'mode=signup&' : ''}reason=mock&next=${next}`);
+  }
+  return (
+    <div
+      role="status"
+      className="mt-4 flex flex-col gap-2 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-left sm:flex-row sm:items-center sm:gap-4"
+    >
+      <p className="min-w-0 flex-1 text-sm text-blue-900">
+        <span className="font-semibold">Create a free account to save your {teamName} mock.</span>{' '}
+        It goes in My Mocks, so you can pull it up on any device.
+      </p>
+      <div className="flex shrink-0 items-center gap-2">
+        <button
+          onClick={() => go('signup')}
+          className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-blue-700"
+        >
+          Create free account
+        </button>
+        <button
+          onClick={() => go('signin')}
+          className="rounded-lg px-2 py-1.5 text-xs font-semibold text-blue-900 transition-colors hover:underline"
+        >
+          Sign in
+        </button>
+        <button
+          onClick={onDismiss}
+          className="rounded-lg px-2 py-1.5 text-xs font-medium text-blue-900/70 transition-colors hover:text-blue-900"
+        >
+          Not now
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function ResultsScreen({
   data,
   settings,
@@ -134,37 +229,72 @@ export function ResultsScreen({
   // All-32 and AI-only mocks have no one team to hand off to, so the CTA opens the plain picker.
   const primaryTeam = allTeams ? undefined : userClasses[0]?.team;
   // With one team, the game can open at this draft with these picks made (startAtMockDraft).
+  const savedMock = useMemo(
+    () => (primaryTeam ? savedMockFor(data, settings, replay, primaryTeam.tid, shareQuery) : null),
+    [data, settings, replay, primaryTeam, shareQuery],
+  );
+  const saver = useSaveMock(savedMock);
+  const { user } = useSubscription();
+
   const leagueHref = `/?roster=/rosters/${ROSTER_FILE}?v=${asOf}&startMode=regular${
     primaryTeam ? `&team=${primaryTeam.abbrev}&mock=${encodeURIComponent(shareQuery)}` : ''
   }`;
+  // One team: play the real season from this week with the class queued for its draft (/mock-draft/play).
+  const playHref = primaryTeam ? `/mock-draft/play?mock=${encodeURIComponent(shareQuery)}` : leagueHref;
 
   return (
     <div className="space-y-6">
       <div className="rounded-xl bg-blue-600 p-5 text-white shadow-sm sm:p-6">
         <h2 className="text-lg font-bold">
           {primaryTeam
-            ? `Keep going: start a ${primaryTeam.name} league at this draft, with these picks on your roster`
+            ? `Keep going: run the ${primaryTeam.name} from Week ${data.currentWeek}, with this class queued for the ${data.draftYear} draft`
             : `Take over any team at Week ${data.currentWeek} and draft this class for real next spring`}
         </h2>
         <p className="text-sm text-blue-50 mt-1 mb-4 max-w-3xl">
           {primaryTeam
-            ? `BS Football sims the rest of the ${data.season} season and the offseason, then opens the ${data.draftYear} draft in this order with your picks made. Finish the draft, then run the team. It's free to play in your browser.`
+            ? `Take over the real ${primaryTeam.name} roster as it stands this week. When the ${data.draftYear} draft reaches your picks, it takes these players if they're still on the board. You can always pick by hand. Free, in your browser, no sign-up.`
             : `In BS Football, the ${data.draftYear} draft comes after you finish the ${data.season} season. It's free to play in your browser.`}
         </p>
         <div className="flex flex-wrap items-start gap-3">
           <Link
-            href={leagueHref}
-            onClick={() => trackEvent('mock_draft_cta_click', { team: primaryTeam?.abbrev ?? null, rounds: settings.rounds })}
+            href={playHref}
+            onClick={() => {
+              trackEvent('mock_draft_cta_click', { team: primaryTeam?.abbrev ?? null, rounds: settings.rounds });
+              if (primaryTeam) trackEvent('mock_bridge', { team: primaryTeam.abbrev, action: 'play', signedIn: !!user });
+            }}
             className="inline-flex items-center justify-center px-6 py-3 rounded-lg bg-white text-blue-700 hover:bg-blue-50 font-semibold shadow-sm transition-colors"
           >
-            {primaryTeam ? 'Start at the draft in BS Football →' : 'Play this class in BS Football →'}
+            {primaryTeam ? `Play the ${primaryTeam.name} season with this class →` : 'Play this class in BS Football →'}
           </Link>
+          {saver.enabled && (
+            <Button variant="secondary" size="lg" onClick={saver.save} disabled={saver.status === 'saving' || saver.status === 'saved'}>
+              {saver.status === 'saved' ? 'Saved ✓' : saver.status === 'saving' ? 'Saving…' : 'Save this mock'}
+            </Button>
+          )}
           <ShareButton data={data} shareQuery={shareQuery} primaryTeam={primaryTeam} />
           <Button variant="ghost" size="lg" onClick={onRunAnother} className="!text-white hover:!bg-white/15">
             Run another mock
           </Button>
         </div>
+        {saver.status === 'prompt' && savedMock && primaryTeam && (
+          <SaveMockPrompt mock={savedMock} teamName={primaryTeam.name} shareQuery={shareQuery} onDismiss={saver.dismiss} />
+        )}
+        {(primaryTeam || user) && (
+          <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-blue-50">
+            {primaryTeam && (
+              <Link
+                href={leagueHref}
+                onClick={() => trackEvent('mock_draft_cta_click', { team: primaryTeam.abbrev, rounds: settings.rounds, variant: 'start_at_draft' })}
+                className="underline"
+              >
+                Or skip ahead: sim to the {data.draftYear} draft with these picks made
+              </Link>
+            )}
+            {user && <Link href="/mock-draft/mine" className="font-semibold underline">My Mocks</Link>}
+          </p>
+        )}
       </div>
+      {saver.toast && <SavedMockToast message={saver.toast.message} tone={saver.toast.tone} onDone={saver.clearToast} />}
 
       {userClasses.length > 0 && (
         <section>
