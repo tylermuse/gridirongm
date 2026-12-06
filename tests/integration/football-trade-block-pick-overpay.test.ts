@@ -14,6 +14,7 @@ import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { useGameStore, pickTradeValue, playerTradeValue } from '@/lib/engine/store';
+import { draftPickPointValue, pickNumberForValue } from '@/lib/engine/tradeValue';
 import type { DraftPick, Team } from '@/types';
 import { DEFAULT_LEAGUE_SETTINGS } from '@/types';
 import { makeFixtureTeams } from './_helpers';
@@ -31,8 +32,8 @@ function leagueWithPicks(): Team[] {
   });
 }
 
-/** Projected overall pick behind a value on the chart (value = 3000 * e^(-0.065 * (pick - 1))). */
-const slotOf = (value: number) => Math.round(1 + Math.log(3000 / value) / 0.065);
+/** Projected overall pick behind a value on the chart. */
+const slotOf = (value: number) => pickNumberForValue(value);
 
 function solicit(teams: Team[], userTeamId: string, pickId: string, runs: number) {
   const offers: { ratio: number; picks: number[]; firsts: number[] }[] = [];
@@ -68,7 +69,9 @@ describe('trading block: AI offers for a draft pick', () => {
     expect(blockedSlot).toBe(20);
     expect(offers.length).toBeGreaterThan(40);
     const worst = Math.max(...offers.map(o => o.ratio));
-    const betterFirstStraightUp = offers.filter(o => o.picks.length === 1 && o.firsts.length === 1 && o.firsts[0] < blockedSlot - 1);
+    // Neighbouring first-round picks are close in value (#18 is about 7% above #20), and a team may pay up to
+    // 8% over, so a pick two slots up can be a fair straight swap. Three or more slots up is clearly better.
+    const betterFirstStraightUp = offers.filter(o => o.picks.length === 1 && o.firsts.length === 1 && o.firsts[0] < blockedSlot - 2);
     console.log(`[block #20] offers ${offers.length}; value offered / value asked: median ${[...offers].sort((a, b) => a.ratio - b.ratio)[offers.length >> 1].ratio.toFixed(2)}, max ${worst.toFixed(2)}; ` +
       `single better 1st straight up: ${betterFirstStraightUp.length} (best was #${Math.min(...betterFirstStraightUp.map(o => o.firsts[0]), 99)})`);
     expect(betterFirstStraightUp.length).toBe(0);
@@ -80,7 +83,7 @@ describe('trading block: AI offers for a draft pick', () => {
     const { offers } = solicit(teams, user.id, `pk-19-r1`, 60);
     expect(offers.length).toBeGreaterThan(40);
     expect(Math.min(...offers.map(o => o.ratio))).toBeGreaterThanOrEqual(0.6 - 1e-9);
-    // Picks are lumpy (a team's second-rounder is worth about a tenth of its first), so not every team can get
+    // Picks are lumpy (a team's second-rounder is worth well under half of its first), so not every team can get
     // close with picks alone. The teams drafting just behind #20 can, and do.
     const near = offers.filter(o => o.ratio >= 0.85).length;
     expect(near / offers.length).toBeGreaterThan(0.3);
@@ -101,8 +104,8 @@ describe('trading block: AI offers for a draft pick', () => {
       const ts = teams.map(t => ({ ...t, record: { ...t.record, wins: 0, losses: 0 } }));
       const values = ts.map((_, i) => first(ts, i));
       expect(new Set(values).size).toBe(1);                         // it was 3000 for the first team in the file down to 400 for the last
-      expect(values[0]).toBeGreaterThan(1000);
-      expect(values[0]).toBeLessThan(1200);                         // the middle of the round
+      expect(values[0]).toBeLessThanOrEqual(draftPickPointValue(16)); // the middle of the round
+      expect(values[0]).toBeGreaterThanOrEqual(draftPickPointValue(17));
     });
 
     it('moves a pick only a little after one game', () => {
@@ -115,8 +118,10 @@ describe('trading block: AI offers for a draft pick', () => {
     it('is the standings order once the season is well along, worst team first', () => {
       const values = teams.map((_, i) => first(teams, i));          // 17 games each in this fixture
       for (let i = 1; i < values.length; i++) expect(values[i]).toBeLessThanOrEqual(values[i - 1]);
-      expect(values[0]).toBeGreaterThan(2500);
-      expect(values[31]).toBeLessThan(500);
+      // Teams are tied in pairs in this fixture, so the ends sit half a slot inside #1 and #32.
+      expect(values[0]).toBeGreaterThan(draftPickPointValue(2));
+      expect(values[31]).toBeLessThan(draftPickPointValue(31));
+      expect(values[0] / values[31]).toBeGreaterThan(4);            // the top of the draft still carries a real premium
     });
 
     it('gives tied teams the same value', () => {

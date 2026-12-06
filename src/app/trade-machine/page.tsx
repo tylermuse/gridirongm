@@ -45,8 +45,8 @@ export default function TradeMachinePage() {
         <p className="text-gray-700 leading-relaxed mb-3">
           A player&apos;s value comes from his overall rating, age, position and the years left on his contract.
           Quarterbacks are worth the most, and a player on an expiring deal is worth far less than the same player
-          signed for three more years. Draft picks follow a value chart by overall pick number, so the first pick is
-          worth about 1.8 times the tenth.
+          signed for three more years. Draft picks follow the kind of value chart NFL front offices trade on: the
+          first overall pick is worth about 2.3 times the tenth and five times the last pick of the first round.
         </p>
         <p className="text-gray-700 leading-relaxed mb-3">
           Each team values a player through its own roster. A team that is thin at a position will pay up to 25% more
