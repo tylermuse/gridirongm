@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useRouter } from 'next/navigation';
 import { useGameStore, flushToStorage, pickTradeValue } from '@/lib/engine/store';
+import { getTeamStrategy } from '@/lib/engine/teamStrategy';
 import { evaluateTradeOffer } from '@/lib/engine/tradeEvaluator';
 import { PlayerModal } from '@/components/game/PlayerModal';
 import { GameShell } from '@/components/game/GameShell';
@@ -80,20 +81,6 @@ function playerTradeValue(player: Player): number {
 // previous local copy relied on a mutable module-level cache that was often
 // stale or empty at render time, producing fallback mid-round values for
 // every pick and undervaluing top-of-round picks. (Claude sanity check 4/17.)
-
-function getTeamStrategy(team: { record: { wins: number; losses: number }; totalPayroll: number; salaryCap: number }, roster: { age: number }[]): string {
-  const total = team.record.wins + team.record.losses;
-  const winPct = total > 0 ? team.record.wins / total : 0.5;
-  const avgAge = roster.length > 0 ? roster.reduce((s, p) => s + p.age, 0) / roster.length : 26;
-  const capPct = team.totalPayroll / team.salaryCap;
-
-  if (winPct < 0.35) return 'Rebuilding';
-  if (winPct >= 0.6 && capPct > 0.9) return 'Win Now';
-  if (winPct >= 0.5 && avgAge < 26) return 'Developing';
-  if (winPct >= 0.5) return 'Contending';
-  if (avgAge < 26) return 'Developing';
-  return 'Rebuilding';
-}
 
 function StrategyBadge({ label }: { label: string }) {
   const color = label === 'Win Now' ? 'text-red-600' : label === 'Contending' ? 'text-green-600' : label === 'Developing' ? 'text-blue-600' : 'text-[var(--text-sec)]';
