@@ -1,7 +1,7 @@
 'use client';
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { gradeColor } from '@/lib/engine/draftGrades';
+import { GradePill } from './GradePill';
 import { ROSTER_LIMITS, type Position } from '@/types';
 import {
   BOARD_POSITIONS,
@@ -70,7 +70,7 @@ const TickerRow = memo(function TickerRow({
             <span className="font-semibold text-[var(--text)] truncate">
               {made.prospect.firstName} {made.prospect.lastName}
             </span>
-            <span className={`ml-auto text-xs font-bold shrink-0 ${gradeColor(made.grade)}`}>{made.grade}</span>
+            <span className="ml-auto shrink-0"><GradePill grade={made.grade} /></span>
           </div>
         ) : (
           isCurrent && <div className="font-semibold text-blue-700">On the clock</div>
@@ -108,7 +108,7 @@ function PickTicker({
   }, [visibleCount]);
 
   return (
-    <ol ref={listRef} className="relative lg:max-h-[calc(100vh-11rem)] overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+    <ol ref={listRef} className="relative lg:max-h-[calc(100vh-11rem)] overflow-y-auto rounded-xl border border-gray-200 bg-white shadow-sm">
       {slots.map((slot, i) => {
         const team = teams.get(slot.tid);
         if (!team) return null;
@@ -268,7 +268,7 @@ function AvailableBoard({
   }, [available, position, search]);
 
   return (
-    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+    <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
       <div className="p-3 border-b border-[var(--border)] space-y-2">
         <div className="flex flex-wrap gap-1" role="group" aria-label="Filter by position">
           {BOARD_POSITIONS.map((pos) => (
@@ -334,7 +334,7 @@ function LatestPicks({ data, picks }: { data: MockDraftData; picks: MadePick[] }
   const teams = useTeamsById(data);
   const latest = picks.slice(-6).reverse();
   return (
-    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+    <div className="rounded-xl border border-gray-200 bg-white shadow-sm p-4">
       <h2 className="text-sm font-bold text-[var(--text)] mb-2">Latest picks</h2>
       {latest.length === 0 ? (
         <p className="text-sm text-[var(--text-sec)]">The draft is about to start.</p>
@@ -354,7 +354,7 @@ function LatestPicks({ data, picks }: { data: MockDraftData; picks: MadePick[] }
                     {p.prospect.pos}, {p.prospect.college}
                   </span>
                 </span>
-                <span className={`text-xs font-bold shrink-0 ${gradeColor(p.grade)}`}>{p.grade}</span>
+                <GradePill grade={p.grade} />
               </li>
             );
           })}
@@ -370,7 +370,7 @@ function MyPicks({ data, settings, picks }: { data: MockDraftData; settings: Dra
   const teams = useTeamsById(data);
   const mine = picks.filter((p) => p.isUser);
   return (
-    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 lg:max-h-[calc(100vh-11rem)] overflow-y-auto">
+    <div className="rounded-xl border border-gray-200 bg-white shadow-sm p-4 lg:max-h-[calc(100vh-11rem)] overflow-y-auto">
       <h2 className="text-sm font-bold text-[var(--text)] mb-2">Your picks</h2>
       {settings.userTids.length === 0 ? (
         <p className="text-sm text-[var(--text-sec)]">You&apos;re watching this one. The AI is making every pick.</p>
@@ -391,7 +391,7 @@ function MyPicks({ data, settings, picks }: { data: MockDraftData; settings: Dra
                     #{p.slot.pick} · {p.prospect.pos} · {p.prospect.college}
                   </span>
                 </span>
-                <span className={`text-sm font-bold shrink-0 ${gradeColor(p.grade)}`}>{p.grade}</span>
+                <GradePill grade={p.grade} />
               </li>
             );
           })}
@@ -451,13 +451,19 @@ export function DraftScreen({
 
   return (
     <div>
-      <div className="sticky top-16 z-20 -mx-4 sm:mx-0 mb-3 px-4 py-2 sm:rounded-xl border-y sm:border border-[var(--border)] bg-[var(--surface)] flex flex-wrap items-center gap-x-3 gap-y-2">
+      <div
+        className={`sticky top-16 z-20 -mx-4 sm:mx-0 mb-3 px-4 py-2.5 sm:rounded-xl border-y sm:border border-l-4 shadow-sm flex flex-wrap items-center gap-x-3 gap-y-2 ${
+          onClockSlot ? 'border-blue-300 bg-blue-50' : 'border-gray-200 bg-white'
+        }`}
+        style={{ borderLeftColor: currentTeam?.colors[0] ?? '#d1d5db' }}
+      >
         <div className="flex items-center gap-2 min-w-0 flex-1 basis-56">
           {currentTeam && <TeamBadge team={currentTeam} size="md" />}
           {currentSlot && currentTeam && (
             <div className="min-w-0" aria-live="polite">
               <div className="text-sm font-bold text-[var(--text)] truncate">
                 {currentTeam.region} {currentTeam.name} {onClockSlot ? 'are on the clock' : 'picking'}
+                {onClockSlot && <span className="ml-2 rounded-full bg-blue-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">Your pick</span>}
               </div>
               <div className="text-xs text-[var(--text-sec)]">
                 Round {currentSlot.round}, pick {currentSlot.pickInRound} (#{currentSlot.pick})

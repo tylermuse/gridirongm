@@ -12,7 +12,7 @@ import {
   type ProspectTier,
 } from '@/lib/mockDraft/engine';
 import { getMockDraftData } from '@/lib/mockDraft/serverData';
-import { TeamLogo } from '@/components/ui/TeamLogo';
+import { SolidCta, Tag, TeamBadge } from '@/components/marketing/ToolUi';
 
 const BASE_URL = 'https://bs-football.com';
 const PAGE_PATH = '/mock-draft/2027';
@@ -85,16 +85,19 @@ export default async function BigBoardPage({ searchParams }: { searchParams: Sea
 
   const chipClass = 'px-3 py-1 rounded-full text-sm font-semibold transition-colors';
   const chipOn = 'bg-blue-600 text-white';
-  const chipOff = 'bg-white border border-gray-200 text-gray-700 hover:border-blue-300';
+  const chipOff = 'bg-white border border-gray-200 text-gray-700 shadow-sm hover:border-blue-400';
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
 
-      <h1 className="text-3xl sm:text-4xl font-bold text-gray-900">
+      <p className="mb-3 inline-flex rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-blue-700">
+        Updated {asOfLabel(data.asOf)} · Week {data.currentWeek}
+      </p>
+      <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 leading-tight">
         {data.draftYear} NFL Draft Big Board: Top {prospects.length} {position ? `${position} ` : ''}Prospects
       </h1>
       <p className="text-lg text-gray-700 leading-relaxed mt-3 mb-5 max-w-3xl">
@@ -120,7 +123,7 @@ export default async function BigBoardPage({ searchParams }: { searchParams: Sea
         ))}
       </nav>
 
-      <div className="rounded-xl border border-gray-200 bg-white overflow-x-auto">
+      <div className="rounded-xl border border-gray-200 bg-white shadow-sm overflow-x-auto">
         <table className="w-full text-sm text-left">
           <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
             <tr>
@@ -139,9 +142,9 @@ export default async function BigBoardPage({ searchParams }: { searchParams: Sea
               const tier = prospectTier(p.pot);
               return (
                 <tr key={p.pid}>
-                  <td className="px-3 py-2 tabular-nums font-semibold">{p.rank}</td>
+                  <td className="px-3 py-2 tabular-nums font-semibold text-gray-500">{p.rank}</td>
                   <td className="px-3 py-2 font-semibold text-gray-900 whitespace-nowrap">{p.firstName} {p.lastName}</td>
-                  <td className="px-3 py-2">{p.pos}</td>
+                  <td className="px-3 py-2"><Tag>{p.pos}</Tag></td>
                   <td className="px-3 py-2 whitespace-nowrap">{p.college}</td>
                   <td className="px-3 py-2 tabular-nums whitespace-nowrap">{heightLabel(p.hgt)} / {p.weight}</td>
                   <td className="px-3 py-2 tabular-nums">{p.age}</td>
@@ -163,15 +166,16 @@ export default async function BigBoardPage({ searchParams }: { searchParams: Sea
         <p className="text-sm text-gray-500 mb-4">
           Round 1, as of Week {data.currentWeek}. Pick a team for its full 7-round mock draft and needs.
         </p>
-        <ol className="grid sm:grid-cols-2 gap-x-6 rounded-xl border border-gray-200 bg-white px-4 py-2">
+        <ol className="grid sm:grid-cols-2 gap-x-6 rounded-xl border border-gray-200 bg-white px-4 py-2 shadow-sm">
           {roundOne.map((slot) => {
             const team = teams.get(slot.tid);
             if (!team) return null;
             const via = slot.tid !== slot.originalTid ? teams.get(slot.originalTid)?.abbrev : null;
             return (
               <li key={slot.pick} className="flex items-center gap-3 py-2 border-b border-gray-100 text-sm">
-                <span className="w-6 shrink-0 tabular-nums font-semibold text-gray-500">{slot.pick}</span>
-                <TeamLogo abbreviation={team.abbrev} primaryColor={team.colors[0]} secondaryColor={team.colors[1]} logoUrl={team.imgURL || undefined} logoOnWhite size="sm" />
+                <span className="w-6 shrink-0 tabular-nums font-bold text-gray-900">{slot.pick}</span>
+                <span className="h-6 w-1 shrink-0 rounded-full" style={{ backgroundColor: team.colors[0] }} aria-hidden="true" />
+                <TeamBadge team={{ abbrev: team.abbrev, colors: team.colors, logo: team.imgURL }} />
                 <Link
                   href={`${PAGE_PATH}/${teamSlug(team)}`}
                   prefetch={false}
@@ -190,10 +194,11 @@ export default async function BigBoardPage({ searchParams }: { searchParams: Sea
       <section className="mt-10">
         <h2 className="text-2xl font-bold text-gray-900 mb-1">{data.draftYear} mock drafts by team</h2>
         <p className="text-sm text-gray-500 mb-4">Every team&apos;s picks across all 7 rounds, its needs, and the prospects in range.</p>
-        <ul className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-x-4 gap-y-1 text-sm">
+        <ul className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl border border-gray-200 bg-white px-4 py-4 text-sm shadow-sm sm:grid-cols-3 md:grid-cols-4">
           {teamsByName.map((team) => (
-            <li key={team.tid}>
-              <Link href={`${PAGE_PATH}/${teamSlug(team)}`} prefetch={false} className="text-blue-600 hover:underline">
+            <li key={team.tid} className="flex items-center gap-2">
+              <TeamBadge team={{ abbrev: team.abbrev, colors: team.colors, logo: team.imgURL }} />
+              <Link href={`${PAGE_PATH}/${teamSlug(team)}`} prefetch={false} className="text-gray-800 hover:text-blue-600 hover:underline">
                 {team.region} {team.name}
               </Link>
             </li>
@@ -201,10 +206,13 @@ export default async function BigBoardPage({ searchParams }: { searchParams: Sea
         </ul>
       </section>
 
-      <div className="mt-10 rounded-xl border border-blue-200 bg-blue-50 p-6 text-center">
-        <h2 className="text-xl font-bold text-gray-900 mb-1">Think you can draft better?</h2>
-        <p className="text-gray-700 mb-4">Pick your team and see how your class grades out. It&apos;s free, with no login.</p>
-        <MockDraftCta />
+      <div className="mt-10">
+        <SolidCta
+          title="Think you can draft better?"
+          body="Pick your team and see how your class grades out. It's free, with no login."
+          href="/mock-draft"
+          label="Run your own mock draft →"
+        />
       </div>
     </div>
   );

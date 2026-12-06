@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { trackEvent } from '@bs/core/analytics/track';
-import { gradeColor } from '@/lib/engine/draftGrades';
+import { GradePill } from './GradePill';
 import {
   classGrade,
   isAllTeams,
@@ -40,7 +40,7 @@ function PickRow({ pick, team, via }: { pick: MadePick; team?: MockTeam; via?: s
           {prospect.pos}, {prospect.college}
         </span>
       </span>
-      <span className={`text-sm font-bold shrink-0 ${gradeColor(grade)}`}>{grade}</span>
+      <GradePill grade={grade} />
     </li>
   );
 }
@@ -83,7 +83,7 @@ function ShareButton({ data, shareQuery, primaryTeam }: { data: MockDraftData; s
         {status === 'copied' ? 'Link copied' : 'Share'}
       </Button>
       {status === 'failed' && (
-        <label className="block mt-2 text-xs text-[var(--text-sec)]">
+        <label className="block mt-2 text-xs text-blue-50">
           Copy this link:
           <input
             readOnly
@@ -140,13 +140,13 @@ export function ResultsScreen({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border border-blue-200 bg-blue-50 p-5">
-        <h2 className="text-lg font-bold text-gray-900">
+      <div className="rounded-xl bg-blue-600 p-5 text-white shadow-sm sm:p-6">
+        <h2 className="text-lg font-bold">
           {primaryTeam
             ? `Keep going: start a ${primaryTeam.name} league at this draft, with these picks on your roster`
             : `Take over any team at Week ${data.currentWeek} and draft this class for real next spring`}
         </h2>
-        <p className="text-sm text-[var(--text-sec)] mt-1 mb-4">
+        <p className="text-sm text-blue-50 mt-1 mb-4 max-w-3xl">
           {primaryTeam
             ? `BS Football sims the rest of the ${data.season} season and the offseason, then opens the ${data.draftYear} draft in this order with your picks made. Finish the draft, then run the team. It's free to play in your browser.`
             : `In BS Football, the ${data.draftYear} draft comes after you finish the ${data.season} season. It's free to play in your browser.`}
@@ -155,12 +155,12 @@ export function ResultsScreen({
           <Link
             href={leagueHref}
             onClick={() => trackEvent('mock_draft_cta_click', { team: primaryTeam?.abbrev ?? null, rounds: settings.rounds })}
-            className="inline-flex items-center justify-center px-6 py-3 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold transition-colors"
+            className="inline-flex items-center justify-center px-6 py-3 rounded-lg bg-white text-blue-700 hover:bg-blue-50 font-semibold shadow-sm transition-colors"
           >
             {primaryTeam ? 'Start at the draft in BS Football →' : 'Play this class in BS Football →'}
           </Link>
           <ShareButton data={data} shareQuery={shareQuery} primaryTeam={primaryTeam} />
-          <Button variant="ghost" size="lg" onClick={onRunAnother}>
+          <Button variant="ghost" size="lg" onClick={onRunAnother} className="!text-white hover:!bg-white/15">
             Run another mock
           </Button>
         </div>
@@ -173,7 +173,8 @@ export function ResultsScreen({
             {userClasses.map(({ team, picks }) => {
               const grade = classGrade(picks) ?? '';
               return (
-                <Card key={team.tid} className="!p-0 overflow-hidden">
+                <Card key={team.tid} className="!p-0 overflow-hidden shadow-sm">
+                  <div className="h-1.5" style={{ backgroundColor: team.colors[0] }} aria-hidden="true" />
                   <div className="flex items-center gap-3 p-4 border-b border-[var(--border)]">
                     <TeamLogo abbreviation={team.abbrev} primaryColor={team.colors[0]} secondaryColor={team.colors[1]} logoUrl={team.imgURL || undefined} logoOnWhite size="lg" />
                     <div className="min-w-0 flex-1">
@@ -185,7 +186,7 @@ export function ResultsScreen({
                       </div>
                     </div>
                     <div className="text-center shrink-0">
-                      <div className={`text-3xl font-black leading-none ${gradeColor(grade)}`}>{grade}</div>
+                      <GradePill grade={grade} size="lg" />
                       <div className="text-[10px] uppercase tracking-wide text-[var(--text-sec)] mt-1">Class</div>
                     </div>
                   </div>
@@ -205,7 +206,7 @@ export function ResultsScreen({
         {rounds.map(([round, picks]) => (
           <div key={round}>
             <h2 className="text-lg font-bold text-gray-900 mb-2">Round {round}</h2>
-            <ul className="rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
+            <ul className="rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden">
               {picks.map((pick) => (
                 <PickRow
                   key={pick.slot.pick}
