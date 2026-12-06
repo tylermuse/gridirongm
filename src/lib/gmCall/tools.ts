@@ -31,7 +31,7 @@ export const GM_CALL_TOOLS = [
     type: 'function' as const,
     name: 'get_counter',
     description:
-      'Ask your front office what package of the caller\'s players and picks would get the current ask done. Use it when the caller asks what it would take.',
+      'Ask your front office what the caller would need to add to the current offer to get it done. Returns only the additions; what the caller already offers stays in. Use it when the caller asks what it would take.',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
   },
   {

@@ -308,6 +308,9 @@ export interface TradeAsk {
   counterpartTeamId: string;
   receivePlayerIds: string[];
   receivePickIds: string[];
+  /** What the user already offers. The counter is then only what to add on top. */
+  sendPlayerIds?: string[];
+  sendPickIds?: string[];
 }
 
 export interface CounterPackage {
@@ -326,6 +329,10 @@ export interface CounterPackage {
  * anchor topped up with picks, picks only, players only); the one that clears
  * the bar by the least wins, so the counter is not a giveaway. When the user
  * is over the cap (or would go over), it adds salary going out until it fits.
+ *
+ * When `ask` names what the user already sends, the result is only what to add
+ * to it: the gap is what is still missing, and nothing already offered is
+ * suggested again.
  */
 export function suggestCounter(state: TradeEvalState, ask: TradeAsk): CounterPackage | null {
   if (ask.receivePlayerIds.length === 0 && ask.receivePickIds.length === 0) return null;
@@ -333,21 +340,30 @@ export function suggestCounter(state: TradeEvalState, ask: TradeAsk): CounterPac
   const aiTeam = state.teams.find(t => t.id === ask.counterpartTeamId);
   if (!userTeam || !aiTeam || userTeam.id === aiTeam.id) return null;
 
-  const asOffer = (pkg: CounterPackage): TradeOffer => ({ counterpartTeamId: ask.counterpartTeamId, ...pkg, receivePlayerIds: ask.receivePlayerIds, receivePickIds: ask.receivePickIds });
+  const baseP = ask.sendPlayerIds ?? [];
+  const baseK = ask.sendPickIds ?? [];
+  const asOffer = (pkg: CounterPackage): TradeOffer => ({
+    counterpartTeamId: ask.counterpartTeamId,
+    sendPlayerIds: [...baseP, ...pkg.sendPlayerIds],
+    sendPickIds: [...baseK, ...pkg.sendPickIds],
+    receivePlayerIds: ask.receivePlayerIds,
+    receivePickIds: ask.receivePickIds,
+  });
 
   // If nothing the user could add would fix it, stop here.
   const bare = evaluateTradeOffer(state, asOffer({ sendPlayerIds: [], sendPickIds: [] }));
-  if (bare.ok) return null; // asking for nothing of value; there is nothing to counter
+  if (bare.ok) return null; // already enough (or asking for nothing of value); there is nothing to counter
   if (bare.blocker !== 'value' && bare.blocker !== 'cap') return null;
-  const neededValue = bare.receivedValue * TRADE_ACCEPT_RATIO;
+  const neededValue = Math.max(0, bare.receivedValue * TRADE_ACCEPT_RATIO - bare.offeredValue);
 
   const playersById = new Map(state.players.map(p => [p.id, p]));
-  const asked = new Set(ask.receivePlayerIds);
+  const asked = new Set([...ask.receivePlayerIds, ...baseP]);
+  const offeredPicks = new Set(baseK);
   const players = state.players
     .filter(p => p.teamId === state.userTeamId && !p.retired && !asked.has(p.id))
     .map(p => ({ id: p.id, value: playerTradeValueForTeam(p, aiTeam, state.teams, playersById), ovr: p.ratings.overall }));
   const picks = userTeam.draftPicks
-    .filter(pk => !isDraftPickSpent(pk, state))
+    .filter(pk => !isDraftPickSpent(pk, state) && !offeredPicks.has(pk.id))
     .map(pk => ({ id: pk.id, value: pickTradeValue(pk, state.teams, state.draftPickOrder), round: pk.round }));
 
   const candidates: CounterPackage[] = [];
@@ -404,7 +420,7 @@ export function suggestCounter(state: TradeEvalState, ask: TradeAsk): CounterPac
   const salaryOf = new Map(state.players.map(p => [p.id, p.contract.salary]));
   const salaryGap = (pkg: CounterPackage): number => {
     const sum = (ids: string[]) => ids.reduce((s, id) => s + (salaryOf.get(id) ?? 0), 0);
-    const net = sum(ask.receivePlayerIds) - sum(pkg.sendPlayerIds);
+    const net = sum(ask.receivePlayerIds) - sum(baseP) - sum(pkg.sendPlayerIds);
     if (userTeam.totalPayroll > userTeam.salaryCap) return net;
     return userTeam.totalPayroll + net - userTeam.salaryCap;
   };
