@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
+import { PlayCta } from '@/components/marketing/ContentPage';
 import { getPublishedPosts } from '@/lib/content/posts';
 
 export const metadata: Metadata = {
@@ -38,7 +39,7 @@ export default function BlogIndex() {
   const posts = getPublishedPosts();
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-12">
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
       {/* Breadcrumbs */}
       <nav className="text-sm text-gray-500 mb-6">
         <Link href="/" className="hover:text-gray-700">Home</Link>
@@ -62,7 +63,7 @@ export default function BlogIndex() {
             <Link
               key={post.slug}
               href={`/blog/${post.slug}`}
-              className="group block rounded-xl border border-gray-200 bg-white p-6 hover:border-blue-400 hover:shadow-lg hover:shadow-blue-500/10 transition-all"
+              className="group flex h-full flex-col rounded-xl border border-gray-200 bg-white p-6 shadow-sm transition-colors hover:border-blue-400"
             >
               <div className="flex items-center gap-3 mb-3">
                 <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${CATEGORY_COLORS[post.category] || 'bg-gray-100 text-gray-600'}`}>
@@ -78,7 +79,7 @@ export default function BlogIndex() {
               <p className="text-sm text-gray-500 leading-relaxed">
                 {excerpt(post.content)}
               </p>
-              <div className="mt-4 text-xs text-gray-400">
+              <div className="mt-auto pt-4 text-xs text-gray-400">
                 {new Date(post.publishDate).toLocaleDateString('en-US', {
                   month: 'long',
                   day: 'numeric',
@@ -91,18 +92,7 @@ export default function BlogIndex() {
       )}
 
       {/* CTA */}
-      <div className="mt-16 text-center py-10 px-6 rounded-2xl bg-gradient-to-br from-blue-50 to-blue-100 border border-blue-200">
-        <h2 className="text-2xl font-bold text-gray-900 mb-2">Ready to play?</h2>
-        <p className="text-gray-600 mb-6">
-          BS Football is free, runs in your browser, and you&apos;ll be drafting in 60 seconds.
-        </p>
-        <Link
-          href="/"
-          className="inline-block px-6 py-3 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition-colors"
-        >
-          Play Now — It&apos;s Free
-        </Link>
-      </div>
+      <PlayCta title="Ready to play?" />
     </div>
   );
 }

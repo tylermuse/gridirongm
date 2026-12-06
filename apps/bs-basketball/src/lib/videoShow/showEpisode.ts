@@ -14,7 +14,7 @@ import crypto from 'crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { VOICES, normalizeTtsText, generateDialogue, stripCues } from './tts';
 import { writeConversation, WRITER_MODEL } from './showWriter';
-import { buildShowScript, type ShowSegment, type ShowTopicInput, type TimedShowSegment } from './showScript';
+import { buildShowScript, withoutTonyIntro, type ShowSegment, type ShowTopicInput, type TimedShowSegment } from './showScript';
 import type { ShowStatLine } from './teamStats';
 import type { EpisodeMoment } from './showMoment';
 import { lipsEnabled, mp3Slice, submitLips, wantsLips, LIPS_MAX_SECONDS, type LipsRequest } from './showLips';
@@ -89,7 +89,15 @@ export async function writeJson(sb: SupabaseClient | null, path: string, body: u
 export async function readPayload(sb: SupabaseClient | null, e: EpisodeInput): Promise<string | null> {
   if (!sb) return null;
   const { data } = await sb.storage.from(CACHE_BUCKET).download(payloadPath(e));
-  return data ? data.text() : null;
+  if (!data) return null;
+  const text = await data.text();
+  // Cached with Tony's old intro clip: drop it. Every line carries its own
+  // audio offsets, so the rest plays exactly as cached.
+  if (!text.includes('"tony_intro"')) return text;
+  try {
+    const p = JSON.parse(text) as ShowPayload;
+    return JSON.stringify({ ...p, segments: withoutTonyIntro(p.segments) });
+  } catch { return text; }
 }
 
 /** The script writer (Claude) couldn't write this episode: the show is not
@@ -138,7 +146,7 @@ function startWriting(sb: SupabaseClient | null, e: EpisodeInput): Writing {
  *  cache, or written now and cached. */
 export async function getScript(sb: SupabaseClient | null, e: EpisodeInput): Promise<ShowSegment[]> {
   const cached = await readJson<{ segments: ShowSegment[] }>(sb, scriptPath(e));
-  if (cached?.segments?.length) return cached.segments;
+  if (cached?.segments?.length) return withoutTonyIntro(cached.segments);
   return (await startWriting(sb, e).result).segments;
 }
 
@@ -255,7 +263,7 @@ export async function streamEpisode(sb: SupabaseClient | null, e: EpisodeInput, 
   let final: ShowSegment[];
   if (cached?.segments?.length) {
     log('script from cache');
-    final = cached.segments;
+    final = withoutTonyIntro(cached.segments);
     publish(final, true);
   } else {
     // The opening needs nothing from the writer.

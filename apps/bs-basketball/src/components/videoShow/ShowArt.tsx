@@ -28,10 +28,13 @@ export function ShowTeamLogo({ team }: { team: ShowTeam }) {
 export function ShowPlayerAvatar({ player, teamColor }: { player: ShowPlayer; teamColor?: string }) {
   const [broken, setBroken] = useState(false);
   const initials = `${player.firstName.charAt(0)}${player.lastName.charAt(0)}`.toUpperCase();
+  const photo = !!player.imageUrl && !broken;
   return (
     <span className="relative w-full h-full rounded-full overflow-hidden grid place-items-center text-white font-black" style={{ background: teamColor ?? '#334155', containerType: 'size' }}>
-      <span style={{ fontSize: '36cqmin' }}>{initials}</span>
-      {player.imageUrl && !broken && (
+      {/* Initials only without a photo: headshots are cut-outs, so anything
+          underneath shows through around the player. */}
+      {!photo && <span style={{ fontSize: '36cqmin' }}>{initials}</span>}
+      {photo && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={player.imageUrl} alt="" className="absolute inset-0 w-full h-full object-cover object-top" onError={() => setBroken(true)} />
       )}

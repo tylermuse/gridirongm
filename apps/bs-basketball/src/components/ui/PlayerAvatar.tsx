@@ -8,7 +8,7 @@
  * initials in the display font, inked in the team's secondary color.
  */
 
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 
 interface PlayerAvatarProps {
   firstName: string;
@@ -16,9 +16,8 @@ interface PlayerAvatarProps {
   primaryColor: string;
   secondaryColor: string;
   /** Headshot URL (BBGM `imgURL` carried through import). When present we
-   *  render the photo inside the team-tinted frame; the initials sit underneath
-   *  as a fallback so a broken image gracefully degrades to the old badge.
-   *  BUG-31. */
+   *  render the photo inside the team-tinted frame; the initials show only
+   *  without one (or if it fails to load). BUG-31. */
   photoUrl?: string;
   size?: 'sm' | 'md' | 'lg' | 'xl';
   className?: string;
@@ -41,6 +40,8 @@ export function PlayerAvatar({
   className = '',
 }: PlayerAvatarProps) {
   const sizeClass = SIZE_CLASSES[size] ?? SIZE_CLASSES.md;
+  const [broken, setBroken] = useState<string | null>(null);
+  const photo = !!photoUrl && broken !== photoUrl;
   const initials = `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
 
   const containerStyle: CSSProperties = {
@@ -70,12 +71,14 @@ export function PlayerAvatar({
       className={`${sizeClass} flex items-center justify-center font-black shrink-0 relative overflow-hidden ${className}`}
       style={containerStyle}
     >
-      {/* Initials sit underneath — they show through if the photo is missing
-          or broken, so we degrade to the badge without a separate fallback. */}
-      <span className="absolute z-0 tracking-tighter" style={{ fontFamily: 'var(--font-display)' }}>
-        {initials}
-      </span>
-      {photoUrl && (
+      {/* Initials only without a photo: headshots are cut-outs, so anything
+          underneath shows through around the player. */}
+      {!photo && (
+        <span className="absolute z-0 tracking-tighter" style={{ fontFamily: 'var(--font-display)' }}>
+          {initials}
+        </span>
+      )}
+      {photo && (
         // Lightweight <img>: Next/Image needs a domain allowlist, but BBGM
         // photos come from many CDNs (CloudFront, GitHub raw, custom mirrors).
         // The team-tinted frame is already drawn by the container.
@@ -87,7 +90,7 @@ export function PlayerAvatar({
           decoding="async"
           className="absolute inset-0 w-full h-full object-cover z-10"
           style={{ borderRadius: 'inherit' }}
-          onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+          onError={() => setBroken(photoUrl)}
         />
       )}
       <div className="absolute inset-0 pointer-events-none z-20" style={gradientOverlay} />
