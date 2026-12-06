@@ -116,7 +116,9 @@ function initialState(data: MockDraftData, initialQuery: string): State {
       settings: quick.settings,
       speed: 'fast',
       userPicks: quick.userPicks,
-      revealed: 0,
+      // With the first pick already made (`pick=`), open on the team's next pick: replaying the
+      // AI picks around it one by one reads as starting over from pick 1.
+      revealed: quick.prefilled ? replayDraft(data, quick.settings, quick.userPicks).picks.length : 0,
       paused: false,
       fromShare: false,
       notice: quick.goneNotice,
