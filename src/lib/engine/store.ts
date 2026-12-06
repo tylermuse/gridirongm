@@ -224,7 +224,7 @@ interface GameStore extends LeagueState {
    *  save storage (runtime only). */
   simTelemetry?: SimTelemetryRecord[];
   /** `source: 'exhibition'` tags the analytics event for a /live exhibition, which loads a league only to play one game. */
-  newLeague: (teamId: string, leagueFileUrl?: string, startMode?: 'offseason' | 'regular', isSpectator?: boolean, opts?: { source?: 'exhibition'; entry?: 'home_real' | 'home_fictional' | 'trade_machine' }) => Promise<void>;
+  newLeague: (teamId: string, leagueFileUrl?: string, startMode?: 'offseason' | 'regular', isSpectator?: boolean, opts?: { source?: 'exhibition'; entry?: 'home_real' | 'home_fictional' | 'trade_machine' | 'mock_draft' }) => Promise<void>;
   /**
    * New league that opens at the draft a /mock-draft just ran: starts at the
    * current real week, has the AI run every team (user's included) through the
@@ -275,6 +275,8 @@ interface GameStore extends LeagueState {
   advanceToDraft: () => void;
   draftPlayer: (playerId: string) => void;
   simDraftPick: () => void;
+  /** Line up prospects for the user's picks in a future draft (see LeagueState.queuedDraftClass). Null clears it. */
+  setQueuedDraftClass: (queue: LeagueState['queuedDraftClass'] | null) => void;
   simToUserDraftPick: () => void;
   simToEndDraft: (options?: { skipAdvance?: boolean }) => void;
   /** Detect draftResults entries whose player no longer resolves and restore
@@ -512,7 +514,18 @@ function gameLineup(team: Team | undefined, roster: Player[]): { roster: Player[
 // Auto-draft helper
 // ---------------------------------------------------------------------------
 
+/** The user's queued prospect (from a mock) for this draft: the first in pick order still on the board. */
+export function queuedDraftPick(state: Pick<LeagueState, 'queuedDraftClass' | 'currentDraftYear' | 'freeAgents' | 'players' | 'userTeamId'>, pickingTeamId: string): string | undefined {
+  const queue = state.queuedDraftClass;
+  if (!queue || pickingTeamId !== state.userTeamId || queue.draftYear !== state.currentDraftYear) return undefined;
+  const available = new Set(state.freeAgents);
+  return queue.playerIds.find((id) => available.has(id) && state.players.some((p) => p.id === id));
+}
+
 function autoDraftPlayerId(state: LeagueState, pickingTeamId: string): string | undefined {
+  // A class the user queued from a mock comes first for their own picks. Gone? The next queued player, then the usual logic.
+  const queued = queuedDraftPick(state, pickingTeamId);
+  if (queued) return queued;
   const totalPicks = state.draftPickOrder?.length || state.teams.length * 7;
   // Clamp to >=1: historical-era saves can carry a draftOrder longer than draftPickOrder (stale totalPicks), which made this go <=0 and surface a phantom "pick #0". (football-draft-pick-zero)
   const overallPick = Math.max(1, totalPicks - state.draftOrder.length + 1);
@@ -2858,7 +2871,7 @@ export const useGameStore = create<GameStore>()(
       initialized: false,
       ...EMPTY_LEAGUE_STATE,
 
-      newLeague: async (userTeamId: string, leagueFileUrl?: string, startMode?: 'offseason' | 'regular', isSpectator?: boolean, opts?: { source?: 'exhibition'; entry?: 'home_real' | 'home_fictional' | 'trade_machine' }) => {
+      newLeague: async (userTeamId: string, leagueFileUrl?: string, startMode?: 'offseason' | 'regular', isSpectator?: boolean, opts?: { source?: 'exhibition'; entry?: 'home_real' | 'home_fictional' | 'trade_machine' | 'mock_draft' }) => {
         try {
           resetUsedNames();
           if (!leagueFileUrl) throw new Error('No league file URL provided');
@@ -3077,6 +3090,7 @@ export const useGameStore = create<GameStore>()(
             phase: isSpectator || isRegularStart ? 'regular' : 'resigning',
             userTeamId: userTeam.id,
             isSpectator: !!isSpectator,
+            queuedDraftClass: undefined,
             teams: seatedTeams,
             players: reconcileJerseys(seatedPlayers, seatedTeams),
             schedule,
@@ -3289,6 +3303,7 @@ export const useGameStore = create<GameStore>()(
           phase: genRegularStart ? 'regular' : 'resigning',
           userTeamId: userTeam.id,
           isSpectator: !!isSpectator,
+          queuedDraftClass: undefined,
           teams: genTeamsWithApproval,
           players: reconcileJerseys(allPlayers, genTeamsWithApproval),
           schedule,
@@ -5545,6 +5560,10 @@ export const useGameStore = create<GameStore>()(
         }
 
         // Draft complete — no auto-advance; user clicks "Start New Season"
+      },
+
+      setQueuedDraftClass: (queue) => {
+        set({ queuedDraftClass: queue ?? undefined });
       },
 
       simDraftPick: () => {
