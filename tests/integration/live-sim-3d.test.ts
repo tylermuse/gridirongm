@@ -71,6 +71,9 @@ describe('liveSim3d.toSimResult', () => {
     expect(toSimResult(ev({ type: 'punt', fieldPos: 54, yardsGained: 41, description: '🥾 Punt — 41 yards, BAL fields at their own 5, returns to the 9.' }))).toEqual({ kind: 'punt', catchAt: 5, endAt: 9 });
     expect(toSimResult(ev({ type: 'punt', yardsGained: 40, description: '🥾 Punt — 40 yards, BAL fields at their own 30, fair catch.' }))).toEqual({ kind: 'punt', catchAt: 30, endAt: 30 });
     expect(toSimResult(ev({ type: 'punt', description: 'Muffed punt! The kicking team recovers!' }))).toBeNull();
+    // a punt run all the way back is shown, from where it was fielded (it used to be skipped: the game jumped to the next kickoff)
+    expect(toSimResult(ev({ type: 'punt', fieldPos: 15, yardsGained: 39, isScoring: true, returnFrom: 46, returnYards: 54, returnTo: 100, description: '🥾 Punt — 39 yards, GB fields at their own 46 — punt return TOUCHDOWN!' })))
+      .toEqual({ kind: 'punt', catchAt: 46, endAt: 100, td: true });
     expect(toSimResult(ev({ type: 'kickoff', description: 'Onside kick attempt — receiving team recovers.' }))).toBeNull();   // normal kickoffs are pictured now (see 'kickoffs')
     expect(toSimResult(ev({ type: 'fumble' }))).toBeNull();
     expect(toSimResult(ev({ type: 'run', description: 'takes a knee' }))).toBeNull();
