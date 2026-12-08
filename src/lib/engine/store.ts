@@ -52,7 +52,7 @@ import { parseSave, serializeSave } from './saveStatCompaction';
 import { repairSaveCareerStats } from './careerStatsRepair';
 import { isDraftPickSpent, resolvePickOnClock } from './draftPicks';
 import { makeRookieTest } from './rookies';
-import { settleRosterTiers, describeRosterSettle, type SettleRosterResult } from './rosterTiers';
+import { settleRosterTiers, describeRosterSettle, activateHealedInjuredReserve, type SettleRosterResult } from './rosterTiers';
 import { evaluateTradeOffer, suggestCounter, playerTradeValue, pickTradeValue } from './tradeEvaluator';
 export { playerTradeValue, positionalNeedMultiplier, playerTradeValueForTeam, pickTradeValue } from './tradeEvaluator';
 
@@ -2846,11 +2846,33 @@ function simulateOneWeek(state: LeagueState): { patch: Record<string, unknown>; 
   const nextWeek = state.week + 1;
   const isSeasonOver = nextWeek > maxWeek;
 
+  // AI IR upkeep: healed players who have served the IR minimum come back,
+  // and the club settles back to 53. The user's IR stays manual (spectator
+  // leagues have no human, so every club is handled there).
+  const irRosterLimit = (state.leagueSettings ?? DEFAULT_LEAGUE_SETTINGS).rosterLimitEnabled !== false
+    ? 53 : Number.MAX_SAFE_INTEGER;
+  let irTeams = newTeams;
+  let irPlayers = requestUpdatedPlayers;
+  const irReleased: string[] = [];
+  for (const t of newTeams) {
+    if (!state.isSpectator && t.id === state.userTeamId) continue;
+    if (!(t.injuredReserve?.length)) continue;
+    const r = activateHealedInjuredReserve(t, irPlayers, { week: state.week, rosterLimit: irRosterLimit });
+    if (r.activated.length === 0) continue;
+    irTeams = irTeams.map(x => (x.id === t.id ? r.team : x));
+    irPlayers = irPlayers.map(p => {
+      const patch = r.playerPatches.get(p.id);
+      return patch ? { ...p, ...patch } : p;
+    });
+    irReleased.push(...r.released);
+  }
+
   return {
     patch: {
       schedule: newSchedule,
-      teams: newTeams,
-      players: requestUpdatedPlayers,
+      teams: irTeams,
+      players: irPlayers,
+      ...(irReleased.length > 0 ? { freeAgents: [...state.freeAgents, ...irReleased] } : {}),
       week: isSeasonOver ? state.week : nextWeek,
       phase: isSeasonOver ? 'playoffs' : 'regular',
       newsItems: [...state.newsItems, ...weekNews, ...ewingNews, ...rumorNews, ...rumorResolutionNews, ...rivalryNews, ...reInjResult.news],
@@ -3062,22 +3084,35 @@ export const useGameStore = create<GameStore>()(
           // user's team the way the real club already is — real IR to IR, real
           // practice squad to the PS — so the league opens on a legal 53
           // instead of a 75-man roster the user has to cut before the first
-          // sim (Tyler 11/13). AI teams have no PS / IR tiers and are trimmed
-          // by initializeFreshLeagueRosters below.
-          const seated = realSeason && !isSpectator
-            ? settleRosterTiers(
-                teamsWithApproval.find(t => t.id === userTeam.id)!,
-                allImportedPlayers,
-                { week: startWeek, realStatus: imported.realRosterStatus, release: true },
-              )
-            : null;
+          // sim (Tyler 11/13). AI teams are seated the same way: trimming them
+          // by OVR alone cut real starters the low-rated import data
+          // undersold (Brevyn Spann-Ford, DAL's starting TE, went to free
+          // agency) while keeping real practice-squad players. Healed AI IR
+          // players come back weekly (activateHealedInjuredReserve).
+          // initializeFreshLeagueRosters below is then a no-op for the roster
+          // trim on these teams.
+          const settledByTeam = new Map<string, SettleRosterResult>();
+          if (realSeason) {
+            for (const t of teamsWithApproval) {
+              settledByTeam.set(t.id, settleRosterTiers(t, allImportedPlayers, {
+                week: startWeek, realStatus: imported.realRosterStatus, release: true,
+              }));
+            }
+          }
+          const seated = !isSpectator ? settledByTeam.get(userTeam.id) ?? null : null;
           const seatedMoves = seated ? describeRosterSettle(seated) : '';
-          const seatedTeams = seated
-            ? teamsWithApproval.map(t => (t.id === userTeam.id ? seated.team : t))
+          const seatedTeams = settledByTeam.size > 0
+            ? teamsWithApproval.map(t => settledByTeam.get(t.id)?.team ?? t)
             : teamsWithApproval;
-          const seatedPlayers = seated && seated.playerPatches.size > 0
+          const seatPatches = new Map<string, Partial<Player>>();
+          const seatReleased: string[] = [];
+          for (const r of settledByTeam.values()) {
+            r.playerPatches.forEach((patch, id) => seatPatches.set(id, patch));
+            seatReleased.push(...r.released);
+          }
+          const seatedPlayers = seatPatches.size > 0
             ? allImportedPlayers.map(p => {
-                const patch = seated.playerPatches.get(p.id);
+                const patch = seatPatches.get(p.id);
                 return patch ? { ...p, ...patch } : p;
               })
             : allImportedPlayers;
@@ -3107,7 +3142,7 @@ export const useGameStore = create<GameStore>()(
             // Duplicate ids → duplicate React keys on the FA table → the list
             // stopped responding to the position / affordable filters for
             // the whole first season of a /rosters-loaded league (Tyler 10/28).
-            freeAgents: Array.from(new Set([...fbgmFAs.map(p => p.id), ...imported.freeAgentIds, ...leftoverProspectIds, ...(seated?.released ?? [])])),
+            freeAgents: Array.from(new Set([...fbgmFAs.map(p => p.id), ...imported.freeAgentIds, ...leftoverProspectIds, ...seatReleased])),
             faDay: 0,
             faRefusals: [],
             playoffBracket: null,
@@ -3760,11 +3795,12 @@ export const useGameStore = create<GameStore>()(
         let tradeRumors = [...(current.tradeRumors ?? [])];
         let rivalries = [...(current.rivalries ?? [])];
         let weeklyRecaps = [...current.weeklyRecaps];
+        let freeAgents = current.freeAgents;
         let isSeasonOver = false;
 
         for (let guard = 0; guard < 200 && week < targetWeek; guard++) {
           const simmedWeek = week;
-          const fakeState = { ...current, schedule, teams, players, week, newsItems, tradeProposals, tradeRumors, rivalries, weeklyRecaps, phase: 'regular' as const } as LeagueState;
+          const fakeState = { ...current, schedule, teams, players, freeAgents, week, newsItems, tradeProposals, tradeRumors, rivalries, weeklyRecaps, phase: 'regular' as const } as LeagueState;
           const result = simulateOneWeek(fakeState);
           if (!result) break;
 
@@ -3776,6 +3812,8 @@ export const useGameStore = create<GameStore>()(
           tradeProposals = result.patch.tradeProposals as typeof tradeProposals;
           tradeRumors = (result.patch.tradeRumors as typeof tradeRumors) ?? tradeRumors;
           rivalries = (result.patch.rivalries as typeof rivalries) ?? rivalries;
+          // AI IR upkeep can release players to free agency.
+          freeAgents = (result.patch.freeAgents as typeof freeAgents) ?? freeAgents;
 
           // Generate recap for the week just simmed
           const weekGames = schedule.filter(g => g.week === simmedWeek && g.played);
@@ -3804,9 +3842,9 @@ export const useGameStore = create<GameStore>()(
           // Compute playoff bracket here in the same set() call to avoid stale get()
           const seeds = computePlayoffSeeds(teams);
           const bracket = buildBracket(seeds, teams);
-          set({ schedule, teams, players, week, newsItems, tradeProposals, tradeRumors, rivalries, weeklyRecaps, phase: 'playoffs', playoffSeeds: seeds, playoffBracket: bracket });
+          set({ schedule, teams, players, freeAgents, week, newsItems, tradeProposals, tradeRumors, rivalries, weeklyRecaps, phase: 'playoffs', playoffSeeds: seeds, playoffBracket: bracket });
         } else {
-          set({ schedule, teams, players, week, newsItems, tradeProposals, tradeRumors, rivalries, weeklyRecaps, phase: 'regular' });
+          set({ schedule, teams, players, freeAgents, week, newsItems, tradeProposals, tradeRumors, rivalries, weeklyRecaps, phase: 'regular' });
         }
       },
 
