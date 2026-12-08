@@ -110,8 +110,35 @@ describe('NFL 2026 real-season start', () => {
     for (const id of offRoster) expect(byId.get(id)!.teamId).toBe(userTeam.id);
     const activePayroll = userTeam.roster.reduce((sum, id) => sum + byId.get(id)!.contract.salary, 0);
     expect(userTeam.totalPayroll).toBeCloseTo(activePayroll, 0);
-    // Every AI team is at the limit too.
+    // Every AI team is at the limit too, seated from the real roster status
+    // rather than cut by OVR: real IR on IR, real practice squad on the PS,
+    // and the real active roster kept even where its ratings run low.
     for (const t of s.teams) expect(t.roster.length, t.abbreviation).toBeLessThanOrEqual(53);
+    for (const t of s.teams.filter(x => x.id !== userTeam.id)) {
+      const tPs = t.practiceSquad ?? [];
+      expect(tPs.length, t.abbreviation).toBeLessThanOrEqual(16);
+      const realIrOnTeam = s.players.filter(p => p.teamId === t.id && fileStatus.get(p.id) === 'ir' && p.injury);
+      for (const p of realIrOnTeam) expect(t.injuredReserve ?? [], `${t.abbreviation} ${p.lastName}`).toContain(p.id);
+      const realActive = (raw.players as Array<{ pid: number; tid: number; bsRosterStatus?: string }>)
+        .filter(p => byId.get(`player-${p.pid}`)?.teamId === t.id && !p.bsRosterStatus).length;
+      const kept = t.roster.filter(id => !fileStatus.get(id)).length;
+      // Only overflow beyond 53 real-active players is ever cut from them.
+      expect(kept, t.abbreviation).toBeGreaterThanOrEqual(Math.min(realActive, 53) - 2);
+    }
+    const dal = s.teams.find(t => t.abbreviation === 'DAL')!;
+    const spannFord = s.players.find(p => p.lastName === 'Spann-Ford')!;
+    expect(dal.roster).toContain(spannFord.id);
+    // Everyone a club let go is a free agent, not stranded on no team.
+    const fileTid = new Map((raw.players as Array<{ pid: number; tid: number }>).map(p => [`player-${p.pid}`, p.tid]));
+    const expectNoStranded = (st: typeof s) => {
+      const faSet = new Set(st.freeAgents);
+      for (const p of st.players) {
+        if (!p.retired && p.teamId === null && (fileTid.get(p.id) ?? -1) >= 0) {
+          expect(faSet.has(p.id), `${p.firstName} ${p.lastName}`).toBe(true);
+        }
+      }
+    };
+    expectNoStranded(s);
 
     // The 53-man gate still guards the league's first sim even though it
     // opens past Week 1: push the roster over and the sim is refused.
@@ -137,6 +164,17 @@ describe('NFL 2026 real-season start', () => {
     expect(s.phase).toBe('playoffs');
     for (const t of s.teams) {
       expect(t.record.wins + t.record.losses + t.record.ties, t.abbreviation).toBe(17);
+    }
+    // AI clubs bring healed IR players back each week and stay at the limit.
+    expectNoStranded(s);
+    const finalById = new Map(s.players.map(p => [p.id, p]));
+    for (const t of s.teams.filter(x => x.id !== userTeam.id)) {
+      expect(t.roster.length, t.abbreviation).toBeLessThanOrEqual(53);
+      for (const id of t.injuredReserve ?? []) {
+        const p = finalById.get(id)!;
+        const healedAndServed = !p.injury && s.week - 1 - (p.irPlacedWeek ?? 0) >= 3;
+        expect(healedAndServed, `${t.abbreviation} ${p.lastName} left on IR`).toBe(false);
+      }
     }
   }, 600_000);
 
