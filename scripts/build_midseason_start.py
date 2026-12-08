@@ -346,6 +346,18 @@ POS_SKILLS = {  # core FBGM ratings that move with performance (physicals don't)
     "TE": ["hnd", "rtr", "rbk"], "DL": ["prs", "rns", "tck"], "LB": ["tck", "rns", "pcv"],
     "CB": ["pcv"], "S": ["pcv", "tck", "rns"], "K": ["kac", "kpw"], "P": ["ppw", "pac"],
 }
+# Curated rating floors for players the box-score model can't see. Keyed by pid;
+# each value is a floor per rating key ("ovrs.TE" / "pots.TE" for the position ones).
+# Raised only, never lowered, after the performance pass, and logged with it in
+# ADJ_LOG so the next run reverts and re-applies them (no compounding). Remove an
+# entry once the player's normal rating has caught up.
+RATING_FLOORS = {
+    # Brevyn Spann-Ford, DAL TE: starting (6 starts) with Jake Ferguson out, an
+    # in-line blocker whose value barely shows up in receiving stats. The 2024
+    # UDFA import left him at 36 OVR, below every other Dallas TE (Dec 2026).
+    10577: {"ovr": 54, "ovrs.TE": 54, "pot": 56, "pots.TE": 56, "rbk": 62, "pbk": 42, "rtr": 45,
+            "hnd": 50, "endu": 55, "stre": 66},
+}
 FG_EXPECTED = {"0": 0.99, "20": 0.97, "30": 0.92, "40": 0.80, "50": 0.65}  # NFL make rate by distance
 
 
@@ -437,11 +449,38 @@ def revert_adjustments(d, log):
         if r.get("season") != SEASON or r.get("ovr") != entry["ovrAfter"]:
             continue
         for key, delta in entry["applied"].items():
-            if key.startswith("ovrs."):
-                r["ovrs"][key[5:]] -= delta
+            if key.startswith(("ovrs.", "pots.")):
+                r[key[:4]][key[5:]] -= delta
             else:
                 r[key] -= delta
         n += 1
+    return n
+
+
+def apply_rating_floors(d, log):
+    """Raise RATING_FLOORS players to their floors; merge what moved into log."""
+    by_pid = {p["pid"]: p for p in d["players"]}
+    n = 0
+    for pid, floors in RATING_FLOORS.items():
+        p = by_pid.get(pid)
+        r = p["ratings"][-1] if p and p.get("ratings") else None
+        if not r or r.get("season") != SEASON:
+            continue
+        entry = log.get(str(pid)) or {
+            "name": f"{p.get('firstName', '')} {p.get('lastName', '')}".strip(), "pos": r.get("pos"),
+            "tid": p.get("tid"), "ovrBefore": r.get("ovr"), "delta": 0, "residualZ": 0, "sample": 0, "applied": {},
+        }
+        moved = False
+        for key, floor in floors.items():
+            tgt, k = (r[key[:4]], key[5:]) if key.startswith(("ovrs.", "pots.")) else (r, key)
+            if tgt.get(k, 0) < floor:
+                entry["applied"][key] = entry["applied"].get(key, 0) + bump(tgt, k, floor - tgt.get(k, 0))
+                moved = True
+        if moved:
+            entry["ovrAfter"] = r["ovr"]
+            entry["floor"] = True
+            log[str(pid)] = entry
+            n += 1
     return n
 
 
@@ -557,6 +596,7 @@ def main():
     lines_by_game, fallbacks = collect_lines(games, matcher, weekly, snaps)
     nrows = write_fbgm_stats(d, games, lines_by_game)
     adj, fits = adjust_ratings(d, lines_by_game)
+    floored = apply_rating_floors(d, adj)
     rec, remaining = write_records_and_schedule(d, games)
 
     known = {p["pid"] for p in d["players"] if p.get("tid", -3) >= -1}
@@ -581,7 +621,7 @@ def main():
     print(json.dumps({
         "games": len(games), "completed": len(lines_by_game), "remaining": len(remaining),
         "currentWeek": current_week, "espnFallbackGames": fallbacks, "fbgmStatRows": nrows,
-        "unmatchedPlayers": len(matcher.unmatched), "ratingsReverted": reverted, "ratingsAdjusted": len(adj),
+        "unmatchedPlayers": len(matcher.unmatched), "ratingsReverted": reverted, "ratingsAdjusted": len(adj), "ratingFloors": floored,
         "ratingFits": fits,
         "risers": [fmt(e) for e in ranked[::-1][:12]], "fallers": [fmt(e) for e in ranked[:12]],
         "records": {ab: "{won}-{lost}".format(**rec[tid]) + (f"-{rec[tid]['tied']}" if rec[tid]["tied"] else "")
