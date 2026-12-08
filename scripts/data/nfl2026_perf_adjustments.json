@@ -361,16 +361,21 @@
   },
   "10577": {
    "applied": {
-    "hnd": 1,
-    "ovr": 1,
-    "ovrs.TE": 1,
-    "pot": 1,
-    "rbk": 1,
-    "rtr": 1
+    "endu": 17,
+    "hnd": 18,
+    "ovr": 19,
+    "ovrs.TE": 19,
+    "pbk": 25,
+    "pot": 14,
+    "pots.TE": 15,
+    "rbk": 39,
+    "rtr": 12,
+    "stre": 4
    },
    "delta": 1,
+   "floor": true,
    "name": "Brevyn Spann-Ford",
-   "ovrAfter": 36,
+   "ovrAfter": 54,
    "ovrBefore": 35,
    "pos": "TE",
    "residualZ": 0.38,

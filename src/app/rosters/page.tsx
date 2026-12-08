@@ -50,7 +50,7 @@ const ROSTERS: RosterEntry[] = [
     compatibility: ['Football GM (FBGM)', 'BS Football'],
     startMode: 'regular',
     era: 'Modern',
-    cacheBust: 40,
+    cacheBust: 41,
     caveat:
       'Both downloads are tuned for stock Football GM (play.football-gm.com). FBGM names each draft after the season it’s held in, so the real April 2027 NFL Draft shows up as the “2026 draft” in-game, and it holds the real 2027 class (Jeremiah Smith, Arch Manning and the rest). Contract years use FBGM’s convention: the year shown is the last season under contract. Download: Current starts at the current NFL week with real standings and stats; Download: Week 1 Start has the same rosters, contracts, injuries and ratings but every team at 0-0 with the full real 2026 schedule, so you sim the whole season yourself. Play in BS Football handles this automatically and uses the standard file.',
   },
