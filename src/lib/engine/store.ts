@@ -31,7 +31,7 @@ import { simulateGame, generateBettingLine } from './simulate';
 import { developPlayers, POSITION_AGING } from './development';
 import { generateWeeklyRecap } from './recap';
 import { checkAchievements } from './achievements';
-import { estimateSalary, LEAGUE_MINIMUM_SALARY, capInflationFactor, maxReasonableAAV } from './salary';
+import { estimateSalary, LEAGUE_MINIMUM_SALARY, capInflationFactor, maxReasonableAAV, accoladePremium, accoladeFloor, askCeiling } from './salary';
 import { generateCoachingStaff, generateCoach, generatePositionCoaches, backfillCoachHistory, coachingBonus, progressCoaches, processCoachingCarousel, positionCoachDevMultiplier, rollOwnerPersonality, coachDeadCapOnFire, promoteCoach } from './coaching';
 import { computeLeagueQBTiers, getQBTierModifier } from './qbTierPyramid';
 import { generateSeasonObjectives, evaluateObjectives } from './objectives';
@@ -1391,15 +1391,19 @@ function computeFARefusals(
   });
 }
 
-function computeResigningEntry(player: Player, team: Team, teamRoster?: Player[]): ResigningEntry {
+function computeResigningEntry(player: Player, team: Team, teamRoster?: Player[], season?: number): ResigningEntry {
   const ci = capInflationFactor(team.salaryCap);
+  // Recent awards raise the price (accoladePremium), capped at the position ceiling.
+  const accolades = accoladePremium(player.awards, season);
+  const floor = accoladeFloor(player.awards, player.position, season, ci);
+  const withAccolades = (m: number) => Math.max(m, floor, Math.min(m * accolades, askCeiling(player.position, ci)));
   // Very unhappy players (mood < 20) refuse to re-sign entirely
   if (player.mood < 20) {
-    const base = estimateSalary(player.ratings.overall, player.position, player.age, player.potential, ci);
+    const base = withAccolades(estimateSalary(player.ratings.overall, player.position, player.age, player.potential, ci));
     return { playerId: player.id, askingSalary: Math.round(base * 10) / 10, askingYears: 1, refusesToResign: true };
   }
 
-  const base = estimateSalary(player.ratings.overall, player.position, player.age, player.potential, ci);
+  const base = withAccolades(estimateSalary(player.ratings.overall, player.position, player.age, player.potential, ci));
   const tg = team.record.wins + team.record.losses + team.record.ties;
   const winPct = tg > 0 ? (team.record.wins + team.record.ties * 0.5) / tg : 0.5;
   let mult = 1.0;
@@ -1531,7 +1535,7 @@ function buildUserResigningSetup(
   });
 
   const userRoster = rosterPlayers.filter(p => p.teamId === userTeam.id && !p.retired);
-  const resigningPlayers = expiringPlayers.map(p => computeResigningEntry(p, userTeam, userRoster));
+  const resigningPlayers = expiringPlayers.map(p => computeResigningEntry(p, userTeam, userRoster, season));
 
   // Compute holdout demands for under-contract stars
   const holdoutDemands = computeHoldoutDemands(players, userTeam.id, season);
@@ -2064,8 +2068,21 @@ function generateAITradeProposals(state: LeagueState): TradeProposal[] {
 // Contract Extension helper
 // ---------------------------------------------------------------------------
 
-export function computeExtensionAskingSalary(player: Player, userTeam: Team, ci: number): { salary: number; years: number; premium: number } {
-  const marketSalary = estimateSalary(player.ratings.overall, player.position, player.age, player.potential, ci);
+/**
+ * What a player under contract asks to extend. Always above what he'd ask at re-signing (computeResigningEntry):
+ * the same market value and award premium, plus 5–20% for giving up his shot at the open market. Enforced in
+ * extendPlayer — before 12/8 the roster dialog let the user pick anything from 70% of an OVR-only market value
+ * and it was always accepted (Tyler: "way too easy to extend a player for way less than at re-signing").
+ */
+export function computeExtensionAskingSalary(player: Player, userTeam: Team, ci: number, season?: number): { salary: number; years: number; premium: number } {
+  const ceiling = askCeiling(player.position, ci);
+  // Same market value + award premium as the re-signing ask (premium never pushes past the position ceiling).
+  const baseMarket = estimateSalary(player.ratings.overall, player.position, player.age, player.potential, ci);
+  const marketSalary = Math.max(
+    baseMarket,
+    accoladeFloor(player.awards, player.position, season, ci),
+    Math.min(baseMarket * accoladePremium(player.awards, season), ceiling),
+  );
   const mood = player.mood ?? 70;
   let premium = 1.10;
 
@@ -2087,7 +2104,9 @@ export function computeExtensionAskingSalary(player: Player, userTeam: Team, ci:
   if (player.age <= 26 && player.potential >= 80) premium += 0.03;
 
   premium = Math.max(1.05, Math.min(1.20, premium));
-  const salary = Math.round(marketSalary * premium * 10) / 10;
+  // The extension premium can take a star past the position ceiling a little (a top QB extension resets the
+  // market), but no further than 10% over it.
+  const salary = Math.round(Math.max(marketSalary, Math.min(marketSalary * premium, ceiling * 1.10)) * 10) / 10;
   const years = player.age >= 32 ? 2 : player.age >= 29 ? 3 : player.age >= 26 ? 4 : 5;
 
   return { salary, years, premium };
@@ -7506,6 +7525,14 @@ export const useGameStore = create<GameStore>()(
 
         const userTeam = state.teams.find(t => t.id === state.userTeamId);
         if (!userTeam) return { success: false, reason: 'User team not found.' };
+        // He signs for about his asking price — never the 70%-of-market the old dialog allowed. The floor sits 10%
+        // under the ask so a deal the player card's negotiation agreed to (it accepts at 95% of an ask that a happy
+        // player shades 5% lower) still goes through; the roster dialog starts at the full ask.
+        const ask = computeExtensionAskingSalary(player, userTeam, capInflationFactor(userTeam.salaryCap), state.season);
+        const floor = Math.round(ask.salary * 0.90 * 10) / 10;
+        if (salary < floor) {
+          return { success: false, reason: `${player.firstName} ${player.lastName} won't extend for less than $${floor}M/yr.` };
+        }
 
         const oldContract = player.contract;
         const oldCapHit = getCapHit(oldContract);
@@ -7865,7 +7892,7 @@ export const useGameStore = create<GameStore>()(
               .filter(p => !updatedResigningPlayers.some(e => e.playerId === p.id))
               .map(p => {
                 const roster = updatedPlayers.filter(rp => rp.teamId === userTeamForResign!.id && !rp.retired);
-                return computeResigningEntry(p, userTeamForResign!, roster);
+                return computeResigningEntry(p, userTeamForResign!, roster, state.season);
               });
             updatedResigningPlayers = [...updatedResigningPlayers, ...newEntries];
           }
