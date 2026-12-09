@@ -19,6 +19,7 @@ import { pickRusher, pickInterceptor, pickReceiver, pickSacker, pickTackler, pic
 import type { PlayCallType } from './playCall';
 import { playerAvailable, fieldGoalMakeProbability, stripSackLossChance, catchFumbleLossChance } from './simulate';
 import { getBestReturner } from './specialTeams';
+import { lateGameDeepShare, lateGameMaxRunChance } from './lateGame';
 import {
   CLOCK_STOPPED_TAIL, catchOutOfBoundsNote, oobRunoffSecs, oobStopsClockUntilSnap, rollCatchOutOfBounds, rollRunOutOfBounds,
   runOutOfBoundsNote, type OobSituation,
@@ -1117,13 +1118,18 @@ export function createLiveCoachEngine(
   function pickAutoPlay(timeSecs: number): CpuPlay {
     const isThirdLong = state.down === 3 && state.yardsToGo >= 7;
     const isShortYardage = state.yardsToGo <= 3;
-    const passChance = isThirdLong ? 0.85 : isShortYardage ? 0.45 : 0.58;
+    let passChance = isThirdLong ? 0.85 : isShortYardage ? 0.45 : 0.58;
     // Last snap of the game while trailing: it has to go to the end zone (a run or a checkdown just ends it).
     const offDiff = state.possession === 'home' ? state.homeScore - state.awayScore : state.awayScore - state.homeScore;
     const lastGasp = state.quarter >= 4 && !state.overtime && offDiff < 0 && timeSecs <= 12;
     if (lastGasp) return 100 - state.fieldPos > 12 ? 'pass_deep' : 'pass_short';
+    // Trailing late: pass-heavy comeback, then the two-minute drill in the last 2:00 (lateGame.ts, shared with the
+    // sim engine). Before this the CPU ran ~4 snaps in 10 with a minute left, down a score (Tyler 12/8).
+    const late = { quarter: state.quarter, timeSecs, overtime: state.overtime, scoreDiff: offDiff, fieldPos: state.fieldPos };
+    const lateMaxRun = lateGameMaxRunChance(late);
+    if (lateMaxRun !== null) passChance = Math.max(passChance, 1 - lateMaxRun);
     return Math.random() < passChance
-      ? (Math.random() < 0.25 ? 'pass_deep' : 'pass_short')
+      ? (Math.random() < lateGameDeepShare(late, 0.25) ? 'pass_deep' : 'pass_short')
       : 'run';
   }
 
