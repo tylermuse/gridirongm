@@ -2,6 +2,7 @@ import type { SimPlayer as Player, PlayerStats, GameResult, SimTeam as Team } fr
 import { computeQBTier, getQBTierModifier } from './qbTierPyramid';
 import { fieldGoalMakeProbability, stripSackLossChance, catchFumbleLossChance } from './simulate';
 import { getBestReturner } from './specialTeams';
+import { inTwoMinuteDrill, lateGameMaxRunChance } from './lateGame';
 import { lineupDepthChart } from './lineup';
 import { DEEP_PICK_SHARE, resolveReturn, returnNote, returnSpotLabel, rollPickAirYards, rollReturn, type ReturnOutcome } from './returns';
 import {
@@ -1555,19 +1556,20 @@ export function simulatePlayByPlay(
         runChance = Math.max(runChance, 0.70);        // milk the clock
       } else if (scoreDiffForClock >= 1) {
         runChance = Math.max(runChance, 0.55);        // protect the lead
-      } else if (scoreDiffForClock <= -7) {
-        runChance = Math.min(runChance, 0.15);         // air it out
-      } else if (scoreDiffForClock <= -1) {
-        runChance = Math.min(runChance, 0.30);         // pass-heavy comeback
       }
     }
+    // Trailing late: pass-heavy comeback, and a two-minute drill in the last 2:00 (lateGame.ts, shared with the
+    // Live Coach engine).
+    const lateGame = { quarter: state.quarter, timeSecs: state.timeSecs, overtime: state.overtime, scoreDiff: scoreDiffForClock, fieldPos: state.fieldPos };
+    const lateMaxRun = lateGameMaxRunChance(lateGame);
+    if (lateMaxRun !== null) runChance = Math.min(runChance, lateMaxRun);
 
     // ── QB designed run check ──
     const qbSpeed = rating(ok.qb, 'speed', 50);
     const qbDesignedRunChance = qbSpeed >= 80 ? 0.20 :
                                 qbSpeed >= 70 ? 0.15 :
                                 0;
-    if (ok.qb && qbDesignedRunChance > 0 && Math.random() < qbDesignedRunChance) {
+    if (ok.qb && qbDesignedRunChance > 0 && !inTwoMinuteDrill(lateGame) && Math.random() < qbDesignedRunChance) {
       const qbAgility = rating(ok.qb, 'agility', 60);
       const qbCarrying = rating(ok.qb, 'carrying', 55);
       const lbTackling = rating(dk.lb1, 'tackling', 70);
