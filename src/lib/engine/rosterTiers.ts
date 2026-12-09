@@ -188,3 +188,66 @@ export function describeRosterSettle(r: Pick<SettleRosterResult, 'toIR' | 'toPra
   if (parts.length === 1) return parts[0];
   return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }
+
+export interface ActivateHealedResult extends SettleRosterResult {
+  /** IR player ids brought back to the active roster. */
+  activated: string[];
+}
+
+/**
+ * Weekly IR upkeep for a team nobody manages by hand (AI clubs, and every
+ * club in a spectator league). Players on injured reserve whose injury has
+ * healed and who have served the IR_RETURN_CLOCK_WEEKS minimum rejoin the
+ * active roster; if that takes the team over the limit, it is settled back
+ * down the same way a new league seats it (long-term injured to IR, then the
+ * lowest-rated to the practice squad, then released).
+ *
+ * Without this an AI club that opened the league with real IR players kept
+ * every one of them on IR until season's end, healthy or not. Pure.
+ */
+export function activateHealedInjuredReserve(
+  team: Team,
+  allPlayers: readonly Player[],
+  opts: { week: number; rosterLimit?: number },
+): ActivateHealedResult {
+  const none: ActivateHealedResult = {
+    team, toIR: [], toPracticeSquad: [], released: [], playerPatches: new Map(), activated: [],
+  };
+  const irIds = team.injuredReserve ?? [];
+  if (irIds.length === 0) return none;
+  const byId = new Map(allPlayers.map(p => [p.id, p]));
+  const ready = irIds
+    .map(id => byId.get(id))
+    .filter((p): p is Player =>
+      !!p && !p.retired && p.teamId === team.id && !p.injury
+      && opts.week - (p.irPlacedWeek ?? 0) >= IR_RETURN_CLOCK_WEEKS);
+  if (ready.length === 0) return none;
+
+  const readyIds = new Set(ready.map(p => p.id));
+  const ovr = (id: string) => byId.get(id)?.ratings.overall ?? 0;
+  const depthChart = { ...team.depthChart };
+  for (const p of ready) {
+    const ids = (depthChart[p.position] ?? []).filter(id => id !== p.id);
+    depthChart[p.position] = [...ids, p.id].sort((a, b) => ovr(b) - ovr(a));
+  }
+  const salaryOn = ready.reduce((sum, p) => sum + p.contract.salary, 0);
+  const activatedTeam: Team = {
+    ...team,
+    roster: [...team.roster, ...ready.map(p => p.id)],
+    injuredReserve: irIds.filter(id => !readyIds.has(id)),
+    depthChart,
+    totalPayroll: Math.round((team.totalPayroll + salaryOn) * 10) / 10,
+  };
+  const activatedPlayers = allPlayers.map(p =>
+    readyIds.has(p.id) ? { ...p, onIR: false, irPlacedWeek: undefined } : p);
+
+  const settled = settleRosterTiers(activatedTeam, activatedPlayers, {
+    week: opts.week, release: true, rosterLimit: opts.rosterLimit,
+  });
+  const playerPatches = new Map(settled.playerPatches);
+  for (const id of readyIds) {
+    // A just-activated player the settle sent straight back out keeps that move.
+    playerPatches.set(id, { onIR: false, irPlacedWeek: undefined, ...playerPatches.get(id) });
+  }
+  return { ...settled, playerPatches, activated: ready.map(p => p.id) };
+}

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { POSITIONS, PRACTICE_SQUAD_LIMIT, type Player, type Position, type Team } from '@/types';
-import { settleRosterTiers, describeRosterSettle, type RealRosterStatus } from '@/lib/engine/rosterTiers';
+import { settleRosterTiers, describeRosterSettle, activateHealedInjuredReserve, type RealRosterStatus } from '@/lib/engine/rosterTiers';
 
 let seq = 0;
 const mk = (position: Position, overall: number, extra: Partial<Player> = {}): Player => ({
@@ -131,5 +131,46 @@ describe('settleRosterTiers', () => {
     expect(r.toPracticeSquad).toHaveLength(16);
     expect(r.released).toEqual([]);
     expect(r.team.roster).toHaveLength(57);
+  });
+});
+
+describe('activateHealedInjuredReserve', () => {
+  it('brings back a healed player who served the IR minimum and settles to 53', () => {
+    const core = base53();
+    const star = mk('WR', 90, { onIR: true, irPlacedWeek: 2 });
+    const players = [...core, star];
+    const team = teamOf(core, { injuredReserve: [star.id] });
+
+    const r = activateHealedInjuredReserve(team, players, { week: 6 });
+
+    expect(r.activated).toEqual([star.id]);
+    expect(r.team.roster).toContain(star.id);
+    expect(r.team.injuredReserve).toEqual([]);
+    expect(r.team.roster).toHaveLength(53);
+    expect(r.team.depthChart.WR[0]).toBe(star.id);
+    expect(r.playerPatches.get(star.id)).toMatchObject({ onIR: false, irPlacedWeek: undefined });
+    // Someone at the bottom left the active roster to make room.
+    expect(r.toPracticeSquad.length + r.released.length).toBe(1);
+  });
+
+  it('leaves players who are still hurt or have not served the minimum', () => {
+    const core = base53();
+    const hurt = mk('WR', 90, { onIR: true, irPlacedWeek: 1, injury: { type: 'Knee', weeksLeft: 3 } });
+    const early = mk('CB', 85, { onIR: true, irPlacedWeek: 5 });
+    const team = teamOf(core, { injuredReserve: [hurt.id, early.id] });
+
+    const r = activateHealedInjuredReserve(team, [...core, hurt, early], { week: 6 });
+
+    expect(r.activated).toEqual([]);
+    expect(r.team).toBe(team);
+  });
+
+  it('does not trim when the roster limit is off', () => {
+    const core = base53();
+    const back = mk('S', 75, { onIR: true, irPlacedWeek: 0 });
+    const r = activateHealedInjuredReserve(teamOf(core, { injuredReserve: [back.id] }), [...core, back],
+      { week: 4, rosterLimit: Number.MAX_SAFE_INTEGER });
+    expect(r.team.roster).toHaveLength(54);
+    expect(r.released).toEqual([]);
   });
 });

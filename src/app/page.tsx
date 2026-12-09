@@ -4,9 +4,11 @@ import HomeIntro from '@/components/home/HomeIntro';
 import { getPickerTeams } from '@/lib/data/referenceRosters';
 
 export const metadata: Metadata = {
-  title: 'BS Football — Free Online Football GM Game & Simulator',
+  // "NFL GM simulator" is the head term the homepage already ranks for
+  // (page 1, ~#7 in Dec 2026) — lead the title with it.
+  title: { absolute: 'NFL GM Simulator — Free Football GM Game | BS Football' },
   description:
-    'BS Football is a free, browser-based football general manager simulator. Draft rookies, scout talent, manage the salary cap, make trades, and build a dynasty across multiple seasons — no download required.',
+    'Play a free NFL GM simulator in your browser. Take over a real 2026 NFL team, draft rookies, manage the salary cap, make trades, watch games in live 3D and build a dynasty — no download required.',
   alternates: { canonical: 'https://bs-football.com/' },
 };
 

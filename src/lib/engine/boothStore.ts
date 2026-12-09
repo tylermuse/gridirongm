@@ -9,7 +9,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
  * sends it as grounding so the hosts stay consistent with what they said on
  * air. Pages that never mounted the dashboard fall back to the AI cache.
  *
- * `seen` tracks the newest Spotlight episode (a narrative-moment key):
+ * `seen` tracks the newest narrative moment (boothMomentKey — one per moment per season):
  * whether the Booth was opened since it dropped (clears the launcher dot),
  * whether the corner callout was dismissed, and whether the caller watched
  * it or called in (collapses the On Air card).
@@ -53,6 +53,11 @@ export function boothEpisodeKey(
     ? playoffBracket.filter(m => m.winnerId && (m.homeTeamId === userTeamId || m.awayTeamId === userTeamId)).length
     : 0;
   return `s${season}-w${week}-${phase}-pg${playoffGamesPlayed}`;
+}
+
+/** One key per narrative moment per season: what the corner callout and launcher dot announce. */
+export function boothMomentKey(season: number, narrative: string): string {
+  return `s${season}-${narrative}`;
 }
 
 export interface BoothEpisodeSeen {
