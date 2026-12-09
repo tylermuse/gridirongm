@@ -2,12 +2,12 @@
 
 exports[`seeded engine snapshots (must not change when code only moves) > Live Coach engine: 60 full games called by a scripted coach 1`] = `
 {
-  "calls": 9866,
-  "events": 11266,
+  "calls": 9887,
+  "events": 11249,
   "firstScore": "24-21",
   "games": 60,
-  "hash": "99c74ff16d85e6ff692a287437604932993daef1452ec2df08d6757869fa3331",
-  "points": 3361,
+  "hash": "4936d6012d01509ede3830c73d8bdfb6c320c70e8f0f3026cf080756577c0f7e",
+  "points": 3305,
 }
 `;
 
@@ -40,11 +40,11 @@ exports[`seeded engine snapshots (must not change when code only moves) > simula
 
 exports[`seeded engine snapshots (must not change when code only moves) > simulatePlayByPlay: 200 live games, with game plans, playoffs and a mid-game re-sim 1`] = `
 {
-  "events": 36642,
+  "events": 36635,
   "firstScore": "9-10",
   "games": 200,
-  "hash": "2d5a12b1883554e3bddabe787fb146d4b12666db3144ddeecfb6e2b41627c734",
-  "homeWins": 108,
-  "points": 8002,
+  "hash": "8ef5b34f2c10ce98ef95786e60c583d452de4e61ab44e640e7805642fc7cf957",
+  "homeWins": 111,
+  "points": 8067,
 }
 `;

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { unstable_cache } from 'next/cache';
 import { createServerClient } from '@supabase/ssr';
 import { createClient } from '@bs/core/supabase/server';
 import { loadAccounts, loadAcquisition, loadRevenue, loadSubscriberGrowth } from './business';
@@ -33,21 +34,26 @@ const MISSING_FN = /Could not find the function|does not exist/i;
 // pg_stat_activity showed seven admin reports 30-46 s in while a player's
 // analytics INSERT waited 11 s behind them. The page has exactly one reader,
 // so the numbers do not need to be fresher than a few minutes:
-//   - each report result is kept in memory for CACHE_TTL_MS, keyed by report
-//     name + period, so a reload or a period switch is served instantly;
-//   - an in-flight report is shared, so a second request while one is running
-//     waits on the same promise instead of starting a duplicate;
-//   - at most HEAVY_CONCURRENCY uncached reports run at once, so the page
-//     never pins both cores and starves the game's own queries.
-// Failures are not cached. This is per warm serverless instance, which is all
-// one reader needs; a cold start just pays the full cost once.
+//   - each report result is kept in Next's Data Cache for CACHE_TTL_S, keyed
+//     by report name + period. Unlike the in-memory Map this replaced, it
+//     survives cold starts and is shared by every Vercel instance, so most
+//     visits no longer recompute everything (Dec 7: 19-26 s uncached vs
+//     1-3 s warm). Past the TTL the stored copy is served at once and Next
+//     recomputes it in the background (stale-while-revalidate);
+//   - an in-flight report is shared on one instance, so a second request
+//     while one is running waits on the same promise instead of starting a
+//     duplicate;
+//   - at most HEAVY_CONCURRENCY uncached Postgres reports run at once, so the
+//     page never pins both cores and starves the game's own queries. Reports
+//     that mostly wait on Stripe skip the gate ({ gated: false }).
+// Failures are not cached: compute throws, and unstable_cache stores nothing.
 // ---------------------------------------------------------------------------
-const CACHE_TTL_MS = 5 * 60 * 1000;
+const CACHE_TTL_S = 300;
+const CACHE_TAG = 'admin-analytics';
 const HEAVY_CONCURRENCY = 2;
 
 type RpcResult = { data: unknown; error: { message: string } | null };
-type CacheEntry = { at: number; result: RpcResult };
-const reportCache = new Map<string, CacheEntry>();
+type Stored = { at: number; data: unknown };
 const inFlight = new Map<string, Promise<RpcResult>>();
 
 let running = 0;
@@ -63,25 +69,37 @@ async function withSlot<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-/** Run a heavy report through the cache + in-flight dedup + concurrency gate. Records cache age for the page. */
+/** Run a report through the shared cache + in-flight dedup + (optionally) the concurrency gate. Records cache age for the page. */
 function cachedReport(
   key: string,
   run: () => PromiseLike<RpcResult>,
   cacheAge: Record<string, number>,
+  { gated = true }: { gated?: boolean } = {},
 ): Promise<RpcResult> {
-  const hit = reportCache.get(key);
-  if (hit && Date.now() - hit.at < CACHE_TTL_MS) {
-    cacheAge[key] = Date.now() - hit.at;
-    return Promise.resolve(hit.result);
-  }
   const pending = inFlight.get(key);
   if (pending) return pending;
 
-  const p = withSlot(async () => {
-    const result = await run();
-    if (!result.error) reportCache.set(key, { at: Date.now(), result });
-    return result;
-  }).finally(() => inFlight.delete(key));
+  const compute = async (): Promise<Stored> => {
+    const result = gated ? await withSlot(async () => run()) : await run();
+    if (result.error) throw new Error(result.error.message);
+    return { at: Date.now(), data: result.data ?? null };
+  };
+  const cached = unstable_cache(compute, ['admin-analytics-report', key], {
+    revalidate: CACHE_TTL_S,
+    tags: [CACHE_TAG],
+  });
+
+  const p = cached()
+    .then(({ at, data }): RpcResult => {
+      const age = Date.now() - at;
+      if (age > 1000) cacheAge[key] = age;
+      return { data, error: null };
+    })
+    .catch((err: unknown): RpcResult => ({
+      data: null,
+      error: { message: err instanceof Error ? err.message : String(err) },
+    }))
+    .finally(() => inFlight.delete(key));
   inFlight.set(key, p);
   return p;
 }
@@ -176,8 +194,8 @@ export async function GET(request: NextRequest) {
       timed('health', service.rpc('admin_analytics_health'), timings),
       // Business reports (see ./business.ts). None depends on `period`: each returns its whole
       // history and the page cuts it to the window, so one cached copy serves every range.
-      timed('subscriberGrowth', cachedReport('subscriberGrowth', () => loadSubscriberGrowth(service), cacheAge), timings),
-      timed('revenue', cachedReport('revenue', () => loadRevenue(), cacheAge), timings),
+      timed('subscriberGrowth', cachedReport('subscriberGrowth', () => loadSubscriberGrowth(service), cacheAge, { gated: false }), timings),
+      timed('revenue', cachedReport('revenue', () => loadRevenue(), cacheAge, { gated: false }), timings),
       timed('accounts', cachedReport('accounts', () => loadAccounts(service), cacheAge), timings),
       timed('acquisition', cachedReport('acquisition', () => loadAcquisition(service), cacheAge), timings),
     ]);
