@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useGameStore } from '@/lib/engine/store';
-import { useBoothStore, boothEpisodeKey } from '@/lib/engine/boothStore';
+import { useBoothStore, boothEpisodeKey, boothMomentKey } from '@/lib/engine/boothStore';
 import { detectNarrativeMoment, type FetchOptions, type NarrativeMoment } from '@/lib/engine/aiSpotlight';
 import { generateTeamSpotlight } from '@/lib/engine/debate';
 import { shouldShowSpotlightPopup } from '@/lib/engine/spotlightAccess';
@@ -61,7 +61,13 @@ export function GlobalBooth() {
     ? detectNarrativeMoment(phase, week, tradeDeadlineWeek, playoffBracket, team.id, playoffSeeds)
     : 'weekly';
   const episodeKey = boothEpisodeKey(season, week, phase, playoffBracket, userTeamId);
-  const momentKey = shouldShowSpotlightPopup(narrative) ? episodeKey : null;
+  // The corner callout + launcher dot announce each narrative MOMENT once a
+  // season — season preview, trade deadline, playoffs, season review — not
+  // every episode. Episode keys change every week/phase/playoff game, and the
+  // moments span several of those (deadline + 1 week, each playoff round,
+  // re-signing → draft → free agency), so keying on the episode replayed the
+  // popup far too often. The On Air card still uses the episode itself.
+  const momentKey = shouldShowSpotlightPopup(narrative) ? boothMomentKey(season, narrative) : null;
 
   // The episode: whatever the dashboard last rendered for this exact state
   // (AI topics when it wrote them), else the template spotlight, which is
