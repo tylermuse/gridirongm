@@ -19,7 +19,7 @@ import type { Player, Position, SubPosition, ContractYear } from '@/types';
 import { POSITIONS, ROSTER_LIMITS, PRACTICE_SQUAD_LIMIT, isPracticeSquadEligible } from '@/types';
 import { TeamQuickNav } from '@/components/game/TeamQuickNav';
 import { PositionLink } from '@/components/ui/PositionLink';
-import { LEAGUE_MINIMUM_SALARY, estimateSalary, capInflationFactor } from '@/lib/engine/store';
+import { LEAGUE_MINIMUM_SALARY, estimateSalary, capInflationFactor, computeExtensionAskingSalary } from '@/lib/engine/store';
 import { tradeRequestBadge } from '@/lib/engine/tradeRequests';
 import { settleRosterTiers, describeRosterSettle } from '@/lib/engine/rosterTiers';
 
@@ -1656,7 +1656,12 @@ export default function RosterPage() {
                 <button
                   onClick={() => {
                     setExtendPlayer(p.id);
-                    setExtendSalary(Math.round(estimateSalary(p.ratings.overall, p.position, p.age, p.potential) * 10) / 10);
+                    {
+                      const ut = teams.find(t => t.id === userTeamId);
+                      setExtendSalary(ut
+                        ? computeExtensionAskingSalary(p, ut, capInflationFactor(ut.salaryCap), season).salary
+                        : Math.round(estimateSalary(p.ratings.overall, p.position, p.age, p.potential) * 10) / 10);
+                    }
                     setExtendYears(Math.min(5, Math.max(2, p.age >= 30 ? 2 : 4)));
                     setActionMenu(null);
                   }}
@@ -2026,7 +2031,10 @@ export default function RosterPage() {
         if (!p) return null;
         const userTeam = teams.find(t => t.id === userTeamId);
         const capSpace = userTeam ? userTeam.salaryCap - userTeam.totalPayroll : 0;
-        const marketSalary = Math.round(estimateSalary(p.ratings.overall, p.position, p.age, p.potential) * 10) / 10;
+        // He won't take less than his extension ask (store.extendPlayer enforces it), so the slider starts there.
+        const askingSalary = userTeam
+          ? computeExtensionAskingSalary(p, userTeam, capInflationFactor(userTeam.salaryCap), season).salary
+          : Math.round(estimateSalary(p.ratings.overall, p.position, p.age, p.potential) * 10) / 10;
         const totalCost = Math.round(extendSalary * extendYears * 10) / 10;
         const canAfford = extendSalary <= capSpace + p.contract.salary;
 
@@ -2045,8 +2053,8 @@ export default function RosterPage() {
                   <span className="font-bold">{contractSalaryLabel(p.contract)}/yr · {p.contract.yearsLeft}yr left</span>
                 </div>
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-[var(--text-sec)]">Market value</span>
-                  <span className="font-bold">${marketSalary}M/yr</span>
+                  <span className="text-[var(--text-sec)]">Asking</span>
+                  <span className="font-bold">${askingSalary}M/yr</span>
                 </div>
                 <div>
                   <label className="text-xs font-bold uppercase tracking-wider text-[var(--text-sec)] block mb-1">
@@ -2055,8 +2063,8 @@ export default function RosterPage() {
                   <div className="flex items-center gap-3">
                     <input
                       type="range"
-                      min={Math.max(1, Math.round(marketSalary * 0.7))}
-                      max={Math.round(marketSalary * 1.4)}
+                      min={askingSalary}
+                      max={Math.round(askingSalary * 1.5 * 2) / 2}
                       step={0.5}
                       value={extendSalary}
                       onChange={e => setExtendSalary(parseFloat(e.target.value))}

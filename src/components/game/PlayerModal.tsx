@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useGameStore, isPendingResign } from '@/lib/engine/store';
+import { useGameStore, isPendingResign, computeExtensionAskingSalary } from '@/lib/engine/store';
 import { Modal } from '@/components/ui/Modal';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -458,9 +458,10 @@ export function PlayerModal({ playerId, onClose }: PlayerModalProps) {
                   onClick={() => {
                     const userTeam = teams.find(t => t.id === userTeamId);
                     const ci = userTeam ? capInflationFactor(userTeam.salaryCap) : 1.0;
-                    const market = estimateSalary(player.ratings.overall, player.position, player.age, player.potential, ci);
-                    const premium = 1.10;
-                    const askingSalary = Math.round(market * premium * 10) / 10;
+                    // Same ask the store enforces in extendPlayer (awards, cap growth, extension premium).
+                    const askingSalary = userTeam
+                      ? computeExtensionAskingSalary(player, userTeam, ci, season).salary
+                      : Math.round(estimateSalary(player.ratings.overall, player.position, player.age, player.potential, ci) * 1.10 * 10) / 10;
                     const neg = initNegotiation(player, askingSalary, 'extension' as 'resigning');
                     setExtensionNeg(neg);
                     setExtOfferSalary(neg.askingSalary);

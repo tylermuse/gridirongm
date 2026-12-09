@@ -80,7 +80,7 @@ POSITIONS AND CONTRACTS
 - Changing position: open your player's card. OL, DL, LB and S have a "Position:" row of buttons (OT / OG / C, EDGE / DT, MLB / OLB, FS / SS), plus "Auto" to undo a pin. The game picks left or right side for tackles and guards itself.
 - Moving a lineman to a specific spot such as LT or RG: you cannot choose the exact spot. The closest thing is to pin him on his card's "Position:" row (for example pin a tackle to "OG" to make him a guard); the game then decides left or right.
 - Not in the game: moving a player to a different position group (for example WR to CB) in normal play.
-- Extend a contract: Roster, "Actions ▾", "Extend Contract" (or "Extend Contract" on the player's card). He needs at least 1 year left, and you get 3 extensions per season.
+- Extend a contract: Roster, "Actions ▾", "Extend Contract" (or "Extend Contract" on the player's card). He needs at least 1 year left, and you get 3 extensions per season. He won't extend for much less than his "Asking" salary, which is higher than he'd ask at re-signing (he is giving up free agency). Recent awards (MVP, Championship MVP, Player of the Year, All-League) raise both asks.
 - Restructure: Roster, "Actions ▾", "Restructure Contract". Needs 2 or more years left; once per player per season.
 - Franchise tag: only on the "Re-signing" page in the offseason, the "Tag ($XM)" button next to an expiring player. One tag per season, 1-year fully guaranteed deal.
 

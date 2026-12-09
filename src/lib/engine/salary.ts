@@ -553,3 +553,48 @@ export function estimateSalary(overall: number, position?: Position, age?: numbe
 
   return Math.round(Math.max(LEAGUE_MINIMUM_SALARY, salary) * 10) / 10;
 }
+
+/**
+ * What recent hardware adds to a player's asking price, as a multiplier (1.0 = none, at most 1.40).
+ * Tyler 12/8: a back-to-back Championship MVP + league MVP rookie QB could be extended for $32M max — the ask was
+ * OVR-only, so awards never reached the price. Counts the last 3 seasons (`season` and the two before):
+ *   MVP +25% · OPOY/DPOY +12% · Championship MVP +8% each · All-League 1st Team +8% · 2nd Team +4%
+ * Shared by the re-signing ask and the extension ask so the two can't disagree. Without a season (league
+ * creation), no premium.
+ */
+export function accoladePremium(awards: { award: string; season: number }[] | undefined, season?: number): number {
+  if (!awards?.length || season === undefined) return 1;
+  const recent = awards.filter(a => a.season <= season && a.season >= season - 2);
+  let bump = 0;
+  if (recent.some(a => a.award === 'MVP')) bump += 0.25;
+  else if (recent.some(a => a.award === 'Offensive POY' || a.award === 'Defensive POY')) bump += 0.12;
+  bump += 0.08 * Math.min(2, recent.filter(a => a.award === 'Championship MVP').length);
+  if (recent.some(a => a.award === 'All-League 1st Team')) bump += 0.08;
+  else if (recent.some(a => a.award === 'All-League 2nd Team')) bump += 0.04;
+  return 1 + Math.min(0.40, bump);
+}
+
+/** The most any player at this spot can ask for: the position ceiling, scaled with the cap. */
+export function askCeiling(position: Position, capInflation = 1.0): number {
+  const ceil = POSITION_SALARY_CEILING[position];
+  return ceil === undefined ? Infinity : ceil * capInflation;
+}
+
+/**
+ * The least a decorated player asks for, whatever his OVR: teams pay the MVP, not the rating snapshot. A share of
+ * the position ceiling (cap-scaled), from the last 3 seasons: MVP 85% · two Championship MVPs or an OPOY/DPOY 75% ·
+ * one Championship MVP or All-League 1st Team 60%. 0 = no floor.
+ */
+export function accoladeFloor(awards: { award: string; season: number }[] | undefined, position: Position, season?: number, capInflation = 1.0): number {
+  if (!awards?.length || season === undefined) return 0;
+  const ceiling = askCeiling(position, capInflation);
+  if (!Number.isFinite(ceiling)) return 0;
+  const recent = awards.filter(a => a.season <= season && a.season >= season - 2);
+  const has = (name: string) => recent.some(a => a.award === name);
+  const champMvps = recent.filter(a => a.award === 'Championship MVP').length;
+  const share = has('MVP') ? 0.85
+    : champMvps >= 2 || has('Offensive POY') || has('Defensive POY') ? 0.75
+    : champMvps === 1 || has('All-League 1st Team') ? 0.60
+    : 0;
+  return Math.round(ceiling * share * 10) / 10;
+}
