@@ -483,9 +483,11 @@ function TeamPicker({ realTeams = [] }: { realTeams?: PickerTeam[] }) {
           <div className="text-base font-black tracking-tight mb-4">
             <span className="text-blue-600">BS</span> Football
           </div>
-          <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-[1.05] mb-4">
+          {/* h2, not h1: the page's single h1 is the server-rendered one in
+              HomeIntro, which crawlers see (this hero is client-only). */}
+          <h2 className="text-3xl sm:text-5xl font-black tracking-tight leading-[1.05] mb-4">
             You&apos;re the GM. Build a dynasty.
-          </h1>
+          </h2>
           <p className="text-[var(--text-sec)] text-base sm:text-lg max-w-2xl mx-auto mb-6">
             Draft rookies, scout hidden talent, manage a real salary cap, make trades, and sim
             season after season. Free, in your browser &mdash; no download, no account needed to start.
