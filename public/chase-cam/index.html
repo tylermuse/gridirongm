@@ -201,7 +201,7 @@ selA.value = 0; selB.value = 1;
 const BASE_SPEED = Math.min(3, Math.max(.5, +new URLSearchParams(location.search).get('speed') || 1));
 const RUN_RATE = Math.min(2, Math.max(.5, +new URLSearchParams(location.search).get('run') || 1));
 const G = { fieldPos:25, down:1, toGo:10, quarter:1, clock:900, score:[0,0], off:0, busy:false, speed:BASE_SPEED };
-const SIM_BUILD='b23a'; window.__SIM_BUILD=SIM_BUILD;
+const SIM_BUILD='b23b'; window.__SIM_BUILD=SIM_BUILD;
 const EMBED = new URLSearchParams(location.search).get('embed')==='1'; if(EMBED) document.body.classList.add('embed');
 const EMB_TEAMS = [null,null];
 let PLAY_OVR = [];   /* in-game: put the man the play-by-play names on the body that makes the play (set per play, cleared after) */
@@ -1567,27 +1567,38 @@ function choreograph(res){
       /* the engine's spots (receiving team's yard line N sits at z = 50-N): he fields it where the play-by-play says and is brought down there */
       const xr = clamp(ret.x + R(-4,4), -14, 14), zr = res.catchAt!=null ? 50 - clamp(res.catchAt,1,99) : ret.z - R(0,3), hang = 4.0, tCatch = tPunt+hang;
       ballPlan.push({t0:tPunt, t1:tCatch, flight:{x0:kx,y0:.38,z0:kz, x1:xr,y1:1.45,z1:zr, h:15}}); res.puntCatch = tCatch; res.puntLand = [xr, zr]; res.puntFrom = kz;
-      ret.catchT = tCatch; ret.faceLock={angle:Math.PI, until:tCatch+.1}; ret.mocapAct = {clip:'football_puntcatch', t0:tCatch-1.6, start:0, end:2.3};
       const retY = res.catchAt!=null ? Math.max(0, (res.endAt ?? res.catchAt) - res.catchAt) : (res.ret ?? Math.round(R(2,10)));
+      /* b23b (Tyler 12/10: "catches the punt and just stands there and then gets lit up"). Two things did it. A fair catch (no return
+         yards: the engine's "Fair catch at ...", nearly half of all punts) still sent the near gunner in to tackle him .35 s after the
+         catch, so the returner stood still and got hit. Now a fair catch is a fair catch: the coverage pulls up in front of him and the
+         whistle goes. And on a short return the end of the return (tCatch+.35+yards/6.6) came before his "set and field it" keys
+         (+.65/+.95), so he stood out of order until the gunner arrived: now he tucks it for .3 s and goes. */
+      const fair = !res.td && res.catchAt!=null && retY===0;
+      ret.catchT = tCatch; ret.faceLock={angle:Math.PI, until:tCatch+.1}; ret.mocapAct = {clip:'football_puntcatch', t0:tCatch-1.6, start:0, end: fair || res.td? 2.3 : 1.9};
       /* b22z: a punt run all the way back (Tyler 12/5: "I never saw the play happen in 3D", the sim had no picture for it and the game
          went from his punt call straight to the other team's kickoff). The near gunner gets there first and misses, the returner cuts
          away from him, picks his way through the coverage (weaveStep) and nobody catches him: the touchdown ending is the shared one. */
       td = !!res.td; const nearSide = xr < 0 ? -1 : 1;
       const zEnd = td? -52.5 : zr - retY, endX = td? clamp(xr - nearSide*R(7,11), -20, 20) : clamp(xr + R(-2.5,2.5), -22, 22);
-      tEnd = td? tCatch + .95 + Math.abs(zr-.6-zEnd)/7.8 : tCatch + .35 + retY/6.6;
+      tEnd = td? tCatch + .95 + Math.abs(zr-.6-zEnd)/7.8 : fair? tCatch + .6 : tCatch + .55 + retY/6.6;
       const rk = td? [[snap, ret.x, ret.z], [tCatch-1.7, xr, zr], [tCatch+.65, xr, zr], [tCatch+.95, xr, zr-.6], [tCatch+1.75, xr-nearSide*4.5, zr-5.5], [tCatch+.95+(tEnd-tCatch-.95)*.5, endX+R(-2,2), zr-.6+(zEnd-zr+.6)*.5], [tEnd, endX, zEnd]]
-        : [[snap, ret.x, ret.z], [tCatch-1.7, xr, zr], [tCatch+.65, xr, zr], [tCatch+.95, xr, zr-.6], [tEnd, endX, zEnd]];
-      ret.behav = P(...rk);   /* set under it, field it, then go */
+        : fair? [[snap, ret.x, ret.z], [tCatch-1.7, xr, zr], [tCatch+2.5, xr, zr]]
+        : [[snap, ret.x, ret.z], [tCatch-1.7, xr, zr], [tCatch+.3, xr, zr], [tCatch+.5, xr, zr-.5], [tEnd, endX, zEnd]];
+      ret.behav = P(...rk);   /* set under it, field it, then go (a fair catch: field it and stay put) */
       if(td && KO_LANES) ret.weave = {t0:tCatch+1.0, t1:tEnd, max:3, cur:0, tail:0};
-      carrier = ret; tackleT = td? null : tEnd; endPos=[endX,zEnd]; res.puntEndZ = zEnd;
+      carrier = ret; tackleT = td || fair? null : tEnd; endPos = fair? [xr,zr] : [endX,zEnd]; res.puntEndZ = fair? zr : zEnd;
       ballPlan.push({t0:tCatch, t1:1e9, held:ret});
       // coverage: the gunners release at the snap and get downfield in time; the near-side gunner makes the tackle, the other overruns
       const gunners = [O.wrL, O.wrR], near = xr < 0 ? O.wrL : O.wrR; const other = near===O.wrL ? O.wrR : O.wrL; const side = near===O.wrL ? -1 : 1;
       if(td){ /* the near gunner comes in hot at the catch, the returner steps away from him and he runs past, then turns and trails the play */
         near.behav = P([snap, near.x, near.z], [snap+.4, near.x*.9, near.z+2.5], [tCatch-.5, xr+side*3.2, zr-5.5], [tCatch+1.15, xr+side*.8, zr-1.2], [tCatch+1.75, xr+side*1.4, zr+1.6]);
         ev(tCatch+1.75, ()=>{ if(near.down==null && !near.engage) near.behav = F(ret, playT, 6.4, [side*1.5, 2.5], 1.5); }); }
+      else if(fair){ /* fair catch: the near gunner gets there as it comes down, breaks down a couple of yards in front of him and pulls up — no hit */
+        near.behav = P([snap, near.x, near.z], [snap+.4, near.x*.9, near.z+2.5], [tCatch-.5, xr+side*3.2, zr-5.5], [tCatch+.45, xr+side*1.3, zr-2.3], [tCatch+2.5, xr+side*1.3, zr-2.3]); }
       else { tackler = near;
-        tackler.behav = P([snap, tackler.x, tackler.z], [snap+.4, tackler.x*.9, tackler.z+2.5], [tCatch-.5, xr+side*3.2, zr-5.5], [tEnd, endX, zEnd]); }
+        /* he squares up a yard in front of the end spot and meets the returner head-on there (aimed at the spot itself, on a 9-yd return
+           he ran stride for stride a yard and a half beside him, the dive never landed and the returner ran on for another 40) */
+        tackler.behav = P([snap, tackler.x, tackler.z], [snap+.4, tackler.x*.9, tackler.z+2.5], [tCatch-.5, xr+side*3.2, zr-5.5], [tEnd-.15, endX+side*.4, zEnd-1.1]); }
       other.behav = P([snap, other.x, other.z], [snap+.4, other.x*.9, other.z+2.5], [tCatch, xr-side*5, zr-7], [tCatch+1.2, xr-side*2, zr-1]);
       [D.cbL,D.cbR].forEach((c,i)=>{ const g=gunners[i]; c.behav = P([snap,c.x,c.z],[snap+.5,c.x,c.z-.4],[snap+1.1,c.x*.9,c.z+1.2]); ev(snap+1.1, ()=>{ c.faceLock=null; c.behav = F(g, playT, 7.2, [c.x<0?1.2:-1.2, 1.4], 1.2); }); });
       ev(tPunt+.3, ()=>{ [...lineO, O.slot, PP].forEach((o,i)=>{ o.faceLock=null; o.behav = F(ret, playT+.1*(i%4), 5.4+(i%3)*.4, [R(-4,4), -R(2,6)], 2.0); });
@@ -2216,7 +2227,7 @@ function choreograph(res){
     const hit = ()=>{ // head-on hits put the carrier on his back; hits from behind drive him forward
       const hx=carrier.x-tackler.x, hz=carrier.z-tackler.z;
       const gap=Math.hypot(hx,hz);
-      if(gap > .95 && playT < tackleT+((res.lock && res.kind==='int' && res.endAt!=null)? .35 : 6)){ // (a return the game already spotted goes down within a stride or two of that spot: the next drive starts there) not there yet: no phantom tackles — the carrier keeps running and the chaser has to actually catch him; the whistle waits
+      if(gap > .95 && playT < tackleT+((res.lock && (res.kind==='int' || res.kind==='punt') && res.endAt!=null)? .35 : 6)){ // (a return the game already spotted goes down within a stride or two of that spot: the next drive starts there) not there yet: no phantom tackles — the carrier keeps running and the chaser has to actually catch him; the whistle waits
         const held = GAIN_LOCK && res.lock && (res.kind==='run' || res.kind==='complete');   /* the engine's gain stands: he is at the spot, so he gathers for the hit instead of running on */
         const want = held? Math.min(2.2, Math.hypot(carrier.vx||0, carrier.vz||0)||2.2) : gap > 2.5 ? 6.3 : 7.0;   /* a runner being chased from well behind is picking his way, not flat-out; the pursuer (8.7) closes at 2+ yd/s */
         if(carrier.behav?.type!=='run'){ const cs=Math.hypot(carrier.vx||0,carrier.vz||0)||1; carrier.behav={type:'run', vx:(carrier.vx||0)/cs*want, vz:(carrier.vz||0)/cs*want}; }
@@ -2451,7 +2462,7 @@ function choreograph(res){
     rate: (runFast || paFast)? RUN_RATE : 1, rateUntil: runFast? (res.yards>6 || res.oob? tHole : (tEnd ?? 3)) : paFast? paFastUntil : 0};
   if(RUN_FIT && isRun && !scr && res.yards>0 && carrier && runHoleX!=null){ play.losHold = z0+1.6; play.holeX = runHoleX; }   /* see the follow rule in stepActor */
   if(STALK && isRun && carrier) play.stalkFrom = snap+.95+dRun;   /* once the defense has read run and is pursuing (the event below) */
-  if(tackler && carrier){ play.tackler = tackler; play.tackleAt = (res.lock && res.kind==='int' && res.endAt!=null)? null : tackleAtFn; }   /* a return the game already spotted (res.endAt) is tackled at the planned spot only: armed early (the intended receiver is standing right at the pick) the returner broke free and ran until the 6 s cap, ending yards short of or past where the next drive starts */
+  if(tackler && carrier){ play.tackler = tackler; play.tackleAt = (res.lock && (res.kind==='int' || res.kind==='punt') && res.endAt!=null)? null : tackleAtFn; }   /* a return the game already spotted (res.endAt) is tackled at the planned spot only: armed early (the intended receiver is standing right at the pick) the returner broke free and ran until the 6 s cap, ending yards short of or past where the next drive starts */
   cameraTarget = null;
 }
 
