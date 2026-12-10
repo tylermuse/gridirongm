@@ -12,6 +12,7 @@ import {
 } from '@/lib/mockDraft/engine';
 import { getMockDraftData } from '@/lib/mockDraft/serverData';
 import { ICONS } from '@/components/ui/teamLogoIcons';
+import { safeTeamLogoUrl } from '@/lib/data/realTeamLogos';
 
 /**
  * Social preview for /mock-draft. This is a route rather than opengraph-image.tsx
@@ -41,7 +42,8 @@ function gradeHex(grade: string): string {
  * the host doesn't answer in time. Fetched here rather than left to Satori so a
  * dead link falls back to the bundled icon instead of failing the whole image.
  */
-async function fetchLogo(url: string | undefined): Promise<string | null> {
+async function fetchLogo(rawUrl: string | undefined): Promise<string | null> {
+  const url = safeTeamLogoUrl(rawUrl);
   if (!url) return null;
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(2500) });

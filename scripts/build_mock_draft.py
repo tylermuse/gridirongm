@@ -101,7 +101,7 @@ def main():
         counts["QB"] = min(sum(1 for x in qbs if x[1] >= REAL_QB_OVR) or (1 if qbs else 0), ROSTER_MAX["QB"] - 1)
         team_out.append({
             "tid": t["tid"], "abbrev": t["abbrev"], "region": t["region"], "name": t["name"],
-            "colors": t.get("colors"), "imgURL": t.get("imgURL", ""), "cid": t.get("cid"), "did": t.get("did"),
+            "colors": t.get("colors"), "imgURL": "", "cid": t.get("cid"), "did": t.get("did"),
             "won": w, "lost": l, "tied": ti, "pf": pf[t["tid"]], "pa": pa[t["tid"]],
             "sos": round(sos(t["tid"]), 4),
             "countByPosition": counts,

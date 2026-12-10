@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { ICONS } from './teamLogoIcons';
+import { safeTeamLogoUrl } from '@/lib/data/realTeamLogos';
 
 interface TeamLogoProps {
   abbreviation: string;
@@ -48,7 +49,10 @@ const FONT_SIZES: Record<string, string> = {
 };
 
 
-export function TeamLogo({ abbreviation, primaryColor, secondaryColor, size = 'md', className = '', logoUrl, logoOnWhite = false }: TeamLogoProps) {
+export function TeamLogo({ abbreviation, primaryColor, secondaryColor, size = 'md', className = '', logoUrl: rawLogoUrl, logoOnWhite = false }: TeamLogoProps) {
+  // Real league logos are never shown, even from leagues saved before they
+  // were stripped from the bundled rosters (see realTeamLogos.ts).
+  const logoUrl = safeTeamLogoUrl(rawLogoUrl);
   const sizeClass = SIZE_CLASSES[size] ?? SIZE_CLASSES.md;
   const [imgFailed, setImgFailed] = useState(false);
 
