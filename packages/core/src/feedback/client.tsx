@@ -9,7 +9,8 @@
  * the Booth owns the bottom-right corner) still have an obvious way in.
  *
  * Posts to /api/feedback with a kind (bug / idea / question), an optional
- * reply email, and light context (page, season/phase, screen size). It's
+ * reply email, and light context (page, season/phase, screen size, and the
+ * last crash this tab hit, if an error boundary recorded one). It's
  * anonymous unless the player ticks "include my account".
  *
  * If the app's route answers how-to questions on the spot (see `answer` in
@@ -36,6 +37,41 @@ let registeredContext: ContextFn | null = null;
 export function setFeedbackContext(fn: ContextFn) {
   registeredContext = fn;
   return () => { if (registeredContext === fn) registeredContext = null; };
+}
+
+const LAST_ERROR_KEY = 'bs:last-error';
+/** A crash older than this is unlikely to be what the player is writing about. */
+const LAST_ERROR_MAX_AGE_MS = 30 * 60 * 1000;
+
+/**
+ * Called by the apps' error boundaries (error.tsx / global-error.tsx): remember
+ * the crash for this tab so feedback sent afterwards says what broke. Players
+ * mostly write "it doesn't open" or "a bug happened", which can't be traced
+ * without this. Holds only the error message, Next's digest and the page path.
+ */
+export function recordLastError(error: unknown, where: 'page' | 'root') {
+  try {
+    const e = error as { message?: unknown; digest?: unknown } | null;
+    const message = String(e?.message ?? error ?? '').replace(/\s+/g, ' ').trim().slice(0, 140);
+    const digest = typeof e?.digest === 'string' ? e.digest.slice(0, 20) : '';
+    sessionStorage.setItem(LAST_ERROR_KEY, JSON.stringify({
+      at: Date.now(), where, path: window.location.pathname.slice(0, 60), message, digest,
+    }));
+  } catch { /* private mode / quota: best-effort */ }
+}
+
+/** One line for the feedback context ("where path: message [digest]"), or null. */
+function readLastError(): string | null {
+  try {
+    const raw = sessionStorage.getItem(LAST_ERROR_KEY);
+    if (!raw) return null;
+    const v = JSON.parse(raw) as { at?: number; where?: string; path?: string; message?: string; digest?: string };
+    if (typeof v.at !== 'number' || Date.now() - v.at > LAST_ERROR_MAX_AGE_MS) return null;
+    const line = `${v.where ?? ''} ${v.path ?? ''}: ${v.message ?? ''}${v.digest ? ` [${v.digest}]` : ''}`.trim();
+    return line.slice(0, 200) || null;
+  } catch {
+    return null;
+  }
 }
 
 /** Open the feedback modal (optionally pre-selecting a kind). */
@@ -130,6 +166,7 @@ export function FeedbackModal({ appName, discordUrl, instantAnswers }: FeedbackM
     setStatus('sending');
     let context: Record<string, unknown> = {};
     try { context = registeredContext?.() ?? {}; } catch { /* context is best-effort */ }
+    const lastError = readLastError();
     try {
       const res = await fetch('/api/feedback', {
         method: 'POST',
@@ -144,6 +181,7 @@ export function FeedbackModal({ appName, discordUrl, instantAnswers }: FeedbackM
             ...context,
             viewport: `${window.innerWidth}x${window.innerHeight}`,
             ua: navigator.userAgent.slice(0, 200),
+            ...(lastError ? { lastError } : {}),
           },
         }),
       });

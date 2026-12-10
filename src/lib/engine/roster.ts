@@ -78,3 +78,19 @@ export function returnInjuredReserveToRoster(
     returnedIds: returning.map(p => p.id),
   };
 }
+
+/**
+ * Practice-squad ids that still point at a live player on this team. An id
+ * whose player is missing, retired or on another team (or a free agent) is a
+ * ghost: it shows no usable row but still takes one of the 16 slots.
+ */
+export function livePracticeSquad(team: Team, players: readonly Player[]): string[] {
+  const ps = team.practiceSquad ?? [];
+  if (ps.length === 0) return ps;
+  const want = new Set(ps);
+  const live = new Set<string>();
+  for (const p of players) {
+    if (want.has(p.id) && !p.retired && p.teamId === team.id) live.add(p.id);
+  }
+  return live.size === ps.length ? ps : ps.filter(id => live.has(id));
+}

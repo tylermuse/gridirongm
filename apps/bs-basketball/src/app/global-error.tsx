@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect } from 'react';
+import { recordLastError } from '@bs/core/feedback/client';
 import { recordCrash } from '@/lib/diagnostics/breadcrumbs';
 
 /** Last-resort boundary (root layout itself failed) — no app CSS is loaded here. */
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
-  useEffect(() => { recordCrash(error, 'root'); }, [error]);
+  useEffect(() => { recordCrash(error, 'root'); recordLastError(error, 'root'); }, [error]);
 
   return (
     <html lang="en">

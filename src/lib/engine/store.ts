@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { rankProspects, teamContextFromRoster, mockFollowChance } from './draftAI';
 import { hasDraftableProspect } from './draftStatus';
 import { lineupDepthChart } from './lineup';
-import { returnInjuredReserveToRoster } from './roster';
+import { livePracticeSquad, returnInjuredReserveToRoster } from './roster';
 import { getItem as idbGetItem, setItem as idbSetItem, removeItem as idbRemoveItem, queueWrite, flushPendingWrites, getWriteFailure, onWriteResult, type WriteFailure } from '@bs/core/storage';
 import { isCloudSyncEnabled } from '@bs/core/supabase/cloud-saves';
 import { scheduleCloudAutosavePush } from '@/lib/data/cloudAutosave';
@@ -7192,7 +7192,8 @@ export const useGameStore = create<GameStore>()(
         if (!player || player.teamId !== state.userTeamId) return 'Player not on your team.';
         const team = state.teams.find(t => t.id === state.userTeamId);
         if (!team) return 'Team not found.';
-        const currentPs = (team.practiceSquad ?? []);
+        // Ghost ids (player retired / gone / on another team) don't hold a slot.
+        const currentPs = livePracticeSquad(team, state.players);
         if (currentPs.includes(playerId)) return 'Already on the practice squad.';
         if (currentPs.length >= PRACTICE_SQUAD_LIMIT) {
           return `Practice squad is full (${PRACTICE_SQUAD_LIMIT} max).`;
@@ -7232,6 +7233,16 @@ export const useGameStore = create<GameStore>()(
         if (!team) return 'Team not found.';
         const currentPs = (team.practiceSquad ?? []);
         if (!currentPs.includes(playerId)) return 'Player is not on your practice squad.';
+        if (player.retired || player.teamId !== state.userTeamId) {
+          // Stale entry: he is no longer on this team, so there is nobody to
+          // promote. Clear the slot instead of adding a non-member to the 53.
+          set({
+            teams: state.teams.map(t =>
+              t.id === state.userTeamId ? { ...t, practiceSquad: currentPs.filter(id => id !== playerId) } : t,
+            ),
+          });
+          return `${player.firstName} ${player.lastName} is no longer on your team. Removed from the practice squad.`;
+        }
         if (team.roster.length >= 53) {
           return 'Active roster is full (53). Cut a player first.';
         }
@@ -7255,11 +7266,30 @@ export const useGameStore = create<GameStore>()(
         const state = get();
         if (!state.userTeamId) return 'No user team.';
         const player = state.players.find(p => p.id === playerId);
-        if (!player || player.teamId !== state.userTeamId) return 'Player not on your team.';
         const team = state.teams.find(t => t.id === state.userTeamId);
         if (!team) return 'Team not found.';
         const currentPs = team.practiceSquad ?? [];
-        if (!currentPs.includes(playerId)) return 'Player is not on your practice squad.';
+        if (!currentPs.includes(playerId)) {
+          return player && player.teamId === state.userTeamId ? 'Player is not on your practice squad.' : 'Player not on your team.';
+        }
+        if (!player || player.retired || player.teamId !== state.userTeamId) {
+          // Stuck entry (in-game report 12/10: older players on the practice
+          // squad that could not be cut). The id is on the PS but the player
+          // is gone, retired or no longer on this team, so the old guard
+          // refused with "Player not on your team" and the slot could never be
+          // freed. Clear the slot; an unsigned, unretired player who is in no
+          // pool goes to free agency so he is not lost.
+          const orphan = !!player && !player.retired && player.teamId === null
+            && !(player.draftYear !== null && player.draftYear > state.season)
+            && !state.freeAgents.includes(playerId);
+          set({
+            teams: state.teams.map(t =>
+              t.id === state.userTeamId ? { ...t, practiceSquad: currentPs.filter(id => id !== playerId) } : t,
+            ),
+            ...(orphan ? { freeAgents: [...state.freeAgents, playerId] } : {}),
+          });
+          return '';
+        }
 
         // PS players are week-to-week and already off the cap ledger (demote/sign
         // never added their salary to totalPayroll), so a cut carries no dead cap —
@@ -7298,7 +7328,7 @@ export const useGameStore = create<GameStore>()(
         if (player.teamId) return 'Player is under contract elsewhere.';
         const team = state.teams.find(t => t.id === state.userTeamId);
         if (!team) return 'Team not found.';
-        const currentPs = (team.practiceSquad ?? []);
+        const currentPs = livePracticeSquad(team, state.players);
         if (currentPs.length >= PRACTICE_SQUAD_LIMIT) {
           return `Practice squad is full (${PRACTICE_SQUAD_LIMIT} max).`;
         }
@@ -9770,7 +9800,12 @@ export const useGameStore = create<GameStore>()(
           // ghost ids pointing at retired / voided / expired players.
           // (Auto-roll above keeps PS contracts from expiring, but aging
           // retirements can still land on a PS player.)
-          const newPracticeSquad = (t.practiceSquad ?? []).filter(pid => !removedIds.has(pid));
+          // Also drop any id whose player is missing, already retired or no
+          // longer on this team: those rows could not be cut and held a slot.
+          const newPracticeSquad = livePracticeSquad(
+            { ...t, practiceSquad: (t.practiceSquad ?? []).filter(pid => !removedIds.has(pid)) },
+            afterVoidPlayers,
+          );
           // Remove retired + voided from depth chart, then re-sort all positions by OVR
           const newDepthChart = POSITIONS.reduce<Record<Position, string[]>>((acc, pos) => {
             const active = (t.depthChart[pos] ?? []).filter(pid => !removedIds.has(pid));
