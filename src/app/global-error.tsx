@@ -1,5 +1,8 @@
 'use client';
 
+import { useEffect } from 'react';
+import { recordLastError } from '@bs/core/feedback/client';
+
 export default function GlobalError({
   error,
   reset,
@@ -7,6 +10,9 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  // Remembered for this tab so feedback sent after a crash says what broke.
+  useEffect(() => { recordLastError(error, 'root'); }, [error]);
+
   return (
     <html>
       <body>
@@ -21,6 +27,8 @@ export default function GlobalError({
           >
             Try Again
           </button>
+          {/* Full reload on purpose: the app shell itself failed. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
           <a href="/" style={{ marginTop: '1rem', color: '#2563eb', textDecoration: 'underline', fontSize: '0.875rem' }}>
             Back to Home
           </a>

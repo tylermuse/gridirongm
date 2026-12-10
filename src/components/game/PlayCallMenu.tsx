@@ -57,13 +57,18 @@ const PLAY_BUTTONS: { type: PlayCallType; label: string; icon: string; color: st
   { type: 'play_action', label: 'Play Action', icon: '🎭', color: 'bg-pink-600 hover:bg-pink-700' },
 ];
 
-/** Longest field goal the menu offers (LOS + 17). The NFL record is 66; past ~62 the make rate is a few percent at best. */
+/** Longest field goal the menu offers (LOS + 17). Past ~62 the make rate is a few percent at best. */
 const MAX_FG_YARDS = 62;
+/** In the last two minutes of a half (or OT) the desperation kick is a real call,
+ *  so allow it out to the NFL record. The sim's make curve keeps it a long shot (~8% at 66). */
+const MAX_FG_YARDS_LATE = 66;
 
 export function PlayCallMenu({ state, isFourthDown, awaitingXpChoice, awaitingTwoPointCall, awaitingKickoffChoice, timeoutsRemaining, pendingRunoff, defLook, lastRead, onPlayCall, onAutoSimRest, onSimQuarter, onToggleOff, compact = false }: PlayCallMenuProps) {
   const [goingForIt, setGoingForIt] = useState(false);
   const fgYards = 100 - state.fieldPos + 17;
-  const fgInRange = fgYards <= MAX_FG_YARDS;
+  const [clockMin] = state.timeStr.split(':').map(Number);
+  const isLate = (state.quarter === 2 || state.quarter === 4 || state.quarter >= 5) && clockMin < 2;
+  const fgInRange = fgYards <= (isLate ? MAX_FG_YARDS_LATE : MAX_FG_YARDS);
 
   function downLabel(down: number, yardsToGo: number): string {
     const ordinals = ['1st', '2nd', '3rd', '4th'];
@@ -229,18 +234,14 @@ export function PlayCallMenu({ state, isFourthDown, awaitingXpChoice, awaitingTw
                   <span>🥅</span> <span>Kick Field Goal ({fgYards} yds)</span>
                 </button>
               )}
-              {(() => {
-                const [min] = state.timeStr.split(':').map(Number);
-                const isLate = (state.quarter === 2 || state.quarter === 4 || state.quarter >= 5) && min < 2;
-                return isLate ? (
-                  <button
-                    onClick={() => onPlayCall('kneel')}
-                    className="w-full flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-white font-bold text-xs bg-gray-700 hover:bg-gray-800 transition-colors"
-                  >
-                    <span>🧎</span> <span>Kneel (run clock)</span>
-                  </button>
-                ) : null;
-              })()}
+              {isLate && (
+                <button
+                  onClick={() => onPlayCall('kneel')}
+                  className="w-full flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-white font-bold text-xs bg-gray-700 hover:bg-gray-800 transition-colors"
+                >
+                  <span>🧎</span> <span>Kneel (run clock)</span>
+                </button>
+              )}
             </div>
           )}
         </div>
