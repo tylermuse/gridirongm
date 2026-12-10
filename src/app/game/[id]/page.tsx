@@ -12,6 +12,8 @@ import { isPlayerSuspended } from '@/lib/engine/discipline';
 import { pushSimTelemetryRecord, meanStarterOvr } from '@/lib/engine/simTelemetry';
 import { createLiveCoachEngine, type LiveCoachEngine } from '@/lib/engine/liveCoachEngine';
 import { lineupDepthChart } from '@/lib/engine/lineup';
+import { qbOutNotice } from '@/lib/engine/qbStatus';
+import { playerAvailable } from '@/lib/engine/simulate';
 import { Confetti } from '@/components/ui/Confetti';
 import { AnimatedField } from '@/components/game/AnimatedField';
 import { LiveSim3D, useSim3DMode, readSim3DPref, sim3dTestArm } from '@/components/game/LiveSim3D';
@@ -845,6 +847,18 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
       return (ai < 0 ? 999 : ai) - (bi < 0 ? 999 : bi);
     });
   }, [game, players, awayTeam]);
+
+  // A depth-chart QB1 who is injured sits without any other notice; say so.
+  const qbOutNotices = useMemo(() => {
+    const sides = [
+      { team: awayTeam, roster: awayPlayers },
+      { team: homeTeam, roster: homePlayers },
+    ];
+    return sides.flatMap(({ team, roster }) => {
+      const notice = team ? qbOutNotice(roster, team.depthChart) : null;
+      return notice && team ? [{ team, ...notice }] : [];
+    });
+  }, [homeTeam, awayTeam, homePlayers, awayPlayers]);
 
   // Determine if user is in this game and needs to set a game plan first
   const userInGame = !!game && (game.homeTeamId === userTeamId || game.awayTeamId === userTeamId);
@@ -2461,6 +2475,24 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
       {/* Main game content */}
       <div className="flex-1 min-w-0 space-y-3">
 
+        {/* Injured depth-chart QB1: who is out and who starts instead */}
+        {!isFinished && qbOutNotices.map(({ team, out, starter }) => (
+          <div
+            key={team.id}
+            role="status"
+            className="flex items-start gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-200"
+          >
+            <span className="font-black">OUT</span>
+            <span>
+              <span className="font-semibold">{team.abbreviation} QB {out.firstName} {out.lastName}</span> (injured
+              {out.injury?.type ? `: ${out.injury.type}` : ''}).{' '}
+              {starter
+                ? `${starter.firstName} ${starter.lastName} starts at quarterback.`
+                : 'No healthy quarterback is on the roster.'}
+            </span>
+          </div>
+        ))}
+
         {/* ================================================================
             GAME OVER BANNER — pinned to top when finished
         ================================================================ */}
@@ -3366,7 +3398,7 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
               // the QB the engine is tracking (has a stats entry), else the healthy
               // starter. (yo46363, 9/20)
               const qb = teamPlayers.find(p => p.position === 'QB' && getS(p.id).gamesPlayed)
-                ?? teamPlayers.find(p => p.position === 'QB' && (!p.injury || p.injury.weeksLeft === 0))
+                ?? teamPlayers.find(p => p.position === 'QB' && playerAvailable(p))
                 ?? teamPlayers.find(p => p.position === 'QB');
               const rushers = teamPlayers
                 .filter(p => (getS(p.id).rushAttempts ?? 0) > 0)

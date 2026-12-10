@@ -1,6 +1,6 @@
 import type { SimPlayer as Player, PlayerStats, GameResult, SimTeam as Team } from '../types';
 import { computeQBTier, getQBTierModifier } from './qbTierPyramid';
-import { fieldGoalMakeProbability, stripSackLossChance, catchFumbleLossChance } from './simulate';
+import { fieldGoalMakeProbability, stripSackLossChance, catchFumbleLossChance, playerAvailable } from './simulate';
 import { getBestReturner } from './specialTeams';
 import { inTwoMinuteDrill, lateGameMaxRunChance } from './lateGame';
 import { lineupDepthChart } from './lineup';
@@ -218,7 +218,9 @@ function extractKeyPlayers(players: Player[], depthChart?: Record<string, string
   // ~2x RB1 carries (4/24); pickRusher weights index-0 at 1.0 and
   // index-1 at 0.35, so flipping the order flips the carry split.
   const byPos = (pos: string): Player[] => {
-    const available = players.filter(p => p.position === pos && (!p.injury || p.injury.weeksLeft === 0));
+    // playerAvailable is the rule quick sim and Live Coach use, so a starter
+    // the user set to play through an injury takes the field here too.
+    const available = players.filter(p => p.position === pos && playerAvailable(p));
     const order = depthChart?.[pos];
     if (!order || order.length === 0) return available;
     const idMap = new Map(available.map(p => [p.id, p]));
@@ -2349,7 +2351,7 @@ export function livePlayerStatsAtEvent(
   if (!event || !event.homeBucketSnap || !event.awayBucketSnap) return out;
 
   function applySide(bucket: StatBucket, sidePlayers: Player[]) {
-    const qb = sidePlayers.find(p => p.position === 'QB' && (!p.injury || p.injury.weeksLeft === 0))
+    const qb = sidePlayers.find(p => p.position === 'QB' && playerAvailable(p))
       ?? sidePlayers.find(p => p.position === 'QB');
     // Always surface the starting QB's passing line (0/0 before the first
     // attempt) so the live box-score panel shows it from kickoff rather than

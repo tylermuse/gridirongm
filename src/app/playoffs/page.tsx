@@ -383,6 +383,10 @@ export default function PlayoffsPage() {
     router.push(`/game/${matchupId}`);
   };
 
+  // Last regular-season week. Only read for the no-bracket state below, where
+  // the schedule holds regular-season games alone (18 until one exists).
+  const lastRegularWeek = schedule.reduce((max, g) => Math.max(max, g.week), 0) || 18;
+
   // Show bracket if it exists (persists through resigning/draft/FA until new season)
   // Only show "not started" message if there's no bracket at all
   if (phase !== 'playoffs' && !playoffBracket) {
@@ -391,7 +395,11 @@ export default function PlayoffsPage() {
         <EmptyState
           icon="🏆"
           title="Playoffs"
-          description="The playoffs haven't started yet. Finish the regular season first."
+          description={phase === 'preseason' || phase === 'regular'
+            ? `Playoffs begin after Week ${lastRegularWeek}. Seeds are set from the final standings.`
+            : "The playoffs haven't started yet. Finish the regular season first."}
+          cta={phase === 'regular' ? 'See current standings' : undefined}
+          ctaHref={phase === 'regular' ? '/standings' : undefined}
         />
       </GameShell>
     );
