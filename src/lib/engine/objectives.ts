@@ -10,6 +10,54 @@ function uuid(): string {
   return crypto.randomUUID();
 }
 
+/** Top-22 starter average for one roster (more representative than the full 53). */
+function starterAvg(roster: Player[]): number {
+  if (roster.length === 0) return 60;
+  return Math.round(
+    [...roster].sort((a, b) => b.ratings.overall - a.ratings.overall)
+      .slice(0, 22)
+      .reduce((s, p) => s + p.ratings.overall, 0) / Math.min(22, roster.length),
+  );
+}
+
+/** Expectation tier: how good the owner thinks this roster is. */
+type ObjectiveTier = 'title' | 'contender' | 'playoff' | 'rebuild';
+
+/** Fewest rostered teams in `players` before league rank is trusted. */
+const MIN_TEAMS_FOR_RANK = 8;
+
+/**
+ * Where the roster sits in the league (1 = best starters), counting only teams
+ * with a real roster. Returns null when `players` doesn't cover enough of the
+ * league to rank against.
+ */
+function leagueRank(teamId: string, ownAvg: number, players: Player[]): { rank: number; teamCount: number } | null {
+  const byTeam = new Map<string, Player[]>();
+  for (const p of players) {
+    if (!p.teamId || p.retired) continue;
+    const list = byTeam.get(p.teamId);
+    if (list) list.push(p); else byTeam.set(p.teamId, [p]);
+  }
+  const others = [...byTeam.entries()].filter(([id, roster]) => id !== teamId && roster.length >= 22);
+  if (others.length + 1 < MIN_TEAMS_FOR_RANK) return null;
+  const better = others.filter(([, roster]) => starterAvg(roster) > ownAvg).length;
+  return { rank: better + 1, teamCount: others.length + 1 };
+}
+
+/**
+ * Roster tier from league rank, scaled to league size (in a 32-team league:
+ * top 5 title, 6-12 contender, 13-20 playoff, the rest rebuild). Ratings drift
+ * in generated and long-running leagues, so a fixed OVR cutoff called nearly
+ * every team a contender there.
+ */
+function tierFromRank(rank: number, teamCount: number): ObjectiveTier {
+  const pct = rank / teamCount;
+  if (pct <= 5 / 32) return 'title';
+  if (pct <= 12 / 32) return 'contender';
+  if (pct <= 20 / 32) return 'playoff';
+  return 'rebuild';
+}
+
 export function generateSeasonObjectives(
   team: Team,
   players: Player[],
@@ -18,14 +66,7 @@ export function generateSeasonObjectives(
 ): OwnerObjective[] {
   const objectives: OwnerObjective[] = [];
   const roster = players.filter(p => p.teamId === team.id && !p.retired);
-  // Use top-22 starter average (more representative than full 53-man roster)
-  const starterAvgOvr = roster.length > 0
-    ? Math.round(
-        [...roster].sort((a, b) => b.ratings.overall - a.ratings.overall)
-          .slice(0, 22)
-          .reduce((s, p) => s + p.ratings.overall, 0) / Math.min(22, roster.length),
-      )
-    : 60;
+  const starterAvgOvr = starterAvg(roster);
 
   // Factor in last season's playoff result — teams that were good stay expected to be good
   const playoffBoost = lastSeasonPlayoffResult === 'champion' ? 12
@@ -36,12 +77,29 @@ export function generateSeasonObjectives(
     : 0;
   const effectiveOvr = Math.max(starterAvgOvr, starterAvgOvr + Math.floor(playoffBoost / 2));
 
+  // Roster tier comes from league rank; the absolute OVR cutoffs are only the
+  // fallback when the rest of the league isn't available to rank against.
+  const ranked = leagueRank(team.id, starterAvgOvr, players);
+  const rosterTier: ObjectiveTier = ranked
+    ? tierFromRank(ranked.rank, ranked.teamCount)
+    : effectiveOvr >= 78 ? 'title'
+      : effectiveOvr >= 72 ? 'contender'
+        : effectiveOvr >= 64 ? 'playoff'
+          : 'rebuild';
+  // Last season's playoff run still raises the floor, as it always has.
+  const wonOrLostFinal = lastSeasonPlayoffResult === 'champion' || lastSeasonPlayoffResult === 'runnerup';
+  const deepRun = lastSeasonPlayoffResult === 'conference' || lastSeasonPlayoffResult === 'divisional';
+
   // 1. Always: win target based on roster quality + recent success
   let winTarget: number;
-  if (effectiveOvr >= 72 || lastSeasonPlayoffResult === 'champion' || lastSeasonPlayoffResult === 'runnerup') {
+  if (rosterTier === 'title' || wonOrLostFinal) {
     winTarget = 10 + Math.floor(Math.random() * 3); // 10-12
-  } else if (effectiveOvr >= 64 || lastSeasonPlayoffResult === 'conference' || lastSeasonPlayoffResult === 'divisional') {
+  } else if (rosterTier === 'contender') {
+    winTarget = 8 + Math.floor(Math.random() * 3); // 8-10
+  } else if (deepRun) {
     winTarget = 7 + Math.floor(Math.random() * 3); // 7-9
+  } else if (rosterTier === 'playoff' || lastSeasonPlayoffResult === 'wildcard') {
+    winTarget = 6 + Math.floor(Math.random() * 3); // 6-8
   } else {
     winTarget = 4 + Math.floor(Math.random() * 3); // 4-6
   }
@@ -60,7 +118,7 @@ export function generateSeasonObjectives(
   });
 
   // 2. Context-based objective
-  if (effectiveOvr >= 78 || lastSeasonPlayoffResult === 'champion' || lastSeasonPlayoffResult === 'runnerup') {
+  if (rosterTier === 'title' || wonOrLostFinal) {
     objectives.push({
       id: uuid(),
       description: 'Win the championship',
@@ -69,7 +127,7 @@ export function generateSeasonObjectives(
       season,
       status: 'active',
     });
-  } else if (effectiveOvr >= 72 || lastSeasonPlayoffResult === 'conference' || lastSeasonPlayoffResult === 'divisional') {
+  } else if (rosterTier === 'contender' || deepRun) {
     objectives.push({
       id: uuid(),
       description: 'Reach the conference championship',
@@ -78,7 +136,7 @@ export function generateSeasonObjectives(
       season,
       status: 'active',
     });
-  } else if (effectiveOvr >= 64 || lastSeasonPlayoffResult === 'wildcard') {
+  } else if (rosterTier === 'playoff' || lastSeasonPlayoffResult === 'wildcard') {
     objectives.push({
       id: uuid(),
       description: 'Make the playoffs',
