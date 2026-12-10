@@ -24,7 +24,7 @@ CUTTING / RELEASING PLAYERS
 - To cut a player: open "Roster" in the sidebar, stay on the "Roster" tab, click "Actions ▾" at the right end of the player's row, then "Cut Player". The row then shows a red "Cut (save $XM, $YM dead)" button: click it to confirm, or "✕" to back out. On a phone the roster table scrolls sideways and "Actions ▾" is at the far right of the row.
 - Or click the player's name to open his card and press "Release Player", then "Confirm Release?".
 - A cut player goes straight to free agency. His remaining guaranteed money becomes dead cap. There is no undo.
-- Practice squad players: Roster, "Practice Squad" tab, "Cut" on his row. No dead cap.
+- Practice squad players: Roster, "Practice Squad" tab, "Cut" on his row, then "Confirm cut" on the same button. No dead cap.
 - Over 53 players: a red "✂️ Trim to 53" button appears at the top of the Roster page. It moves long-term injured players to IR, fills the practice squad with the lowest-rated eligible players, and releases only whoever is left over, after a confirm.
 
 ROSTER LIMITS, PRACTICE SQUAD, IR

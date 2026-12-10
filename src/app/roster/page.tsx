@@ -195,6 +195,16 @@ export default function RosterPage() {
   type PsSortKey = 'name' | 'pos' | 'ovr' | 'age' | 'yrs' | 'salary';
   const [psSortKey, setPsSortKey] = useState<PsSortKey>('ovr');
   const [psSortDir, setPsSortDir] = useState<'asc' | 'desc'>('desc');
+  // Practice-squad cut is a two-tap in-page confirm. window.confirm() is
+  // suppressed in some mobile in-app browsers (it returns false without ever
+  // showing), which made Cut a dead button there.
+  const [psCutArmedId, setPsCutArmedId] = useState<string | null>(null);
+  const [psMessage, setPsMessage] = useState<string | null>(null);
+  useEffect(() => {
+    if (!psCutArmedId) return;
+    const t = setTimeout(() => setPsCutArmedId(null), 5000);
+    return () => clearTimeout(t);
+  }, [psCutArmedId]);
   const handlePsSort = (key: PsSortKey) => {
     if (psSortKey === key) {
       setPsSortDir(d => d === 'asc' ? 'desc' : 'asc');
@@ -706,7 +716,8 @@ export default function RosterPage() {
           <div className="flex items-center gap-2 w-full sm:w-auto">
             <div className="flex gap-1 w-full sm:w-auto bg-[var(--surface)] border border-[var(--border)] rounded-lg p-1">
               {(['roster', 'depth', 'injuries', 'practice'] as const).map(mode => {
-                const psCount = (viewingTeam?.practiceSquad ?? []).length;
+                const psIdsOnTeam = new Set(viewingTeam?.practiceSquad ?? []);
+                const psCount = psIdsOnTeam.size === 0 ? 0 : players.filter(p => psIdsOnTeam.has(p.id)).length;
                 return (
                   <button
                     key={mode}
@@ -1436,6 +1447,17 @@ export default function RosterPage() {
                   (${LEAGUE_MINIMUM_SALARY}M) and do not count against your main cap.
                   Eligible: players ≤80 OVR with 2 or fewer accrued seasons (plus up to 4 veteran slots).
                 </p>
+                {psCutArmedId && (() => {
+                  const armed = psPlayersFull.find(p => p.id === psCutArmedId);
+                  return armed ? (
+                    <p role="status" className="text-xs font-semibold text-red-600 mb-2">
+                      Tap &quot;Confirm cut&quot; to release {armed.firstName} {armed.lastName}. He becomes a free agent, with no dead cap.
+                    </p>
+                  ) : null;
+                })()}
+                {psMessage && !psCutArmedId && (
+                  <p role="status" className="text-xs font-semibold text-[var(--text)] mb-2">{psMessage}</p>
+                )}
                 {psPlayersFull.length === 0 ? (
                   <div className="text-sm text-[var(--text-sec)] italic">
                     Your practice squad is empty. Demote a young depth player below or sign one off the street.
@@ -1469,17 +1491,22 @@ export default function RosterPage() {
                               {activeTeamId === userTeamId && (
                                 <div className="flex items-center justify-center gap-1.5">
                                   <Button size="sm" variant="secondary" onClick={() => {
-                                    const err = promoteFromPracticeSquad(p.id);
-                                    if (err) alert(err);
+                                    setPsCutArmedId(null);
+                                    setPsMessage(promoteFromPracticeSquad(p.id) || null);
                                   }}>
                                     Promote
                                   </Button>
-                                  <Button size="sm" variant="danger" onClick={() => {
-                                    if (!confirm(`Cut ${p.firstName} ${p.lastName} from the practice squad? They'll become a free agent.`)) return;
+                                  <Button size="sm" variant="danger" className="whitespace-nowrap" onClick={() => {
+                                    if (psCutArmedId !== p.id) {
+                                      setPsMessage(null);
+                                      setPsCutArmedId(p.id);
+                                      return;
+                                    }
+                                    setPsCutArmedId(null);
                                     const err = cutFromPracticeSquad(p.id);
-                                    if (err) alert(err);
+                                    setPsMessage(err || `${p.firstName} ${p.lastName} was cut from the practice squad.`);
                                   }}>
-                                    Cut
+                                    {psCutArmedId === p.id ? 'Confirm cut' : 'Cut'}
                                   </Button>
                                 </div>
                               )}
@@ -1529,8 +1556,8 @@ export default function RosterPage() {
                             <td className="py-2 text-center">{contractSalaryLabel(p.contract)}</td>
                             <td className="py-2 text-center">
                               <Button size="sm" variant="secondary" onClick={() => {
-                                const err = demoteToPracticeSquad(p.id);
-                                if (err) alert(err);
+                                setPsCutArmedId(null);
+                                setPsMessage(demoteToPracticeSquad(p.id) || null);
                               }}>
                                 Demote to PS
                               </Button>
