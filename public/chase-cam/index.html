@@ -201,7 +201,7 @@ selA.value = 0; selB.value = 1;
 const BASE_SPEED = Math.min(3, Math.max(.5, +new URLSearchParams(location.search).get('speed') || 1));
 const RUN_RATE = Math.min(2, Math.max(.5, +new URLSearchParams(location.search).get('run') || 1));
 const G = { fieldPos:25, down:1, toGo:10, quarter:1, clock:900, score:[0,0], off:0, busy:false, speed:BASE_SPEED };
-const SIM_BUILD='b23b'; window.__SIM_BUILD=SIM_BUILD;
+const SIM_BUILD='b23c'; window.__SIM_BUILD=SIM_BUILD;
 const EMBED = new URLSearchParams(location.search).get('embed')==='1'; if(EMBED) document.body.classList.add('embed');
 const EMB_TEAMS = [null,null];
 let PLAY_OVR = [];   /* in-game: put the man the play-by-play names on the body that makes the play (set per play, cleared after) */
@@ -2331,9 +2331,16 @@ function choreograph(res){
         : (D.lb[1]!==tackler? D.lb[1] : D.lb[0]);
       /* the ball is on the turf ~1.0 s after it comes out; the recoverer gets there when he can (~6.5 yd/s), never in a blink */
       const tLand = (selfRec || selfKeep)? t0 + 1.1 : Math.max(t0 + 1.1, playT + .15 + Math.hypot(rc.x-p3[0], rc.z-p3[1]) / 6.5 + .42), tDive = tLand - .42;   /* the dive (football_tackle from .58) puts his chest down ~.4 s after it starts */
+      /* b23c (Tyler 12/10: "fumbled the ball and the players basically walked to it except for one player who ran to it"). Each man had a fixed
+         arrival time (when the pile forms) and a straight line to it, so a man four yards off covered it at two yards a second. Nobody walks to a
+         loose ball: he takes a beat to see it (drifting toward it), then sprints the rest, so he arrives when he has to at full speed. */
+      const rushK = (a, t, x, z)=>{ t = Math.max(playT+.15, t); const d = Math.hypot(x-a.x, z-a.z), spd = (bigO.includes(a) || bigD.includes(a))? 6.0 : 7.0;
+        const lead = (t-playT) - d/spd; if(d < .6 || lead <= .15) return [[playT, a.x, a.z], [t, x, z]];
+        const f = Math.min(.25, lead*1.2/d), tGo = t - (1-f)*d/spd;   /* the drift: at most a quarter of the way, at a jog's pace at most */
+        return [[playT, a.x, a.z], [tGo, a.x+(x-a.x)*f, a.z+(z-a.z)*f], [t, x, z]]; };
       const dive = (a, t, back, side, ang)=>{ const ux=Math.sin(ang), uz=Math.cos(ang);
         a.engage=null; a.wrap=null; a.faceLock=null; a.truck=null; a.whiff=true;
-        a.behav = P([playT, a.x, a.z], [Math.max(playT+.15, t), p3[0]-ux*back, p3[1]-uz*back]);
+        a.behav = P(...rushK(a, t, p3[0]-ux*back, p3[1]-uz*back));
         ev(t, ()=>{ if(a.down!=null) return; a.face=Math.atan2(p3[0]-a.x, p3[1]-a.z); a.down=playT; a.fallDir=1; a.mocapFall={clip:'football_tackle', t0:playT, start:(window.__tackStart??.58), side}; sndThump(.45,.3); }); };
       const angOf = a => Math.atan2(p3[0]-a.x, p3[1]-a.z);
       const fret = !kept && !selfKeep && !selfRec && res.fumbleRet ? res.fumbleRet : null;   /* the defense picks it up and runs (the engine's "Returned N yards", or a scoop-and-score) */
@@ -2355,7 +2362,7 @@ function choreograph(res){
             const need = bt + .42 - tLand; if(need <= runT + .02) break; runT = Math.min(need, runD/4.6); }   /* he waits for no one below a jog */
           if(chaser && chaseT + .42 - tLand > runT + .3) chaser = null; }   /* nobody can get there: the old ending */
         rc.engage=null; rc.wrap=null; rc.faceLock=null; rc.truck=null; rc.whiff=true;
-        rc.behav = P([playT, rc.x, rc.z], [tLand-.05, p3[0]+R(-.3,.3), p3[1]+.4], [tLand+runT, xEnd, zEnd]);
+        rc.behav = P(...rushK(rc, tLand-.05, p3[0]+R(-.3,.3), p3[1]+.4), [tLand+runT, xEnd, zEnd]);
         ev(tLand-.05, ()=>{ ballPlan.forEach(sg=>{ if(sg.t1>1e8) sg.t1 = playT; }); ballPlan.push({t0:playT, t1:1e9, held:rc}); });   /* scooped, no dive */
         const escort = D.all.filter(a=>a!==rc && a.down==null && !bigD.includes(a)).sort(byDist(p3)).slice(0,2);
         escort.forEach((a,i)=>{ a.engage=null; a.wrap=null; a.faceLock=null; a.behav={type:'follow', target:rc, off:[i? 2.2 : -2.2, 1.2], speed:8.6, start:tLand}; });
@@ -2388,12 +2395,12 @@ function choreograph(res){
       const divers = pileD.filter(a=>reach(a, tDive+.3)).slice(0,2);
       divers.forEach((a,i)=>dive(a, tDive+.3+i*.24, 1.45, i? -1 : 1, angOf(a)+(i? .5 : -.5)));
       pileD.filter(a=>!divers.includes(a) && reach(a, tLand+.9)).slice(0,4).forEach((a,i)=>{ const ang=angOf(a), r=R(2.2,3.4); a.engage=null; a.wrap=null; a.faceLock=null;
-        a.behav = P([playT, a.x, a.z], [tLand+.4+i*.15, p3[0]-Math.sin(ang)*r, p3[1]-Math.cos(ang)*r]);
+        a.behav = P(...rushK(a, tLand+.4+i*.15, p3[0]-Math.sin(ang)*r, p3[1]-Math.cos(ang)*r));
         ev(tLand+.55+i*.18, ()=>{ if(a.down==null){ a.celebrate=playT; a.celebStyle= i%2? 'hop' : 'point'; } }); });
       /* their linemen standing over a backfield pile (a strip-sack) back off it too, so they can't read as the man on the ball */
       theirs.all.filter(a=>a!==carrier && a!==tackler && a!==rc && a.down==null && (!theirsBig.includes(a) || Math.hypot(a.x-p3[0], a.z-p3[1]) < 3.5) && reach(a, tLand+1.1)).sort(byDist(p3)).slice(0,4).forEach((a,i)=>{
         const ang=angOf(a), r=R(3.0,4.2); a.engage=null; a.wrap=null; a.faceLock=null;
-        a.behav = P([playT, a.x, a.z], [tLand+.5+i*.2, p3[0]-Math.sin(ang)*r, p3[1]-Math.cos(ang)*r]);
+        a.behav = P(...rushK(a, tLand+.5+i*.2, p3[0]-Math.sin(ang)*r, p3[1]-Math.cos(ang)*r));
         ev(tLand+.9+i*.2, ()=>{ if(a.down==null) a.dejected=playT; }); });
       res.fumbleZ = p3[1]; play.fumbleRec = rc;
       play.tEnd = Math.max(play.tEnd, tLand+1.7); play.whistleT = Math.max(play.whistleT ?? 0, tLand+1.7); };
