@@ -5,6 +5,8 @@ import {
   DEFENSIVE_LOOKS, LOOK_INFO, LOOK_CALL_INFO, SET_INFO,
   type DefensiveLook, type OffensiveSet,
 } from '@/lib/engine/defensiveLooks';
+import { AskTheBooth, type BoothProps } from './AskTheBooth';
+import { boothAdvice, type BoothSituation } from '@/lib/engine/boothAdvice';
 
 interface DefenseCallMenuProps {
   state: {
@@ -40,6 +42,8 @@ interface DefenseCallMenuProps {
    *  row, which the score bug on the field already shows, so the calls get the
    *  height. */
   compact?: boolean;
+  /** Ask the Booth (Marcus & Tony advise this call); hidden when not provided */
+  booth?: Omit<BoothProps, 'getAdvice'> & { situation: BoothSituation; seed: number };
 }
 
 const LOOK_COLORS: Record<DefensiveLook, string> = {
@@ -54,7 +58,7 @@ const LOOK_COLORS: Record<DefensiveLook, string> = {
  * The Live Coach menu for a CPU snap when the user is calling the defense: the offense's set is the read, and the
  * five looks are the calls (defensiveLooks.ts, "Calling the defense"). Sits in the same slot as PlayCallMenu.
  */
-export function DefenseCallMenu({ state, offSet, lastRead, timeoutsRemaining, pendingRunoff, onCall, onTimeout, onStopCalling, onAutoSimRest, onSimQuarter, compact = false }: DefenseCallMenuProps) {
+export function DefenseCallMenu({ state, offSet, lastRead, timeoutsRemaining, pendingRunoff, onCall, onTimeout, onStopCalling, onAutoSimRest, onSimQuarter, compact = false, booth }: DefenseCallMenuProps) {
   const ordinals = ['1st', '2nd', '3rd', '4th'];
   const downLabel = state.down >= 1 && state.down <= 4
     ? `${ordinals[state.down - 1]} & ${state.yardsToGo <= 0 || state.fieldPos + state.yardsToGo >= 100 ? 'Goal' : state.yardsToGo}`
@@ -105,6 +109,16 @@ export function DefenseCallMenu({ state, offSet, lastRead, timeoutsRemaining, pe
             </div>
           )}
         </div>
+
+        {booth && (
+          <AskTheBooth
+            getAdvice={() => boothAdvice(booth.situation, { kind: 'defense', offSet }, booth.seed)}
+            record={booth.record}
+            lastVerdict={booth.lastVerdict}
+            onAsk={booth.onAsk}
+            onFollow={(take, agreed) => { booth.onFollow(take, agreed); onCall(take.call as DefensiveLook); }}
+          />
+        )}
 
         <div className="px-3 py-3 space-y-1.5">
           {DEFENSIVE_LOOKS.map(look => (

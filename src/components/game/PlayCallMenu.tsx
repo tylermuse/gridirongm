@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { simQuarterLabel } from './simQuarterLabel';
 import { LOOK_INFO, type DefensiveLook } from '@/lib/engine/defensiveLooks';
+import { AskTheBooth, type BoothProps } from './AskTheBooth';
+import { boothAdvice, type BoothMode, type BoothSituation } from '@/lib/engine/boothAdvice';
 
 interface PlayCallMenuProps {
   state: {
@@ -43,6 +45,8 @@ interface PlayCallMenuProps {
    *  height. */
   compact?: boolean;
   onToggleOff: () => void;
+  /** Ask the Booth (Marcus & Tony advise this call); hidden when not provided */
+  booth?: Omit<BoothProps, 'getAdvice'> & { situation: BoothSituation; seed: number };
 }
 
 export type { PlayCallType } from '@bs/sport-football/sim/playCall';
@@ -63,7 +67,7 @@ const MAX_FG_YARDS = 62;
  *  so allow it out to the NFL record. The sim's make curve keeps it a long shot (~8% at 66). */
 const MAX_FG_YARDS_LATE = 66;
 
-export function PlayCallMenu({ state, isFourthDown, awaitingXpChoice, awaitingTwoPointCall, awaitingKickoffChoice, timeoutsRemaining, pendingRunoff, defLook, lastRead, onPlayCall, onAutoSimRest, onSimQuarter, onToggleOff, compact = false }: PlayCallMenuProps) {
+export function PlayCallMenu({ state, isFourthDown, awaitingXpChoice, awaitingTwoPointCall, awaitingKickoffChoice, timeoutsRemaining, pendingRunoff, defLook, lastRead, onPlayCall, onAutoSimRest, onSimQuarter, onToggleOff, compact = false, booth }: PlayCallMenuProps) {
   const [goingForIt, setGoingForIt] = useState(false);
   const fgYards = 100 - state.fieldPos + 17;
   const [clockMin] = state.timeStr.split(':').map(Number);
@@ -126,6 +130,22 @@ export function PlayCallMenu({ state, isFourthDown, awaitingXpChoice, awaitingTw
             )}
           </div>
         )}
+
+        {booth && (() => {
+          const mode: BoothMode = awaitingKickoffChoice ? { kind: 'kickoff' }
+            : awaitingXpChoice ? { kind: 'xp' }
+            : awaitingTwoPointCall ? { kind: 'two_point', look: defLook }
+            : { kind: 'offense', look: defLook, isFourthDown, fgInRange, fgYards, canKneel: isLate && !isFourthDown };
+          return (
+            <AskTheBooth
+              getAdvice={() => boothAdvice(booth.situation, mode, booth.seed)}
+              record={booth.record}
+              lastVerdict={booth.lastVerdict}
+              onAsk={booth.onAsk}
+              onFollow={(take, agreed) => { booth.onFollow(take, agreed); setGoingForIt(false); onPlayCall(take.call as PlayCallType); }}
+            />
+          );
+        })()}
 
         {/* Play buttons */}
         <div className="px-3 py-3">
