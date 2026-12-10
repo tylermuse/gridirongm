@@ -195,7 +195,7 @@ export default function RosterPage() {
   type PsSortKey = 'name' | 'pos' | 'ovr' | 'age' | 'yrs' | 'salary';
   const [psSortKey, setPsSortKey] = useState<PsSortKey>('ovr');
   const [psSortDir, setPsSortDir] = useState<'asc' | 'desc'>('desc');
-  // Practice-squad cut is a two-tap in-page confirm. window.confirm() is
+  // Practice-squad cut is a two-tap in-page confirm (Cut, then Confirm). window.confirm() is
   // suppressed in some mobile in-app browsers (it returns false without ever
   // showing), which made Cut a dead button there.
   const [psCutArmedId, setPsCutArmedId] = useState<string | null>(null);
@@ -1451,7 +1451,7 @@ export default function RosterPage() {
                   const armed = psPlayersFull.find(p => p.id === psCutArmedId);
                   return armed ? (
                     <p role="status" className="text-xs font-semibold text-red-600 mb-2">
-                      Tap &quot;Confirm cut&quot; to release {armed.firstName} {armed.lastName}. He becomes a free agent, with no dead cap.
+                      Tap &quot;Confirm&quot; to release {armed.firstName} {armed.lastName}. He becomes a free agent, with no dead cap.
                     </p>
                   ) : null;
                 })()}
@@ -1506,7 +1506,7 @@ export default function RosterPage() {
                                     const err = cutFromPracticeSquad(p.id);
                                     setPsMessage(err || `${p.firstName} ${p.lastName} was cut from the practice squad.`);
                                   }}>
-                                    {psCutArmedId === p.id ? 'Confirm cut' : 'Cut'}
+                                    {psCutArmedId === p.id ? 'Confirm' : 'Cut'}
                                   </Button>
                                 </div>
                               )}
