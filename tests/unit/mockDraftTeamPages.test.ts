@@ -79,8 +79,8 @@ describe('mock draft team pages', () => {
     expect(teamDraftNeeds(data, chi, live).some((n) => n.pos === first.pos)).toBe(false);
   });
 
-  it('carries a logo URL for every team', () => {
-    for (const team of data.teams) expect(team.imgURL).toMatch(/^https:\/\//);
+  it('ships no real team logos', () => {
+    for (const team of data.teams) expect(team.imgURL).toBe('');
   });
 
   it('hands a finished mock to the game even after the data fingerprint changes', () => {
