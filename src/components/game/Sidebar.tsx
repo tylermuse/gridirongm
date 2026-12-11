@@ -1,12 +1,27 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useGameStore, flushToStorage } from '@/lib/engine/store';
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
 import { TeamLogo } from '@/components/ui/TeamLogo';
-import { getItem as idbGetItem, removeItem as idbRemoveItem } from '@bs/core/storage';
+import { getItem as idbGetItem, setItem as idbSetItem } from '@bs/core/storage';
+import { getDeviceId, setCloudSyncEnabled } from '@bs/core/supabase/cloud-saves';
+import { peekCloudAutosave, pullCloudAutosave } from '@/lib/data/cloudAutosave';
+import { backupLeagueToFreeSlot } from '@/lib/saves/backupToFreeSlot';
+import {
+  SAVE_SLOT_NUMBERS,
+  deleteSlot,
+  downloadSlot,
+  listSlots,
+  localSlotKey,
+  markSlotSaved,
+  renameSlot,
+  uploadPendingSlots,
+  type SlotAccountState,
+  type SlotView,
+} from '@/lib/saves/cloudSlots';
 import { formatRecord } from '@/types';
 import { openFeedback } from '@bs/core/feedback/client';
 
@@ -64,18 +79,26 @@ const PHASE_LABELS: Record<string, string> = {
   offseason: 'Offseason',
 };
 
-type SlotMeta = { season: number; teamAbbr: string; wins: number; losses: number } | null;
-const SAVE_SLOTS = [1, 2, 3, 4, 5];
+const SLOT_STATUS: Record<SlotAccountState, string> = {
+  synced: 'Synced to your account: the same slots on every device you sign in on.',
+  off: 'Cloud sync is off on this device (Settings), so these slots are only in this browser.',
+  'signed-out': 'Saved in this browser only. Sign in to use your slots on other devices.',
+  unavailable: "Couldn't reach your account, so this shows this browser's slots.",
+};
 
 function SaveSlotPanel({ onClose }: { onClose: () => void }) {
   const { saveToSlot, loadFromSlot } = useGameStore();
   const [refreshKey, setRefreshKey] = useState(0);
-  const [slotMetas, setSlotMetas] = useState<SlotMeta[]>(SAVE_SLOTS.map(() => null));
-  const [slotNames, setSlotNames] = useState<(string | null)[]>(SAVE_SLOTS.map(() => null));
+  const [account, setAccount] = useState<SlotAccountState | null>(null);
+  const [views, setViews] = useState<SlotView[]>(SAVE_SLOT_NUMBERS.map(slot => ({ slot, source: 'empty' as const, meta: null, needsUpload: false })));
+  const [otherDeviceLeague, setOtherDeviceLeague] = useState<{ updatedAt: string } | null>(null);
   const [editingSlot, setEditingSlot] = useState<number | null>(null);
   const [editName, setEditName] = useState('');
   const [confirmDeleteSlot, setConfirmDeleteSlot] = useState<number | null>(null);
   const [saveFailedSlot, setSaveFailedSlot] = useState<number | null>(null);
+  const [busySlot, setBusySlot] = useState<number | 'current' | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const uploadedOnce = useRef(false);
 
   // A slot is a copy of the autosave, so the autosave has to land first. Either
   // write can be refused by the browser (storage full or blocked); say so
@@ -85,6 +108,9 @@ function SaveSlotPanel({ onClose }: { onClose: () => void }) {
     try {
       if (!(await flushToStorage())) throw new Error('autosave did not land');
       await saveToSlot(slot);
+      const data = await idbGetItem(localSlotKey(slot));
+      if (!data) throw new Error('slot write did not land');
+      await markSlotSaved(slot, data);
       setRefreshKey(k => k + 1);
     } catch (err) {
       console.error('[save-slot] save failed', err);
@@ -93,45 +119,73 @@ function SaveSlotPanel({ onClose }: { onClose: () => void }) {
   }
 
   useEffect(() => {
-    async function loadMetas() {
-      const metas = await Promise.all(
-        SAVE_SLOTS.map(async (slot): Promise<SlotMeta> => {
-          try {
-            const raw = await idbGetItem(`gridiron-gm-save-${slot}`);
-            if (!raw) return null;
-            const parsed = JSON.parse(raw);
-            const state = parsed.state ?? parsed;
-            return {
-              season: state.season,
-              teamAbbr: state.teams?.find((t: { id: string; abbreviation: string }) => t.id === state.userTeamId)?.abbreviation ?? '???',
-              wins: state.teams?.find((t: { id: string; record: { wins: number; losses: number } }) => t.id === state.userTeamId)?.record?.wins ?? 0,
-              losses: state.teams?.find((t: { id: string; record: { wins: number; losses: number } }) => t.id === state.userTeamId)?.record?.losses ?? 0,
-            };
-          } catch {
-            return null;
-          }
-        })
-      );
-      setSlotMetas(metas);
-
-      // Load custom slot names
-      const names = await Promise.all(
-        SAVE_SLOTS.map(async (slot) => {
-          try {
-            return await idbGetItem(`gridiron-gm-save-${slot}-name`);
-          } catch {
-            return null;
-          }
-        })
-      );
-      setSlotNames(names);
-    }
-    loadMetas();
+    let live = true;
+    (async () => {
+      const res = await listSlots();
+      if (!live) return;
+      setAccount(res.account);
+      setViews(res.slots);
+      // Slots this device has that the account doesn't: send them up once per
+      // opening, then redraw so the panel shows them as synced.
+      if (res.account === 'synced' && !uploadedOnce.current && res.slots.some(v => v.needsUpload)) {
+        uploadedOnce.current = true;
+        void uploadPendingSlots(res.slots).then(() => { if (live) setRefreshKey(k => k + 1); });
+      }
+      if (res.account === 'synced' || res.account === 'off') {
+        const remote = await peekCloudAutosave();
+        if (!live) return;
+        setOtherDeviceLeague(
+          remote?.device_id && remote.device_id !== getDeviceId() ? { updatedAt: remote.updated_at } : null,
+        );
+      }
+    })();
+    return () => { live = false; };
   }, [refreshKey]);
 
-  async function handleDelete(slot: number) {
-    await idbRemoveItem(`gridiron-gm-save-${slot}`);
-    await idbRemoveItem(`gridiron-gm-save-${slot}-name`);
+  async function handleLoad(view: SlotView) {
+    setLoadError(null);
+    if (view.source === 'local') {
+      await loadFromSlot(view.slot);
+      return;
+    }
+    if (view.source !== 'cloud' || !view.meta) return;
+    setBusySlot(view.slot);
+    const json = await downloadSlot(view.slot, view.meta);
+    if (!json) {
+      setBusySlot(null);
+      setLoadError("Couldn't download that save. Check your connection and try again.");
+      return;
+    }
+    await loadFromSlot(view.slot);
+  }
+
+  // The league last played on another device signed in to this account.
+  async function handleLoadOtherDevice() {
+    setLoadError(null);
+    setBusySlot('current');
+    try {
+      const json = await pullCloudAutosave();
+      if (!json) throw new Error('download failed');
+      // Keep the league open here: it goes to a free slot before being replaced.
+      if (useGameStore.getState().teams.length > 0) {
+        await flushToStorage();
+        if ((await backupLeagueToFreeSlot()) === 0) {
+          setBusySlot(null);
+          setLoadError('All 5 slots are full. Delete one first so the league open here is kept.');
+          return;
+        }
+      }
+      await idbSetItem('gridiron-gm-autosave', json);
+      setCloudSyncEnabled(true);
+      window.location.reload();
+    } catch {
+      setBusySlot(null);
+      setLoadError("Couldn't download that league. Check your connection and try again.");
+    }
+  }
+
+  async function handleDelete(view: SlotView) {
+    await deleteSlot(view.slot, view.meta);
     setConfirmDeleteSlot(null);
     setSaveFailedSlot(null);
     setRefreshKey(k => k + 1);
@@ -139,31 +193,46 @@ function SaveSlotPanel({ onClose }: { onClose: () => void }) {
     void flushToStorage();
   }
 
-  async function handleRename(slot: number) {
-    const name = editName.trim();
-    if (name) {
-      const { setItem } = await import('@bs/core/storage');
-      await setItem(`gridiron-gm-save-${slot}-name`, name);
-    } else {
-      await idbRemoveItem(`gridiron-gm-save-${slot}-name`);
-    }
+  async function handleRename(view: SlotView) {
+    await renameSlot(view.slot, editName.trim() || null, view);
     setEditingSlot(null);
     setRefreshKey(k => k + 1);
   }
 
-  function getSlotLabel(slot: number) {
-    const meta = slotMetas[slot - 1];
-    const customName = slotNames[slot - 1];
+  function getSlotLabel(view: SlotView) {
+    const meta = view.meta;
     if (!meta) return 'Empty';
-    if (customName) return customName;
+    if (meta.name) return meta.name;
     return `${meta.teamAbbr} S${meta.season} (${meta.wins}-${meta.losses})`;
   }
 
   return (
     <div className="absolute bottom-full left-0 right-0 mb-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg p-3 shadow-xl z-50 max-h-[60vh] overflow-y-auto">
-      <div className="text-xs font-bold text-[var(--text-sec)] uppercase tracking-wider mb-2">Save Slots</div>
-      {SAVE_SLOTS.map(slot => {
-        const meta = slotMetas[slot - 1];
+      <div className="text-xs font-bold text-[var(--text-sec)] uppercase tracking-wider mb-1">Save Slots</div>
+      {account && (
+        <p className="text-[11px] leading-snug text-[var(--text-sec)] mb-2">{SLOT_STATUS[account]}</p>
+      )}
+      {otherDeviceLeague && (
+        <div className="mb-3 rounded border border-blue-500/30 bg-blue-500/5 p-2">
+          <p className="text-[11px] leading-snug text-[var(--text)] mb-1">
+            Your latest league from another device
+            <span className="text-[var(--text-sec)]"> (saved {new Date(otherDeviceLeague.updatedAt).toLocaleString()})</span>
+          </p>
+          <button
+            onClick={handleLoadOtherDevice}
+            disabled={busySlot !== null}
+            className="w-full text-xs py-1 rounded bg-blue-600 text-white hover:bg-blue-700 transition-colors disabled:opacity-60"
+          >
+            {busySlot === 'current' ? 'Loading…' : 'Load it'}
+          </button>
+        </div>
+      )}
+      {loadError && (
+        <p role="alert" className="mb-2 text-[11px] leading-snug text-red-600">{loadError}</p>
+      )}
+      {views.map(view => {
+        const slot = view.slot;
+        const meta = view.meta;
         return (
           <div key={slot} className="mb-2">
             <div className="flex items-center gap-1 mb-1">
@@ -174,16 +243,19 @@ function SaveSlotPanel({ onClose }: { onClose: () => void }) {
                   className="flex-1 text-xs bg-[var(--surface-2)] border border-[var(--border)] rounded px-1.5 py-0.5 text-[var(--text)] outline-none focus:border-blue-500"
                   value={editName}
                   onChange={e => setEditName(e.target.value)}
-                  onKeyDown={e => { if (e.key === 'Enter') handleRename(slot); if (e.key === 'Escape') setEditingSlot(null); }}
-                  onBlur={() => handleRename(slot)}
+                  onKeyDown={e => { if (e.key === 'Enter') handleRename(view); if (e.key === 'Escape') setEditingSlot(null); }}
+                  onBlur={() => handleRename(view)}
                   placeholder={meta ? `${meta.teamAbbr} S${meta.season}` : 'Name...'}
                 />
               ) : (
                 <>
-                  <span className="text-xs text-[var(--text-sec)] truncate flex-1">{getSlotLabel(slot)}</span>
+                  <span className="text-xs text-[var(--text-sec)] truncate flex-1">
+                    {getSlotLabel(view)}
+                    {view.source === 'cloud' && <span className="text-blue-600"> · from another device</span>}
+                  </span>
                   {meta && (
                     <button
-                      onClick={() => { setEditingSlot(slot); setEditName(slotNames[slot - 1] ?? ''); }}
+                      onClick={() => { setEditingSlot(slot); setEditName(meta.name ?? ''); }}
                       className="text-[10px] text-[var(--text-sec)] hover:text-blue-500 transition-colors shrink-0"
                       title="Rename save"
                     >
@@ -196,7 +268,7 @@ function SaveSlotPanel({ onClose }: { onClose: () => void }) {
             {confirmDeleteSlot === slot ? (
               <div className="flex gap-1">
                 <button
-                  onClick={() => handleDelete(slot)}
+                  onClick={() => handleDelete(view)}
                   className="flex-1 text-xs py-1 rounded bg-red-600/20 text-red-600 hover:bg-red-600/30 transition-colors font-medium"
                 >
                   Confirm Delete
@@ -212,6 +284,7 @@ function SaveSlotPanel({ onClose }: { onClose: () => void }) {
               <div className="flex gap-1">
                 <button
                   onClick={() => handleSave(slot)}
+                  disabled={busySlot !== null}
                   className="flex-1 text-xs py-1 rounded bg-blue-600/20 text-blue-600 hover:bg-blue-600/30 transition-colors"
                 >
                   Save
@@ -219,10 +292,11 @@ function SaveSlotPanel({ onClose }: { onClose: () => void }) {
                 {meta && (
                   <>
                     <button
-                      onClick={() => loadFromSlot(slot)}
+                      onClick={() => handleLoad(view)}
+                      disabled={busySlot !== null}
                       className="flex-1 text-xs py-1 rounded bg-[var(--surface-2)] text-[var(--text-sec)] hover:text-[var(--text)] transition-colors"
                     >
-                      Load
+                      {busySlot === slot ? 'Loading…' : 'Load'}
                     </button>
                     <button
                       onClick={() => setConfirmDeleteSlot(slot)}

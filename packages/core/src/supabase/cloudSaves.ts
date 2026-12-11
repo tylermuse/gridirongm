@@ -84,10 +84,16 @@ export const CLOUD_SAVE_SLOTS = [
   'gridiron-gm-save-1',
   'gridiron-gm-save-2',
 ] as const;
-/** Football's fixed slots, plus per-league slots for BS Hoops (`bs-hoops:<leagueId>`
- *  and the `bs-hoops:index` league list) and BS College Football (`bs-college:<leagueId>`,
- *  `bs-college:index`). The `slot` column is free text. */
-export type CloudSaveSlot = (typeof CLOUD_SAVE_SLOTS)[number] | `bs-hoops:${string}` | `bs-college:${string}`;
+/** Football's fixed slots, Football's account save slots (`gridiron-gm-slot:<n>` and
+ *  `gridiron-gm-slot:<n>:meta`, see src/lib/saves/cloudSlots.ts), plus per-league slots
+ *  for BS Hoops (`bs-hoops:<leagueId>` and the `bs-hoops:index` league list) and BS
+ *  College Football (`bs-college:<leagueId>`, `bs-college:index`). The `slot` column is
+ *  free text. */
+export type CloudSaveSlot =
+  | (typeof CLOUD_SAVE_SLOTS)[number]
+  | `gridiron-gm-slot:${string}`
+  | `bs-hoops:${string}`
+  | `bs-college:${string}`;
 
 export interface CloudSaveRow {
   user_id: string;
@@ -173,6 +179,16 @@ export function getCloudSyncPreference(): 'on' | 'off' | 'unset' {
   }
 }
 
+/**
+ * True unless the player turned sync off on this device. A device that has
+ * never chosen ('unset') counts as allowed: a signed-in player's leagues
+ * belong to their account. Used by Football's save slots, which follow the
+ * account on every signed-in device that has not opted out.
+ */
+export function isCloudSyncAllowed(): boolean {
+  return getCloudSyncPreference() !== 'off';
+}
+
 export function setCloudSyncEnabled(on: boolean): void {
   try {
     localStorage.setItem(SYNC_ENABLED_KEY, on ? '1' : '0');
@@ -236,9 +252,11 @@ export async function canSync(): Promise<boolean> {
 export async function pushCloudSave(
   slot: CloudSaveSlot,
   payload: string,
+  opts: { allowUnset?: boolean } = {},
 ): Promise<{ ok: boolean; reason?: string }> {
   try {
-    if (!isCloudSyncEnabled()) return { ok: false, reason: 'disabled' };
+    // allowUnset: also push from a device that has never chosen (see isCloudSyncAllowed).
+    if (!(opts.allowUnset ? isCloudSyncAllowed() : isCloudSyncEnabled())) return { ok: false, reason: 'disabled' };
     // Before anything touches the network: see MAX_CLOUD_PAYLOAD_CHARS.
     if (refuseOversized(payload)) return { ok: false, reason: 'too-large' };
     const client = createClient();
@@ -337,6 +355,29 @@ export async function peekCloudSaves(
     if (error || !Array.isArray(data)) return null;
     const rows = data as Pick<CloudSaveRow, 'slot' | 'device_id' | 'updated_at'>[];
     return [...rows].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Full rows for several slots in one request. Only for slots whose payloads are
+ * small (metadata rows): never use it to fetch saves. Null when the lookup
+ * failed. Never throws.
+ */
+export async function pullCloudSaves(slots: readonly CloudSaveSlot[]): Promise<CloudSaveRow[] | null> {
+  try {
+    const client = createClient();
+    if (!client) return null;
+    const userId = await getUserId();
+    if (!userId) return null;
+    const { data, error } = await client
+      .from('cloud_saves')
+      .select('*')
+      .eq('user_id', userId)
+      .in('slot', [...slots]);
+    if (error || !Array.isArray(data)) return null;
+    return data as CloudSaveRow[];
   } catch {
     return null;
   }
