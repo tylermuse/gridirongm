@@ -34,7 +34,7 @@ import { type ImportedLeagueData, loadLeagueFromUrl, loadNativeSaveIntoApp, BsfN
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import { SpectatorBanner, useIsSpectator } from '@/components/game/SpectatorBanner';
 import { generateTeamSpotlight, COMMENTATORS, type SpotlightContext } from '@/lib/engine/debate';
-import { getAiSpotlightState, subscribeAiSpotlight, fetchAiSpotlight, detectNarrativeMoment } from '@/lib/engine/aiSpotlight';
+import { getAiSpotlightState, subscribeAiSpotlight, fetchAiSpotlight, detectNarrativeMoment, userPlayoffState, aiSpotlightCacheKey } from '@/lib/engine/aiSpotlight';
 import { ALL_ACHIEVEMENTS } from '@/lib/engine/achievements';
 import { DebateBubble } from '@/components/game/DebateBubble';
 import { formatRecord, findRivalry } from '@/types';
@@ -827,6 +827,9 @@ function TeamPicker({ realTeams = [] }: { realTeams?: PickerTeam[] }) {
 
 /* ─── Team Spotlight Section ─── */
 
+/** How long the dashboard waits on an unfinished AI Spotlight before showing the template instead. */
+const AI_WAIT_MS = 15000;
+
 function TeamSpotlightSection({
   team, roster, allTeams, allPlayers, season, week, ctx, onPlayerClick,
 }: {
@@ -872,7 +875,7 @@ function TeamSpotlightSection({
     [team, roster, allTeams, allPlayers, season, week, ctx?.phase, ctx?.faDay, ctx?.draftResults?.length, ctx?.playoffBracket, ctx?.playoffBracket?.filter(m => m.winnerId).length, recentReInjuryNews.length],
   );
 
-  // Subscribe to shared AI spotlight cache (pre-fetched by SpotlightPopup)
+  // Subscribe to the shared AI spotlight cache (usually pre-fetched at sim time by useAiSpotlightPrefetch)
   const [aiState, setAiState] = useState(getAiSpotlightState);
   React.useEffect(() => {
     return subscribeAiSpotlight(() => setAiState(getAiSpotlightState()));
@@ -902,29 +905,10 @@ function TeamSpotlightSection({
   //                          matchup not yet populated) returns false so
   //                          we render a placeholder rather than fire a
   //                          fetch with stale prompt context.
-  const playoffsState = React.useMemo(() => {
-    if ((ctx?.phase ?? 'regular') !== 'playoffs' || !playoffBracket) {
-      return { nextOpponentId: null as string | null, eliminated: false, bracketReady: true, championshipDone: false };
-    }
-    const userGames = playoffBracket.filter(m =>
-      m.winnerId && (m.homeTeamId === team.id || m.awayTeamId === team.id));
-    const eliminated = userGames.some(m => m.winnerId && m.winnerId !== team.id);
-    const championship = playoffBracket.find(m => m.id === 'championship');
-    const championshipDone = !!championship?.winnerId;
-    const nextGame = playoffBracket.find(m =>
-      !m.winnerId &&
-      m.homeTeamId && m.awayTeamId &&
-      (m.homeTeamId === team.id || m.awayTeamId === team.id));
-    const nextOpponentId = nextGame
-      ? (nextGame.homeTeamId === team.id ? nextGame.awayTeamId! : nextGame.homeTeamId!)
-      : null;
-    // Bracket is "ready" to spotlight when there's no further matchup to
-    // wait on (user is out / SB done) OR the next matchup is fully
-    // populated. The unstable window is: user won round N, round N+1 row
-    // exists in the bracket but home/away aren't filled in yet.
-    const bracketReady = eliminated || championshipDone || nextOpponentId !== null;
-    return { nextOpponentId, eliminated, bracketReady, championshipDone };
-  }, [ctx?.phase, playoffBracket, team.id]);
+  const playoffsState = React.useMemo(
+    () => userPlayoffState(ctx?.phase ?? 'regular', playoffBracket, team.id),
+    [ctx?.phase, playoffBracket, team.id],
+  );
 
   // If AI is enabled and this is a special narrative moment, trigger AI fetch.
   // Regular weeks use templates only. fetchAiSpotlight handles cache key comparison internally.
@@ -949,19 +933,41 @@ function TeamSpotlightSection({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aiCommentary, currentNarrative, team, season, week, ctx?.phase, playoffsState.bracketReady, playoffsState.nextOpponentId]);
 
-  // Always show templates immediately. If AI topics arrive, they replace templates.
-  // Never show a loading spinner — templates are the instant fallback.
-  const hasAiTopics = aiState.topics && aiState.topics.length > 0;
-  const aiLoading = false; // never block rendering
-  const topics = hasAiTopics ? aiState.topics! : templateTopics;
-
-
-  // Delay podcast button 8s so AI has a chance to replace templates first
-  const [podcastReady, setPodcastReady] = React.useState(false);
+  // AI moments (Premium, non-weekly): show the AI Spotlight, never a template
+  // that the AI then replaces mid-read. While it's still being written we show
+  // a short placeholder; if it fails or takes longer than AI_WAIT_MS we fall
+  // back to the template and stay on it for that moment, even if the AI
+  // finishes later. Regular weeks (and Free) are template-only, as before.
+  const aiMoment = aiCommentary && currentNarrative !== 'weekly';
+  const momentKey = aiSpotlightCacheKey({
+    team, season, week, phase: ctx?.phase ?? 'regular', narrative: currentNarrative, playoffBracket,
+    nextOpponentId: (ctx?.phase ?? 'regular') === 'playoffs'
+      ? (playoffsState.eliminated || playoffsState.championshipDone ? null : playoffsState.nextOpponentId)
+      : undefined,
+  });
+  const [fellBackKey, setFellBackKey] = React.useState<string | null>(null);
+  // Only trust the cache when it holds THIS moment (a previous moment's topics
+  // can sit there for a frame before the new fetch starts).
+  const cacheIsCurrent = aiState.key === momentKey;
+  const hasAiTopics = cacheIsCurrent && !!aiState.topics && aiState.topics.length > 0;
+  // fetchAiSpotlight clears the key on failure, so "not current and not loading" = failed or not started.
+  const aiFailed = !hasAiTopics && (cacheIsCurrent ? aiState.error && !aiState.streaming : !aiState.loading && aiState.error);
+  const source: 'template' | 'ai' | 'waiting' =
+    !aiMoment || fellBackKey === momentKey ? 'template'
+      : hasAiTopics ? 'ai'
+        : aiFailed ? 'template'
+          : 'waiting';
   React.useEffect(() => {
-    const timer = setTimeout(() => setPodcastReady(true), aiCommentary ? 8000 : 0);
-    return () => clearTimeout(timer);
-  }, [aiCommentary]);
+    if (source !== 'waiting') return;
+    const t = setTimeout(() => setFellBackKey(momentKey), AI_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [source, momentKey]);
+  const aiLoading = source === 'waiting';
+  const topics = source === 'ai' ? aiState.topics! : templateTopics;
+
+  // The show/podcast is built from the full topic list, so hold it until the
+  // AI stream has finished (template mode: ready right away).
+  const podcastReady = source === 'template' || (source === 'ai' && !aiState.streaming);
 
   // Accordion state — first topic expanded by default
   const [expandedTopics, setExpandedTopics] = useState<Set<number>>(new Set([0]));
@@ -1027,9 +1033,14 @@ function TeamSpotlightSection({
     return (
       <div className="mt-6">
         <Card>
-          <div className="px-4 py-8 text-center">
-            <div className="text-2xl mb-2 animate-pulse">🎬</div>
-            <p className="text-sm text-[var(--text-sec)]">Generating Team Spotlight...</p>
+          <CardHeader>
+            <CardTitle>
+              <span className="flex items-center gap-2"><span>🎬</span> Team Spotlight</span>
+            </CardTitle>
+          </CardHeader>
+          <div className="px-4 pb-8 pt-2 text-center">
+            <div className="text-2xl mb-2 animate-pulse">🎙️</div>
+            <p className="text-sm text-[var(--text-sec)]">{COMMENTATORS.stats.name} &amp; {COMMENTATORS.hottake.name} are writing this week&apos;s Spotlight…</p>
           </div>
         </Card>
       </div>
@@ -1058,7 +1069,7 @@ function TeamSpotlightSection({
               </CardTitle>
               <p className="text-xs text-[var(--text-sec)] mt-0.5">
                 with {COMMENTATORS.stats.name} {COMMENTATORS.stats.avatar} & {COMMENTATORS.hottake.name} {COMMENTATORS.hottake.avatar}
-                {aiCommentary && aiState.topics && (
+                {source === 'ai' && (
                   <span className="ml-2 text-purple-500 font-medium">AI</span>
                 )}
               </p>
