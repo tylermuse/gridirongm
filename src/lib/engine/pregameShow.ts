@@ -1,15 +1,12 @@
 /**
  * Pregame Show — Marcus Cole + Tony Blaze break down a matchup before kickoff.
  *
- * Two tiers share one fact sheet:
- *  - Free: `generateTemplatedPregame` fills canned banter from the facts.
- *    Deterministic (seeded by game id) so reopening shows the same show.
- *  - Premium: the client POSTs the same `PregameFacts` to /api/pregame, which
- *    has an LLM write the show. On any failure the client falls back to the
- *    template, so the show always renders.
+ * `generateTemplatedPregame` fills canned banter from the facts, for every
+ * user (the Premium LLM-written version was removed: it arrived ~10 s late and
+ * replaced the text while people were reading it). Deterministic (seeded by
+ * game id) so reopening shows the same show.
  *
- * `buildPregameFacts` is the only place that reads rosters/teams — the facts
- * are compact and JSON-safe so they double as the LLM prompt + cache key.
+ * `buildPregameFacts` is the only place that reads rosters/teams.
  */
 
 import type { Player, PlayoffMatchup, Team, Position } from '@/types';
@@ -562,39 +559,5 @@ export function generateTemplatedPregame(f: PregameFacts): PregameShow {
       hottake: { abbr: tonyPick.abbr, score: tonyScore },
     },
     source: 'template',
-  };
-}
-
-/* ─── AI response validation (shared by route + client) ─── */
-
-/** Coerce an untrusted LLM payload into a PregameShow, or null if unusable. */
-export function parseAiPregame(raw: unknown, f: PregameFacts): PregameShow | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const o = raw as Record<string, unknown>;
-  if (!Array.isArray(o.exchanges)) return null;
-  const exchanges: DebateExchange[] = o.exchanges
-    .filter((e): e is { speakerId: string; text: string } =>
-      !!e && typeof e === 'object'
-      && ((e as { speakerId?: unknown }).speakerId === 'stats' || (e as { speakerId?: unknown }).speakerId === 'hottake')
-      && typeof (e as { text?: unknown }).text === 'string' && (e as { text: string }).text.trim().length > 0)
-    .slice(0, 16)
-    .map(e => ({ speakerId: e.speakerId as 'stats' | 'hottake', text: e.text.trim().slice(0, 800) }));
-  if (exchanges.length < 4) return null;
-
-  const valid = new Set([f.home.abbr, f.away.abbr]);
-  const picksIn = (o.picks ?? {}) as Record<string, { abbr?: unknown; score?: unknown } | undefined>;
-  const fallback = generateTemplatedPregame(f).picks;
-  const pickOf = (k: 'stats' | 'hottake') => {
-    const p = picksIn[k];
-    return p && typeof p.abbr === 'string' && valid.has(p.abbr) && typeof p.score === 'string'
-      ? { abbr: p.abbr, score: p.score.slice(0, 40) }
-      : fallback[k];
-  };
-
-  return {
-    headline: typeof o.headline === 'string' && o.headline.trim() ? o.headline.trim().slice(0, 120) : `${f.away.city} at ${f.home.city}`,
-    exchanges,
-    picks: { stats: pickOf('stats'), hottake: pickOf('hottake') },
-    source: 'ai',
   };
 }

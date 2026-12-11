@@ -6,7 +6,6 @@ import { readCredits, getServiceClient } from '@bs/core/podcast';
  * Server gate for paid AI routes. Returns a 401/403 response to send back,
  * or null when the caller is Premium (founders + admins resolve to premium).
  * Enforced whenever Supabase is configured; local dev without it stays open.
- * Same rule as /api/pregame.
  */
 export async function requirePremium(featureLabel: string): Promise<NextResponse | null> {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return null;

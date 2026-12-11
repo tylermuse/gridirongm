@@ -104,7 +104,7 @@ function PregameShowCard() {
       <CardHeader><CardTitle>Pregame Show</CardTitle></CardHeader>
       <ToggleRow
         label="Show before my games"
-        description="Marcus Cole & Tony Blaze preview each of your games before kickoff. Premium gets a fully AI-written breakdown."
+        description="Marcus Cole & Tony Blaze preview each of your games before kickoff."
         value={on}
         onChange={set}
       />

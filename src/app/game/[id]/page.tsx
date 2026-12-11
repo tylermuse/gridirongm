@@ -32,7 +32,7 @@ import { generateHalftimeBreakdown, generateHalftimeAudioBreakdown, COMMENTATORS
 import { useGameBroadcast } from '@/lib/engine/useGameBroadcast';
 import { broadcastClipLines, simAllows, teaserEndIndex } from '@/lib/engine/gameBroadcast';
 import { UNLOCK_AUDIO } from '@/lib/engine/unlockAudio';
-import { buildPregameFacts, generateTemplatedPregame, type PregameShow } from '@/lib/engine/pregameShow';
+import { buildPregameFacts, generateTemplatedPregame } from '@/lib/engine/pregameShow';
 import { useExhibition, isExhibitionGameId, stashUploadForSeason } from '@/lib/engine/exhibition';
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
 import { trackEvent } from '@bs/core/analytics/track';
@@ -99,7 +99,7 @@ const UPSELL_COPY: Record<UpsellReason, { title: string; body: string }> = {
   },
   half: {
     title: "Halftime. Here's what Premium adds",
-    body: 'A spoken halftime breakdown of both teams and second-half adjustments, plus a fully AI-written pregame show every week.',
+    body: 'A spoken halftime breakdown of both teams and second-half adjustments.',
   },
   q3: {
     title: 'End of the third quarter',
@@ -1326,9 +1326,9 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
 
   // Pregame Show: Marcus + Tony break down the matchup before kickoff. Opens
   // automatically for the user's own games and holds the auto-start until the
-  // user kicks off. Free = templated banter; Premium = LLM-written via
-  // /api/pregame (falls back to the template on any failure). Shown once per
-  // game per session; users can opt out of the auto-open.
+  // user kicks off. Everyone gets the templated show (no LLM call, so the text
+  // never swaps mid-read). Shown once per game per session; users can opt out
+  // of the auto-open.
   const pregameFacts = useMemo(() => {
     if (!pregameOpen || !game || !homeTeam || !awayTeam) return null;
     return buildPregameFacts({
@@ -1339,23 +1339,7 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pregameOpen, game?.id]);
   const templatedPregame = useMemo(() => (pregameFacts ? generateTemplatedPregame(pregameFacts) : null), [pregameFacts]);
-  const [aiPregame, setAiPregame] = useState<PregameShow | null>(null);
-  const [aiPregameLoading, setAiPregameLoading] = useState(false);
-  useEffect(() => {
-    if (!pregameFacts || !isPremium) return;
-    let cancelled = false;
-    setAiPregameLoading(true);
-    fetch('/api/pregame', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ facts: pregameFacts }),
-    })
-      .then(r => (r.ok ? r.json() : null))
-      .then(d => { if (!cancelled && d?.show) setAiPregame(d.show as PregameShow); })
-      .catch(() => { /* template stays up */ })
-      .finally(() => { if (!cancelled) setAiPregameLoading(false); });
-    return () => { cancelled = true; };
-  }, [pregameFacts, isPremium]);
-  const pregameShow = aiPregame ?? templatedPregame;
+  const pregameShow = templatedPregame;
   const closePregame = useCallback(() => {
     setPregameOpen(false);
     try { window.sessionStorage.setItem(pregameSeenKey, '1'); } catch { /* ignore */ }
@@ -3852,8 +3836,8 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
                 >
                   <span className="text-xs sm:text-sm text-[var(--text)]">
                     ✨ <span className="font-bold">Go Premium</span>
-                    <span className="sm:hidden"> for an AI-written show and live audio.</span>
-                    <span className="hidden sm:inline"> for a fully AI-written, game-specific pregame show every week — plus the live audio broadcast.</span>
+                    <span className="sm:hidden"> for live audio of every game.</span>
+                    <span className="hidden sm:inline"> for the live audio broadcast — Marcus &amp; Tony on every play of every game.</span>
                   </span>
                   <span className="shrink-0 text-xs font-bold text-purple-500 whitespace-nowrap">Upgrade →</span>
                 </Link>
@@ -3862,9 +3846,6 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <div className="text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">In the Booth</div>
-                  {aiPregameLoading && !aiPregame && (
-                    <div className="text-[10px] text-[var(--text-sec)] animate-pulse">Marcus &amp; Tony are going deeper…</div>
-                  )}
                 </div>
                 {pregameShow.exchanges.map((ex, i) => {
                   const c = ex.speakerId === 'stats' ? COMMENTATORS.stats : COMMENTATORS.hottake;
