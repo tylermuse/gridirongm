@@ -112,6 +112,7 @@ export function DefenseCallMenu({ state, offSet, lastRead, timeoutsRemaining, pe
 
         {booth && (
           <AskTheBooth
+            key={booth.seed}   /* a new snap starts closed: ask again for a take */
             getAdvice={() => boothAdvice(booth.situation, { kind: 'defense', offSet }, booth.seed)}
             record={booth.record}
             lastVerdict={booth.lastVerdict}
