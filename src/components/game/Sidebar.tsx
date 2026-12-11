@@ -311,14 +311,6 @@ function AccountSection() {
         </Link>
       )}
       <div className="flex gap-1">
-        {isAdmin && (
-          <Link
-            href="/admin/analytics"
-            className="flex-1 text-[10px] text-center py-1 rounded bg-amber-500/10 text-amber-600 hover:bg-amber-500/20 transition-colors font-medium"
-          >
-            Analytics
-          </Link>
-        )}
         <button
           onClick={async () => {
             try { await signOut(); } catch { /* ignore sign out errors */ }
@@ -363,7 +355,9 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
   }
 
   return (
-    <aside className="w-[260px] min-w-[260px] shrink-0 bg-[var(--surface)] border-r border-[var(--border)] flex flex-col h-screen sticky top-0">
+    <aside className="w-[260px] min-w-[260px] shrink-0 bg-[var(--surface)] border-r border-[var(--border)] flex flex-col h-[100dvh] sticky top-0 overflow-y-auto md:overflow-visible">
+      {/* Phones: the whole drawer scrolls, so the nav keeps its full height
+          instead of being squeezed behind the pinned blocks below it. */}
       <div className="p-4 border-b border-[var(--border)]">
         <h1 className="text-xl font-extrabold tracking-tight">
           <span className="text-blue-600">BS</span>
@@ -397,7 +391,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
         </div>
       </div>
 
-      <nav className="flex-1 p-2 overflow-y-auto">
+      <nav className="flex-none md:flex-1 md:min-h-0 p-2 md:overflow-y-auto">
         {NAV_SECTIONS.map(section => {
           const visibleItems = section.items.filter(item => {
             if (item.href === '/trades') {
