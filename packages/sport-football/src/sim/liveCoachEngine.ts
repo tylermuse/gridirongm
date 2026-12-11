@@ -56,6 +56,9 @@ export interface LiveEngineState {
   awaitingKickoffChoice: boolean;
   /** When true, the user chose to go for two and the engine is waiting for the play call (ball at the 3) */
   awaitingTwoPointCall?: boolean;
+  /** When true, the CPU scored and is going for two: the next snap is its try from the 3, run as a real play (the user
+   *  calls the defense on it when Call Defense is on) */
+  cpuTwoPointTry?: boolean;
   /** Timeouts remaining per team per half */
   homeTimeouts: number;
   awayTimeouts: number;
@@ -263,6 +266,7 @@ export function createLiveCoachEngine(
     awaitingXpChoice: initialState.awaitingXpChoice ?? false,
     awaitingKickoffChoice: initialState.awaitingKickoffChoice ?? false,
     awaitingTwoPointCall: initialState.awaitingTwoPointCall ?? false,
+    cpuTwoPointTry: initialState.cpuTwoPointTry ?? false,
     homeTimeouts: initialState.homeTimeouts ?? 3,
     awayTimeouts: initialState.awayTimeouts ?? 3,
     pendingRunoff: initialState.pendingRunoff ?? 0,
@@ -397,13 +401,15 @@ export function createLiveCoachEngine(
   function checkOvertimeEnd(events: PlayEvent[]) {
     if (!state.overtime || state.isGameOver) return;
     // A try the user still has to call is part of the touchdown before it: nothing is settled until it's run.
-    if (state.awaitingXpChoice || state.awaitingTwoPointCall) return;
+    if (state.awaitingXpChoice || state.awaitingTwoPointCall || state.cpuTwoPointTry) return;
     if (state.homeScore !== state.awayScore && (state.otPossessionsCompleted ?? 0) >= 2) endGame(events);
     else if (state.timeSecs <= 0 && state.homeScore === state.awayScore) endTiedOvertime(events);
   }
 
   function checkQuarterEnd(events: PlayEvent[]) {
     if (state.timeSecs > 0 || state.overtime) return;
+    // A CPU touchdown as time runs out still gets its two-point try; the period ends after it (runCpuTwoPointPlay).
+    if (state.cpuTwoPointTry) return;
     if (state.quarter === 2) {
       events.push(makeEvent('quarter_end', 'End of the second quarter.', 0, false));
       const ht = makeEvent('halftime', `Halftime — ${homeTeam.abbreviation} ${state.homeScore}, ${awayTeam.abbreviation} ${state.awayScore}.`, 0, false);
@@ -881,12 +887,10 @@ export function createLiveCoachEngine(
         (scoreDiffAfterTD <= -8 && state.quarter >= 4) ||
         (scoreDiffAfterTD === 1 && state.quarter >= 4 && state.timeSecs <= 300);
       if (goFor2) {
-        const twoPointSuccess = Math.random() < 0.48; // NFL average ~48%
-        if (twoPointSuccess) addScore(2);
-        const abbr = state.possession === 'home' ? homeTeam.abbreviation : awayTeam.abbreviation;
-        events.push(makeEvent('extra_point', twoPointSuccess
-          ? `Two-point conversion is GOOD! ${abbr} goes for two and gets it!`
-          : `Two-point conversion FAILS. ${abbr} comes up short.`, 0, false));
+        // A real snap from the 3, not a coin flip: the user calls the defense on it and the 3D sim plays it out
+        // (Tyler 12/11: the CPU's try only showed up as a result line). The kickoff waits for the try.
+        beginCpuTwoPointTry();
+        return;
       } else {
         const k = offKey().k;
         const epGood = Math.random() < 0.95;
@@ -916,6 +920,43 @@ export function createLiveCoachEngine(
     state.awaitingXpChoice = false;
     state.awaitingTwoPointCall = true;
     state.fieldPos = 97; state.down = 1; state.yardsToGo = 3;
+  }
+  function beginCpuTwoPointTry() {
+    state.cpuTwoPointTry = true;
+    state.fieldPos = 97; state.down = 1; state.yardsToGo = 3;
+    state.pendingRunoff = 0;
+  }
+  /** The CPU's two-point snap. The play is the one its shown set came from (rollOffSet), and the user's defensive call
+   *  bends it the same way it does on a scrimmage snap. Scoring and the kickoff work as on the user's try. */
+  function runCpuTwoPointPlay(events: PlayEvent[], defCall: DefensiveLook | undefined) {
+    state.cpuTwoPointTry = false;
+    twoPointTry = true; twoPointResolved = false;
+    const playType: CpuPlay = (state.offSet ? pendingCpuPlay : null) ?? pickAutoPlay(state.timeSecs);
+    const calledLook = defCall ?? null;
+    const shownSet = calledLook ? (state.offSet ?? null) : null;
+    const mod = lookModifier(playType, calledLook);
+    const prefix = '2-PT — ' + (calledLook ? `${LOOK_INFO[calledLook].icon} vs ${LOOK_INFO[calledLook].label}` : CALL_LABELS[playType]);
+    const clockBefore = state.timeSecs;
+    const snapIdx = events.length;
+    if (playType === 'run') runRunPlay(events, undefined, prefix, mod);
+    else if (playType === 'pass_deep') runPassPlay(events, 'deep', prefix, mod);
+    else runPassPlay(events, 'short', prefix, mod);
+    if (calledLook && events[snapIdx]) {
+      events[snapIdx].userDefCall = calledLook;
+      events[snapIdx].userDefEdge = mod.edge === 0 ? 0 : mod.edge > 0 ? -1 : 1;
+      if (shownSet) events[snapIdx].offSet = shownSet;
+    }
+    state.timeSecs = clockBefore; state.pendingRunoff = 0;   // a try is untimed
+    if (!twoPointResolved) {
+      twoPointTry = false;
+      const qbName = nameOrFallback(offKey().qb, 'the QB');
+      events.push(makeEvent('extra_point', `Two-point conversion FAILS. ${qbName} and the offense come up short.`, 0, false));
+      kickoffOrEndGame(events);
+    }
+    twoPointResolved = false;
+    // the period the touchdown ran out (0:00) ends now that its try is done
+    checkQuarterEnd(events);
+    checkOvertimeEnd(events);
   }
   function runTwoPointPlay(events: PlayEvent[], userCall: PlayCallType | undefined) {
     state.awaitingTwoPointCall = false;
@@ -1145,6 +1186,12 @@ export function createLiveCoachEngine(
     pendingCpuPlay = null;
     if (!callDefense || state.isGameOver || state.possession === userSide) return null;
     if (state.awaitingXpChoice || state.awaitingKickoffChoice || state.awaitingTwoPointCall) return null;
+    // The CPU's try is always a play, and it is untimed: no kick/punt decision, and a touchdown at 0:00 still gets it.
+    if (state.cpuTwoPointTry) {
+      if (kept && state.offSet) { pendingCpuPlay = kept; return state.offSet; }
+      pendingCpuPlay = pickAutoPlay(state.timeSecs);
+      return pickOffensiveSet(pendingCpuPlay);
+    }
     const atSnap = cpuOffenseStopsClock() ? state.timeSecs : state.timeSecs - (state.pendingRunoff ?? 0);
     if (atSnap <= 0 || autoDecision(atSnap) !== 'play') return null;
     if (kept && state.offSet) { pendingCpuPlay = kept; return state.offSet; }
@@ -1217,6 +1264,10 @@ export function createLiveCoachEngine(
     // Two-point try: the next call is the play itself
     if (state.awaitingTwoPointCall) {
       runTwoPointPlay(events, userCall);
+      return events;
+    }
+    if (state.cpuTwoPointTry) {
+      runCpuTwoPointPlay(events, defCall);
       return events;
     }
 
