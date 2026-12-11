@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import type { ShowPlayer, ShowTeam } from '@/lib/videoShow/types';
+import { safeTeamLogoUrl } from '@/lib/data/realTeamLogos';
 
 /**
  * Logo and headshot that fill whatever box the show's graphics give them
@@ -11,9 +12,10 @@ import type { ShowPlayer, ShowTeam } from '@/lib/videoShow/types';
 
 export function ShowTeamLogo({ team }: { team: ShowTeam }) {
   const [broken, setBroken] = useState(false);
-  if (team.logoUrl && !broken) {
+  const logoUrl = safeTeamLogoUrl(team.logoUrl);
+  if (logoUrl && !broken) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={team.logoUrl} alt="" className="w-full h-full object-contain" onError={() => setBroken(true)} />;
+    return <img src={logoUrl} alt="" className="w-full h-full object-contain" onError={() => setBroken(true)} />;
   }
   return (
     <span
