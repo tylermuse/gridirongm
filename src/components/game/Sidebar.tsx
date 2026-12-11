@@ -296,12 +296,6 @@ function AccountSection() {
           ⚡ Upgrade to Premium
         </Link>
       )}
-      <Link
-        href="/mock-draft/mine"
-        className="block text-[10px] text-center py-1 mb-1 rounded bg-[var(--surface-2)] text-[var(--text-sec)] hover:text-[var(--text)] transition-colors font-medium"
-      >
-        My Mocks
-      </Link>
       {isAdmin && (
         <Link
           href="/admin/analytics"
