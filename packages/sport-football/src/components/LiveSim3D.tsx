@@ -253,6 +253,8 @@ export function LiveSim3D({
       if (ev.source !== frameRef.current?.contentWindow) return;
       const m = ev.data as { type?: string; id?: number; message?: string } | null;
       if (!m || typeof m !== 'object') return;
+      // a play the sim had queued behind another starts when that one ends, and puts its own snap time on the bug then
+      if (m.type === 'bsgm:dead' || m.type === 'bsgm:result' || m.type === 'bsgm:done') postClock();
       if (m.type === 'bsgm:ready') { setReady(true); setFailed(null); }
       else if (m.type === 'bsgm:dead') { if (m.id != null && m.id === activeIdRef.current) onPlayDead?.(m.id); }
       else if (m.type === 'bsgm:result') { if (m.id != null && m.id === activeIdRef.current) onPlayResult?.(m.id); }
@@ -262,7 +264,7 @@ export function LiveSim3D({
     };
     window.addEventListener('message', onMsg);
     return () => window.removeEventListener('message', onMsg);
-  }, [enabled, setActiveBoth, onPlayDead, onPlayResult]);
+  }, [enabled, setActiveBoth, onPlayDead, onPlayResult, postClock]);
 
   // Until the sim says ready, ask it every second: its ready message can land before this
   // listener exists (dev double-mount, a cached iframe), and a lost ready meant the sim ran the
