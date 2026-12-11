@@ -17,6 +17,7 @@
 
 import type { CSSProperties, ReactElement } from 'react';
 import { getTeamLogo } from '@/lib/ui/teamLogos';
+import { safeTeamLogoUrl } from '@/lib/data/realTeamLogos';
 
 interface TeamLogoProps {
   abbreviation: string;
@@ -457,7 +458,9 @@ export function TeamLogo({
   };
 
   // Real logo image (from the roster file's per-team logoUrl) takes priority.
-  const imgSrc = logoUrl ?? getTeamLogo(abbreviation);
+  // Real league logos are never shown, even from leagues saved before they
+  // were stripped from the bundled rosters (see realTeamLogos.ts).
+  const imgSrc = safeTeamLogoUrl(logoUrl) ?? getTeamLogo(abbreviation);
   if (imgSrc) {
     const pad = PADDING[size] ?? PADDING.md;
     return (

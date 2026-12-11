@@ -7,12 +7,15 @@
  * whenever the active league changes.
  */
 
+import { safeTeamLogoUrl } from '@/lib/data/realTeamLogos';
+
 const LOGOS = new Map<string, string>();
 
 export function setTeamLogos(teams: ReadonlyArray<{ abbreviation: string; logoUrl?: string }>): void {
   LOGOS.clear();
   for (const t of teams) {
-    if (t.logoUrl) LOGOS.set(t.abbreviation.toUpperCase(), t.logoUrl);
+    const url = safeTeamLogoUrl(t.logoUrl);
+    if (url) LOGOS.set(t.abbreviation.toUpperCase(), url);
   }
 }
 
