@@ -236,6 +236,15 @@ export function LiveSim3D({
     const w = frameRef.current?.contentWindow; if (!w) return;
     try { w.postMessage(m, window.location.origin); } catch { /* frame gone */ }
   }, []);
+  // A state or play message carries the snap time of its play, and the sim puts that on its scorebug. The page's clock has
+  // usually run on since, so the 3D bug jumped back until the next tick (or sat there, once the page's clock had stopped).
+  // Send the page's clock right behind every such message.
+  const clockRef = useRef(clock);
+  useEffect(() => { clockRef.current = clock; });
+  const postClock = useCallback(() => {
+    const c = clockRef.current;
+    if (c) post({ type: 'bsgm:clock', clock: c.secs, quarter: c.quarter });
+  }, [post]);
 
   // Messages from the sim: ready / done / error
   useEffect(() => {
@@ -244,6 +253,8 @@ export function LiveSim3D({
       if (ev.source !== frameRef.current?.contentWindow) return;
       const m = ev.data as { type?: string; id?: number; message?: string } | null;
       if (!m || typeof m !== 'object') return;
+      // a play the sim had queued behind another starts when that one ends, and puts its own snap time on the bug then
+      if (m.type === 'bsgm:dead' || m.type === 'bsgm:result' || m.type === 'bsgm:done') postClock();
       if (m.type === 'bsgm:ready') { setReady(true); setFailed(null); }
       else if (m.type === 'bsgm:dead') { if (m.id != null && m.id === activeIdRef.current) onPlayDead?.(m.id); }
       else if (m.type === 'bsgm:result') { if (m.id != null && m.id === activeIdRef.current) onPlayResult?.(m.id); }
@@ -253,7 +264,7 @@ export function LiveSim3D({
     };
     window.addEventListener('message', onMsg);
     return () => window.removeEventListener('message', onMsg);
-  }, [enabled, setActiveBoth, onPlayDead, onPlayResult]);
+  }, [enabled, setActiveBoth, onPlayDead, onPlayResult, postClock]);
 
   // Until the sim says ready, ask it every second: its ready message can land before this
   // listener exists (dev double-mount, a cached iframe), and a lost ready meant the sim ran the
@@ -292,7 +303,8 @@ export function LiveSim3D({
     const { possession, form, look, formation, ...pre } = state;
     shownFormRef.current = (!form && formation) || 'shotgun';   // the sim falls back to the shotgun for a state with no formation (a kick unit included)
     post({ type: 'bsgm:state', possession, pre, ...(form ? { form } : {}), ...(look ? { look } : {}), ...(formation && !form ? { formation } : {}) } satisfies SimStateMessage);
-  }, [enabled, ready, stateKey, active, post, tabHidden]);   // eslint-disable-line react-hooks/exhaustive-deps -- state is keyed by stateKey
+    postClock();
+  }, [enabled, ready, stateKey, active, post, postClock, tabHidden]);   // eslint-disable-line react-hooks/exhaustive-deps -- state is keyed by stateKey
 
   // Game clock → 3D scorebug, always (the page's clock runs during the play; without this the 3D bug sat at the snap time)
   const clockKey = clock ? `${clock.quarter}:${clock.secs}` : '';
@@ -319,13 +331,14 @@ export function LiveSim3D({
       // snaps the CPU's look has been on the field the whole time they were choosing, so those go straight to the play.)
       // Same when the offense lines up differently for this snap than what's on screen: show the new formation, then snap.
       post({ type: 'bsgm:state', possession: play.possession, pre: play.pre, ...(play.look ? { look: play.look } : {}), ...(play.formation ? { formation: play.formation } : {}) } satisfies SimStateMessage);
-      holdTimerRef.current = window.setTimeout(() => { holdTimerRef.current = null; if (activeIdRef.current === play.id) post(play); },
+      postClock();
+      holdTimerRef.current = window.setTimeout(() => { holdTimerRef.current = null; if (activeIdRef.current === play.id) { post(play); postClock(); } },
         event.userDefCall && play.look ? LOOK_HOLD_MS : FORM_HOLD_MS);
     } else {
       post(play);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- rosters/skins only label the play; a change must not re-send it
-  }, [enabled, event, off, ready, failed, post, setActiveBoth]);
+  }, [enabled, event, off, ready, failed, post, postClock, setActiveBoth]);
 
   // Bail out if playback gets disabled mid-play (skip to end / max speed) or the mode is switched off
   useEffect(() => {
