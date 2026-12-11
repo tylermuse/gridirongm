@@ -138,6 +138,7 @@ export function PlayCallMenu({ state, isFourthDown, awaitingXpChoice, awaitingTw
             : { kind: 'offense', look: defLook, isFourthDown, fgInRange, fgYards, canKneel: isLate && !isFourthDown };
           return (
             <AskTheBooth
+              key={booth.seed}   /* a new snap starts closed: ask again for a take */
               getAdvice={() => boothAdvice(booth.situation, mode, booth.seed)}
               record={booth.record}
               lastVerdict={booth.lastVerdict}

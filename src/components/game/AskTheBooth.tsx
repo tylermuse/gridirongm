@@ -16,14 +16,6 @@ export interface BoothProps {
   onAsk?: () => void;
 }
 
-const OPEN_KEY = 'bs-ask-the-booth-open';
-function readOpen(): boolean {
-  try { return localStorage.getItem(OPEN_KEY) === '1'; } catch { return false; }
-}
-function writeOpen(v: boolean) {
-  try { localStorage.setItem(OPEN_KEY, v ? '1' : '0'); } catch { /* private mode */ }
-}
-
 const HOST_STYLE: Record<BoothHost, { ring: string; button: string; name: string }> = {
   marcus: { ring: 'border-blue-500/40 bg-blue-500/5', button: 'bg-blue-600 hover:bg-blue-700', name: 'text-blue-600' },
   tony: { ring: 'border-red-500/40 bg-red-500/5', button: 'bg-red-600 hover:bg-red-700', name: 'text-red-600' },
@@ -46,10 +38,11 @@ function recordText(r: BoothRecord): string | null {
 
 /**
  * Ask the Booth: Marcus and Tony each recommend a call for this snap (boothAdvice.ts), and either take is one tap.
- * Once opened it stays open on later snaps until the user hides it.
+ * Closed on every snap: the user asks each time they want a take (Tyler 12/11 — it used to stay open, and remember
+ * that across games, so after one ask Marcus and Tony advised every play). The menus key it by snap so it resets.
  */
 export function AskTheBooth({ getAdvice, record, lastVerdict, onFollow, onAsk }: BoothProps) {
-  const [open, setOpen] = useState(readOpen);
+  const [open, setOpen] = useState(false);
   const rec = recordText(record);
   const verdict = lastVerdict ? verdictText(lastVerdict) : null;
 
@@ -57,7 +50,7 @@ export function AskTheBooth({ getAdvice, record, lastVerdict, onFollow, onAsk }:
     return (
       <div className="px-3 pt-2.5" data-track-area="ask-the-booth">
         <button
-          onClick={() => { setOpen(true); writeOpen(true); onAsk?.(); }}
+          onClick={() => { setOpen(true); onAsk?.(); }}
           className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] hover:bg-[var(--border)] transition-colors text-left"
         >
           <span className="text-xs font-bold">🎙️ Ask the Booth</span>
@@ -76,7 +69,7 @@ export function AskTheBooth({ getAdvice, record, lastVerdict, onFollow, onAsk }:
         <div className="flex items-center gap-2 min-w-0">
           {rec && <span className="text-[10px] truncate text-[var(--text-sec)]">{rec}</span>}
           <button
-            onClick={() => { setOpen(false); writeOpen(false); }}
+            onClick={() => setOpen(false)}
             className="text-[10px] text-[var(--text-sec)] hover:text-[var(--text)] shrink-0"
           >
             Hide
