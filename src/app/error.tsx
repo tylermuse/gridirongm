@@ -1,5 +1,8 @@
 'use client';
 
+import { useEffect } from 'react';
+import { recordLastError } from '@bs/core/feedback/client';
+
 export default function Error({
   error,
   reset,
@@ -7,6 +10,9 @@ export default function Error({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  // Remembered for this tab so feedback sent after a crash says what broke.
+  useEffect(() => { recordLastError(error, 'page'); }, [error]);
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '50vh', padding: '2rem', textAlign: 'center' }}>
       <h2 style={{ fontSize: '1.5rem', fontWeight: 800, marginBottom: '0.75rem' }}>Something went wrong</h2>

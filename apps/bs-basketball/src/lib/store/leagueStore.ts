@@ -122,6 +122,10 @@ interface LeagueStore {
   league: BasketballLeagueState | null;
   /** True while an async load/create is in flight. */
   loading: boolean;
+  /** A restore of the latest save has been attempted since the app loaded
+   *  (or since the league was last cleared). Lets useLeagueOrHydrate ask once
+   *  instead of every time a page mounts with no league. */
+  restoreTried: boolean;
   /** Last error message, or null. */
   error: string | null;
   /** Transient sim-result toast (new object each sim → re-triggers display). */
@@ -601,6 +605,7 @@ function advanceMarketAfterSigning(league: BasketballLeagueState): { league: Bas
 export const useLeagueStore = create<LeagueStore>((set, get) => ({
   league: null,
   loading: false,
+  restoreTried: false,
   error: null,
   simToast: null,
   simProgress: null,
@@ -695,7 +700,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
   },
 
   async continueLatest() {
-    set({ loading: true, error: null });
+    set({ loading: true, error: null, restoreTried: true });
     try {
       const meta = await mostRecentLeague();
       if (!meta) {
@@ -769,7 +774,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
   },
 
   clearActive() {
-    set({ league: null, error: null });
+    set({ league: null, error: null, restoreTried: false });
   },
 
   async pickUserTeam(teamId) {

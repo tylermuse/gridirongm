@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { useEffect } from 'react';
+import { recordLastError } from '@bs/core/feedback/client';
 import { recordCrash } from '@/lib/diagnostics/breadcrumbs';
 
 export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
-  useEffect(() => { recordCrash(error, 'page'); }, [error]);
+  useEffect(() => { recordCrash(error, 'page'); recordLastError(error, 'page'); }, [error]);
 
   return (
     <main className="min-h-[60vh] flex flex-col items-center justify-center text-center px-6">
