@@ -38,6 +38,7 @@ import { useSubscription } from '@/components/providers/SubscriptionProvider';
 import { trackEvent } from '@bs/core/analytics/track';
 import { simQuarterLabel } from '@/components/game/simQuarterLabel';
 import { trackFeature } from '@bs/core/analytics/feature';
+import { EMPTY_BOOTH_RECORD, judgeFollow, type BoothFollow, type BoothHost, type BoothRecord, type BoothTake } from '@/lib/engine/boothAdvice';
 import type { Player, Position, GameResult, Team, PlayerStats } from '@/types';
 
 /** Merge two player-stat maps by summing numeric fields. Used to combine the
@@ -1001,6 +1002,24 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
   const liveEngineRef = useRef<LiveCoachEngine | null>(null);
   const [liveExtraEvents, setLiveExtraEvents] = useState<PlayEvent[]>([]);
   const [liveEnginePivotIdx, setLiveEnginePivotIdx] = useState<number | null>(null);
+  // Ask the Booth: the call the user last took from Marcus or Tony, judged once its play is in, and the running record
+  const boothFollowRef = useRef<BoothFollow | null>(null);
+  const [boothRecord, setBoothRecord] = useState<BoothRecord>(EMPTY_BOOTH_RECORD);
+  const [boothVerdict, setBoothVerdict] = useState<{ host: BoothHost; right: boolean; side: BoothFollow['side']; agreed?: boolean; atCount: number } | null>(null);
+  useEffect(() => {
+    const f = boothFollowRef.current;
+    if (!f || !userTeamSide || liveExtraEvents.length <= f.fromIdx) return;
+    boothFollowRef.current = null;
+    const right = judgeFollow(f, liveExtraEvents, userTeamSide);
+    setBoothVerdict(right === null ? null : { host: f.host, right, side: f.side, agreed: f.agreed, atCount: liveExtraEvents.length });
+    if (right === null) return;
+    const hosts: BoothHost[] = f.agreed ? ['marcus', 'tony'] : [f.host];
+    setBoothRecord(r => {
+      const next = { ...r };
+      for (const h of hosts) next[h] = { right: r[h].right + (right ? 1 : 0), wrong: r[h].wrong + (right ? 0 : 1) };
+      return next;
+    });
+  }, [liveExtraEvents, userTeamSide]);
   // Guard: prevents the auto-run effect from generating multiple events
   // before the current one has finished animating + pause.
   const pendingAutoPlayRef = useRef(false);
@@ -2282,6 +2301,37 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
     resumeIfNoDefenseCall();
   };
 
+  // ── Ask the Booth ──
+  const BOOTH_PLAY_TYPES = ['run', 'pass_complete', 'pass_incomplete', 'sack', 'interception', 'fumble', 'punt', 'field_goal_good', 'field_goal_miss'];
+  /** Marcus & Tony's take on this snap, for either menu. `es` is the engine state the menu is showing. */
+  const boothFor = (es: ReturnType<LiveCoachEngine['getState']>, side: 'offense' | 'defense') => {
+    if (!userTeamSide) return undefined;
+    const userScore = userTeamSide === 'home' ? es.homeScore : es.awayScore;
+    const oppScore = userTeamSide === 'home' ? es.awayScore : es.homeScore;
+    const special = side === 'offense' && (es.awaitingXpChoice || es.awaitingKickoffChoice || !!es.awaitingTwoPointCall);
+    return {
+      situation: {
+        quarter: es.overtime && es.quarter < 5 ? 5 : es.quarter,
+        timeSecs: es.timeSecs, down: es.down, yardsToGo: es.yardsToGo, fieldPos: es.fieldPos,
+        userLead: userScore - oppScore,
+        timeoutsLeft: userTeamSide === 'home' ? es.homeTimeouts : es.awayTimeouts,
+      },
+      seed: es.quarter * 100000 + es.timeSecs * 10 + es.down,
+      record: boothRecord,
+      // only on the next snap: once another play has run, the verdict is old news
+      lastVerdict: boothVerdict && !liveExtraEvents.slice(boothVerdict.atCount).some(e => BOOTH_PLAY_TYPES.includes(e.type)) ? boothVerdict : null,
+      onAsk: () => trackLiveCoach('live_coach_booth_asked', { side }),
+      onFollow: (take: BoothTake, agreed: boolean) => {
+        boothFollowRef.current = {
+          host: take.host, agreed, side: special ? 'special' : side, call: take.call,
+          down: es.down, yardsToGo: es.yardsToGo, fromIdx: liveExtraEvents.length,
+        };
+        setBoothVerdict(null);
+        trackLiveCoach('live_coach_booth_followed', { host: take.host, agreed, call: take.call, side, down: es.down, distance: es.yardsToGo });
+      },
+    };
+  };
+
   // ── Calling the defense ──
   /** Is the Call the Defense menu what the pause is for? (CPU scrimmage snap, set showing, defense calling on) */
   const defenseCallPending = (es: ReturnType<LiveCoachEngine['getState']>) =>
@@ -2385,6 +2435,7 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
       onStopCalling={() => { setCallDefenseOn(false, 'menu'); resumeIfNoDefenseCall(); }}
       onAutoSimRest={autoSimRestFromMenu}
       onSimQuarter={() => simQuarter('defense_call')}
+      booth={boothFor(es, 'defense')}
     />
   );
   const liveHomeScore = engineSnapshot?.homeScore ?? currentEvent?.homeScore ?? 0;
@@ -2705,6 +2756,7 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
                 pendingRunoff={es.pendingRunoff ?? 0}
                 defLook={es.defLook ?? null}
                 lastRead={lastLookRead}
+                booth={boothFor(es, 'offense')}
                 onPlayCall={(playCall) => {
                   trackPlayCall(playCall);
                   setOutcomeChip(null);
@@ -3587,6 +3639,7 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
                 pendingRunoff={es.pendingRunoff ?? 0}
                 defLook={es.defLook ?? null}
                 lastRead={lastLookRead}
+                booth={boothFor(es, 'offense')}
                 onPlayCall={(playCall) => {
                   trackPlayCall(playCall);
                   setOutcomeChip(null);
