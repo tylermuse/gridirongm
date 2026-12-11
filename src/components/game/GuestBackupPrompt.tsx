@@ -7,6 +7,7 @@ import { useSubscription } from '@/components/providers/SubscriptionProvider';
 import { useGameStore, flushPendingSave } from '@/lib/engine/store';
 import { AUTOSAVE_SLOT, LEGACY_AUTOSAVE_SLOT, pushCloudAutosaveNow } from '@/lib/data/cloudAutosave';
 import { createClient } from '@bs/core/supabase/client';
+import { uploadPendingSlots } from '@/lib/saves/cloudSlots';
 import { getCloudSyncPreference, isCloudSyncEnabled, peekCloudSaves, setCloudSyncEnabled } from '@bs/core/supabase/cloud-saves';
 import { getItem as idbGetItem, flushPendingWrites } from '@bs/core/storage';
 import { trackEvent } from '@bs/core/analytics/track';
@@ -50,6 +51,8 @@ function firstShowThisVisit(moment: GuestPromptMoment): boolean {
 // One backup run per page load, shared by every mount of the banner
 // (StrictMode double-invoke, or GameShell remounting between pages).
 let inFlight: Promise<GuestBackupOutcome> | null = null;
+// Save-slot upload, once per page load for the same reason.
+let slotUploadStarted = false;
 
 function runBackup(source: BackupSource): Promise<GuestBackupOutcome> {
   inFlight ??= finishGuestBackup({
@@ -125,6 +128,12 @@ export function GuestBackupPrompt() {
   useEffect(() => {
     if (!signedIn) return;
     markDeviceSignedIn();
+    // Save slots follow the account: send up any this device holds that the
+    // account is missing, so they show on the player's other devices.
+    if (!slotUploadStarted) {
+      slotUploadStarted = true;
+      void uploadPendingSlots();
+    }
     if (!source) return;
     let live = true;
     void runBackup(source).then(o => { if (live) setOutcome(o); });
