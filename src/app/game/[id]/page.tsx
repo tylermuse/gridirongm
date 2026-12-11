@@ -1764,7 +1764,15 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
     // incompletion, out of bounds) means the clock is stopped, so no ticking.
     if (!nextEv && liveEngineRef.current && !liveEngineRef.current.isFinished()) {
       const es = liveEngineRef.current.getState();
-      if (es.quarter === currentEvent.quarter) floorSecs = Math.max(0, es.timeSecs - (es.pendingRunoff ?? 0));
+      // When the game stops for the user's call before the next snap, the menu
+      // shows the whistle time (es.timeSecs) and the runoff comes off at the
+      // snap (a timeout cancels it). Ticking into the runoff first made the
+      // clock jump BACK up when the menu opened, so stop at the whistle.
+      const waitsForUser = liveCoachOn && !es.isGameOver && (
+        (!!userTeamSide && es.possession === userTeamSide)
+        || (callDefenseOn && !!userTeamSide && es.possession !== userTeamSide && !!es.offSet)
+        || !!es.awaitingXpChoice || !!es.awaitingKickoffChoice || !!es.awaitingTwoPointCall);
+      if (es.quarter === currentEvent.quarter) floorSecs = Math.max(0, es.timeSecs - (waitsForUser ? 0 : (es.pendingRunoff ?? 0)));
     }
     if (startSecs <= floorSecs) return;
     const TICK_MS: Record<Speed, number> = { '0.5x': 1500, '1x': 1000, '2x': 550, '5x': 250, 'max': 0 };
@@ -1773,7 +1781,7 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
       setClockSecs(prev => (prev == null || prev <= floorSecs ? prev : prev - 1));
     }, tickMs);
     return () => clearInterval(iv);
-  }, [revealedCount, isPlaying, isFinished, speed, liveCoachPaused, currentEvent, allEvents]);
+  }, [revealedCount, isPlaying, isFinished, speed, liveCoachPaused, currentEvent, allEvents, liveCoachOn, callDefenseOn, userTeamSide]);
 
   const skipToEnd = useCallback(() => {
     clearNextPlayTimer();
