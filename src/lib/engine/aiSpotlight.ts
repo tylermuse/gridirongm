@@ -1,9 +1,11 @@
 /**
  * AI Spotlight — shared pre-fetch cache for AI-generated commentary.
  *
- * The SpotlightPopup triggers fetchAiSpotlight() as soon as a spotlight-worthy
- * state change is detected. By the time the user clicks through to the home page,
- * the result is already cached and ready to render.
+ * useAiSpotlightPrefetch (mounted in GameShell, so it runs on every in-game
+ * page) calls fetchAiSpotlight() as soon as a sim lands on a spotlight-worthy
+ * moment. By the time the user opens the dashboard the result is usually
+ * cached; if it isn't, the dashboard waits for it instead of showing the
+ * template and swapping text mid-read.
  *
  * Supports narrative-specific moments:
  *  - preseason: offseason recap (draft picks, FA signings, trades)
@@ -30,6 +32,8 @@ interface CacheEntry {
   key: string;
   topics: AiSpotlightTopic[] | null;
   loading: boolean;
+  /** True from request start until the stream ends (topics may still be arriving). */
+  streaming: boolean;
   error: boolean;
   promise: Promise<void> | null;
 }
@@ -38,6 +42,7 @@ const cache: CacheEntry = {
   key: '',
   topics: null,
   loading: false,
+  streaming: false,
   error: false,
   promise: null,
 };
@@ -56,7 +61,7 @@ export function subscribeAiSpotlight(fn: Listener): () => void {
 }
 
 export function getAiSpotlightState() {
-  return { topics: cache.topics, loading: cache.loading, error: cache.error };
+  return { key: cache.key, topics: cache.topics, loading: cache.loading, streaming: cache.streaming, error: cache.error };
 }
 
 export function buildCacheKey(teamId: string, season: number, week: number, wins: number, losses: number, phase: string) {
@@ -121,6 +126,34 @@ export function detectNarrativeMoment(
   }
 
   return 'weekly';
+}
+
+/**
+ * Where the user's team stands in the playoff bracket. Shared by the dashboard
+ * and the GameShell prefetcher so both build the same fetch options (and so the
+ * same cache key — a mismatch would mean two LLM calls for one moment).
+ *   nextOpponentId : who the user plays next (null when out / champion / not set yet)
+ *   bracketReady   : false in the window where the user won round N but round
+ *                    N+1 isn't populated yet — never fetch then (5/22 stale-opponent bug)
+ */
+export function userPlayoffState(phase: string, playoffBracket: PlayoffMatchup[] | null | undefined, teamId: string) {
+  if (phase !== 'playoffs' || !playoffBracket) {
+    return { nextOpponentId: null as string | null, eliminated: false, bracketReady: true, championshipDone: false };
+  }
+  const userGames = playoffBracket.filter(m =>
+    m.winnerId && (m.homeTeamId === teamId || m.awayTeamId === teamId));
+  const eliminated = userGames.some(m => m.winnerId && m.winnerId !== teamId);
+  const championship = playoffBracket.find(m => m.id === 'championship');
+  const championshipDone = !!championship?.winnerId;
+  const nextGame = playoffBracket.find(m =>
+    !m.winnerId &&
+    m.homeTeamId && m.awayTeamId &&
+    (m.homeTeamId === teamId || m.awayTeamId === teamId));
+  const nextOpponentId = nextGame
+    ? (nextGame.homeTeamId === teamId ? nextGame.awayTeamId! : nextGame.homeTeamId!)
+    : null;
+  const bracketReady = eliminated || championshipDone || nextOpponentId !== null;
+  return { nextOpponentId, eliminated, bracketReady, championshipDone };
 }
 
 export interface FetchOptions {
@@ -518,13 +551,9 @@ export function buildSpotlightTeamData(opts: FetchOptions): Record<string, unkno
   return teamData;
 }
 
-export function fetchAiSpotlight(opts: FetchOptions): Promise<void> {
-  const { team, roster, season, week, phase, narrative } = opts;
-
-  const gp = team.record.wins + team.record.losses;
-  // Allow preseason (gp=0) and seasonOver
-  if (gp === 0 && narrative !== 'preseason' && narrative !== 'seasonOver') return Promise.resolve();
-
+/** The cache key fetchAiSpotlight uses for these options (exported so the dashboard can tell a current result from a stale one). */
+export function aiSpotlightCacheKey(opts: Pick<FetchOptions, 'team' | 'season' | 'week' | 'phase' | 'narrative' | 'playoffBracket' | 'nextOpponentId'>): string {
+  const { team, season, week, phase, narrative } = opts;
   // During playoffs, both `narrative` (playoffsStart) and `week` (frozen at
   // 18) are static across rounds, so without a round-aware suffix the cache
   // would serve the wild-card preview after a divisional win. Tag the key
@@ -533,22 +562,30 @@ export function fetchAiSpotlight(opts: FetchOptions): Promise<void> {
   // prior-round cache entry can't re-render with the wrong team even if the
   // win count happens to match — 5/22 stale-opponent guard.
   let cacheNarrative: string = narrative;
-  let userPlayoffWins = 0;
-  let userPlayoffLosses = 0;
   if (phase === 'playoffs' && opts.playoffBracket) {
     const userGames = opts.playoffBracket.filter(m => m.winnerId && (m.homeTeamId === team.id || m.awayTeamId === team.id));
-    userPlayoffWins = userGames.filter(m => m.winnerId === team.id).length;
-    userPlayoffLosses = userGames.filter(m => m.winnerId && m.winnerId !== team.id).length;
+    const userPlayoffWins = userGames.filter(m => m.winnerId === team.id).length;
+    const userPlayoffLosses = userGames.filter(m => m.winnerId && m.winnerId !== team.id).length;
     const oppKey = opts.nextOpponentId ? `-no${opts.nextOpponentId}` : '';
     cacheNarrative = `${narrative}-pw${userPlayoffWins}-pl${userPlayoffLosses}${oppKey}`;
   }
+  return buildCacheKey(team.id, season, week, team.record.wins, team.record.losses, `${phase}-${cacheNarrative}`);
+}
 
-  const key = buildCacheKey(team.id, season, week, team.record.wins, team.record.losses, `${phase}-${cacheNarrative}`);
+export function fetchAiSpotlight(opts: FetchOptions): Promise<void> {
+  const { team, roster, narrative } = opts;
+
+  const gp = team.record.wins + team.record.losses;
+  // Allow preseason (gp=0) and seasonOver
+  if (gp === 0 && narrative !== 'preseason' && narrative !== 'seasonOver') return Promise.resolve();
+
+  const key = aiSpotlightCacheKey(opts);
   if (key === cache.key && (cache.topics || cache.loading)) return cache.promise ?? Promise.resolve();
 
   cache.key = key;
   cache.topics = null;
   cache.loading = true;
+  cache.streaming = true;
   cache.error = false;
   notify();
 
@@ -697,6 +734,7 @@ export function fetchAiSpotlight(opts: FetchOptions): Promise<void> {
       }
 
       if (cache.key !== key) return;
+      cache.streaming = false;
 
       if (accumulated.length === 0) {
         cache.loading = false;
@@ -711,6 +749,7 @@ export function fetchAiSpotlight(opts: FetchOptions): Promise<void> {
     } catch {
       if (cache.key !== key) return;
       cache.loading = false;
+      cache.streaming = false;
       cache.error = true;
       cache.key = '';
       notify();
