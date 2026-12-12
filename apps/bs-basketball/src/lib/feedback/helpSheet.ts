@@ -56,6 +56,7 @@ DURING A LIVE GAME
 - Why: games are simulated before you watch them. "Watch Live" sims the league up to your game and then replays it play by play, so the result is already decided.
 - To watch your game: the red "Watch Live" button in the top bar, or "▶ Watch Live" on the Dashboard's next-game card (the one that works on phones). The Playoffs page has its own "▶ Watch Live". Your games open with a pregame show: press "🏀 Tip Off".
 - Live controls: "⏸ Pause" / "▶ Play", speeds "1×", "2×", "5×" and "Max", "Next quarter ⏭", "Skip to final →" and "Exit". At halftime press "Start the 2nd half ▶". At the end, "Box Score →".
+- "🎥 Court Cam" in the live game controls shows every possession in live 3D. It is a Premium feature, but some free players get 3 free Court Cam games a week; for them the button shows how many are left. A game counts once a quarter ends while Court Cam is playing it, and the count resets every Monday. Once they are used up, games play without Court Cam. Premium has unlimited Court Cam.
 - A finished game's box score page has a "▶ Replay" button (with "Watch" in front of it on wider screens) that replays the game.
 
 SIMMING AND ADVANCING
