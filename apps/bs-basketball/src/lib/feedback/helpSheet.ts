@@ -137,6 +137,7 @@ COACHES
 - To hire: in the "Coaching market" card switch between "Head coaches" and "Dev coaches" and press "Hire". Hiring replaces the current coach in one step. "Extend" offers your coach 1 to 5 more years (he can refuse).
 - Coach salaries and the money owed to a fired coach never count against the salary cap.
 - Not in the game: assistant coaches, scouts or trainers, and picking the coach's scheme.
+- Editing a coach's ratings is only possible with God Mode on, and only for your own head coach ("🛠️ Edit ratings" on his card). Not in the game: editing the development coach's ratings or another team's coach.
 
 JOB SECURITY
 - The Dashboard shows "Fan Pulse", "Owner" approval and an "Owner objectives" card with your job status ("Safe", "On Notice", "Hot Seat", "Final Warning"). Approval changes once a year at the end of the season, from wins, playoff results and the objectives.
@@ -146,7 +147,7 @@ SETTINGS
 - "Settings" in the sidebar. Sections: "Account", "Cloud Saves", "Appearance" (Light / Dark), "Sound" (Muted / On, off by default; no volume control), "God Mode", "Switch Team", "League Rules", "League Expansion" and "Start New Game".
 - "League Rules" changes apply only after "Save rules" ("Reset to defaults" restores them). It has "Cap & Contracts", "Calendar" ("Trade deadline"), "Health & Development" (injuries, progression, aging, retirement age) and "Roster" ("Max roster size"). No God Mode needed.
 - The salary cap can be changed but not turned off: "League Rules", "Cap & Contracts", "Salary cap" ("Grows yearly" or a "Flat cap" from $80M to $400M) and "Annual cap growth". The same section has the luxury tax line and rate, the aprons, the max contract and the minimum salary.
-- "God Mode" (commissioner mode, for editing ratings and more): Settings, "God Mode", "On". It adds a "🛠️ God Mode" editor on every player's card (position, age, potential, ratings, contract, heal or injure, trade request), "Force Win" / "Force Loss" for your next game on the Dashboard, and the "Create Player" and "Relocate / rebrand a franchise" sections in Settings. A league that has ever had God Mode on never counts on the Global GM Board, even after you turn it off.
+- "God Mode" (commissioner mode, for editing ratings and more): Settings, "God Mode", "On". It adds a "🛠️ God Mode" editor on every player's card (position, age, potential, ratings, contract, heal or injure, trade request), "Force Win" / "Force Loss" for your next game on the Dashboard, the "Create Player" and "Relocate / rebrand a franchise" sections in Settings, "🛠️ Edit ratings" on your head coach's card in "Staff" (Offense, Defense, Development, Morale, then "Save ratings"), and "🛠️ Change winner" on each player award on the "Awards" page (pick any player; "Back to voted winner" undoes it; "Coach of the Year" cannot be changed). A league that has ever had God Mode on never counts on the Global GM Board, even after you turn it off.
 - "Switch Team": click a team, then "Take over". Your old team is run by the AI.
 - Not in the game: a difficulty setting.
 

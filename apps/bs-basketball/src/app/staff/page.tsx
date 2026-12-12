@@ -22,6 +22,7 @@ import {
   firePreview, evaluateCoachExtension, teamCoachDeadMoney, type ExtensionResult,
 } from '@/lib/coaching/contracts';
 import { coachCareer } from '@/lib/coaching/career';
+import { isGodMode, COACH_RATING_KEYS, type CoachRatingKey } from '@/lib/godMode/godMode';
 import type { BaseCoach } from '@bs/core/adapter';
 import { resolveBasketballPDCEffect, type BasketballPlayer, type BasketballTeam } from '@bs/sport-basketball';
 
@@ -29,6 +30,7 @@ const MARKET_ROLE_OPTIONS: ReadonlyArray<{ value: StaffRole; label: string }> = 
   { value: 'HC', label: 'Head coaches' },
   { value: 'PDC', label: 'Dev coaches' },
 ];
+const COACH_RATING_LABELS: Record<CoachRatingKey, string> = { offense: 'Offense', defense: 'Defense', development: 'Development', morale: 'Morale' };
 const EXT_YEAR_OPTIONS = [1, 2, 3, 4, 5].map(n => ({ value: String(n), label: String(n) }));
 
 /**
@@ -38,13 +40,15 @@ const EXT_YEAR_OPTIONS = [1, 2, 3, 4, 5].map(n => ({ value: String(n), label: St
  */
 export default function StaffPage() {
   const { league, loading, error } = useLeagueOrHydrate();
-  const { hireCoach, fireCoach, extendCoach, loading: busy } = useLeagueStore();
+  const { hireCoach, fireCoach, extendCoach, godEditCoachRatings, loading: busy } = useLeagueStore();
   const [marketRole, setMarketRole] = useState<StaffRole>('HC');
   const [pendingHire, setPendingHire] = useState<BaseCoach | null>(null);
   const [pendingFire, setPendingFire] = useState<StaffRole | null>(null);
   const [extendFor, setExtendFor] = useState<StaffRole | null>(null);
   const [extYears, setExtYears] = useState(3);
   const [extResult, setExtResult] = useState<ExtensionResult | null>(null);
+  // God Mode head-coach rating editor: null = closed, else the draft values.
+  const [ratingDraft, setRatingDraft] = useState<Record<CoachRatingKey, number> | null>(null);
 
   const team = useMemo<BasketballTeam | null>(() => {
     if (!league?.userTeamId) return null;
@@ -98,6 +102,12 @@ export default function StaffPage() {
     setExtResult(r);
   }
 
+  async function saveRatings() {
+    if (!hc || !ratingDraft) return;
+    await godEditCoachRatings(hc.id, ratingDraft);
+    setRatingDraft(null);
+  }
+
   const firing = pendingFire ? incumbentFor(pendingFire) : null;
   const firingPreview = firing ? firePreview(firing, season) : null;
   const hireIncumbent = pendingHire ? incumbentFor(pendingHire.role as StaffRole) : null;
@@ -122,7 +132,20 @@ export default function StaffPage() {
       <Card className="mb-4">
         <CardHeader>
           <CardTitle>Head Coach</CardTitle>
-          {hc && <StaffActions coach={hc} season={season} busy={busy} onExtend={() => { setExtendFor('HC'); setExtResult(null); }} onFire={() => setPendingFire('HC')} />}
+          {hc && (
+            <div className="flex items-center gap-2">
+              {isGodMode(league) && (
+                <Button
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => setRatingDraft({ offense: hc.ratings.offense, defense: hc.ratings.defense, development: hc.ratings.development, morale: hc.ratings.morale })}
+                >
+                  🛠️ Edit ratings
+                </Button>
+              )}
+              <StaffActions coach={hc} season={season} busy={busy} onExtend={() => { setExtendFor('HC'); setExtResult(null); }} onFire={() => setPendingFire('HC')} />
+            </div>
+          )}
         </CardHeader>
         {hc && scheme ? (
           <div>
@@ -273,6 +296,39 @@ export default function StaffPage() {
             <p className="text-[var(--text-sec)]">
               {pendingFire === 'HC' ? 'An interim head coach takes over until you hire a replacement.' : 'The slot stays vacant (neutral development) until you hire.'}
               {' '}Coach money is an owner expense, not a cap charge.
+            </p>
+          </div>
+        )}
+      />
+
+      {/* God Mode: head-coach ratings */}
+      <ConfirmModal
+        open={!!ratingDraft && !!hc}
+        onClose={() => setRatingDraft(null)}
+        title={hc ? `Edit ${hc.firstName} ${hc.lastName}'s ratings` : ''}
+        confirmLabel="Save ratings"
+        loading={busy}
+        onConfirm={() => void saveRatings()}
+        body={ratingDraft && (
+          <div className="space-y-3">
+            {COACH_RATING_KEYS.map(k => (
+              <label key={k} className="flex items-center gap-3">
+                <span className="w-24 text-[var(--text-sec)]">{COACH_RATING_LABELS[k]}</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={99}
+                  step={1}
+                  value={ratingDraft[k]}
+                  onChange={e => setRatingDraft({ ...ratingDraft, [k]: Number(e.target.value) })}
+                  aria-label={COACH_RATING_LABELS[k]}
+                  className="flex-1"
+                />
+                <span className="w-8 text-right font-bold tabular-nums">{ratingDraft[k]}</span>
+              </label>
+            ))}
+            <p className="text-xs text-[var(--text-sec)]">
+              Overall: <b>{Math.round((ratingDraft.offense + ratingDraft.defense + ratingDraft.development + ratingDraft.morale) / 4)}</b>. God Mode edit — applies right away.
             </p>
           </div>
         )}

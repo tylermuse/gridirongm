@@ -88,3 +88,32 @@ describe('awards computation', () => {
     expect(awards.winners.mvp).toBeTruthy();
   });
 });
+
+describe('commissioner (God Mode) award picks', () => {
+  it('replace the voted winner everywhere the awards are read, and can be undone', async () => {
+    const { setGodMode, setAwardOverride } = await import('@/../apps/bs-basketball/src/lib/godMode/godMode');
+    const { buildSeasonHistoryEntry } = await import('@/../apps/bs-basketball/src/lib/history/history');
+    let league = setGodMode(runPlayoffsToCompletion(playFullRegularSeason('award-override')), true);
+    const voted = computeSeasonAwards(league)!;
+    expect(voted.overridden).toEqual([]);
+    const votedMvp = voted.winners.mvp!.winnerId;
+    const pick = voted.winners.mvp!.finalists[0];
+    expect(pick).toBeTruthy();
+
+    league = setAwardOverride(league, 'mvp', pick);
+    const after = computeSeasonAwards(league)!;
+    expect(after.winners.mvp!.winnerId).toBe(pick);
+    expect(after.winners.mvp!.finalists[0]).toBe(votedMvp);
+    expect(after.winners.mvp!.finalists).not.toContain(pick);
+    expect(after.overridden).toEqual(['mvp']);
+    // Other awards are untouched.
+    expect(after.winners.dpoy).toEqual(voted.winners.dpoy);
+    // Season history records the pick.
+    expect(buildSeasonHistoryEntry(league).mvp?.id).toBe(pick);
+
+    // Picking the voted winner again is not an override; null restores the vote.
+    expect(computeSeasonAwards(setAwardOverride(league, 'mvp', votedMvp))!.overridden).toEqual([]);
+    const restored = computeSeasonAwards(setAwardOverride(league, 'mvp', null))!;
+    expect(restored.winners.mvp).toEqual(voted.winners.mvp);
+  });
+});

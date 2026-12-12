@@ -2043,8 +2043,82 @@ function DiscordBanner() {
 
 import { Suspense } from 'react';
 
+/**
+ * Shown instead of the dashboard when a league is loaded but its userTeamId
+ * matches no team (a stale or damaged local save). The dashboard reads
+ * userTeam.conference and friends straight away, so without this the whole
+ * home page crashed with "cannot read 'conference' of undefined" and the
+ * player had no way out (in-game report, Dec 12).
+ */
+function MissingTeamRecovery() {
+  const teams = useGameStore(s => s.teams);
+  const switchTeam = useGameStore(s => s.switchTeam);
+  const resetLeague = useGameStore(s => s.resetLeague);
+  const [pickedTeamId, setPickedTeamId] = useState('');
+  const [confirmNewGame, setConfirmNewGame] = useState(false);
+  const [startingNewGame, setStartingNewGame] = useState(false);
+  const sortedTeams = [...teams].sort((a, b) => `${a.city} ${a.name}`.localeCompare(`${b.city} ${b.name}`));
+
+  // Same reset the Settings "Start New Game" button does: wipe in memory,
+  // flush, clear the persisted record, then hard-load the team picker.
+  async function handleStartNewGame() {
+    setStartingNewGame(true);
+    resetLeague();
+    try {
+      await flushToStorage();
+      await (useGameStore as unknown as { persist?: { clearStorage?: () => Promise<void> | void } })
+        .persist?.clearStorage?.();
+    } catch (err) {
+      console.error('[Missing team recovery] storage clear failed', err);
+    }
+    window.location.href = '/';
+  }
+
+  return (
+    <div className="min-h-[60vh] flex items-center justify-center p-4">
+      <Card className="max-w-md w-full">
+        <CardHeader><CardTitle>We couldn&apos;t load your team</CardTitle></CardHeader>
+        <div className="space-y-4">
+          <p className="text-sm text-[var(--text-sec)]">
+            This league is loaded, but the team you were running is missing from it.
+            {sortedTeams.length > 0 ? ' Pick a team to keep playing this league, or start a new game.' : ' Start a new game to get back on the field.'}
+            {' '}Your saved slots are not touched.
+          </p>
+          {sortedTeams.length > 0 && (
+            <div className="flex flex-col sm:flex-row gap-2">
+              <select
+                aria-label="Team to take over"
+                value={pickedTeamId}
+                onChange={e => setPickedTeamId(e.target.value)}
+                className="flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)] text-sm px-3 py-2"
+              >
+                <option value="">Choose a team…</option>
+                {sortedTeams.map(t => (
+                  <option key={t.id} value={t.id}>{t.city} {t.name}</option>
+                ))}
+              </select>
+              <Button disabled={!pickedTeamId} onClick={() => switchTeam(pickedTeamId)}>Take Over Team</Button>
+            </div>
+          )}
+          <div className="flex items-center gap-2">
+            {confirmNewGame ? (
+              <>
+                <Button variant="danger" busy={startingNewGame} onClick={handleStartNewGame}>Yes, wipe this league</Button>
+                <Button variant="ghost" disabled={startingNewGame} onClick={() => setConfirmNewGame(false)}>Cancel</Button>
+              </>
+            ) : (
+              <Button variant="secondary" onClick={() => setConfirmNewGame(true)}>Start New Game</Button>
+            )}
+          </div>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
 function HomeContent({ realTeams }: { realTeams?: PickerTeam[] }) {
   const initialized = useGameStore(s => s.initialized);
+  const hasUserTeam = useGameStore(s => s.teams.some(t => t.id === s.userTeamId));
   const searchParams = useSearchParams();
   // ?roster= and ?import=fbgm (a Football GM upload, e.g. handed off from /live)
   // open the team picker even for a player with a saved league; picking a team
@@ -2061,6 +2135,9 @@ function HomeContent({ realTeams }: { realTeams?: PickerTeam[] }) {
     if (showDashboard && !wasDashboard.current) window.scrollTo({ top: 0, behavior: 'instant' });
     wasDashboard.current = showDashboard;
   }, [showDashboard]);
+  // A loaded league whose userTeamId matches no team would crash the dashboard
+  // on its first userTeam read; show a way out instead.
+  if (showDashboard && !hasUserTeam) return <MissingTeamRecovery />;
   return showDashboard ? <Dashboard /> : <TeamPicker realTeams={realTeams} />;
 }
 

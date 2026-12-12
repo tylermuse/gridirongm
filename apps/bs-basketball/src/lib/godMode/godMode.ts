@@ -12,7 +12,7 @@ import {
   computeOverall, generateBasketballPlayer, BASKETBALL_POSITIONS,
   type BasketballPlayer, type BasketballPosition, type BasketballRatings, type BasketballStats,
 } from '@bs/sport-basketball';
-import type { BaseContract, BaseLeagueState, PlayerId } from '@bs/core/adapter';
+import type { BaseCoach, BaseContract, BaseLeagueState, PlayerId } from '@bs/core/adapter';
 import type { InjuryMap } from '../injuries';
 
 type LeagueState = BaseLeagueState<BasketballRatings, BasketballStats>;
@@ -279,4 +279,71 @@ export function createPlayer(league: LeagueState, opts: CreatePlayerOpts): { lea
     };
   }
   return { league: stampUsed(next), playerId: id };
+}
+
+// ---------------------------------------------------------------------------
+// Head-coach ratings
+// ---------------------------------------------------------------------------
+
+export const COACH_RATING_KEYS = ['offense', 'defense', 'development', 'morale'] as const;
+export type CoachRatingKey = typeof COACH_RATING_KEYS[number];
+export type CoachRatingsEdit = Partial<Record<CoachRatingKey, number>>;
+
+/**
+ * Set a head coach's ratings (each clamped to 0-99). No-op unless God Mode is
+ * on, and only for head coaches: a development coach's other three ratings
+ * are not used anywhere. Pure; ratings already live on the saved coach, so
+ * this adds no save field.
+ */
+export function editCoachRatings(league: LeagueState, coachId: string, patch: CoachRatingsEdit): LeagueState {
+  if (!isGodMode(league)) return league;
+  const coaches = (league.coaches ?? {}) as Record<string, BaseCoach>;
+  const coach = coaches[coachId];
+  if (!coach || coach.role !== 'HC') return league;
+  const ratings = { ...coach.ratings };
+  for (const k of COACH_RATING_KEYS) {
+    const v = patch[k];
+    if (v == null || !Number.isFinite(v)) continue;
+    ratings[k] = clamp(v, 0, 99);
+  }
+  return { ...league, coaches: { ...coaches, [coachId]: { ...coach, ratings } } as LeagueState['coaches'] };
+}
+
+// ---------------------------------------------------------------------------
+// Award-winner overrides
+// ---------------------------------------------------------------------------
+
+/** Player awards a commissioner can re-assign. Coach of the Year is a team
+ *  honor on the awards page, so it is not overridable. */
+export const AWARD_OVERRIDE_KEYS = ['mvp', 'finalsMvp', 'dpoy', 'roy', 'sixthMan', 'mip'] as const;
+export type AwardOverrideKey = typeof AWARD_OVERRIDE_KEYS[number];
+type AwardOverrideMap = Record<string, Partial<Record<AwardOverrideKey, string>>>;
+
+/**
+ * The commissioner's award picks for the league's current season. Stored on
+ * league.sportData.awardOverrides[season] (an optional field, like godMode
+ * itself, so older saves load unchanged). Picks stay in force after God Mode
+ * is switched off, the same way player edits do.
+ */
+export function awardOverridesFor(league: LeagueState | null): Partial<Record<AwardOverrideKey, string>> {
+  const all = (league?.sportData as LeagueSportData | undefined)?.awardOverrides as AwardOverrideMap | undefined;
+  return all?.[String(league?.currentSeason)] ?? {};
+}
+
+/**
+ * Pick the winner of an award for the current season, or pass null to go back
+ * to the voted winner. No-op unless God Mode is on, or if the player does not
+ * exist. Pure.
+ */
+export function setAwardOverride(league: LeagueState, award: AwardOverrideKey, playerId: string | null): LeagueState {
+  if (!isGodMode(league)) return league;
+  if (!AWARD_OVERRIDE_KEYS.includes(award)) return league;
+  if (playerId != null && !league.players[playerId as PlayerId]) return league;
+  const sd = league.sportData as LeagueSportData;
+  const all = { ...((sd?.awardOverrides as AwardOverrideMap | undefined) ?? {}) };
+  const seasonKey = String(league.currentSeason);
+  const forSeason = { ...(all[seasonKey] ?? {}) };
+  if (playerId == null) delete forSeason[award]; else forSeason[award] = playerId;
+  if (Object.keys(forSeason).length === 0) delete all[seasonKey]; else all[seasonKey] = forSeason;
+  return { ...league, sportData: { ...sd, awardOverrides: all } };
 }

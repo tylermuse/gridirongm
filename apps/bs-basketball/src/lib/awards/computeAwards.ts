@@ -33,6 +33,7 @@ import type {
 import type { BasketballRatings } from '@bs/sport-basketball';
 import { getBracket } from '../playoffs';
 import { getHeadCoach } from '../coaching/coaches';
+import { awardOverridesFor, type AwardOverrideKey } from '../godMode/godMode';
 
 type LeagueState = BaseLeagueState<BasketballRatings, BasketballStats>;
 type GameResult = BaseGameResult<BasketballStats>;
@@ -45,6 +46,8 @@ export interface SeasonAwards {
   /** Aggregated Finals-only totals per player (null until a champion exists). */
   finalsStats: Map<PlayerId, BasketballStats> | null;
   championTeamId: TeamId | null;
+  /** Awards whose winner is a commissioner (God Mode) pick, not the vote. */
+  overridden: AwardOverrideKey[];
 }
 
 function isPlayoffGame(g: GameResult): boolean {
@@ -151,5 +154,28 @@ export function computeSeasonAwards(league: LeagueState): SeasonAwards | null {
     minGamesPlayed: 50,
   });
 
-  return { season: league.currentSeason, winners, seasonStats, finalsStats, championTeamId };
+  // Commissioner (God Mode) picks replace the voted winner. Applied here so the
+  // awards page, ceremony, recap and season history all agree. Finals MVP only
+  // applies once there is a champion, like the award itself.
+  const overridden: AwardOverrideKey[] = [];
+  const overrides = awardOverridesFor(league);
+  for (const key of Object.keys(overrides) as AwardOverrideKey[]) {
+    const pickId = overrides[key] as PlayerId | undefined;
+    const pick = pickId ? (league.players[pickId] as BasketballPlayer | undefined) : undefined;
+    if (!pick) continue;
+    if (key === 'finalsMvp' && !championTeamId) continue;
+    const voted = winners[key];
+    if (voted?.winnerId === pick.id) continue;
+    winners[key] = {
+      winnerId: pick.id,
+      teamId: pick.rosterSlot?.teamId,
+      // The voted winner drops to the head of the finalists.
+      finalists: [...(voted ? [voted.winnerId] : []), ...(voted?.finalists ?? [])].filter(id => id !== pick.id).slice(0, 5),
+      reasoning: `${pick.firstName} ${pick.lastName} was named the winner by the commissioner.`,
+      score: voted?.score ?? 0,
+    };
+    overridden.push(key);
+  }
+
+  return { season: league.currentSeason, winners, seasonStats, finalsStats, championTeamId, overridden };
 }
