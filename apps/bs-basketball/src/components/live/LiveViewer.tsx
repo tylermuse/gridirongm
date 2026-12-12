@@ -20,6 +20,8 @@ import { LiveSim3D, SIM_RATE, useSim3DMode } from '@/components/live/LiveSim3D';
 import { isRealPhoto, lineupsAt, sampleSkinFromPhoto, toSimPlayers, toSimPossession, toSimTeam, type SimPossession } from '@/lib/live/liveSim3d';
 import { useLiveGameTelemetry } from '@/lib/telemetry/useLiveGameTelemetry';
 import { trackFeature } from '@bs/core/analytics/feature';
+import { trackEvent } from '@bs/core/analytics/track';
+import { COURT_CAM_WEEKLY_FREE_GAMES, countGame, courtCamCapArm, readCourtCamQuota, type CourtCamQuotaState } from '@/lib/courtCamQuota';
 import type { BaseGameResult } from '@bs/core/adapter';
 import type { BasketballPlayer, BasketballStats, BasketballTeam, PlayLog } from '@bs/sport-basketball';
 
@@ -42,7 +44,8 @@ const TONE: Record<MomentTone, string> = {
 // too — same gating as BS Football. This env flag is only a local-dev override
 // so the broadcast can be tested on localhost without a premium account.
 const GAME_AUDIO_DEV_OVERRIDE = process.env.NEXT_PUBLIC_GAME_AUDIO === '1';
-// Court Cam (live 3D sim) is Premium too; this flag lets it be tested locally.
+// Court Cam (live 3D sim) is Premium, except for free devices in the weekly-cap test arm (src/lib/courtCamQuota.ts).
+// This flag lets it be tested locally.
 const SIM3D_DEV_OVERRIDE = process.env.NEXT_PUBLIC_SIM3D === '1';
 /** Skin tones measured from headshots, per photo URL, for the whole session (null = couldn't read it). */
 const photoSkinCache = new Map<string, string | null>();
@@ -125,10 +128,27 @@ export function LiveViewer({
   const last = cursor > 0 ? events[cursor - 1] : null;
   const crunch = !!(last && moments[cursor - 1]?.crunch) && !atEnd;
 
-  const { tier, isAdmin, isFoundingMember } = useSubscription();
+  const { tier, isAdmin, isFoundingMember, loading: subLoading } = useSubscription();
   const isPremium = tier === 'premium' || isAdmin || isFoundingMember;
+  // ---- Court Cam weekly free allowance (A/B test, src/lib/courtCamQuota.ts) ----
+  // Read once per game, after the subscription has loaded, so a Premium player is never locked while it loads and a
+  // game that opens with allowance left plays out in Court Cam to the final buzzer.
+  const [camQuota, setCamQuota] = useState<CourtCamQuotaState | null>(null);
+  const camQuotaGameRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (subLoading || camQuotaGameRef.current === userGameId) return;
+    camQuotaGameRef.current = userGameId;
+    const arm = isPremium ? null : courtCamCapArm();
+    const q = readCourtCamQuota({ gameId: userGameId, isPremium, arm });
+     
+    setCamQuota(q);
+    if (!isPremium) trackEvent('court_cam_game_view', { game_id: userGameId, cap_arm: arm, allowed: q.allowed, used: q.used, limit: COURT_CAM_WEEKLY_FREE_GAMES });
+    if (q.blocked) trackEvent('court_cam_quota_blocked', { game_id: userGameId, used: q.used, limit: COURT_CAM_WEEKLY_FREE_GAMES, cap_arm: 'cap' });
+  }, [subLoading, userGameId, isPremium]);
+  const camCapped = !isPremium && !!camQuota?.capped;
+  const camBlocked = !isPremium && !!camQuota?.blocked;
   // ---- Court Cam (live 3D sim): one possession at a time, the viewer holds until the sim is done ----
-  const canSim3d = SIM3D_DEV_OVERRIDE || isPremium;
+  const canSim3d = SIM3D_DEV_OVERRIDE || isPremium || (camCapped && !!camQuota?.allowed);
   const [sim3dPref, setSim3dPref] = useSim3DMode();
   const sim3dEnabled = real && canSim3d && sim3dPref;
   const [sim3dActive, setSim3dActive] = useState(false);
@@ -264,6 +284,38 @@ export function LiveViewer({
     sim3dTrackedRef.current = userGameId;
     trackFeature('live_sim_3d', { game_id: userGameId });
   }, [sim3dActive, userGameId]);
+  // Weekly allowance: a capped free game counts once a quarter ends after Court Cam has played some of it.
+  const camPlayedRef = useRef(false);
+  useEffect(() => { if (sim3dActive) camPlayedRef.current = true; }, [sim3dActive]);
+  const camCountedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!camCapped || !camQuota || !camPlayedRef.current || camCountedRef.current === userGameId) return;
+    if (!events.slice(0, cursor).some(e => e.kind === 'period')) return;
+    camCountedRef.current = userGameId;
+    if (camQuota.thisGameCounted) return;
+    const used = countGame(userGameId);
+    trackEvent('court_cam_quota_used', { game_id: userGameId, used, limit: COURT_CAM_WEEKLY_FREE_GAMES, cap_arm: 'cap' });
+     
+    setCamQuota(q => (q ? { ...q, used, left: Math.max(0, COURT_CAM_WEEKLY_FREE_GAMES - used), thisGameCounted: true } : q));
+  }, [camCapped, camQuota, cursor, events, userGameId]);
+  // Premium strip for capped free players: once when a game opens with the week used up (and Court Cam wanted),
+  // and once at the final buzzer of a free Court Cam game. Never a hard stop.
+  const [camUpsell, setCamUpsell] = useState<null | 'cap_out' | 'game_end'>(null);
+  const camUpsellShownRef = useRef<Set<string>>(new Set());
+  const showCamUpsell = useCallback((reason: 'cap_out' | 'game_end') => {
+    if (camUpsellShownRef.current.has(reason)) return;
+    camUpsellShownRef.current.add(reason);
+    setCamUpsell(reason);
+    trackEvent('court_cam_upsell_shown', { game_id: userGameId, reason, cap_arm: 'cap' });
+  }, [userGameId]);
+  useEffect(() => {
+     
+    if (camBlocked && sim3dPref) showCamUpsell('cap_out');
+  }, [camBlocked, sim3dPref, showCamUpsell]);
+  useEffect(() => {
+     
+    if (atEnd && camCapped && camQuota?.thisGameCounted) showCamUpsell('game_end');
+  }, [atEnd, camCapped, camQuota?.thisGameCounted, showCamUpsell]);
   /** `open`: start with the show open (false when picking back up after a skip). */
   const startBroadcast = useCallback((fromIndex: number, open = true) => {
     if (!home || !away || fromIndex >= events.length) return;
@@ -528,9 +580,23 @@ export function LiveViewer({
             </div>
           )}
           {real && (canSim3d ? (
-            <button onClick={() => setSim3dPref(!sim3dPref)} className="rounded-lg px-3 py-1.5 text-sm font-bold transition-colors" title="Court Cam — live 3D view of every possession"
+            <button onClick={() => setSim3dPref(!sim3dPref)} className="rounded-lg px-3 py-1.5 text-sm font-bold transition-colors"
+              title={camCapped
+                ? `Free players get ${COURT_CAM_WEEKLY_FREE_GAMES} Court Cam games a week (a game counts once a quarter ends in Court Cam). Premium is unlimited.`
+                : 'Court Cam — live 3D view of every possession'}
               style={sim3dPref ? { background: '#7c3aed', color: '#fff' } : { background: 'var(--surface-2)', color: 'var(--text-sec)' }}>
               🎥 {sim3dPref ? 'Court Cam on' : 'Court Cam'}
+              {camCapped && camQuota && (
+                <span className="ml-1.5 rounded px-1 text-[10px] font-bold" style={sim3dPref ? { background: 'rgba(255,255,255,0.2)' } : { background: 'var(--border)' }}>
+                  {camQuota.thisGameCounted ? `${camQuota.left} left` : `${camQuota.left} of ${COURT_CAM_WEEKLY_FREE_GAMES} left`}
+                </span>
+              )}
+            </button>
+          ) : camBlocked ? (
+            <button onClick={() => { trackEvent('court_cam_quota_locked_click', { game_id: userGameId, cap_arm: 'cap' }); camUpsellShownRef.current.delete('cap_out'); showCamUpsell('cap_out'); }}
+              className="rounded-lg px-3 py-1.5 text-sm font-bold bg-[var(--surface-2)] text-[var(--text-sec)]"
+              title={`You've used this week's ${COURT_CAM_WEEKLY_FREE_GAMES} free Court Cam games. They reset Monday; Premium is unlimited.`}>
+              🎥 Court Cam <span className="text-[10px] font-black uppercase tracking-wider text-[#7c3aed]">0 left · Premium</span>
             </button>
           ) : (
             <Link href="/pricing" className="rounded-lg px-3 py-1.5 text-sm font-bold bg-[var(--surface-2)] text-[var(--text-sec)]" title="Court Cam — live 3D view of every possession — is a Premium feature">
@@ -577,6 +643,29 @@ export function LiveViewer({
         </div>
       </div>
 
+      {camUpsell && camQuota && (
+        <div className="absolute left-1/2 -translate-x-1/2 bottom-20 z-20 max-w-md w-[calc(100%-2rem)] rounded-xl border border-[#7c3aed]/40 bg-[var(--surface)] px-4 py-3 text-xs shadow-lg flex items-center gap-3">
+          <div className="flex-1">
+            <div className="font-bold text-sm">
+              {camUpsell === 'cap_out'
+                ? `You've watched your ${COURT_CAM_WEEKLY_FREE_GAMES} free Court Cam games this week.`
+                : camQuota.left > 0
+                  ? `${camQuota.left} free Court Cam game${camQuota.left === 1 ? '' : 's'} left this week.`
+                  : 'That was your last free Court Cam game this week.'}
+            </div>
+            <div className="text-[var(--text-sec)] mt-0.5">
+              {camUpsell === 'cap_out'
+                ? 'Premium is unlimited Court Cam for every game, with Marcus & Tony on the call. Your free games reset Monday, and this game keeps playing without it.'
+                : 'Premium is unlimited Court Cam for every game, with Marcus & Tony on the call. Free games reset Monday.'}
+            </div>
+          </div>
+          <Link href="/pricing" onClick={() => trackEvent('court_cam_upsell_clicked', { game_id: userGameId, reason: camUpsell, cap_arm: 'cap' })}
+            className="shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold text-white" style={{ background: '#7c3aed' }}>
+            ✨ Go Premium
+          </Link>
+          <button onClick={() => setCamUpsell(null)} className="font-bold text-[var(--text-sec)]" aria-label="Dismiss">✕</button>
+        </div>
+      )}
       {broadcast.status === 'blocked' && !held && (
         <button onClick={broadcast.resume} className="absolute left-1/2 -translate-x-1/2 bottom-20 z-20 rounded-full px-5 py-2.5 text-sm font-bold text-white shadow-lg" style={{ background: '#059669' }}>
           ▶ Tap to start the audio broadcast
