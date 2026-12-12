@@ -509,7 +509,7 @@ function Sim3dDefaultTest({ f }: { f: Sim3dFollowup | null }) {
   ];
   return (
     <div className="mt-5">
-      <h3 className="text-xs font-bold text-gray-700 mb-1">Default-on test (since Nov 6)</h3>
+      <h3 className="text-xs font-bold text-gray-700 mb-1">Default-on test (Nov 6 – Dec 12, ended)</h3>
       <p className="text-xs text-gray-500 mb-2">
         New devices are randomly started with 3D on or off; everyone can still toggle. Because the split is random, the gap here is what 3D actually causes.
         Read it once each arm has a few hundred devices and a week of data.
