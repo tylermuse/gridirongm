@@ -8,6 +8,7 @@ import { getTradeDeadlineDay } from '../rules/leagueRules';
 import { regularSeasonStatsByPlayer } from '../stats/seasonStats';
 import { teamFinances } from '../finances/finances';
 import type { SpotlightEpisode } from './spotlight';
+import { buildGmStorylines } from './gmStorylines';
 import type { BasketballLeagueState } from '../persistence/db';
 
 /**
@@ -161,6 +162,7 @@ export function boothFetchOptions(league: BasketballLeagueState): FetchOptions |
     playoffBracket: bracket,
     nextOpponentId: nextOpponentId(league),
     tradeDeadlineDay: getTradeDeadlineDay(league),
+    gmStorylines: buildGmStorylines(league).map(s => ({ kind: s.kind, headline: s.headline, facts: s.facts })),
   };
 }
 

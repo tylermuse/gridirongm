@@ -15,13 +15,13 @@ import type { PlayerId } from '@bs/core/adapter';
 
 const CAT_TONE: Record<StoryCategory, ChipTone> = {
   Statement: 'blue', Upset: 'red', Breakout: 'green', Streak: 'amber', Discipline: 'violet', 'MVP Race': 'accent', Rivalry: 'red', 'Your Team': 'accent',
-  Record: 'blue', 'By the Numbers': 'slate', 'Star Watch': 'green', Cap: 'amber', 'Young Core': 'green', 'Playoff Picture': 'violet', Injury: 'red', AI: 'violet',
+  Record: 'blue', 'By the Numbers': 'slate', 'Star Watch': 'green', Cap: 'amber', 'Young Core': 'green', 'Playoff Picture': 'violet', Injury: 'red', 'Front Office': 'amber', AI: 'violet',
 };
 
 /** Leading icon per storyline row — football's topics each carry one. */
 const CAT_ICON: Record<StoryCategory, string> = {
   Statement: '💪', Upset: '😱', Breakout: '🚀', Streak: '🔥', Discipline: '🛡️', 'MVP Race': '🏆', Rivalry: '⚔️', 'Your Team': '🏀',
-  Record: '📊', 'By the Numbers': '🔢', 'Star Watch': '⭐', Cap: '💰', 'Young Core': '🌱', 'Playoff Picture': '🎯', Injury: '🩹', AI: '✨',
+  Record: '📊', 'By the Numbers': '🔢', 'Star Watch': '⭐', Cap: '💰', 'Young Core': '🌱', 'Playoff Picture': '🎯', Injury: '🩹', 'Front Office': '🗂️', AI: '✨',
 };
 
 /** Stable fake engagement for a player post, so the counts don't reshuffle on every render. */
@@ -147,7 +147,7 @@ function SpotlightCard({ episode, stories, compact, league, teamName }: { episod
           return (
             <div key={story.id} className="border rounded-lg overflow-hidden" style={{ borderColor: 'var(--border)' }}>
               <button onClick={() => toggle(story.id)} aria-expanded={isOpen} className="w-full flex items-center gap-2 px-3 py-2.5 text-left hover:bg-[var(--surface-2)] transition-colors">
-                <span className="text-base shrink-0" aria-hidden>{CAT_ICON[story.category]}</span>
+                <span className="text-base shrink-0" aria-hidden>{story.icon ?? CAT_ICON[story.category]}</span>
                 {/* Badge stacks over the headline on phones so the headline keeps the full width. */}
                 <span className="flex-1 min-w-0 flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-2">
                   <Chip tone={CAT_TONE[story.category]}>{story.category}</Chip>

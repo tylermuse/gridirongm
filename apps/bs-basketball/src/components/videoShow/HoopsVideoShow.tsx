@@ -22,7 +22,7 @@ import { SpotlightShowPlayer } from './SpotlightShowPlayer';
 const STORY_ICON: Record<string, string> = {
   Statement: '📣', Upset: '😱', Breakout: '🚀', Streak: '🔥', Discipline: '🟥', 'MVP Race': '🏆', Rivalry: '⚔️',
   'Your Team': '🏀', Record: '📈', 'By the Numbers': '📊', 'Star Watch': '⭐', Cap: '💰', 'Young Core': '🌱',
-  'Playoff Picture': '🗺️', Injury: '🩹', AI: '✨',
+  'Playoff Picture': '🗺️', Injury: '🩹', 'Front Office': '🗂️', AI: '✨',
 };
 
 /** Hoops phase + narrative → the show's moment (football phase names). */
@@ -64,7 +64,7 @@ export function HoopsVideoShow({ league }: { league: BasketballLeagueState }) {
     const episode = buildSpotlight(league);
     const topics = (episode?.stories ?? []).map(s => ({
       headline: s.headline,
-      icon: STORY_ICON[s.category] ?? '🎙️',
+      icon: s.icon ?? STORY_ICON[s.category] ?? '🎙️',
       exchanges: s.exchanges
         .filter(e => e.voice === 'analyst' || e.voice === 'take')
         .map(e => ({ speakerId: e.voice === 'analyst' ? 'stats' : 'hottake', text: e.line })),

@@ -204,6 +204,8 @@ export interface FetchOptions {
   nextOpponentId?: string | null;
   /** The league's trade deadline day (League Rules); stock 115. */
   tradeDeadlineDay?: number;
+  /** The GM's moves and how they turned out (lib/show/gmStorylines), biggest first. */
+  gmStorylines?: { kind: string; headline: string; facts: string[] }[];
 }
 
 function teamRecord(t: BasketballTeam): { w: number; l: number } {
@@ -431,6 +433,9 @@ export function buildSpotlightTeamData(opts: FetchOptions): Record<string, unkno
       potential: p.development.potential,
     })),
   };
+
+  // The GM's moves and how they turned out, from this save's history.
+  if (opts.gmStorylines?.length) teamData.gmStorylines = opts.gmStorylines.slice(0, 5);
 
   // ─ Narrative-specific context ─
 

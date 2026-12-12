@@ -15,6 +15,7 @@ import { scoringLeaders, byTheNumbers, teamStar } from '../dashboard/editorial';
 import { buildRivalryEvents } from '../rivalries/rivalries';
 import type { BasketballLeagueState } from '../persistence/db';
 import type { BasketballTeam, BasketballPlayer } from '@bs/sport-basketball';
+import { buildGmStorylines } from './gmStorylines';
 
 export type SpotlightVoice = 'analyst' | 'take';
 
@@ -30,7 +31,7 @@ export interface SpotlightExchange { voice: ExchangeVoice; line: string }
 export type StoryCategory =
   | 'Statement' | 'Upset' | 'Breakout' | 'Streak' | 'Discipline' | 'MVP Race' | 'Rivalry'
   | 'Your Team' | 'Record' | 'By the Numbers' | 'Star Watch' | 'Cap' | 'Young Core'
-  | 'Playoff Picture' | 'Injury' | 'AI';
+  | 'Playoff Picture' | 'Injury' | 'Front Office' | 'AI';
 
 export interface SpotlightStory {
   id: string;
@@ -39,6 +40,8 @@ export interface SpotlightStory {
   exchanges: SpotlightExchange[];
   playerId?: string;
   gameId?: string;
+  /** Overrides the category icon (GM storylines carry their own). */
+  icon?: string;
 }
 
 export interface SpotlightEpisode {
@@ -610,6 +613,32 @@ export function buildSpotlight(league: BasketballLeagueState | null): SpotlightE
     } else {
       const synth = userTeamStory(league, userId);
       if (synth) push(synth);
+    }
+  }
+
+  // 1b) The GM storylines — the moves behind the record (a draft pick's arc,
+  // a signing that did or didn't pay off, a trade, a new coach, the cap),
+  // right after the lead so they make the video show's cut. Regular-season
+  // weeks rotate among the top three so the same one doesn't lead every
+  // week; the playoffs and offseason lead with the biggest two.
+  if (userId) {
+    const gm = buildGmStorylines(league);
+    const regular = league.currentPhase === 'regular_season';
+    const start = regular && gm.length > 2 ? week % Math.min(3, gm.length - 1) : 0;
+    for (const g of gm.slice(start, start + 2)) {
+      const extra = g.facts.filter(f => !g.marcus.includes(f)).slice(0, 2).join(' ');
+      push({
+        id: `gm-${g.kind}-${g.playerIds[0] ?? g.headline}`,
+        category: 'Front Office',
+        headline: g.headline,
+        icon: g.icon,
+        exchanges: [
+          { voice: 'analyst', line: g.marcus },
+          { voice: 'take', line: g.tony },
+          ...(extra ? [{ voice: 'analyst' as const, line: extra }] : []),
+        ],
+        playerId: g.playerIds[0],
+      });
     }
   }
 
