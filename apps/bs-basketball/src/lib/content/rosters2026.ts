@@ -17,7 +17,7 @@ import {
   type BasketballPlayer,
   type BasketballTeam,
 } from '@bs/sport-basketball';
-import { convertBbgmLeague, type BbgmLeagueFile } from '@/lib/data/leagueImport';
+import { convertBbgmLeague, type BbgmLeagueFile } from '../data/leagueImport';
 
 export const ROSTER_FILE = 'BBGM_NBA_Roster_2026_Updated.json';
 export const ROSTER_SEASON = 2026;
