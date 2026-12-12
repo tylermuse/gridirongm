@@ -478,9 +478,11 @@ export default function HomeApp({ intro, realTeams = [], realFile }: { intro?: R
         </svg>
         <div className="relative z-10 flex flex-col items-center text-center px-4 pt-16 pb-12 sm:pt-20 sm:pb-16">
           <span className="text-[10px] sm:text-xs uppercase tracking-[0.3em] text-white/40 mb-2">Franchise Basketball · Parody GM Sim</span>
-          <h1 className="text-6xl sm:text-8xl font-black tracking-tighter leading-none" style={{ fontFamily: 'var(--font-display)' }}>
+          {/* h2, not h1: the splash's single h1 is the server-rendered one in
+              HomeIntro, which crawlers see (this hero is client-only). */}
+          <h2 className="text-6xl sm:text-8xl font-black tracking-tighter leading-none" style={{ fontFamily: 'var(--font-display)' }}>
             <span style={{ color: 'var(--accent)' }}>BS</span> <span className="text-white">HOOPS</span>
-          </h1>
+          </h2>
           <p className="text-white/70 text-base sm:text-xl mt-4 max-w-xl">
             30 cities. 60 prospects. One banner. Build your dynasty and run the franchise.
           </p>

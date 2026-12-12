@@ -6,14 +6,17 @@ import { getLeague2026, ROSTER_FILE } from '@/lib/content/rosters2026';
 import type { RealPickerTeam } from '@/components/home/HomeApp';
 
 const SITE = 'https://www.bs-basketball.com';
+// "NBA GM simulator" is the head term this page should rank for — the same play
+// as BS Football's homepage ("NFL GM simulator", page 1), whose Google landings
+// are its biggest source of Premium subscribers.
 const DESCRIPTION =
-  'BS Hoops is a free browser basketball GM game. Draft prospects, trade with pick protections, sign free agents under a real soft cap with aprons and Bird rights, set your rotation, and sim seasons possession by possession.';
+  'Play a free NBA GM simulator in your browser. Take over a real 2026-27 NBA team, draft prospects, trade with pick protections, sign free agents under the soft cap and aprons, and sim seasons possession by possession — no download required.';
 
 // Re-render daily so the "Strategy guides" list picks up newly published posts.
 export const revalidate = 86400;
 
 export const metadata: Metadata = {
-  title: { absolute: 'BS Hoops — Free Basketball GM Game in Your Browser' },
+  title: { absolute: 'NBA GM Simulator — Free Basketball GM Game | BS Hoops' },
   description: DESCRIPTION,
   alternates: { canonical: `${SITE}/` },
 };
@@ -50,6 +53,7 @@ export default function Page() {
           '@context': 'https://schema.org',
           '@type': ['VideoGame', 'WebApplication'],
           name: 'BS Hoops',
+          alternateName: 'BS Hoops NBA GM Simulator',
           url: SITE,
           description: DESCRIPTION,
           applicationCategory: 'GameApplication',
