@@ -95,8 +95,14 @@ function useSimView(): [{ cam: SimCam; lighting: SimLighting }, (v: Partial<{ ca
  * no saved 3D choice is put, once and at random, in arm 'on' (3D starts on) or 'off' (starts off, as before).
  * Everyone can still toggle; a saved choice always wins. Results: /admin/analytics → 3D Live Sim → Default-on test.
  * Set SIM3D_DEFAULT_TEST to false to stop enrolling (devices already in an arm keep it, so the read stays clean).
+ *
+ * ENDED 2026-12-12. With ~1,400 devices per arm, starting in 3D hurt retention (7+ day return 10.1% vs 13.8%,
+ * active 2+ days 33.9% vs 38.2%, sessions/device 4.05 vs 5.16) and did not move Premium. 3D is now off by
+ * default for everyone without a saved choice, including devices in the old 'on' arm; the arm label is kept
+ * so existing events still carry it. Read the test card only up to this date.
  */
-const SIM3D_DEFAULT_TEST = true;
+const SIM3D_DEFAULT_TEST = false;
+const SIM3D_DEFAULT_ON = false;
 const ARM_KEY = 'bsgm.sim3d.arm';
 export type Sim3DArm = 'on' | 'off';
 
@@ -117,7 +123,7 @@ export function sim3dTestArm(): Sim3DArm | null {
   } catch { return null; }
 }
 
-/** The browser's 3D choice: the ?sim3d= override, else the saved choice, else the default-on test arm. Client only. */
+/** The browser's 3D choice: the ?sim3d= override, else the saved choice, else off (the default-on test has ended). Client only. */
 export function readSim3DPref(): boolean {
   if (typeof window === 'undefined') return false;
   const q = new URLSearchParams(window.location.search).get('sim3d');
@@ -126,7 +132,7 @@ export function readSim3DPref(): boolean {
     const saved = window.localStorage.getItem(STORAGE_KEY);
     if (saved !== null) return saved === '1';
   } catch { return false; }
-  return sim3dTestArm() === 'on';
+  return SIM3D_DEFAULT_ON;
 }
 
 /** This browser turned the 3D sim off itself (not just "never chose"): other 3D features stay off too. Client only. */

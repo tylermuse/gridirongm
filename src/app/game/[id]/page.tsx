@@ -1475,7 +1475,7 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
     if (sim3dViewSentRef.current || !game) return;
     sim3dViewSentRef.current = true;
     // read the saved choice directly: the hook's own read lands a render later than this first effect
-    // readSim3DPref() first: it assigns the default-on test arm for a qualifying new device, which sim3dTestArm() then reports
+    // sim3dTestArm() reports the device's arm from the ended default-on test (enrollment stopped Dec 12), so old events stay comparable
     const on = sim3dAllowed && readSim3DPref();
     trackEvent('sim3d_game_view', { game_id: id, on, allowed: sim3dAllowed, premium: isPremium, arm: sim3dTestArm(), cap_arm: isPremium ? null : sim3dCapArm(), exhibition: isExhibition });
     if (on) noteSim3dGame();
