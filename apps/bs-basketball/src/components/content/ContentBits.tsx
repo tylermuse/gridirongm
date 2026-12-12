@@ -83,6 +83,7 @@ const CONTENT_NAV = [
   { label: 'Rosters', href: '/rosters/2026' },
   { label: 'Player Tiers', href: '/player-tiers' },
   { label: 'Playoff Odds', href: '/predictions' },
+  { label: 'Trade Machine', href: '/trade-machine' },
   { label: 'Blog', href: '/blog' },
   { label: 'Compare', href: '/vs/basketball-gm' },
 ];
@@ -102,6 +103,7 @@ const CONTENT_FOOTER = [
       { label: '2026-27 Team Rosters', href: '/rosters/2026' },
       { label: 'Player Tiers', href: '/player-tiers' },
       { label: 'Playoff Odds', href: '/predictions' },
+      { label: 'NBA Trade Machine', href: '/trade-machine' },
     ],
   },
   {

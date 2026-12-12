@@ -51,6 +51,11 @@ const withSerwist = withSerwistInit({
 
 const nextConfig: NextConfig = {
   transpilePackages: ['@bs/core', '@bs/sport-basketball'],
+  // The public trade machine's API route builds the real league from the roster
+  // file at request time (src/lib/tradeMachine/server.ts), so ship it with the function.
+  outputFileTracingIncludes: {
+    '/api/trade-machine': ['./public/rosters/BBGM_NBA_Roster_2026_Updated.json'],
+  },
   // Dev runs on Turbopack (Next 16 default) with Serwist disabled; the Serwist
   // wrapper still contributes a webpack hook, so declare an (empty) Turbopack
   // config or `next dev` refuses to start. Production builds use --webpack.
