@@ -753,6 +753,8 @@ export interface SeasonSummary {
   allRookieTeam: AllLeagueEntry[];
   retiredPlayers: RetiredPlayerEntry[];
   statLeaders: Record<string, { playerId: string; value: number }>;
+  /** The team the user ran that season (absent on older saves). */
+  userTeamId?: string;
   userRecord: { wins: number; losses: number };
   userPlayoffResult: 'missed' | 'wildcard' | 'divisional' | 'conference' | 'runnerup' | 'champion';
 }

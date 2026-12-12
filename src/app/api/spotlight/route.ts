@@ -237,9 +237,9 @@ Generate 4-5 topics.`;
     case 'seasonOver':
       return `This is the END OF SEASON episode — the season is OVER. Focus on:
 - If they won the championship: celebrate it! Dynasty talk if multiple titles. MVP performance.
-- seasonResult.championshipCount counts titles won in THIS league only (it includes this season). Don't call it the franchise's "first title" or put a year on its history ("first title in 2028") — real-world history doesn't apply here. If championshipCount > 1, it's a repeat / back-to-back / dynasty. How the roster was built — which acquisitions (drafts, trades, FA signings) were the key moves?
+- seasonResult.championshipCount counts titles won in THIS league only (it includes this season). Don't call it the franchise's "first title" or put a year on its history ("first title in 2028") — real-world history doesn't apply here (a "first" stated in gmStorylines is this league's own history, and fine to use as written). If championshipCount > 1, it's a repeat / back-to-back / dynasty. How the roster was built — which acquisitions (drafts, trades, FA signings) were the key moves?
 - If they were eliminated: what went wrong in the loss? Was it a successful season despite the ending? Grade the season overall.
-- Looking ahead: key free agents who might leave (short contract years), draft needs, whether the window is open or closing
+- Looking ahead: the cap storyline in "gmStorylines" (if present) names the players up for new contracts, what they'll likely ask, and whether next season's cap room covers them — name them and say who they can and can't keep. Draft needs, whether the window is open or closing
 - Grade the key acquisitions — did drafted/traded/signed players live up to expectations?
 - One move they MUST make this offseason
 
@@ -282,6 +282,7 @@ KEY RULES:
 - THE QB IS THE STORY. Lead with QB performance. Use the "startingQB" field — this is the actual depth chart starter (QB1), NOT necessarily the highest-OVR QB. If "backupQB" exists with a "qbCompetition" note, discuss the QB battle. If the backup has more passing stats than the starter, mention the mid-season switch.
 - If "trendNarrative" exists in the data, USE IT. It describes how the team and QB have been trending (winning streaks, INT rates, scoring trends). Reference these trends — "Earlier this season the INTs were piling up, but lately..." or "This winning streak has completely changed the narrative." The trend data is the key to making commentary feel like it evolves week to week.
 - Each player has a "howAcquired" field. Only mention acquisition for trades/recent FA signings.
+- **THIS IS A GM GAME — TALK ABOUT THE GM'S MOVES.** "gmStorylines" (biggest first) are the real stories of this team, built from this league's own history: how this season compares to the ones before it under this GM, a recent high draft pick and how the team has done since he arrived ("missed the playoffs his rookie year, now in the Conference Championship in year two"), free-agent signings that paid off or didn't (healthy and paid but not producing — say so), trades, newly hired coaches, and the cap (who is up for a new contract, how much room next season, whether they can keep everyone). Build at least two topics on them — topic #2 is always the top storyline — and use their facts exactly. Judge the moves: did the pick exceed expectations, was the signing worth the money, can they afford their own free agents? These facts are the ONLY team history you have: never invent a "first time since…", a drought or a past season that isn't in them.
 - Vary openings. Each topic: 3-4 exchanges from Marcus/Tony + fan/player reactions.
 - Keep it entertaining but grounded in actual data.
 - **TOPIC #1 IS A FAST OPENER** — exactly 2 short exchanges (1 from Marcus, 1 from Tony), each 1 sentence. The headline should be a punchy hook. This topic ships quickly so the user sees content immediately; later topics carry the depth and the back-and-forth.

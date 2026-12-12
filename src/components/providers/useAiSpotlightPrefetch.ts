@@ -55,6 +55,7 @@ export function useAiSpotlightPrefetch() {
         playoffBracket: s.playoffBracket,
         playoffSeeds: s.playoffSeeds,
         champions: s.champions,
+        seasonHistory: s.seasonHistory,
         tradeDeadlineWeek: s.leagueSettings?.tradeDeadlineWeek ?? 12,
         nextOpponentId: ph === 'playoffs'
           ? (ps.eliminated || ps.championshipDone ? null : ps.nextOpponentId)

@@ -4438,6 +4438,7 @@ export const useGameStore = create<GameStore>()(
                 return top ? { playerId: top.id, value: top.stats.sacks } : { playerId: '', value: 0 };
               })(),
             },
+            userTeamId: state.userTeamId ?? undefined,
             userRecord: {
               wins: userTeamObj?.record.wins ?? 0,
               losses: userTeamObj?.record.losses ?? 0,

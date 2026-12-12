@@ -47,7 +47,7 @@ export function GlobalBooth() {
 
   const {
     teams, players, userTeamId, season, week, phase, newsItems, draftResults,
-    playoffBracket, playoffSeeds, champions, finalsMvpPlayerId, freeAgents, faDay, leagueSettings,
+    playoffBracket, playoffSeeds, champions, finalsMvpPlayerId, freeAgents, faDay, leagueSettings, seasonHistory,
   } = useGameStore();
   const team = teams.find(t => t.id === userTeamId);
 
@@ -82,6 +82,7 @@ export function GlobalBooth() {
       n.headline.includes('re-injured playing through')).slice(-5);
     return generateTeamSpotlight(team, roster, teams, players, season, week, {
       phase, playoffBracket, playoffSeeds, champions, finalsMvpPlayerId, draftResults, freeAgents, faDay, newsItems: reInjury,
+      seasonHistory, gmNews: newsItems,
     });
   // Same inputs the dashboard keys its spotlight on.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -107,7 +108,7 @@ export function GlobalBooth() {
       allTeams: teams,
       allPlayers: players,
       season, week, phase, narrative,
-      newsItems, draftResults, playoffBracket, playoffSeeds, champions,
+      newsItems, draftResults, playoffBracket, playoffSeeds, champions, seasonHistory,
       tradeDeadlineWeek, nextOpponentId,
     };
   // Rebuilt when the facts the hosts talk about change, not on every store write.

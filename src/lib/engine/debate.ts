@@ -11,7 +11,8 @@
  * Uses seeded randomization for deterministic output per week.
  */
 
-import type { RecapSegmentData, Team, Player, Position, PlayoffMatchup, DraftSelection, PlayerStats } from '@/types';
+import type { RecapSegmentData, Team, Player, Position, PlayoffMatchup, DraftSelection, PlayerStats, SeasonSummary, NewsItem } from '@/types';
+import { buildGmStorylines } from './gmStorylines';
 
 /* ─── Types ─── */
 
@@ -831,9 +832,56 @@ export interface SpotlightContext {
   schedule?: { week: number; homeTeamId: string; awayTeamId: string; played: boolean }[];
   /** Recent news (used to surface re-injury callouts in commentary). */
   newsItems?: { type: string; teamId?: string; season: number; headline: string; body?: string; playerIds?: string[] }[];
+  /** Season-end summaries: the GM storylines compare this season to them. */
+  seasonHistory?: SeasonSummary[];
+  /** The full news feed (trades, coaching hires) for the GM storylines. */
+  gmNews?: { type: string; teamId?: string; season: number; headline: string; isUserTeam: boolean }[];
 }
 
+/**
+ * The template Team Spotlight, with one GM storyline (the biggest: a draft
+ * pick's arc, a signing that did or didn't pay off, a trade, a new coach,
+ * the cap) as the second topic, so every episode talks about the GM's moves
+ * and not only this week's numbers. Rotates among the top storylines week
+ * to week so the same one doesn't lead every episode.
+ */
 export function generateTeamSpotlight(
+  team: Team,
+  roster: Player[],
+  allTeams: Team[],
+  allPlayers: Player[],
+  season: number,
+  week: number,
+  ctx: SpotlightContext = {},
+): DebateTopic[] {
+  const topics = generateBaseSpotlight(team, roster, allTeams, allPlayers, season, week, ctx);
+  const storylines = buildGmStorylines({
+    team, roster: roster.filter(p => !p.retired), allTeams, season, week, phase: ctx.phase ?? 'regular',
+    seasonHistory: ctx.seasonHistory, champions: ctx.champions,
+    playoffBracket: ctx.playoffBracket, playoffSeeds: ctx.playoffSeeds,
+    newsItems: ctx.gmNews?.map(n => ({ ...n, type: n.type as NewsItem['type'] })),
+  });
+  if (!storylines.length) return topics;
+  // Weekly episodes rotate among the top storylines; the big moments
+  // (playoffs, season over, offseason) always lead with the biggest one.
+  const rotate = (ctx.phase ?? 'regular') === 'regular' ? week % Math.min(2, storylines.length) : 0;
+  const s = storylines[rotate];
+  const topic: DebateTopic = {
+    headline: s.headline,
+    icon: s.icon,
+    exchanges: [
+      { speakerId: 'stats', text: s.marcus },
+      { speakerId: 'hottake', text: s.tony },
+      ...(s.facts.length > 2 ? [{ speakerId: 'stats' as const, text: s.facts.slice(2, 4).join(' ') }] : []),
+    ],
+    teamIds: [team.id],
+    playerIds: s.playerIds,
+  };
+  const out = topics.length ? [topics[0], topic, ...topics.slice(1)] : [topic];
+  return out.slice(0, Math.max(3, topics.length));
+}
+
+function generateBaseSpotlight(
   team: Team,
   roster: Player[],
   allTeams: Team[],
