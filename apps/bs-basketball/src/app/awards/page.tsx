@@ -3,6 +3,10 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { useLeagueOrHydrate } from '@/lib/store/useLeagueOrHydrate';
+import { useLeagueStore } from '@/lib/store/leagueStore';
+import { isGodMode, AWARD_OVERRIDE_KEYS, type AwardOverrideKey } from '@/lib/godMode/godMode';
+import { Modal } from '@/components/modals/Modal';
+import { Button } from '@/components/ui/Button';
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import { PlayerAvatar } from '@/components/ui/PlayerAvatar';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -53,6 +57,9 @@ const NOT_AWARDED_REASON: Partial<Record<AwardDef['key'], string>> = {
 export default function AwardsPage() {
   const { league, loading, error } = useLeagueOrHydrate();
   const [modalPlayerId, setModalPlayerId] = useState<string | null>(null);
+  // God Mode: which award's winner is being re-picked (null = picker closed).
+  const [pickingAward, setPickingAward] = useState<AwardOverrideKey | null>(null);
+  const godSetAwardWinner = useLeagueStore(s => s.godSetAwardWinner);
 
   const awards = useMemo<SeasonAwards | null>(
     () => (league ? computeSeasonAwards(league) : null),
@@ -80,6 +87,9 @@ export default function AwardsPage() {
 
   const bracket = getBracket(league);
   const playerById = league.players as Record<string, BasketballPlayer>;
+  const godMode = isGodMode(league);
+  const onChangeWinner = godMode ? setPickingAward : undefined;
+  const pickingDef = pickingAward ? AWARDS.find(d => d.key === pickingAward) ?? null : null;
 
   return (
     <main className="max-w-6xl mx-auto p-3 sm:p-5 md:p-8">
@@ -122,6 +132,7 @@ export default function AwardsPage() {
                 teamById={teamById}
                 playerById={playerById}
                 onPlayerClick={setModalPlayerId}
+                onChangeWinner={onChangeWinner}
               />
             ))}
           </div>
@@ -146,6 +157,7 @@ export default function AwardsPage() {
                 teamById={teamById}
                 playerById={playerById}
                 onPlayerClick={setModalPlayerId}
+                onChangeWinner={onChangeWinner}
               />
             ))}
           </div>
@@ -187,6 +199,18 @@ export default function AwardsPage() {
       )}
 
       <PlayerModal playerId={modalPlayerId} onClose={() => setModalPlayerId(null)} />
+      {godMode && awards && pickingAward && pickingDef && (
+        <WinnerPicker
+          def={pickingDef}
+          awards={awards}
+          current={awards.winners[pickingAward]}
+          isOverride={awards.overridden.includes(pickingAward)}
+          playerById={playerById}
+          teamById={teamById}
+          onClose={() => setPickingAward(null)}
+          onPick={async playerId => { await godSetAwardWinner(pickingAward, playerId); setPickingAward(null); }}
+        />
+      )}
     </main>
   );
 }
@@ -196,7 +220,7 @@ export default function AwardsPage() {
 // ===========================================================================
 
 function AwardCard({
-  def, winner, awards, league, teamById, playerById, onPlayerClick,
+  def, winner, awards, league, teamById, playerById, onPlayerClick, onChangeWinner,
 }: {
   def: AwardDef;
   winner: AwardResult | null;
@@ -205,7 +229,25 @@ function AwardCard({
   teamById: Map<string, BasketballTeam>;
   playerById: Record<string, BasketballPlayer>;
   onPlayerClick: (id: string) => void;
+  /** Set only with God Mode on: opens the change-winner picker for an award. */
+  onChangeWinner?: (award: AwardOverrideKey) => void;
 }) {
+  // God Mode footer: re-pick the winner of a player award.
+  const overrideKey = (AWARD_OVERRIDE_KEYS as readonly string[]).includes(def.key) ? def.key as AwardOverrideKey : null;
+  const isOverride = !!overrideKey && awards.overridden.includes(overrideKey);
+  const godFooter = onChangeWinner && overrideKey ? (
+    <div className="mt-2 pt-2 border-t flex items-center gap-2 text-[11px]" style={{ borderColor: 'var(--border)' }}>
+      {isOverride && <span className="text-[var(--text-sec)]">Commissioner&apos;s pick</span>}
+      <button
+        onClick={() => onChangeWinner(overrideKey)}
+        className="ml-auto font-semibold hover:underline"
+        style={{ color: 'var(--accent)' }}
+      >
+        🛠️ Change winner
+      </button>
+    </div>
+  ) : null;
+
   // Coach of the Year — no coach entities yet, so honor the best team's staff.
   if (def.coach) {
     const topTeam = [...(league?.teams ?? [])]
@@ -235,11 +277,11 @@ function AwardCard({
   }
 
   if (!winner) {
-    return <Shell def={def}><NotAwarded def={def} /></Shell>;
+    return <Shell def={def}><NotAwarded def={def} />{godFooter}</Shell>;
   }
 
   const player = playerById[winner.winnerId];
-  if (!player) return <Shell def={def}><NotAwarded def={def} /></Shell>;
+  if (!player) return <Shell def={def}><NotAwarded def={def} />{godFooter}</Shell>;
   const team = player.rosterSlot ? teamById.get(player.rosterSlot.teamId) : undefined;
 
   const statsMap = def.stats === 'finals' ? awards.finalsStats : awards.seasonStats;
@@ -312,7 +354,87 @@ function AwardCard({
             .join(', ') || '—'}
         </div>
       )}
+      {godFooter}
     </Shell>
+  );
+}
+
+/**
+ * God Mode: pick any player as an award's winner. Opens on the current winner
+ * and finalists; typing a name searches every player in the league.
+ */
+function WinnerPicker({
+  def, awards, current, isOverride, playerById, teamById, onClose, onPick,
+}: {
+  def: AwardDef;
+  awards: SeasonAwards;
+  current: AwardResult | null;
+  isOverride: boolean;
+  playerById: Record<string, BasketballPlayer>;
+  teamById: Map<string, BasketballTeam>;
+  onClose: () => void;
+  onPick: (playerId: string | null) => Promise<void>;
+}) {
+  const [query, setQuery] = useState('');
+  const [saving, setSaving] = useState(false);
+  const q = query.trim().toLowerCase();
+  const statsMap = def.stats === 'finals' ? awards.finalsStats : awards.seasonStats;
+  const ppg = (id: string) => {
+    const st = statsMap?.get(id as BasketballPlayer['id']);
+    return st && st.gamesPlayed > 0 ? st.points / st.gamesPlayed : 0;
+  };
+  const matches = (q
+    ? Object.values(playerById)
+        .filter(p => `${p.firstName} ${p.lastName}`.toLowerCase().includes(q))
+        .sort((a, b) => ppg(b.id) - ppg(a.id))
+    : [current?.winnerId, ...(current?.finalists ?? [])]
+        .map(id => (id ? playerById[id] : undefined))
+        .filter((p): p is BasketballPlayer => !!p)
+  ).slice(0, 12);
+
+  async function pick(playerId: string | null) {
+    setSaving(true);
+    try { await onPick(playerId); } finally { setSaving(false); }
+  }
+
+  return (
+    <Modal open onClose={onClose} title={`${def.emoji} ${def.label}: change winner`} maxWidthClass="max-w-md">
+      <input
+        type="search"
+        value={query}
+        onChange={e => setQuery(e.target.value)}
+        placeholder="Search any player by name"
+        aria-label="Search players"
+        className="w-full rounded-lg border bg-[var(--surface-2)] text-[var(--text)] text-sm px-3 py-2"
+        style={{ borderColor: 'var(--border)' }}
+      />
+      <div className="mt-3 rounded-lg border overflow-hidden" style={{ borderColor: 'var(--border)' }}>
+        {matches.length === 0 ? (
+          <p className="px-3 py-3 text-sm text-[var(--text-sec)]">{q ? 'No player matches that name.' : 'Type a name to find a player.'}</p>
+        ) : matches.map(p => {
+          const team = p.rosterSlot ? teamById.get(p.rosterSlot.teamId) : undefined;
+          const isCurrent = p.id === current?.winnerId;
+          return (
+            <button
+              key={p.id}
+              disabled={saving || isCurrent}
+              onClick={() => void pick(p.id)}
+              className="w-full flex items-center gap-2 px-3 py-2 border-t first:border-t-0 text-left text-sm hover:bg-[var(--surface-2)] disabled:opacity-60"
+              style={{ borderColor: 'var(--border)' }}
+            >
+              <span className="w-7 text-xs font-mono text-[var(--text-sec)]">{p.sportData.position}</span>
+              <span className="font-semibold truncate flex-1">{p.firstName} {p.lastName}</span>
+              <span className="text-xs text-[var(--text-sec)] tabular-nums">{team?.abbreviation ?? 'FA'} · {ppg(p.id).toFixed(1)} PPG</span>
+              {isCurrent && <span className="text-[10px] font-black" style={{ color: 'var(--accent)' }}>WINNER</span>}
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-4 flex flex-wrap justify-end gap-2">
+        {isOverride && <Button variant="secondary" disabled={saving} onClick={() => void pick(null)}>Back to voted winner</Button>}
+        <Button variant="ghost" disabled={saving} onClick={onClose}>Cancel</Button>
+      </div>
+    </Modal>
   );
 }
 

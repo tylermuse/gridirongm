@@ -88,7 +88,7 @@ import {
   startMode,
   type DaySimMode,
 } from '../telemetry/gameplay';
-import { setGodMode as setGodModeLib, editPlayer as editPlayerLib, createPlayer as createPlayerLib, type PlayerEdit, type CreatePlayerOpts } from '../godMode/godMode';
+import { setGodMode as setGodModeLib, editPlayer as editPlayerLib, createPlayer as createPlayerLib, editCoachRatings as editCoachRatingsLib, setAwardOverride as setAwardOverrideLib, type PlayerEdit, type CreatePlayerOpts, type CoachRatingsEdit, type AwardOverrideKey } from '../godMode/godMode';
 import { revealFaIntel } from '../freeAgency/intel';
 import { forceUserGameResult } from '../godMode/forceGame';
 import { relocateTeam as relocateTeamLib, type FranchiseEdit } from '../godMode/relocate';
@@ -174,6 +174,10 @@ interface LeagueStore {
   /** God Mode (save-level): toggle, and edit a player's overall/age/potential. */
   setGodMode: (on: boolean) => Promise<void>;
   godEditPlayer: (playerId: string, patch: PlayerEdit) => Promise<void>;
+  /** God Mode: set a head coach's ratings (clamped 0-99). No-op when off. */
+  godEditCoachRatings: (coachId: string, patch: CoachRatingsEdit) => Promise<void>;
+  /** God Mode: pick this season's winner of an award (null = back to the vote). */
+  godSetAwardWinner: (award: AwardOverrideKey, playerId: string | null) => Promise<void>;
   /** God Mode: generate a new player onto a team or into free agency. */
   godCreatePlayer: (opts: CreatePlayerOpts) => Promise<string | null>;
   /** FA intel: spend one of this window's intel reports on a free agent. */
@@ -716,6 +720,24 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     const league = editPlayerLib(current, playerId, patch);
     set({ league });
     try { await saveLeague(league); } catch (err) { console.error('[bs-hoops] godEditPlayer failed:', err); }
+  },
+
+  async godEditCoachRatings(coachId, patch) {
+    const current = get().league;
+    if (!current) return;
+    const league = editCoachRatingsLib(current, coachId, patch);
+    if (league === current) return;
+    set({ league });
+    try { await saveLeague(league); } catch (err) { console.error('[bs-hoops] godEditCoachRatings failed:', err); }
+  },
+
+  async godSetAwardWinner(award, playerId) {
+    const current = get().league;
+    if (!current) return;
+    const league = setAwardOverrideLib(current, award, playerId);
+    if (league === current) return;
+    set({ league });
+    try { await saveLeague(league); } catch (err) { console.error('[bs-hoops] godSetAwardWinner failed:', err); }
   },
 
   async godCreatePlayer(opts) {
