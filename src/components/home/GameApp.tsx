@@ -842,7 +842,7 @@ function TeamSpotlightSection({
   ctx?: SpotlightContext;
   onPlayerClick: (id: string) => void;
 }) {
-  const { leagueSettings, newsItems, draftResults, playoffBracket, playoffSeeds, champions, players: allPlayersFromStore, schedule } = useGameStore();
+  const { leagueSettings, newsItems, draftResults, playoffBracket, playoffSeeds, champions, players: allPlayersFromStore, schedule, seasonHistory } = useGameStore();
   const aiCommentary = useAiCommentary();
 
   // Filter news to this season's re-injury items so the spotlight can surface
@@ -870,7 +870,7 @@ function TeamSpotlightSection({
   );
 
   const templateTopics = React.useMemo(
-    () => generateTeamSpotlight(team, roster, allTeams, allPlayers, season, week, { ...(ctx ?? {}), newsItems: recentReInjuryNews }),
+    () => generateTeamSpotlight(team, roster, allTeams, allPlayers, season, week, { ...(ctx ?? {}), newsItems: recentReInjuryNews, seasonHistory, gmNews: newsItems }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [team, roster, allTeams, allPlayers, season, week, ctx?.phase, ctx?.faDay, ctx?.draftResults?.length, ctx?.playoffBracket, ctx?.playoffBracket?.filter(m => m.winnerId).length, recentReInjuryNews.length],
   );
@@ -922,7 +922,7 @@ function TeamSpotlightSection({
     if (phase === 'playoffs' && !playoffsState.bracketReady) return;
     fetchAiSpotlight({
       team, roster, allTeams, allPlayers, season, week, phase, narrative: currentNarrative,
-      newsItems, draftResults, playoffBracket, playoffSeeds, champions,
+      newsItems, draftResults, playoffBracket, playoffSeeds, champions, seasonHistory,
       tradeDeadlineWeek: leagueSettings?.tradeDeadlineWeek ?? 12,
       nextOpponentId: phase === 'playoffs'
         ? (playoffsState.eliminated || playoffsState.championshipDone

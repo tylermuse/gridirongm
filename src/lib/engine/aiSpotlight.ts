@@ -16,7 +16,8 @@
  */
 
 import { computeTradeNeeds } from '@/lib/spotlight/tradeNeeds';
-import type { Team, Player, NewsItem, PlayoffMatchup, DraftSelection } from '@/types';
+import { buildGmStorylines } from '@/lib/engine/gmStorylines';
+import type { Team, Player, NewsItem, PlayoffMatchup, DraftSelection, SeasonSummary } from '@/types';
 
 export type NarrativeMoment = 'preseason' | 'tradeDeadline' | 'playoffsStart' | 'seasonOver' | 'weekly';
 
@@ -170,6 +171,8 @@ export interface FetchOptions {
   playoffBracket?: PlayoffMatchup[] | null;
   playoffSeeds?: { AC: string[]; NC: string[] } | null;
   champions?: { season: number; teamId: string }[];
+  /** Season-end summaries (the GM storylines compare this season to them). */
+  seasonHistory?: SeasonSummary[];
   tradeDeadlineWeek?: number;
   // Resolved next-round opponent for the user team, when the render site has
   // gated on a stable bracket transition. Belt-and-suspenders against the
@@ -316,6 +319,17 @@ export function buildSpotlightTeamData(opts: FetchOptions): Record<string, unkno
     injured: injured.map(p => ({ name: `${p.firstName} ${p.lastName}`, pos: p.position, ovr: p.ratings.overall, injury: p.injury?.type, weeksLeft: p.injury?.weeksLeft })),
     youngStars: youngStars.map(p => ({ name: `${p.firstName} ${p.lastName}`, pos: p.position, ovr: p.ratings.overall, age: p.age, potential: p.potential })),
   };
+
+  // The GM's moves and how they turned out (draft picks, signings, trades,
+  // coaching hires, the cap), read from this save's history. Biggest first.
+  const storylines = buildGmStorylines({
+    team, roster: activeRoster, allTeams, season, phase, week,
+    seasonHistory: opts.seasonHistory, champions: opts.champions,
+    playoffBracket: opts.playoffBracket, playoffSeeds: opts.playoffSeeds, newsItems: opts.newsItems,
+  });
+  if (storylines.length) {
+    teamData.gmStorylines = storylines.slice(0, 5).map(s => ({ kind: s.kind, headline: s.headline, facts: s.facts }));
+  }
 
   // Add narrative-specific context
   if (narrative === 'preseason') {
