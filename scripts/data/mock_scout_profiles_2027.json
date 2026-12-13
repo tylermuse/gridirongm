@@ -3462,6 +3462,32 @@
     "https://www.rotowire.com/cfootball/player/jordan-napier-44365"
    ],
    "confidence": "medium"
+  },
+  "12438": {
+   "name": "Leonard Moore",
+   "college": "Notre Dame",
+   "classYear": "Junior (2026)",
+   "summary": "Long, physical boundary corner who has been one of the best cover men in college football since starting as a true freshman. Widely ranked the top cornerback in the 2027 class and projected as a top-10 pick, with some mocks placing him in the top three.",
+   "strengths": [
+    "Sticky man coverage with the length to mirror and recover",
+    "Ball production: 7 interceptions and 18 pass breakups across 2024-25",
+    "Reads the quarterback well and is rarely targeted"
+   ],
+   "weaknesses": [
+    "Missed tackles and uneven run support",
+    "Speed is good rather than elite",
+    "Can get grabby or overaggressive against double moves"
+   ],
+   "nflComp": null,
+   "stats2025": "10 G · 31 tkl, 5 INT (1 TD), 7 PBU, 1 FF",
+   "honors": "2025 Unanimous All-American; 2025 Thorpe and Nagurski finalist; 2024 Freshman All-American",
+   "notes": "Three-star recruit from Round Rock, Texas. Listed at 6-2, 197. Missed games with a high ankle sprain in 2025 and a concussion in 2026. Had not publicly declared for the draft as of mid-December 2026.",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Leonard_Moore_(American_football)",
+    "https://www.pff.com/news/draft-leonard-moore-notre-dame-scouting-profile",
+    "https://dolphinstalk.com/2026/12/dolphins-leonard-moore-december-2027-mock-draft/"
+   ],
+   "confidence": "high"
   }
  }
 }
