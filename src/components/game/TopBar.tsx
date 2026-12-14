@@ -224,6 +224,12 @@ export function TopBar({ onMenuToggle }: { onMenuToggle?: () => void } = {}) {
 
   const handleAdvanceToFreeAgency = useCallback(async () => {
     const store = useGameStore.getState();
+    // "Skip to Free Agency" sits where "Advance" does and used to release
+    // every undecided player with one stray tap (in-game feedback 12/14).
+    const unsigned = store.phase === 'resigning' ? store.resigningPlayers.length : 0;
+    if (unsigned > 0 && !window.confirm(
+      `${unsigned} player${unsigned === 1 ? '' : 's'} still unsigned will hit free agency. Skip anyway?`
+    )) return;
     if (store.phase !== 'freeAgency') {
       store.advanceToFreeAgency();
     }
