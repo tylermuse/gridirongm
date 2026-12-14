@@ -19,6 +19,9 @@ import { TeamRosterModal } from '@/components/game/TeamRosterModal';
 import { GmCallPanel, gmPersonaFor } from '@/components/game/GmCallPanel';
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
 import { trackEvent } from '@bs/core/analytics/track';
+import {
+  computeTradeGrade, tradeGradeColor, tradeGradeCardStyle, displayPlayerTradeValue as playerTradeValue,
+} from '@/lib/engine/tradeGrade';
 import { gameWeekKey, isTeamCoolingOff } from '@/lib/gmCall/callLocal';
 import type { TradeOffer } from '@/lib/engine/tradeEvaluator';
 import { formatRecord, type Player, type DraftPick, type Position, type Team } from '@/types';
@@ -56,32 +59,8 @@ function statLine(p: Player): string {
   }
 }
 
-const POSITION_VALUE_MULT: Record<string, number> = {
-  QB: 1.3, RB: 0.9, WR: 1.05, TE: 0.85, OL: 1.05,
-  DL: 1.1, LB: 1.0, CB: 1.1, S: 0.95, K: 0.15, P: 0.10,
-};
-
-function playerTradeValue(player: Player): number {
-  const ageMultiplier =
-    player.age <= 25 ? 1.3 :
-    player.age <= 27 ? 1.1 :
-    player.age <= 29 ? 1.0 :
-    player.age <= 31 ? 0.7 :
-    player.age <= 33 ? 0.45 : 0.2;
-  const posMultiplier = POSITION_VALUE_MULT[player.position] ?? 1.0;
-  // Mirror the engine-side curve in store.ts (cubic, 50 OVR floor) so the
-  // displayed trade value matches what AI evaluators decide on.
-  const normalized = Math.max(0, (player.ratings.overall - 50) / 45);
-  const base = Math.pow(normalized, 3) * 4500;
-  const potBonus = Math.max(0, player.potential - player.ratings.overall) * 5;
-  const rawValue = (base + potBonus) * ageMultiplier * posMultiplier;
-  const contractCost = Math.max(0, player.contract.salary - 8) * player.contract.yearsLeft * 0.8;
-  let contractMult = 1.0;
-  if (player.contract.yearsLeft <= 0) contractMult = 0.10;
-  else if (player.contract.yearsLeft === 1) contractMult = 0.40;
-  else if (player.contract.yearsLeft === 2) contractMult = 0.70;
-  return Math.round((rawValue - contractCost) * contractMult);
-}
+// Player display value and trade grades live in lib/engine/tradeGrade so the
+// reveal after a trade grades it with the same numbers these cards show.
 
 // pickTradeValue is imported from the store — single source of truth. The
 // previous local copy relied on a mutable module-level cache that was often
@@ -138,37 +117,6 @@ function ValueAssessmentBadge({ assessment }: { assessment: string }) {
   if (assessment === 'fair') return <Badge variant="green">Fair</Badge>;
   if (assessment === 'lopsided-you-win') return <Badge variant="blue">You Win</Badge>;
   return <Badge variant="red">They Win</Badge>;
-}
-
-// ---------------------------------------------------------------------------
-// Trade Grade Computation
-// ---------------------------------------------------------------------------
-
-type TradeGrade = 'A+' | 'A' | 'B+' | 'B' | 'C' | 'D' | 'F';
-
-function computeTradeGrade(userReceiveValue: number, userSendValue: number): TradeGrade {
-  const total = Math.max(userReceiveValue + userSendValue, 1);
-  const pctDiff = ((userReceiveValue - userSendValue) / total) * 200; // percentage difference scaled
-  if (pctDiff > 25) return 'A+';
-  if (pctDiff > 15) return 'A';
-  if (pctDiff > 5) return 'B+';
-  if (pctDiff > -5) return 'B';
-  if (pctDiff > -15) return 'C';
-  if (pctDiff > -25) return 'D';
-  return 'F';
-}
-
-function tradeGradeColor(grade: TradeGrade): string {
-  if (grade === 'A+' || grade === 'A') return 'bg-green-100 text-green-700 border-green-300';
-  if (grade === 'B+' || grade === 'B') return 'bg-blue-100 text-blue-700 border-blue-300';
-  if (grade === 'C') return 'bg-amber-100 text-amber-700 border-amber-300';
-  return 'bg-red-100 text-red-700 border-red-300';
-}
-
-function tradeGradeCardStyle(grade: TradeGrade): string {
-  if (grade === 'A+' || grade === 'A') return 'border-green-400 bg-green-50/30';
-  if (grade === 'D' || grade === 'F') return 'border-red-300 bg-red-50/30';
-  return '';
 }
 
 function TradeValueBar({ userReceiveValue, userSendValue }: { userReceiveValue: number; userSendValue: number }) {
