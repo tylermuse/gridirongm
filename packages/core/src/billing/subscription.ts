@@ -64,7 +64,9 @@ export function getScoutingAllocations(tier: Tier, isFounder: boolean): Scouting
 export const PODCAST_CREDITS_PER_MONTH: Record<Tier, number> = {
   free: 0,
   // ~$0.20 per new episode (Eleven v4 Turbo voices ~$0.17 + GPT-5.4 mini script ~$0.02); replays are free.
-  premium: 5,
+  // Raised 5 -> 15 (Dec 2026): most subscribers use 1-3, a few hit 5 in one sim session, and
+  // voices are paid from the prepaid ElevenLabs plan, which has headroom. Shared by both games.
+  premium: 15,
 };
 
 /**
