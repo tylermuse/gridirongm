@@ -22,8 +22,9 @@
  */
 import type { Player, Team, PlayoffMatchup, SeasonSummary, NewsItem } from '@/types';
 import { estimateSalary, capInflationFactor } from './salary';
+import { teamArcs, type ArcKind } from './playerArcs';
 
-export type StorylineKind = 'franchise' | 'draft' | 'freeAgency' | 'trade' | 'coaching' | 'cap';
+export type StorylineKind = 'franchise' | 'draft' | 'freeAgency' | 'trade' | 'coaching' | 'cap' | 'player';
 
 export interface GmStoryline {
   kind: StorylineKind;
@@ -51,6 +52,8 @@ export interface GmStorylineInput {
   playoffBracket?: PlayoffMatchup[] | null;
   playoffSeeds?: { AC: string[]; NC: string[] } | null;
   newsItems?: Pick<NewsItem, 'type' | 'season' | 'headline' | 'isUserTeam' | 'teamId'>[];
+  /** The whole league, for player arcs (position ranks and the rookie races need everyone). Without it there are no player storylines. */
+  allPlayers?: Player[];
 }
 
 type Result = SeasonSummary['userPlayoffResult'];
@@ -470,6 +473,46 @@ export function capOutlook(input: GmStorylineInput): GmStoryline | null {
   };
 }
 
+/** Tony's reaction to each arc. */
+const ARC_TONY: Record<ArcKind, (n: string) => string> = {
+  royRace: n => `Give ${n} the trophy now. This front office nailed that pick and everybody knows it.`,
+  breakout: n => `${n} just went from a name on the depth chart to a problem for the whole league. Pay attention.`,
+  comeback: n => `People wrote ${n} off a year ago. Look at him now. That's the best story on this roster.`,
+  lastRide: n => `Enjoy ${n} while you can, because this might be it. Go win him one on the way out.`,
+  contractYear: n => `${n} is playing for his next contract, and every big game makes that number go up.`,
+  slump: n => `I don't want to hear about the résumé. ${n} has to be better than this, and he knows it.`,
+};
+/** How much of a show topic each arc is, on the same scale as the other storylines. */
+const ARC_WEIGHT: Record<ArcKind, number> = { royRace: 5, breakout: 5, comeback: 4, slump: 4, lastRide: 3, contractYear: 2 };
+
+/** Player arcs (Breakout, Comeback, Last Ride and the rest): the two biggest on this team. */
+function playerArcStories(input: GmStorylineInput): GmStoryline[] {
+  if (!input.allPlayers || OFFSEASON.has(input.phase)) return [];
+  const withArcs = teamArcs(
+    { season: input.season, phase: input.phase as never, players: input.allPlayers, teams: input.allTeams },
+    input.team.id,
+  );
+  return withArcs.slice(0, 2).map(({ player: p, arcs }) => {
+    const a = arcs[0];
+    const line = seasonLine(p);
+    const facts = [
+      `${name(p)} (${p.position}, age ${p.age}, ${p.ratings.overall} overall): ${a.label}. ${a.detail}`,
+      ...(line ? [`His season so far: ${line}.`] : []),
+      ...arcs.slice(1).map(o => `Also: ${o.label}. ${o.detail}`),
+    ];
+    return {
+      kind: 'player' as const,
+      headline: `${name(p)}: ${a.label}`,
+      icon: a.emoji,
+      facts,
+      marcus: facts.slice(0, 2).join(' '),
+      tony: ARC_TONY[a.kind](name(p)),
+      playerIds: [p.id],
+      weight: ARC_WEIGHT[a.kind] + (isStarter(input.team, p) ? 1 : 0),
+    };
+  });
+}
+
 /**
  * Every storyline that's true for this team right now, biggest first.
  * The cap only leads late in the year (deadline on, playoffs, offseason).
@@ -483,6 +526,7 @@ export function buildGmStorylines(input: GmStorylineInput): GmStoryline[] {
   freeAgencyArc(input).forEach(push);
   push(tradeArc(input));
   push(coachingArc(input));
+  playerArcStories(input).forEach(push);
   const cap = capOutlook(input);
   if (cap) push(late ? cap : { ...cap, weight: Math.max(1, cap.weight - 4) });
   return out.sort((a, b) => b.weight - a.weight);

@@ -3661,7 +3661,7 @@ export const useGameStore = create<GameStore>()(
         // Generate weekly recap from this week's games
         const simmedWeek = state.week;
         const weekGames = (result.patch.schedule as GameResult[]).filter(g => g.week === simmedWeek && g.played);
-        const recap = generateWeeklyRecap(weekGames, result.patch.teams as Team[], result.patch.players as Player[], state.season, simmedWeek, result.patch.newsItems as import('@/types').NewsItem[]);
+        const recap = generateWeeklyRecap(weekGames, result.patch.teams as Team[], result.patch.players as Player[], state.season, simmedWeek, result.patch.newsItems as import('@/types').NewsItem[], state.userTeamId);
         const weeklyRecaps = [...state.weeklyRecaps, recap];
 
         // Main-loop telemetry. seasons_completed === 0 && week === 1 is the
@@ -3862,7 +3862,7 @@ export const useGameStore = create<GameStore>()(
 
           // Generate recap for the week just simmed
           const weekGames = schedule.filter(g => g.week === simmedWeek && g.played);
-          const recap = generateWeeklyRecap(weekGames, teams, players, current.season, simmedWeek, newsItems);
+          const recap = generateWeeklyRecap(weekGames, teams, players, current.season, simmedWeek, newsItems, current.userTeamId);
           weeklyRecaps = [...weeklyRecaps, recap];
 
           if (result.isSeasonOver) {

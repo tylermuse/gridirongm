@@ -1,9 +1,11 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useGameStore, isPendingResign, computeExtensionAskingSalary } from '@/lib/engine/store';
+import { playerArcs } from '@/lib/engine/playerArcs';
+import { ArcPills } from '@/components/game/ArcPills';
 import { Modal } from '@/components/ui/Modal';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -108,6 +110,11 @@ export function PlayerModal({ playerId, onClose }: PlayerModalProps) {
   }, [playerId]);
 
   const player = playerId ? players.find(p => p.id === playerId) : null;
+  // Arc tags (Player Arcs). Only worked out while a player is open: the modal is mounted on every page.
+  const arcs = useMemo(
+    () => (player ? playerArcs(player, { season, phase, players, teams }) : []),
+    [player, season, phase, players, teams],
+  );
 
   if (!player) {
     return (
@@ -258,6 +265,7 @@ export function PlayerModal({ playerId, onClose }: PlayerModalProps) {
                     </span>
                   </div>
                 )}
+                {arcs.length > 0 && <div className="mt-1.5"><ArcPills arcs={arcs} /></div>}
                 <div className="flex flex-wrap items-center gap-2 mt-1">
                   <Link href={`/players?position=${player.position}`} className="hover:opacity-75 transition-opacity">
                     <Badge>{player.position}</Badge>

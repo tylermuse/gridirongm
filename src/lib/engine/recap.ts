@@ -16,6 +16,7 @@
  *   - Player milestones
  */
 
+import { teamArcs } from './playerArcs';
 import type { GameResult, Player, PlayerStats, Team, NewsItem } from '@/types';
 
 /* ─── Public Types ─── */
@@ -556,6 +557,32 @@ function detectSignings(
   });
 }
 
+/**
+ * One player arc from the user's team (Breakout, Comeback, Last Ride…). The
+ * pick rotates through the team's top three week to week, so the recap
+ * doesn't tell the same story every Monday.
+ */
+function detectArcs(teams: Team[], players: Player[], season: number, week: number, userTeamId?: string | null): RecapSegment[] {
+  if (!userTeamId) return [];
+  const team = teams.find(t => t.id === userTeamId);
+  if (!team) return [];
+  const withArcs = teamArcs({ season, phase: 'regular', players, teams }, userTeamId).slice(0, 3);
+  if (!withArcs.length) return [];
+  const { player, arcs } = withArcs[week % withArcs.length];
+  const arc = arcs[0];
+  return [{
+    type: 'milestone',
+    title: `${player.firstName} ${player.lastName}: ${arc.label}`,
+    body: `${teamName(team)} ${player.position} ${player.firstName} ${player.lastName}. ${arc.detail}`,
+    teamIds: [team.id],
+    playerIds: [player.id],
+    // Standout games score 90 to 120 and the recap keeps ten segments; the
+    // user's own player story should make the cut without leading it.
+    priority: 100,
+    icon: arc.emoji,
+  }];
+}
+
 export function generateWeeklyRecap(
   games: GameResult[],
   teams: Team[],
@@ -563,6 +590,8 @@ export function generateWeeklyRecap(
   season: number,
   week: number,
   newsItems?: NewsItem[],
+  /** The user's team, for the player-arc segment. */
+  userTeamId?: string | null,
 ): WeeklyRecap {
   const playedGames = games.filter(g => g.played);
   if (playedGames.length === 0) return { season, week, segments: [] };
@@ -578,6 +607,7 @@ export function generateWeeklyRecap(
     ...detectRivalries(playedGames, teams),
     ...detectTrades(newsItems ?? [], teams, players, season, week),
     ...detectSignings(newsItems ?? [], teams, players, season, week),
+    ...detectArcs(teams, players, season, week, userTeamId),
     generateWeekSummary(playedGames, teams, week),
   ];
 

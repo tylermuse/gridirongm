@@ -21,6 +21,7 @@ import { TeamQuickNav } from '@/components/game/TeamQuickNav';
 import { PositionLink } from '@/components/ui/PositionLink';
 import { LEAGUE_MINIMUM_SALARY, estimateSalary, capInflationFactor, computeExtensionAskingSalary } from '@/lib/engine/store';
 import { tradeRequestBadge } from '@/lib/engine/tradeRequests';
+import { ArcPills, useArcs } from '@/components/game/ArcPills';
 import { settleRosterTiers, describeRosterSettle } from '@/lib/engine/rosterTiers';
 
 function ratingColor(val: number): string {
@@ -266,6 +267,7 @@ export default function RosterPage() {
   const isViewingOwnTeam = !isSpectator && activeTeamId === userTeamId;
   const userTeam = teams.find(t => t.id === userTeamId);
   const viewingTeam = teams.find(t => t.id === activeTeamId);
+  const { arcsFor } = useArcs();
   // During re-signing phase, hide players pending re-signing (expiring contracts not yet re-signed)
   // so the user can evaluate the roster without them
   const pendingResignIds = phase === 'resigning' && isViewingOwnTeam
@@ -923,6 +925,7 @@ export default function RosterPage() {
                               <span className="hidden sm:inline">{p.firstName} {p.lastName}</span>
                               {champTeamId === userTeamId && <span className="ml-0.5 text-xs" title="Championship Ring">💍</span>}
                             </button>
+                            <ArcPills arcs={arcsFor(p)} compact max={2} />
                             {p.contract.contractYears?.some(y => y.proratedBonus > 0) && (
                               <span className="ml-1 text-[9px] font-bold bg-amber-100 text-amber-700 px-1 rounded" title="Contract restructured">R</span>
                             )}

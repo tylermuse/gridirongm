@@ -856,7 +856,7 @@ export function generateTeamSpotlight(
 ): DebateTopic[] {
   const topics = generateBaseSpotlight(team, roster, allTeams, allPlayers, season, week, ctx);
   const storylines = buildGmStorylines({
-    team, roster: roster.filter(p => !p.retired), allTeams, season, week, phase: ctx.phase ?? 'regular',
+    team, roster: roster.filter(p => !p.retired), allTeams, allPlayers, season, week, phase: ctx.phase ?? 'regular',
     seasonHistory: ctx.seasonHistory, champions: ctx.champions,
     playoffBracket: ctx.playoffBracket, playoffSeeds: ctx.playoffSeeds,
     newsItems: ctx.gmNews?.map(n => ({ ...n, type: n.type as NewsItem['type'] })),
