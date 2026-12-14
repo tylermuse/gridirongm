@@ -57,6 +57,7 @@ import { settleRosterTiers, describeRosterSettle, activateHealedInjuredReserve, 
 import { evaluateTradeOffer, suggestCounter, playerTradeValue, pickTradeValue } from './tradeEvaluator';
 import { buildTradeGradeReveal } from './tradeGrade';
 import { breakDetail, breakHeadline, recordBreaks } from './recordWatch';
+import { farewellsFor, playedForTeam } from './farewell';
 import { useTradeReveal } from './momentQueue';
 export { playerTradeValue, positionalNeedMultiplier, playerTradeValueForTeam, pickTradeValue } from './tradeEvaluator';
 
@@ -324,6 +325,8 @@ interface GameStore extends LeagueState {
   togglePlayingThroughInjury: (playerId: string) => void;
   setBaseFormation: (formation: '3-4' | '4-3' | 'Nickel') => void;
   retireJerseyNumber: (playerId: string) => string;
+  /** The user answered a retiring great's farewell screen (either button). */
+  dismissFarewell: (playerId: string) => void;
   /** Edit a player's jersey number. Validates 0-99. Returns '' on success
    *  or a non-empty reason string on rejection. A same-team collision is
    *  reported as a non-empty warning prefix "warn:..." but the write still
@@ -2177,6 +2180,7 @@ const EMPTY_LEAGUE_STATE: LeagueState = {
   expansionDraft: null,
   extensionsUsedThisSeason: 0,
   retiredSigningsThisSeason: 0,
+  pendingFarewells: [],
 };
 
 // ---------------------------------------------------------------------------
@@ -3220,6 +3224,7 @@ export const useGameStore = create<GameStore>()(
             expansionDraft: null,
             extensionsUsedThisSeason: 0,
             retiredSigningsThisSeason: 0,
+            pendingFarewells: [],
           });
           // Retrofit cut + cap-compliance for imported FBGM rosters. The
           // raw JSON snapshots ship with ~90-player rosters and team
@@ -3417,6 +3422,7 @@ export const useGameStore = create<GameStore>()(
           expansionDraft: null,
           extensionsUsedThisSeason: 0,
           retiredSigningsThisSeason: 0,
+          pendingFarewells: [],
         });
         // Trim AI teams to 53 + enforce cap-compliance for synthetic
         // generation too. generateRoster intentionally over-builds so
@@ -4564,6 +4570,19 @@ export const useGameStore = create<GameStore>()(
           return;
         }
 
+        // Franchise greats who just retired off the user's team get a farewell
+        // screen (Player Arcs). Stored so it survives a reload; never allowed
+        // to stop the offseason.
+        let pendingFarewells: string[] = [];
+        try {
+          pendingFarewells = farewellsFor(
+            state.players,
+            { season: state.season, players: playersAfterRetirement, teams: finalTeams, champions: state.champions },
+            retiredIds,
+            state.userTeamId,
+          );
+        } catch { /* no farewell is better than no offseason */ }
+
         set({
           phase: 'resigning',
           resigningPlayers,
@@ -4572,6 +4591,7 @@ export const useGameStore = create<GameStore>()(
           players: playersAfterRetirement,
           newsItems: [...state.newsItems, ...retirementNews, ...holdoutNews, ...approvalNews],
           seasonHistory: updatedSeasonHistory,
+          pendingFarewells,
         });
 
         // Sync GM stats to leaderboard (post-playoffs, no draft data yet)
@@ -7492,9 +7512,9 @@ export const useGameStore = create<GameStore>()(
         if (player.jerseyNumber == null) return 'Player has no jersey number to retire.';
         // Guardrail: retire only for a player who actually played for this team,
         // either currently or historically (captured by acquiredVia / retired).
-        const currentlyOnTeam = player.teamId === state.userTeamId;
-        const drafted = player.draftTeamId === state.userTeamId;
-        if (!currentlyOnTeam && !drafted) return 'Only players who played for your team can be honored.';
+        // currently, as its draft pick, or in a season the save has stats for
+        // (a retired free-agent signing has neither of the first two).
+        if (!playedForTeam(player, state.userTeamId, state.season)) return 'Only players who played for your team can be honored.';
         const team = state.teams.find(t => t.id === state.userTeamId);
         if (!team) return 'Team not found.';
         const already = (team.retiredNumbers ?? []).some(r => r.number === player.jerseyNumber);
@@ -7513,6 +7533,11 @@ export const useGameStore = create<GameStore>()(
           ),
         });
         return '';
+      },
+
+      dismissFarewell: (playerId: string) => {
+        const pending = get().pendingFarewells ?? [];
+        if (pending.includes(playerId)) set({ pendingFarewells: pending.filter(id => id !== playerId) });
       },
 
       setPlayerJerseyNumber: (playerId: string, jerseyNumber: number): string => {
@@ -10272,6 +10297,7 @@ export const useGameStore = create<GameStore>()(
           rivalries: decayRivalries(state.rivalries ?? []),
           extensionsUsedThisSeason: 0,
           retiredSigningsThisSeason: 0,
+          pendingFarewells: [],
           // BS Mode: compute QB tiers at season start
           ...(state.leagueSettings?.bsMode ? {
             qbTiers: computeLeagueQBTiers(grownTeams, allPlayersForNewSeason),

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useGameStore } from '@/lib/engine/store';
 import { ArcPills, useArcs } from '@/components/game/ArcPills';
+import { RetiredNumbersRow } from '@/components/game/RetiredNumbers';
 import { GameShell } from '@/components/game/GameShell';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -103,6 +104,14 @@ export default function TeamPage({ params }: { params: Promise<{ id: string }> }
             </div>
           </div>
         </div>
+
+        {/* Retired numbers (Player Arcs) */}
+        {(team.retiredNumbers?.length ?? 0) > 0 && (
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+            <div className="mb-3 text-[11px] font-bold uppercase tracking-wider text-[var(--text-sec)]">Retired Numbers</div>
+            <RetiredNumbersRow team={team} />
+          </div>
+        )}
 
         {/* Record detail */}
         <div className="grid grid-cols-4 gap-3">

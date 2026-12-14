@@ -9,6 +9,7 @@ import { FiredModal } from './FiredModal';
 import { GuestBackupPrompt } from './GuestBackupPrompt';
 import { MomentQueue } from './MomentQueue';
 import { TradeGradeReveal } from './TradeGradeReveal';
+import { FarewellScreen } from './FarewellScreen';
 import { Button } from '@/components/ui/Button';
 import { useGameStore, flushPendingSave, flushToStorage, useSaveLoadStatus, useSaveWriteFailure, retrySaveLoad, continueWithoutSave } from '@/lib/engine/store';
 import { getTeamColorVars } from '@/lib/teamColors';
@@ -98,6 +99,7 @@ export function GameShell({ children }: { children: React.ReactNode }) {
       {/* Big Moments: celebration cards after a sim. */}
       <MomentQueue />
       <TradeGradeReveal />
+      <FarewellScreen />
     </div>
   );
 }

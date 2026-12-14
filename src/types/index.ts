@@ -1022,6 +1022,9 @@ export interface LeagueState {
   extensionsUsedThisSeason?: number;
   /** Number of retired players un-retired this season (max 1) */
   retiredSigningsThisSeason?: number;
+  /** Franchise greats who retired off the user's team and whose farewell screen
+   *  has not been answered yet (Player Arcs). Absent on older saves. */
+  pendingFarewells?: string[];
   /** Free agency intel report pursuit state */
   pursuitState?: {
     pursuitPoints: number;
