@@ -17,6 +17,8 @@ import { playerAvailable } from '@/lib/engine/simulate';
 import { Confetti } from '@/components/ui/Confetti';
 import { AnimatedField } from '@/components/game/AnimatedField';
 import { LiveSim3D, useSim3DMode, readSim3DPref, sim3dTestArm } from '@/components/game/LiveSim3D';
+import { AdBreakOverlay } from '@/components/game/AdBreakOverlay';
+import { adBreakProvider, adBreakSlotFor, preloadApplixir, type AdBreakSlot, type AdBreakOutcome } from '@/lib/ads/adBreaks';
 import { sim3dCapArm, readSim3DQuota, countGame, SIM3D_WEEKLY_FREE_GAMES, type Sim3DQuotaState } from '@/lib/sim3dQuota';
 import { nextSnapSituation } from '@/lib/engine/scorebugSituation';
 import { clockSeconds, formationForSet, scoreBeforeTry } from '@/lib/engine/liveSim3d';
@@ -1494,6 +1496,8 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
   // dismissible strip under the controls. It shows at the breaks between quarters (end of Q1, halftime, end of Q3),
   // each pitching a different Premium benefit (UPSELL_COPY), and when the free broadcast teaser drive ends. Each break
   // shows once per game; none show during a device's first 3D game, so the hook forms before the pitch.
+  // Commercial breaks (src/lib/ads/adBreaks.ts). Provider is fixed for the page view; 'off' unless switched on.
+  const adProvider = useMemo(() => adBreakProvider(), []);
   const [upsell, setUpsell] = useState<null | UpsellReason>(null);
   const upsellShownRef = useRef<Set<UpsellReason>>(new Set());
   const showUpsell = useCallback((reason: UpsellReason) => {
@@ -1524,8 +1528,9 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
     if (!quarterBreak || subLoading || isPremium || !sim3dOn) return;
     if (sim3dGamesRef.current < 2) return;
     if (quota?.capped) return; // the weekly meter is the pitch for capped devices, not a card every quarter
+    if (adProvider !== 'off') return; // the commercial break carries the Premium pitch at these breaks
     showUpsell(quarterBreak);
-  }, [quarterBreak, subLoading, isPremium, sim3dOn, showUpsell, quota?.capped]);
+  }, [quarterBreak, subLoading, isPremium, sim3dOn, showUpsell, quota?.capped, adProvider]);
 
   // Weekly 3D allowance: a game counts once a full quarter has been watched in 3D (any break: a game joined late
   // still counts). Recorded for both test arms so their usage compares; only the 'cap' arm is ever locked. Never
@@ -1554,6 +1559,36 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
     on(); document.addEventListener('visibilitychange', on);
     return () => document.removeEventListener('visibilitychange', on);
   }, []);
+  // Commercial breaks: free players watching in 3D get one video ad at the end of Q1, halftime, the end of Q3 and the
+  // two-minute warnings, like a TV broadcast. The game pauses for the break and resumes after; if no ad comes back
+  // it resumes at once. Never for Premium, exhibitions, max speed, a hidden tab, or a device's first-ever 3D game
+  // (same grace as the upsell cards). Each break runs at most once per game.
+  const [adBreak, setAdBreak] = useState<AdBreakSlot | null>(null);
+  const adBreakOpenRef = useRef(false);
+  adBreakOpenRef.current = adBreak !== null;
+  const adSlotsRunRef = useRef<Set<AdBreakSlot>>(new Set());
+  const adResumeRef = useRef(false);
+  const adSlot = adBreakSlotFor(lastRevealed);
+  useEffect(() => {
+    if (adProvider === 'applixir' && !subLoading && !isPremium && sim3dOn) preloadApplixir();
+  }, [adProvider, subLoading, isPremium, sim3dOn]);
+  useEffect(() => {
+    if (!adSlot || adProvider === 'off' || subLoading || isPremium || isExhibition || !sim3dOn) return;
+    if (speed === 'max' || tabHidden || isFinished) return;
+    if (sim3dGamesRef.current < 2 || adSlotsRunRef.current.has(adSlot)) return;
+    adSlotsRunRef.current.add(adSlot);
+    adResumeRef.current = isPlaying;
+    setIsPlaying(false);
+    setAdBreak(adSlot);
+    trackEvent('ad_break_shown', { game_id: id, slot: adSlot, provider: adProvider, cap_arm: sim3dCapArm() });
+  }, [adSlot, adProvider, subLoading, isPremium, isExhibition, sim3dOn, speed, tabHidden, isFinished, isPlaying, id]);
+  const endAdBreak = useCallback((outcome: AdBreakOutcome, msWatching: number) => {
+    trackEvent('ad_break_ended', { game_id: id, slot: adBreak, provider: adProvider, outcome, ms: msWatching });
+    setAdBreak(null);
+    if (adResumeRef.current && !showHalftimeReport && !isFinished) setIsPlaying(true);
+    adResumeRef.current = false;
+  }, [id, adBreak, adProvider, showHalftimeReport, isFinished]);
+
   const simLastId = revealedEvents[revealedEvents.length - 1]?.id ?? null;
   // the play's text and feed line wait for its result banner in 3D (they used to come at the whistle, ~1 s before the banner, while players were still moving)
   const simHoldId = sim3dOn && sim3dActive && simLastId !== sim3dResultId ? simLastId : null;
@@ -1603,6 +1638,7 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
     // caught up, after the current call and its dwell.
     if (broadcastDriving && broadcast.status !== 'waiting') return;
     if (pregameOpen) return; // nothing plays behind the Pregame Show
+    if (adBreakOpenRef.current) return; // nothing plays during a commercial break
     if (sim3dActive) return; // the 3D sim is still showing the last play
     if (liveEngineRef.current === null) return;
     if (liveEngineRef.current.isFinished()) return;
@@ -3097,6 +3133,18 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
         )}
         {broadcastOn && broadcast.status === 'error' && (
           <div className="text-xs text-red-500 px-1">{broadcastErrorText(broadcast.errorCode)}</div>
+        )}
+        {adBreak && !isPremium && homeTeam && awayTeam && (
+          <AdBreakOverlay
+            slot={adBreak}
+            provider={adProvider}
+            homeAbbr={homeTeam.abbreviation}
+            awayAbbr={awayTeam.abbreviation}
+            homeScore={liveHomeScore}
+            awayScore={liveAwayScore}
+            onDone={endAdBreak}
+            onPremiumClick={() => trackEvent('ad_break_premium_clicked', { game_id: id, slot: adBreak, provider: adProvider })}
+          />
         )}
         {upsell && !isPremium && (
           <div className="flex items-start gap-3 rounded-lg border border-amber-400/60 bg-[var(--surface-2)] p-3" role="status">

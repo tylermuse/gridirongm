@@ -51,7 +51,7 @@ DURING A LIVE GAME
 - Calling plays: "🎯 Live Coach" in the controls (on by default in your own games). Before each of your offensive snaps you choose "Run", "Short Pass", "Deep Shot", "QB Scramble", "Screen" or "Play Action"; on 4th down "Field Goal", "Punt" or "Go For It"; after a touchdown "Extra Point" or "Go for 2"; on kickoffs "Regular Kickoff" or "Onside Kick". "Turn off" in that panel stops play calling, and "Auto-sim to End ⏭" sims the rest.
 - Calling defense is off by default: with Live Coach on, turn on "🛡️ Call Defense" to pick "Blitz", "Stacked Box", "Two-High", "Man Press" or "Soft Zone" before opponent snaps.
 - "📋 Game Plan" in the live game controls sets run/pass tendency, risk, red zone strategy, blitz rate, coverage and tempo.
-- "🎥 3D Sim" in the live game controls plays every snap in 3D. It is off until you turn it on, and the game remembers your choice. Some free players get 3 free 3D games a week; for them the button shows how many are left. A game counts once you have watched a full quarter of it in 3D, your first-ever 3D game and exhibitions never count, and the count resets every Monday. Once they are used up the game plays in 2D. Premium has unlimited 3D.
+- "🎥 3D Sim" in the live game controls plays every snap in 3D. It is off until you turn it on, and the game remembers your choice. Some free players get 3 free 3D games a week; for them the button shows how many are left. A game counts once you have watched a full quarter of it in 3D, your first-ever 3D game and exhibitions never count, and the count resets every Monday. Once they are used up the game plays in 2D. Premium has unlimited 3D. Free players watching in 3D may get a short commercial break ("We'll be right back") at the end of the 1st and 3rd quarters, at halftime and at the two-minute warnings: tap "▶ Play the break", and the game picks up where it stopped. There are no breaks in your first-ever 3D game, in exhibitions, or for Premium.
 
 SIMMING AND ADVANCING
 - "Sim Week N" in the top bar sims every unplayed game that week, including yours. If you watched your game live first, it sims the rest.
@@ -158,7 +158,7 @@ STARTING A LEAGUE
 ACCOUNT AND PREMIUM
 - You do not need an account to play. Sign in (Google, Discord, or email and password) for Premium, cloud saves and GM Rankings.
 - Signing up with email and password sends a confirmation link you must click before you can sign in. If it does not arrive, check spam, then click "Resend email" under the message on the sign-in page (one a minute). Signing in before confirming shows the same "Resend email" link.
-- Free includes the whole game. Premium removes ads and adds more scout points and intel reports, AI-written Spotlight and weekly recaps, Team Spotlight episodes, and open questions in the Booth. Current price and details are on the Pricing page.
+- Free includes the whole game. Premium removes ads (including the commercial breaks in 3D games) and adds more scout points and intel reports, AI-written Spotlight and weekly recaps, Team Spotlight episodes, and open questions in the Booth. Current price and details are on the Pricing page.
 - Subscribe with "⚡ Upgrade to Premium" in the sidebar or on the Pricing page. Manage or cancel under Settings, "Account", "Manage subscription".
 - One Premium subscription covers both BS Football and BS Hoops.
 
