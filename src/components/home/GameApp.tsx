@@ -20,6 +20,7 @@ import { setItem as idbSetItem } from '@bs/core/storage';
 import { getDeviceId, setCloudSyncEnabled } from '@bs/core/supabase/cloud-saves';
 import { peekCloudAutosave, pullCloudAutosave } from '@/lib/data/cloudAutosave';
 import { PlayerModal } from '@/components/game/PlayerModal';
+import { RecordWatchCard } from '@/components/game/RecordWatchCard';
 import { TeamRosterModal } from '@/components/game/TeamRosterModal';
 import { GameShell } from '@/components/game/GameShell';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
@@ -1616,6 +1617,9 @@ function Dashboard() {
           </div>
           );
         })()}
+
+        {/* Record Watch (Player Arcs): renders nothing when no player is chasing a mark. */}
+        {!isSpectator && <RecordWatchCard onPlayerClick={setSelectedPlayerId} />}
 
         {/* Next Game + Injury Report — both user-team only. Spectator
             leagues skip; watch-live for any game is reachable via /standings. */}

@@ -56,6 +56,7 @@ import { makeRookieTest } from './rookies';
 import { settleRosterTiers, describeRosterSettle, activateHealedInjuredReserve, type SettleRosterResult } from './rosterTiers';
 import { evaluateTradeOffer, suggestCounter, playerTradeValue, pickTradeValue } from './tradeEvaluator';
 import { buildTradeGradeReveal } from './tradeGrade';
+import { breakDetail, breakHeadline, recordBreaks } from './recordWatch';
 import { useTradeReveal } from './momentQueue';
 export { playerTradeValue, positionalNeedMultiplier, playerTradeValueForTeam, pickTradeValue } from './tradeEvaluator';
 
@@ -757,6 +758,28 @@ function generateInjuries(
 
 function makeNews(fields: Omit<NewsItem, 'id'>): NewsItem {
   return { id: uuid(), ...fields };
+}
+
+/**
+ * News for the records and round career numbers the user's players passed in
+ * the games just committed (Player Arcs). `recordBreaks` reports a mark only
+ * in the change that broke it, so each one is posted once.
+ */
+function recordBreakNews(state: LeagueState, newPlayers: Player[]): NewsItem[] {
+  try {
+    return recordBreaks(state, { ...state, players: newPlayers }).map(c => makeNews({
+      season: state.season,
+      week: state.week,
+      type: 'milestone',
+      teamId: state.userTeamId ?? undefined,
+      playerIds: [c.playerId],
+      headline: `${breakHeadline(c)}.`,
+      body: breakDetail(c),
+      isUserTeam: true,
+    }));
+  } catch {
+    return [];
+  }
 }
 
 function generateWeekNews(
@@ -2897,7 +2920,7 @@ function simulateOneWeek(state: LeagueState): { patch: Record<string, unknown>; 
       ...(irReleased.length > 0 ? { freeAgents: [...state.freeAgents, ...irReleased] } : {}),
       week: isSeasonOver ? state.week : nextWeek,
       phase: isSeasonOver ? 'playoffs' : 'regular',
-      newsItems: [...state.newsItems, ...weekNews, ...ewingNews, ...rumorNews, ...rumorResolutionNews, ...rivalryNews, ...reInjResult.news],
+      newsItems: [...state.newsItems, ...weekNews, ...recordBreakNews(state, newPlayers), ...ewingNews, ...rumorNews, ...rumorResolutionNews, ...rivalryNews, ...reInjResult.news],
       tradeProposals: [...state.tradeProposals, ...newTradeProposals],
       tradeRumors: resolvedRumors,
       rivalries: updatedRivalries,
@@ -10709,7 +10732,7 @@ export const useGameStore = create<GameStore>()(
           const reInj = rollReInjuries(tickedPlayers, playedIds, gameLabel, state.season, 100 + playedRound, state.userTeamId);
 
           const newInjuryRound = injuryWeeksToTick > 0 ? targetRound : lastInjuryRound;
-          set({ playoffBracket: bracket, champions, newsItems: [...newsItems, ...reInj.news], finalsMvpPlayerId, schedule: updatedSchedule, weeklyRecaps: updatedRecaps, players: reInj.players, playoffInjuryRound: newInjuryRound });
+          set({ playoffBracket: bracket, champions, newsItems: [...newsItems, ...reInj.news, ...recordBreakNews(state, newPlayers)], finalsMvpPlayerId, schedule: updatedSchedule, weeklyRecaps: updatedRecaps, players: reInj.players, playoffInjuryRound: newInjuryRound });
         } else {
           // --- Regular season game commit ---
           const newSchedule = state.schedule.map(g => g.id === result.id ? result : g);
@@ -10748,7 +10771,11 @@ export const useGameStore = create<GameStore>()(
             const anyQB = newPlayers.find(p => p.position === 'QB' && (result.homeTeamId === p.teamId || result.awayTeamId === p.teamId));
             console.warn('[commitLiveGame] No QB passAttempts in playerStats — possible blank stats bug', { gameId: result.id, qbId: anyQB?.id, rawStats: anyQB ? result.playerStats?.[anyQB.id] : undefined });
           }
-          set({ schedule: newSchedule, teams: newTeams, players: newPlayers });
+          const recordNews = recordBreakNews(state, newPlayers);
+          set({
+            schedule: newSchedule, teams: newTeams, players: newPlayers,
+            ...(recordNews.length ? { newsItems: [...state.newsItems, ...recordNews] } : {}),
+          });
         }
       },
 
