@@ -18,7 +18,8 @@ import { ordinalSrc } from '@/lib/spotlight/phrases';
 import { computeShowStatLine, ordinal, rankTone, statsMentioned, type ShowStat, type ShowStatLine } from '@/lib/spotlight/teamStats';
 import { topicTeam } from '@/lib/spotlight/showVisuals';
 import { focusForLine, measurableIn, type Focus } from '@/lib/spotlight/showFocus';
-import { planShots } from '@/lib/spotlight/showShots';
+import { planOnCamera, planShots } from '@/lib/spotlight/showShots';
+import { CLOSED, idleWarp, mouthEnvelope, opennessAt, patchFor, visemeAtlas, visemeMetaUrl, visemeModeOn, type VisemeMeta } from '@/lib/spotlight/showVisemes';
 import { clipLevel, levelGain, speechDb, snapLineCuts } from '@/lib/spotlight/loudness';
 import type { TileStat } from '@/lib/spotlight/playerStats';
 import type { GameTopic } from '@/lib/spotlight/showGame';
@@ -173,6 +174,29 @@ export function SpotlightShowPlayer({ topics: storyTopics, game, teamName, stats
   const [lipsWanted, setLipsWanted] = useState(0); // bumps when a request arrives
   const [twoShot, setTwoShot] = useState<{ seg: number; host: Host } | null>(null);
   const idleRefs = useRef(new Map<Host, HTMLVideoElement>());
+  // Viseme mode (?showLips=viseme): browser lip sync on the idle loops. Read
+  // after mount so the server render and the first client render match.
+  const [viseme, setViseme] = useState(false);
+  useEffect(() => { setViseme(visemeModeOn()); }, []);
+  const visemeRef = useRef(false);
+  useEffect(() => { visemeRef.current = viseme; }, [viseme]);
+  const visemeMeta = useRef(new Map<Host, VisemeMeta>());
+  const visemeImg = useRef(new Map<Host, HTMLImageElement>());
+  const visemeCanvas = useRef(new Map<Host, HTMLCanvasElement>());
+  /** The line being lip-synced: its mouth envelope and when its audio started
+   *  (AudioContext time, so pausing the show pauses the mouth too). */
+  const talkLine = useRef<{ seg: number; host: Host; env: Float32Array; t0: number } | null>(null);
+  useEffect(() => {
+    if (!viseme) return;
+    let stop = false;
+    for (const h of ['marcus', 'tony'] as const) {
+      void fetch(visemeMetaUrl(h)).then(r => r.json()).then((m: VisemeMeta) => { if (!stop) visemeMeta.current.set(h, m); }).catch(() => {});
+      const img = new Image();
+      img.src = visemeAtlas(h);
+      img.onload = () => { if (!stop) visemeImg.current.set(h, img); };
+    }
+    return () => { stop = true; };
+  }, [viseme]);
   // Clips fetched into memory (src → blob URL): the first few before Start,
   // the rest during playback. An element keeps whatever source it was first
   // given, so a clip never reloads under the viewer.
@@ -325,13 +349,55 @@ export function SpotlightShowPlayer({ topics: storyTopics, game, teamName, stats
   }, [phase]);
 
   // The two-shot's silent loops too, once there's a two-shot to show.
-  const hasLips = lipsUrl.size > 0;
+  const hasLips = lipsUrl.size > 0 || viseme;
   useEffect(() => {
     for (const v of idleRefs.current.values()) {
       if (phase === 'playing') void v.play().catch(() => {});
       else v.pause();
     }
   }, [phase, hasLips]);
+
+  // Viseme mode: redraw the speaking host's mouth every frame, over his idle
+  // loop (moving with his head), from how loud his line is right now.
+  useEffect(() => {
+    if (!viseme || phase !== 'playing') return;
+    let raf = 0;
+    let syllable = 0;
+    let wasOpen = false;
+    const draw = () => {
+      raf = requestAnimationFrame(draw);
+      const line = talkLine.current;
+      const ac = ctxRef.current;
+      for (const h of ['marcus', 'tony'] as const) {
+        const cv = visemeCanvas.current.get(h);
+        const g = cv?.getContext('2d');
+        if (!cv || !g) continue;
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.clearRect(0, 0, cv.width, cv.height);
+        const meta = visemeMeta.current.get(h);
+        const img = visemeImg.current.get(h);
+        if (!line || line.host !== h || !ac || !meta || !img) continue;
+        const o = opennessAt(line.env, ac.currentTime - line.t0);
+        const open = o > 0.3;
+        if (open && !wasOpen) syllable++;
+        wasOpen = open;
+        const idx = patchFor(meta, o, syllable);
+        if (idx < 0) continue;
+        const idle = idleRefs.current.get(h);
+        const w = idleWarp(meta, idle?.currentTime ?? 0);
+        const { x, y, w: pw, h: ph } = meta.patch;
+        g.globalAlpha = Math.min(1, (o - CLOSED) / 0.06);
+        g.setTransform(w[0], w[3], w[1], w[4], w[2], w[5]);
+        g.drawImage(img, idx * pw, 0, pw, ph, x, y, pw, ph);
+      }
+    };
+    raf = requestAnimationFrame(draw);
+    const canvases = visemeCanvas.current;
+    return () => {
+      cancelAnimationFrame(raf);
+      for (const cv of canvases.values()) cv.getContext('2d')?.clearRect(0, 0, cv.width, cv.height);
+    };
+  }, [viseme, phase]);
 
   // Ask for the two-shot renders while the episode is up; a line cuts to
   // its two-shot only once its clip is in.
@@ -502,14 +568,16 @@ export function SpotlightShowPlayer({ topics: storyTopics, game, teamName, stats
   /** Which shot each voiced line plays over (the graphic or the
    *  over-the-shoulder listening shot), planned over the whole run of lines
    *  so short lines and asides don't cut back and forth. */
-  const shots = useMemo(() => planShots(segments.map((sg, i) => sg.kind === 'tts' && sg.visual === 'graphic' && sg.topicIdx >= 0
+  const shots = useMemo(() => (viseme ? planOnCamera : planShots)(segments.map((sg, i) => sg.kind === 'tts' && sg.visual === 'graphic' && sg.topicIdx >= 0
     ? {
       kind: 'tts' as const, speaker: sg.speaker, topicIdx: sg.topicIdx, words: sg.text.split(/\s+/).length,
       bare: !!team && !measurableIn(sg.text, { topic: topics[sg.topicIdx], team, teams, players, earlier: [], play: sg.play }),
       look: lookOf(focusAt(segments, i)),
       verdict: !!sg.verdict,
     }
-    : { kind: 'other' as const, speaker: sg.speaker, topicIdx: -1, words: 0, bare: false })), [segments, team, teams, players, topics, focusAt]);
+    : { kind: 'other' as const, speaker: sg.speaker, topicIdx: -1, words: 0, bare: false })), [segments, team, teams, players, topics, focusAt, viseme]);
+  const shotsRef = useRef(shots);
+  useEffect(() => { shotsRef.current = shots; }, [shots]);
 
   /** Cut away when the clip's speech (plus a hair) is done, not at the end
    *  of the file. Watches the video's own playhead rather than a wall-clock
@@ -564,6 +632,7 @@ export function SpotlightShowPlayer({ topics: storyTopics, game, teamName, stats
     if (seg.kind === 'tts' && streamDone.current && streamError.current != null && !buffersRef.current.has(i)) { setPhase('failed'); return; }
     setHolding(false);
     setTwoShot(null);
+    talkLine.current = null;
     segIdxRef.current = i;
     segStart.current = performance.now() - pausedTotal.current;
     setSegIdx(i);
@@ -687,6 +756,10 @@ export function SpotlightShowPlayer({ topics: storyTopics, game, teamName, stats
       lv.currentTime = Math.max(0, at);
       if (at >= 0) void lv.play().catch(() => {});
       else setTimeout(() => { if (tokenRef.current === token) void lv.play().catch(() => {}); }, -at * 1000);
+      setTwoShot({ seg: i, host: seg.speaker });
+    } else if (visemeRef.current && ctx && shotsRef.current[i]?.kind === 'talk' && visemeMeta.current.has(seg.speaker) && visemeImg.current.has(seg.speaker)) {
+      // Viseme mode: on camera, the mouth driven by this line's own audio.
+      talkLine.current = { seg: i, host: seg.speaker, env: mouthEnvelope(buf.getChannelData(0), buf.sampleRate, from, to), t0: ctx.currentTime };
       setTwoShot({ seg: i, host: seg.speaker });
     }
     src.start(0, from, to - from);
@@ -1350,6 +1423,15 @@ export function SpotlightShowPlayer({ topics: storyTopics, game, teamName, stats
                       className="absolute object-cover"
                       style={box}
                     />
+                    {viseme && (
+                      <canvas
+                        ref={el => { if (el) visemeCanvas.current.set(h, el); else visemeCanvas.current.delete(h); }}
+                        width={480}
+                        height={480}
+                        className="absolute"
+                        style={box}
+                      />
+                    )}
                     {[...lipsUrl].filter(([i]) => segments[i]?.speaker === h).map(([i, url]) => (
                       <video
                         key={i}

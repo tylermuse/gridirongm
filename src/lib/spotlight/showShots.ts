@@ -41,7 +41,10 @@ export interface ShotLine {
 export type Shot =
   | { kind: 'gfx' }
   | { kind: 'ots'; listener: Host; take: number }
-  | { kind: 'cam' };
+  | { kind: 'cam' }
+  /** On camera in the two-shot, the speaker's mouth lip-synced in the
+   *  browser (viseme mode, ?showLips=viseme). */
+  | { kind: 'talk' };
 
 /** A line this short never gets its own cut. */
 export const SHORT_LINE = 7;
@@ -109,5 +112,41 @@ export function planShots(lines: ShotLine[]): Shot[] {
     out.push(shot);
     prev = shot;
   });
+  return out;
+}
+
+/**
+ * Viseme mode (?showLips=viseme): the hosts are on camera by default.
+ * Lip sync costs nothing, so the over-the-shoulder cutaway isn't needed to
+ * hide a still mouth:
+ *  - a topic still opens on its graphic, and the verdict board stays up;
+ *  - lines with nothing to show (banter, reactions, wrap-ups) are on camera;
+ *  - lines with something to show keep the graphic, but once it has held
+ *    ~MAX_HOLD words the next full line comes back to the hosts;
+ *  - a short line never gets its own cut.
+ */
+export function planOnCamera(lines: ShotLine[]): Shot[] {
+  const out: Shot[] = [];
+  const seenTopic = new Set<number>();
+  let prev: Shot | null = null;
+  let prevLook: string | undefined;
+  let held = 0;
+  for (const l of lines) {
+    let shot: Shot;
+    if (l.kind !== 'tts') shot = { kind: 'cam' };
+    else if (!seenTopic.has(l.topicIdx) || l.verdict) shot = { kind: 'gfx' };
+    else if (l.words < SHORT_LINE && prev && prev.kind !== 'cam') shot = prev;
+    else if (l.bare) shot = { kind: 'talk' };
+    else if (prev?.kind === 'gfx' && l.look === prevLook && held + l.words > MAX_HOLD) shot = { kind: 'talk' };
+    else shot = { kind: 'gfx' };
+    if (l.kind === 'tts') {
+      const same = prev?.kind === 'gfx' && shot.kind === 'gfx' && l.look === prevLook;
+      held = same ? held + l.words : shot.kind === 'gfx' ? l.words : 0;
+      if (shot.kind === 'gfx') prevLook = l.look;
+      seenTopic.add(l.topicIdx);
+    } else held = 0;
+    out.push(shot);
+    prev = shot;
+  }
   return out;
 }
