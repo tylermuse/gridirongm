@@ -962,6 +962,53 @@ export default function SettingsPage() {
           </div>
         </Card>
 
+        {/* Big Moments */}
+        <Card className="mb-4">
+          <CardHeader><CardTitle>Celebrations</CardTitle></CardHeader>
+          <div className="space-y-3">
+            <p className="text-xs text-[var(--text-sec)]">
+              Cards that play after a sim for your team&apos;s walk-offs, comebacks, upsets, clinches and playoff results. &quot;Big only&quot; keeps the walk-offs, comebacks, clinches and playoff wins and drops the rest.
+            </p>
+            <div className="inline-flex rounded-lg border border-[var(--border)] overflow-hidden">
+              {([['on', 'On'], ['big', 'Big only'], ['off', 'Off']] as const).map(([value, label]) => {
+                const active = (draft.celebrations ?? 'on') === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setDraft(d => ({ ...d, celebrations: value }))}
+                    className={`px-4 py-1.5 text-sm font-semibold transition-colors ${active ? 'bg-blue-500 text-white' : 'bg-white text-[var(--text-sec)] hover:bg-gray-50'}`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex items-center">
+              <button
+                type="button"
+                aria-label="Celebration sounds"
+                aria-pressed={draft.celebrationSound !== false}
+                disabled={(draft.celebrations ?? 'on') === 'off'}
+                onClick={() => setDraft(d => ({ ...d, celebrationSound: !(d.celebrationSound !== false) }))}
+                className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors disabled:opacity-40 ${
+                  draft.celebrationSound !== false ? 'bg-blue-500' : 'bg-gray-300'
+                }`}
+              >
+                <span
+                  className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                    draft.celebrationSound !== false ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+              <span className="ml-2 text-sm font-semibold text-[var(--text-sec)]">
+                Sound {draft.celebrationSound !== false ? 'on' : 'off'}
+              </span>
+            </div>
+          </div>
+        </Card>
+
         {/* Predicted Favorite (win % indicator) */}
         <Card className="mb-4">
           <CardHeader><CardTitle>Predicted Favorite</CardTitle></CardHeader>

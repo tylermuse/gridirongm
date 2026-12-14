@@ -825,6 +825,11 @@ export interface LeagueSettings {
    *  hiring shows a tier label + scheme-fit chip instead. tofftanaut 4/27
    *  ask: hiring should require evaluation, not just a number to chase. */
   showCoachOVR?: boolean;
+  /** Big Moments cards after a sim: every moment, only the big ones (walk-off,
+   *  comeback, clinch, playoff win, title), or none. Missing = 'on'. */
+  celebrations?: 'on' | 'big' | 'off';
+  /** Play a short sound with each moment card. Missing = on. */
+  celebrationSound?: boolean;
 }
 
 export const DEFAULT_LEAGUE_SETTINGS: LeagueSettings = {
@@ -852,6 +857,8 @@ export const DEFAULT_LEAGUE_SETTINGS: LeagueSettings = {
   devPanels: false,
   showPredictedFavorite: true,
   showCoachOVR: false,
+  celebrations: 'on',
+  celebrationSound: true,
 };
 
 export interface LeagueState {

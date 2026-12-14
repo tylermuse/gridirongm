@@ -6,6 +6,7 @@ import { useGameStore, computeAllLeagueTeams } from '@/lib/engine/store';
 import { computeSeasonAwards, allLeagueScore, droyScore } from '@/lib/engine/awards';
 import { makeRookieTest } from '@/lib/engine/rookies';
 import { GameShell } from '@/components/game/GameShell';
+import { useMomentQueue } from '@/lib/engine/momentQueue';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { TeamRosterModal } from '@/components/game/TeamRosterModal';
@@ -486,6 +487,15 @@ export default function PlayoffsPage() {
               <div className="mt-4 text-xl font-bold">
                 🎉 Congratulations — you won The Championship!
               </div>
+            )}
+            {userIsChampion && (
+              <button
+                type="button"
+                onClick={() => useMomentQueue.getState().replayChampion(season)}
+                className="mt-4 rounded-lg bg-white/90 px-4 py-2 text-sm font-bold text-gray-900 hover:bg-white"
+              >
+                Replay the celebration &amp; share
+              </button>
             )}
           </div>
           );

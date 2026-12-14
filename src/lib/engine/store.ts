@@ -55,6 +55,8 @@ import { isDraftPickSpent, resolvePickOnClock } from './draftPicks';
 import { makeRookieTest } from './rookies';
 import { settleRosterTiers, describeRosterSettle, activateHealedInjuredReserve, type SettleRosterResult } from './rosterTiers';
 import { evaluateTradeOffer, suggestCounter, playerTradeValue, pickTradeValue } from './tradeEvaluator';
+import { buildTradeGradeReveal } from './tradeGrade';
+import { useTradeReveal } from './momentQueue';
 export { playerTradeValue, positionalNeedMultiplier, playerTradeValueForTeam, pickTradeValue } from './tradeEvaluator';
 
 const SAVE_VERSION = 38;
@@ -7693,6 +7695,15 @@ export const useGameStore = create<GameStore>()(
         const userTeam = state.teams.find(t => t.id === state.userTeamId)!;
         const aiTeam = state.teams.find(t => t.id === counterpartTeamId)!;
 
+        // Big Moments: grade the trade from the user's side, before anything moves.
+        const gradeReveal = buildTradeGradeReveal(state, {
+          sendPlayerIds: offeredPlayerIds,
+          sendPickIds: offeredPickIds,
+          receivePlayerIds: receivedPlayerIds,
+          receivePickIds: receivedPickIds,
+          counterpartTeamId,
+        });
+
         // Execute the trade
         const offeredPlayerIdsSet = new Set(offeredPlayerIds);
         const receivedPlayerIdsSet = new Set(receivedPlayerIds);
@@ -7940,6 +7951,11 @@ export const useGameStore = create<GameStore>()(
           resigningPlayers: updatedResigningPlayers,
           newsItems: [...state.newsItems, tradeNews],
         });
+
+        // A forced (God Mode) trade is the commissioner's doing, not a deal to grade.
+        if (!forceGodMode && !state.isSpectator && (state.leagueSettings?.celebrations ?? 'on') !== 'off') {
+          useTradeReveal.getState().show(gradeReveal);
+        }
 
         return { success: true };
       },
