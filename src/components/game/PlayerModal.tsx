@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useGameStore, isPendingResign, computeExtensionAskingSalary } from '@/lib/engine/store';
 import { playerArcs } from '@/lib/engine/playerArcs';
+import { playedForTeam } from '@/lib/engine/farewell';
+import { trackEvent } from '@bs/core/analytics/track';
 import { ArcPills } from '@/components/game/ArcPills';
 import { Modal } from '@/components/ui/Modal';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
@@ -597,7 +599,7 @@ export function PlayerModal({ playerId, onClose }: PlayerModalProps) {
               const userTeam = teams.find(t => t.id === userTeamId);
               if (!userTeam) return null;
               if (player.jerseyNumber == null) return null;
-              const playedForUs = player.teamId === userTeamId || player.draftTeamId === userTeamId;
+              const playedForUs = !!userTeamId && playedForTeam(player, userTeamId, season);
               if (!playedForUs) return null;
               const qualifies = player.retired || player.ratings.overall >= 85;
               if (!qualifies) return null;
@@ -620,6 +622,7 @@ export function PlayerModal({ playerId, onClose }: PlayerModalProps) {
                         retireJerseyNumber: (id: string) => string;
                       }).retireJerseyNumber(player.id);
                       if (err) alert(err);
+                      else trackEvent('jersey_retired', { source: 'modal' });
                     }}
                     className="bg-amber-600 hover:bg-amber-700 text-white"
                   >
