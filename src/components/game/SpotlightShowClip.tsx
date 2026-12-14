@@ -7,7 +7,8 @@
  * the game-flow chart to that play, re-enacted by the 3D sim the live games
  * use (public/chase-cam/, in an iframe, driven over postMessage — see
  * LiveSim3D). The play is rebuilt from the scoring log (showClip.ts) and
- * replays for as long as the line is on it.
+ * runs once, start to finish: the teams line up, the play, the celebration.
+ * When it is over the chart comes back; it is not shown again as a loop.
  *
  * The layer sits over the chart and fades in only once the sim is running
  * the right play: a sim that is still loading, that failed, or a score it
@@ -20,40 +21,35 @@ import { clipEventOf } from '@/lib/spotlight/showClip';
 import { toSimPlay, toSimTeam } from '@/lib/engine/liveSim3d';
 import { SIM_URL, usePhotoSkins } from './LiveSim3D';
 
-/** A replay has to land its score inside a host's line, so the show always runs the sim at 1.5x, whatever rate the live game is set to in SIM_URL. */
+/** The show's own sim rate, whatever the live game is set to in SIM_URL: a touch quicker than real time, so the line-up, the play and the celebration fit the lines that talk about the score without the play looking rushed. */
 const SHOW_SIM_URL = (() => {
   const [path, query = ''] = SIM_URL.split('?');
   const q = new URLSearchParams(query);
-  q.set('speed', '1.5');
+  q.set('speed', '1.25');
   return `${path}?${q}`;
 })();
 
 /**
- * A replay has to be the same play every time it runs, and it shouldn't read
- * as a loop. Both are arranged from here, through the sim's own globals (the
- * frame is same-origin), so the sim file itself is untouched:
+ * A score has to be the same play whenever it is shown (a line that comes
+ * back to a play that was cut short starts it again). That is arranged from
+ * here, through the sim's own globals (the frame is same-origin), so the sim
+ * file itself is untouched: the sim draws its choreography (routes, blocks,
+ * the touchdown celebration) from Math.random. It gets a seeded generator
+ * instead, reset the moment each play starts — the sim sets `__curPlayId`
+ * right before it plans one — to a seed that depends only on which score it
+ * is. The 'replay' camera (behind the quarterback) is added to the sim's
+ * camera table here.
  *
- *  - Same play: the sim draws its choreography (routes, blocks, the touchdown
- *    celebration) from Math.random. It gets a seeded generator instead, reset
- *    the moment each play starts — the sim sets `__curPlayId` right before it
- *    plans one — to a seed that depends only on which score it is.
- *  - Not a loop: each run is shot from the next angle in ANGLES. 'replay' and 'front' are
- *    added to the sim's camera table here. 'front' is the reverse of its chase camera,
- *    downfield of the ball and looking back at the play.
- *
- * If the frame can't be reached, nothing here applies and the replays simply
- * vary, as they did before.
+ * If the frame can't be reached, nothing here applies and a re-run simply
+ * varies.
  */
-const ANGLES = ['replay', 'front', 'wide'] as const;
-// The first run stays behind the quarterback. It was the sim's 'broadcast' angle until that became the sideline camera.
+const CAM = 'replay';
+// Behind the quarterback. It was the sim's 'broadcast' angle until that became the sideline camera.
 const REPLAY_CAM = { xf: 0.5, h: 4.6, back: 11, lxf: 0.7, ly: 1.1, ahead: 9, hLong: 9, backLong: 11, aheadLong: 5 };
-// Close enough to the ball that a goal-line play still has it inside the end zone.
-const FRONT_CAM = { xf: 0.5, h: 4.6, back: -9, lxf: 0.7, ly: 1.1, ahead: -1, hLong: 5.5, backLong: -6, aheadLong: -1 };
 
 function installReplayHooks(w: Window, seedFor: (id: number) => number): void {
   try {
     const sim = w as unknown as { CAMS?: Record<string, unknown>; Math: { random: () => number } };
-    if (sim.CAMS && !sim.CAMS.front) sim.CAMS.front = FRONT_CAM;
     if (sim.CAMS && !sim.CAMS.replay) sim.CAMS.replay = REPLAY_CAM;
     let state = 1;
     // mulberry32
@@ -105,18 +101,12 @@ export function SpotlightShowClip({ flow, play, teams, players, children }: {
   // still fast-forwarding through (the layer stays down until that's gone).
   const activeId = useRef<number | null>(null);
   const [flushing, setFlushing] = useState<number | null>(null);
-  // Bumped when a play finishes: it runs again while the line is still on it.
-  const [round, setRound] = useState(0);
   const seq = useRef(0);
-  // Which score each message sent to the sim was (for its seed), and how many
-  // times each score has been shown (for its next camera angle).
+  // Which score each message sent to the sim was (for its seed).
   const scoreOf = useRef(new Map<number, number>());
-  const shown = useRef(new Map<number, number>());
-  // Between two runs the sim clears the field and re-forms (its camera jumps
-  // to the next spot): the picture dips out from the play's result until the
-  // next run is under way, which also reads as the cut to another angle.
-  const [dip, setDip] = useState(false);
-  const dipTimer = useRef<number | null>(null);
+  // Scores whose play has been shown through to the end of its celebration:
+  // each is shown once, then the chart is back for the rest of its lines.
+  const [finished, setFinished] = useState<ReadonlySet<number>>(() => new Set());
 
   const post = useCallback((m: unknown) => {
     const w = frameRef.current?.contentWindow; if (!w) return;
@@ -130,10 +120,14 @@ export function SpotlightShowClip({ flow, play, teams, players, children }: {
       if (!m || typeof m !== 'object') return;
       if (m.type === 'bsgm:ready') setReady(true);
       else if (m.type === 'bsgm:error') setFailed(true);
-      else if (m.type === 'bsgm:result') { if (m.id === activeId.current) setDip(true); }
       else if (m.type === 'bsgm:done') {
+        // The play and its post-play beat (the celebration) are over.
         setFlushing(f => (f === m.id ? null : f));
-        if (m.id === activeId.current) { activeId.current = null; setRound(r => r + 1); }
+        if (m.id === activeId.current) {
+          activeId.current = null;
+          const score = scoreOf.current.get(m.id);
+          if (score != null) setFinished(prev => new Set(prev).add(score));
+        }
       }
     };
     window.addEventListener('message', onMsg);
@@ -163,10 +157,10 @@ export function SpotlightShowClip({ flow, play, teams, players, children }: {
   useEffect(() => {
     if (!ready || !setup) return;
     post(JSON.parse(setup));
-    post({ type: 'bsgm:view', cam: ANGLES[0], lighting: 'day' });
+    post({ type: 'bsgm:view', cam: CAM, lighting: 'day' });
   }, [ready, setup, post]);
 
-  // Same play on every run, by score (see installReplayHooks).
+  // The same play whenever a score is shown (see installReplayHooks).
   const gameKey = `${flow.us.teamId}|${flow.them.teamId}|${flow.plays.length}`;
   useEffect(() => {
     const w = frameRef.current?.contentWindow;
@@ -176,7 +170,12 @@ export function SpotlightShowClip({ flow, play, teams, players, children }: {
 
   const event = useMemo(() => (play != null ? clipEventOf(flow, play) : null), [flow, play]);
 
-  // Run the play — again each time it ends — and stop it when the show moves on.
+  // A new episode's game: its scores haven't been shown yet.
+  useEffect(() => { setFinished(new Set()); }, [gameKey]);
+
+  // Run the play once, from the line-up to the end of the celebration, and
+  // stop it if the show moves on first.
+  const done = play != null && finished.has(play);
   useEffect(() => {
     if (!ready || failed) return;
     const running = activeId.current;
@@ -186,26 +185,20 @@ export function SpotlightShowClip({ flow, play, teams, players, children }: {
       activeId.current = null;
       setFlushing(running);
     };
-    if (!event) { cut(); return; }
+    if (!event || done) { cut(); return; }
+    // Already running this score (a re-render, or the next line on the same play): let it play on.
+    if (running != null && scoreOf.current.get(running) === play) return;
     const msg = toSimPlay({ ...event, id: ++seq.current }, { home: homePlayers, away: awayPlayers, photoSkins });
     if (!msg) { cut(); return; }
     cut();
     activeId.current = msg.id;
     scoreOf.current.set(msg.id, play!);
-    // Each run of a score from the next angle: behind the play, in front of it, wide.
-    const runs = shown.current.get(play!) ?? 0;
-    shown.current.set(play!, runs + 1);
-    post({ type: 'bsgm:view', cam: ANGLES[runs % ANGLES.length] });
     post(msg);
-    if (dipTimer.current != null) window.clearTimeout(dipTimer.current);
-    dipTimer.current = window.setTimeout(() => setDip(false), 350);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- rosters / skins only label the play: a change must not restart it
-  }, [ready, failed, event, round, post]);
-
-  useEffect(() => () => { if (dipTimer.current != null) window.clearTimeout(dipTimer.current); }, []);
+  }, [ready, failed, event, done, post]);
 
   // Leaving the page mid-play: nothing to tell the sim, it goes with the frame.
-  const showing = ready && !failed && !!event && flushing == null;
+  const showing = ready && !failed && !!event && !done && flushing == null;
 
   return (
     <div
@@ -215,7 +208,6 @@ export function SpotlightShowClip({ flow, play, teams, players, children }: {
       data-show-clip={showing ? play : 'off'}
     >
       <iframe ref={frameRef} src={SHOW_SIM_URL} title="Scoring play replay" tabIndex={-1} allow="autoplay" className="h-full w-full border-0" />
-      <div className="absolute inset-0 bg-[#0f1f35] transition-opacity duration-200" style={{ opacity: dip ? 1 : 0 }} />
       {children}
     </div>
   );
