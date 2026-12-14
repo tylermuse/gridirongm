@@ -467,7 +467,7 @@ export default function RosterPage() {
   // against the full depthChart array); a non-null subPos → sub-position sub-row
   // (reorders only within that sub-position's slots). `rowPlayers`/`idx` are the
   // row-local ordering used for drag + ▲▼.
-  const renderDepthTile = (pos: Position, subPos: SubPosition | null, rowPlayers: Player[], player: Player, idx: number) => {
+  const renderDepthTile = (pos: Position, subPos: SubPosition | null, rowPlayers: Player[], player: Player, idx: number, label?: string) => {
     const rowLen = rowPlayers.length;
     const isAllPro = allProPlayerIds.has(player.id);
     const isDragging = dragPosition === pos && dragSubPos === subPos && dragIndex === idx;
@@ -479,7 +479,7 @@ export default function RosterPage() {
       if (subPos) applySubReorder(pos, rowPlayers.map(p => p.id), from, to);
       else handleMovePlayer(pos, from, to);
     };
-    const slotLabel = pos === 'OL' && player.olSlot ? player.olSlot : (DEPTH_LABELS[idx] ?? `${idx + 1}th`);
+    const slotLabel = label ?? (pos === 'OL' && player.olSlot ? player.olSlot : (DEPTH_LABELS[idx] ?? `${idx + 1}th`));
     return (
       <div
         key={player.id}
@@ -575,6 +575,57 @@ export default function RosterPage() {
           </div>
         )}
         {player.onIR && <div className="text-[10px] text-amber-600">IR</div>}
+      </div>
+    );
+  };
+
+  // Which lineup spot each starter fills (LDE, WR2, …), from the same lineup.ts
+  // helper the Starting Lineup card and the game engines use, so a tile marked
+  // as a starter is a player who actually starts. K and P have no formation
+  // slot; the first one kicks.
+  const starterSlotById = new Map<string, string>();
+  if (viewMode === 'depth') {
+    const lineupSlots = [...OFFENSE_SLOTS, ...formationDefenseSlots(viewingTeam?.baseFormation ?? '4-3')];
+    for (const pos of new Set(lineupSlots.map(sl => sl.pos))) {
+      const posSlots = lineupSlots.filter(sl => sl.pos === pos);
+      fillSlots(getDepthGroup(pos), posSlots).forEach((p, i) => { if (p) starterSlotById.set(p.id, posSlots[i].label); });
+    }
+    for (const pos of ['K', 'P'] as Position[]) {
+      const first = getDepthGroup(pos)[0];
+      if (first) starterSlotById.set(first.id, pos);
+    }
+  }
+
+  // One depth-chart row: its starters (each labelled with the lineup spot he
+  // fills), a divider, then the backups in order. Display only: tiles keep
+  // their row-local index, so drag and ▲▼ reorder exactly as before.
+  const renderDepthRow = (pos: Position, subPos: SubPosition | null, rowPlayers: Player[]) => {
+    const indexed = rowPlayers.map((player, idx) => ({ player, idx }));
+    const starters = indexed.filter(e => starterSlotById.has(e.player.id));
+    const backups = indexed.filter(e => !starterSlotById.has(e.player.id));
+    const grid = 'grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2';
+    const caption = 'text-[9px] font-bold uppercase tracking-wider text-[var(--text-sec)]';
+    return (
+      <div className="flex-1 min-w-0 space-y-1">
+        {starters.length > 0 && (
+          <>
+            <div className={caption}>{starters.length === 1 ? 'Starter' : 'Starters'}</div>
+            <div className={grid}>
+              {starters.map(e => renderDepthTile(pos, subPos, rowPlayers, e.player, e.idx, starterSlotById.get(e.player.id)))}
+            </div>
+          </>
+        )}
+        {backups.length > 0 && (
+          <>
+            <div className="flex items-center gap-2 pt-0.5">
+              <span className={caption}>Backups</span>
+              <span className="flex-1 border-t border-dashed border-[var(--border)]" />
+            </div>
+            <div className={grid}>
+              {backups.map((e, b) => renderDepthTile(pos, subPos, rowPlayers, e.player, e.idx, DEPTH_LABELS[b + 1] ?? `${b + 2}th`))}
+            </div>
+          </>
+        )}
       </div>
     );
   };
@@ -1274,11 +1325,9 @@ export default function RosterPage() {
                                   <span className="text-[10px] font-bold text-blue-600 bg-blue-50 dark:bg-blue-950/40 px-1.5 py-0.5 rounded">{sp}</span>
                                   <span className="text-[9px] text-[var(--text-sec)] sm:mt-0.5">{SUB_POS_LABELS[sp]}</span>
                                 </div>
-                                <div className="flex-1 grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
-                                  {rowPlayers.length === 0
-                                    ? <div className="text-xs text-[var(--text-sec)] italic py-1 px-2">none</div>
-                                    : rowPlayers.map((player, idx) => renderDepthTile(pos, sp, rowPlayers, player, idx))}
-                                </div>
+                                {rowPlayers.length === 0
+                                  ? <div className="flex-1 text-xs text-[var(--text-sec)] italic py-1 px-2">none</div>
+                                  : renderDepthRow(pos, sp, rowPlayers)}
                               </div>
                             );
                           })}
@@ -1287,20 +1336,14 @@ export default function RosterPage() {
                     }
                     return (
                       <div key={pos} className="border-t border-[var(--border)] first:border-t-0">
-                        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 py-2 px-2">
+                        <div className="flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-2 py-2 px-2">
                           <div className="flex sm:flex-col items-center sm:items-start gap-1 shrink-0 sm:w-12">
                             <span className="text-xs font-bold text-[var(--text)]">{pos}</span>
                             <ResetButton pos={pos} />
                           </div>
-                          <div className="flex-1 grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
-                            {Array.from({ length: Math.max(4, depthGroup.length) }).map((_, idx) => {
-                              const player = depthGroup[idx];
-                              if (!player) {
-                                return <div key={idx} className="text-xs text-[var(--text-sec)] py-1 px-2">—</div>;
-                              }
-                              return renderDepthTile(pos, null, depthGroup, player, idx);
-                            })}
-                          </div>
+                          {depthGroup.length === 0
+                            ? <div className="flex-1 text-xs text-[var(--text-sec)] py-1 px-2">—</div>
+                            : renderDepthRow(pos, null, depthGroup)}
                         </div>
                       </div>
                     );
