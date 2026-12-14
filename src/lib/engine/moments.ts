@@ -62,6 +62,10 @@ export interface Moment {
   streak?: number;
   /** Largest deficit the user overcame, for 'comeback'. */
   deficit?: number;
+  /** Set by the queue: the player watched this game live. */
+  watched?: boolean;
+  /** Set by the queue: shown again on request, not a new result. */
+  replay?: boolean;
 }
 
 /** The slice of league state detection reads. A full LeagueState satisfies it. */

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { trackEvent } from '@bs/core/analytics/track';
 import { Confetti } from '@/components/ui/Confetti';
+import { ChampionScreen } from './ChampionScreen';
 import { useGameStore, whenSaveLoadSettles } from '@/lib/engine/store';
 import { momentHasConfetti, type Moment, type MomentKind } from '@/lib/engine/moments';
 import { installMomentWatcher, useMomentQueue, watchedGameId, type MomentCard } from '@/lib/engine/momentQueue';
@@ -110,17 +111,20 @@ function CardView({ card, position, total }: { card: MomentCard; position: numbe
     announced.add(key);
     if (soundOn) playSting(stingFor(card));
     for (const m of card.type === 'also' ? card.moments : [card.moment]) {
-      trackEvent('moment_shown', { kind: m.kind, size: m.size, source: 'simmed', folded: card.type === 'also' });
+      trackEvent('moment_shown', { kind: m.kind, size: m.size, source: m.replay ? 'replay' : m.watched ? 'watched' : 'simmed', folded: card.type === 'also' });
     }
     // Announce once per card; the card and the sound setting don't change under it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
+  const isChampion = moment?.kind === 'champion';
   useEffect(() => {
+    // The champion screen stays until the player closes it.
+    if (isChampion) return;
     const ms = isBig ? BIG_MS : card.type === 'also' ? ALSO_MS : BANNER_MS;
     const t = setTimeout(() => useMomentQueue.getState().advance(), ms);
     return () => clearTimeout(t);
-  }, [key, isBig, card.type]);
+  }, [key, isBig, isChampion, card.type]);
 
   const next = () => {
     trackEvent('moment_skipped', { kind: moment?.kind ?? 'also', scope: 'one' });
@@ -141,6 +145,16 @@ function CardView({ card, position, total }: { card: MomentCard; position: numbe
     </button>
   );
   const counter = total > 1 ? <span className="text-[11px] tabular-nums text-[var(--text-sec)]">{position} of {total}</span> : null;
+
+  if (moment && isChampion) {
+    return (
+      <ChampionScreen
+        source={moment.replay ? 'replay' : moment.watched ? 'watched' : 'simmed'}
+        reducedMotion={reduced}
+        onClose={() => useMomentQueue.getState().advance()}
+      />
+    );
+  }
 
   if (moment && isBig) {
     return (

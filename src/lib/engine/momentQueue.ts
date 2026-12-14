@@ -34,6 +34,8 @@ interface MomentQueueState {
   advance: () => void;
   /** End the run and drop anything still pending. */
   skipAll: () => void;
+  /** Show the champion screen again (from the playoffs page). */
+  replayChampion: (season: number) => void;
 }
 
 export const useMomentQueue = create<MomentQueueState>((set, get) => ({
@@ -56,6 +58,14 @@ export const useMomentQueue = create<MomentQueueState>((set, get) => ({
     set({ run: run.index + 1 < run.cards.length ? { ...run, index: run.index + 1 } : null });
   },
   skipAll: () => set({ run: null, pending: [] }),
+  replayChampion: (season) => {
+    if (get().run) return;
+    const moment: Moment = {
+      id: `champion:replay:${season}:${Date.now()}`, kind: 'champion', size: 'huge', tone: 'win',
+      season, week: 104, headline: `${season} CHAMPIONS`, detail: '', also: [], replay: true,
+    };
+    set({ run: { cards: [{ type: 'moment', moment }], index: 0 } });
+  },
 }));
 
 const SIZE_RANK = { huge: 3, big: 2, medium: 1, small: 0 } as const;
@@ -108,7 +118,11 @@ export function momentsForChange(prev: WatchedState, next: WatchedState, pathnam
   const setting = next.leagueSettings?.celebrations ?? DEFAULT_LEAGUE_SETTINGS.celebrations ?? 'on';
   if (setting === 'off') return [];
   const watched = watchedGameId(pathname);
-  return filterBySetting(detectMoments(prev, next), setting).filter(m => !watched || m.gameId !== watched);
+  // A watched game has its own ending on the game page, except a title: the
+  // champion screen plays either way, once the player leaves the game.
+  return filterBySetting(detectMoments(prev, next), setting)
+    .filter(m => !watched || m.gameId !== watched || m.kind === 'champion')
+    .map(m => (watched && m.gameId === watched ? { ...m, watched: true } : m));
 }
 
 let installed = false;
@@ -134,3 +148,18 @@ export function installMomentWatcher(
     });
   });
 }
+
+/* ─── Trade grade reveal ─── */
+
+interface TradeRevealState {
+  reveal: (import('./tradeGrade').TradeGradeReveal & { id: number }) | null;
+  show: (reveal: import('./tradeGrade').TradeGradeReveal) => void;
+  clear: () => void;
+}
+
+/** The grade reveal that plays after the user makes a trade. One at a time; a new trade replaces it. */
+export const useTradeReveal = create<TradeRevealState>((set) => ({
+  reveal: null,
+  show: (reveal) => set({ reveal: { ...reveal, id: Date.now() } }),
+  clear: () => set({ reveal: null }),
+}));

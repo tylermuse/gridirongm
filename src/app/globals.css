@@ -176,8 +176,14 @@ html[data-theme="dark"] .team-color-text {
 }
 .moment-banner { animation: moment-banner-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 .moment-pop { animation: moment-pop 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.trade-grade-flip { animation: trade-grade-flip 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 120ms both; backface-visibility: hidden; }
+@keyframes trade-grade-flip {
+  from { transform: rotateY(-180deg) scale(0.8); opacity: 0; }
+  60% { opacity: 1; }
+  to { transform: rotateY(0) scale(1); opacity: 1; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .moment-banner, .moment-pop { animation: none; }
+  .moment-banner, .moment-pop, .trade-grade-flip { animation: none; }
 }
 .font-display { font-family: var(--font-display), sans-serif; font-weight: 800; text-transform: uppercase; letter-spacing: -0.01em; }
 

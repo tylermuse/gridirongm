@@ -100,6 +100,38 @@ describe('momentsForChange', () => {
   });
 });
 
+describe('a title won in a game the player watched', () => {
+  const final = { ...walkoff, id: 'championship', week: 99 };
+  const bracket = [{ id: 'championship', round: 4, conference: 'Championship', homeTeamId: 'U', awayTeamId: 'O', homeSeed: 1, awaySeed: 1, homeScore: 3, awayScore: 0, winnerId: 'U' }];
+  const prev = { ...base, schedule: [unplayed], playoffBracket: bracket } as unknown as S;
+  const next = { ...base, schedule: [unplayed, final], playoffBracket: bracket, champions: [{ season: 2026, teamId: 'U' }] } as unknown as S;
+
+  it('still gets the champion screen, marked as watched', () => {
+    const ms = momentsForChange(prev, next, '/game/championship');
+    expect(ms.map(x => x.kind)).toEqual(['champion']);
+    expect(ms[0].watched).toBe(true);
+  });
+  it('is not marked watched when it was simmed', () => {
+    expect(momentsForChange(prev, next, '/playoffs')[0].watched).toBeUndefined();
+  });
+});
+
+describe('replaying the champion screen', () => {
+  beforeEach(() => useMomentQueue.setState({ pending: [], run: null }));
+  it('starts a one-card run flagged as a replay', () => {
+    useMomentQueue.getState().replayChampion(2026);
+    const run = useMomentQueue.getState().run!;
+    expect(run.cards).toHaveLength(1);
+    expect(run.cards[0]).toMatchObject({ type: 'moment', moment: { kind: 'champion', replay: true, season: 2026 } });
+  });
+  it('does not interrupt a run that is playing', () => {
+    useMomentQueue.getState().push([m('a')]);
+    useMomentQueue.getState().startRun();
+    useMomentQueue.getState().replayChampion(2026);
+    expect(useMomentQueue.getState().run!.cards[0]).toMatchObject({ moment: { id: 'a' } });
+  });
+});
+
 describe('the queue', () => {
   beforeEach(() => useMomentQueue.setState({ pending: [], run: null }));
   const q = () => useMomentQueue.getState();
