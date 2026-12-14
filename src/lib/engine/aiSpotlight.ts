@@ -323,7 +323,7 @@ export function buildSpotlightTeamData(opts: FetchOptions): Record<string, unkno
   // The GM's moves and how they turned out (draft picks, signings, trades,
   // coaching hires, the cap), read from this save's history. Biggest first.
   const storylines = buildGmStorylines({
-    team, roster: activeRoster, allTeams, season, phase, week,
+    team, roster: activeRoster, allTeams, allPlayers, season, phase, week,
     seasonHistory: opts.seasonHistory, champions: opts.champions,
     playoffBracket: opts.playoffBracket, playoffSeeds: opts.playoffSeeds, newsItems: opts.newsItems,
   });

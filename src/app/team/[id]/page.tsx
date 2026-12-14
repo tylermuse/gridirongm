@@ -4,6 +4,7 @@ import { use } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useGameStore } from '@/lib/engine/store';
+import { ArcPills, useArcs } from '@/components/game/ArcPills';
 import { GameShell } from '@/components/game/GameShell';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -29,6 +30,7 @@ const POSITION_GROUPS: { label: string; positions: Position[] }[] = [
 export default function TeamPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { teams, players, userTeamId, switchTeam } = useGameStore();
+  const { arcsFor } = useArcs();
   const router = useRouter();
 
   const team = teams.find(t => t.id === id);
@@ -157,6 +159,7 @@ export default function TeamPage({ params }: { params: Promise<{ id: string }> }
                           >
                             {p.firstName} {p.lastName}
                           </Link>
+                          <span className="ml-1.5 align-middle"><ArcPills arcs={arcsFor(p)} compact max={2} /></span>
                           {p.injury && (
                             <span className="block text-xs text-red-400">
                               {p.injury.type} ({p.injury.weeksLeft}w)
