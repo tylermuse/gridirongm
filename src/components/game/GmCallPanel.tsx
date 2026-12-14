@@ -20,6 +20,7 @@ import {
   type CallSession,
 } from '@/lib/gmCall/session';
 import { hasSeenCallNotice, markCallNoticeSeen, markTeamHungUp } from '@/lib/gmCall/callLocal';
+import { pricingHref } from '@bs/core/analytics/paywall';
 
 /**
  * GM Trade Calls: the call panel (spec §5.4). Docked to the right edge like
@@ -613,7 +614,7 @@ export function GmCallPanel({ counterpartTeamId, openingOffer, direction = 'outg
           <div className="space-y-3 py-2">
             <p className="text-sm text-red-600">{error}</p>
             {errorCode === 'premium_required' ? (
-              <Link href="/pricing" onClick={() => track('gm_call_upsell_click', { from: 'error' })} className="inline-block px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-bold hover:bg-blue-700">
+              <Link href={pricingHref('gm_call')} onClick={() => track('gm_call_upsell_click', { from: 'error' })} className="inline-block px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-bold hover:bg-blue-700">
                 See Premium
               </Link>
             ) : errorCode === 'sign_in' ? (

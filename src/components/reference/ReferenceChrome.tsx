@@ -1,9 +1,10 @@
 import Link from 'next/link';
+import { pricingHref } from '@bs/core/analytics/paywall';
 
 const NAV = [
   { label: 'Rosters', href: '/rosters' },
   { label: 'Blog', href: '/blog' },
-  { label: 'Pricing', href: '/pricing' },
+  { label: 'Pricing', href: pricingHref('marketing_nav') },
 ];
 
 const FOOTER_LINKS = [

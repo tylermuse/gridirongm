@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
+import { pricingHref } from '@bs/core/analytics/paywall';
 
 type AdSize = 'banner' | 'leaderboard' | 'rectangle' | 'sidebar';
 
@@ -135,7 +136,7 @@ function UpgradePromptInner({ dims }: { dims: { width: string; height: string; l
         </p>
       </div>
       <Link
-        href="/pricing"
+        href={pricingHref('ad_slot')}
         className="shrink-0 px-3 sm:px-4 py-2 sm:py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition-colors whitespace-nowrap"
       >
         <span className="sm:hidden">Go Premium</span>

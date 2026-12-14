@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLeagueStore } from '@/lib/store/leagueStore';
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
+import { pricingHref } from '@bs/core/analytics/paywall';
 
 export const DISCORD_URL = 'https://discord.gg/RMtusS2GKW';
 const APP_VERSION = 'v0.2';
@@ -84,7 +85,7 @@ function AccountWidget() {
           'free' before the subscription fetch completes. */}
       {tier === 'free' && !isFoundingMember && !isAdmin && (
         <Link
-          href="/pricing"
+          href={pricingHref('sidebar')}
           className="block text-[11px] text-center py-1.5 rounded-md text-white font-bold transition-colors hover:brightness-110"
           style={{ background: 'var(--accent)' }}
         >

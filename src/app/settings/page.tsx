@@ -15,6 +15,7 @@ import { getItem as idbGetItem, flushPendingWrites } from '@bs/core/storage';
 import { loadNativeSaveIntoApp, looksLikeBsfNativeSave } from '@/lib/data/leagueImport';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { pricingHref } from '@bs/core/analytics/paywall';
 
 const THEME_STORAGE_KEY = 'bsfootball-theme';
 
@@ -136,7 +137,7 @@ function AiCommentaryCard({ value, onChange }: { value: boolean; onChange: (v: b
         activeColor="bg-purple-500"
       />
       {!entitled && !loading && (
-        <Link href="/pricing" className="inline-block mt-3 text-xs font-semibold text-purple-600 hover:underline">
+        <Link href={pricingHref('settings_card')} className="inline-block mt-3 text-xs font-semibold text-purple-600 hover:underline">
           Upgrade to Premium →
         </Link>
       )}
@@ -408,7 +409,7 @@ function AccountCard() {
                 <p className="text-[11px] text-[var(--text-sec)] mb-2">
                   You&apos;re on the free plan.
                 </p>
-                <Link href="/pricing"><Button size="sm">Upgrade to Premium</Button></Link>
+                <Link href={pricingHref('settings')}><Button size="sm">Upgrade to Premium</Button></Link>
               </>
             )}
           </div>

@@ -19,6 +19,7 @@
 
 import { buildPodcastScript, type PodcastExchange, type PodcastScriptLine, type PodcastTopic } from './podcastScript';
 import type { ExchangeVoice, SpotlightEpisode } from './spotlight';
+import { pricingHref } from '@bs/core/analytics/paywall';
 
 export const SHOW_AUDIO_ENDPOINT = '/api/spotlight-audio';
 /** ~20 sequential TTS calls on a cache miss; past this we stop waiting. */
@@ -77,7 +78,7 @@ export function fallbackNote(reason: FallbackReason, resetLabel?: string | null)
   const voice = "Playing with your browser's voice";
   switch (reason) {
     case 'signed_out': return { text: `${voice} — sign in and go Premium for studio audio.`, cta: { label: 'Sign in', href: '/login?next=/show' } };
-    case 'not_premium': return { text: `${voice} — go Premium for studio audio.`, cta: { label: 'Go Premium', href: '/pricing' } };
+    case 'not_premium': return { text: `${voice} — go Premium for studio audio.`, cta: { label: 'Go Premium', href: pricingHref('show_audio') } };
     case 'out_of_credits': return { text: `${voice} — you've used this month's studio episodes${resetLabel ? ` (more on ${resetLabel})` : ''}.` };
     case 'not_configured': return { text: `${voice} — studio audio isn't set up on this server yet.` };
     case 'tts_quota': return { text: `${voice} — the studio voices are over capacity right now.` };

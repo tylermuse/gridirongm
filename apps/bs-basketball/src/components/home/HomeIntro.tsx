@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { JsonLd } from '@/components/content/ContentBits';
 import { getPublishedPosts } from '@/lib/content/posts';
+import { pricingHref } from '@bs/core/analytics/paywall';
 
 /**
  * Server-rendered "what is BS Hoops" section for the homepage. Passed into the
@@ -129,7 +130,7 @@ export default function HomeIntro() {
             ['/best/basketball-gm-games', 'Best basketball GM games'],
             ['/glossary/basketball-gm-simulator', 'What is a basketball GM simulator?'],
             ['/blog', 'Strategy blog'],
-            ['/pricing', 'Pricing & Premium'],
+            [pricingHref('home_intro'), 'Pricing & Premium'],
             ['/about', 'About BS Hoops'],
           ].map(([href, label]) => (
             <Link key={href} href={href} className={pill}>{label}</Link>

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { pricingHref } from '@bs/core/analytics/paywall';
 
 const NAV_ITEMS = [
   { label: 'NFL Playoff Odds', href: '/predictions' },
@@ -18,7 +19,7 @@ const FOOTER_COLS = [
       { label: 'Play Now', href: '/' },
       { label: 'Mock Draft', href: '/mock-draft' },
       { label: 'NFL Trade Machine', href: '/trade-machine' },
-      { label: 'Pricing', href: '/pricing' },
+      { label: 'Pricing', href: pricingHref('marketing_nav') },
     ],
   },
   {

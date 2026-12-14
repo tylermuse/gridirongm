@@ -9,6 +9,7 @@ import { useGameStore } from '@/lib/engine/store';
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
 import { useBoothStore, boothEpisodeKey, EMPTY_BOOTH_LOG, type BoothEpisodeTopic, type BoothHost, type BoothMsg, type BoothLog } from '@/lib/engine/boothStore';
 import { trackFeature } from '@bs/core/analytics/feature';
+import { pricingHref } from '@bs/core/analytics/paywall';
 
 /**
  * "Call In to the Show" — the Booth. Ask Marcus Cole & Tony Blaze a question
@@ -476,7 +477,7 @@ export function BoothPanel({ fetchOpts, episode, weekKey, open, onClose, onAir, 
             ) : typedCapped ? (
               <div className="text-center py-1">
                 <p className="text-xs text-[var(--text-sec)]">That&apos;s your 3 free questions this week. Quick questions above are still open.</p>
-                <Link href="/pricing" className="inline-block mt-2 px-4 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition-colors">
+                <Link href={pricingHref('spotlight_callin')} className="inline-block mt-2 px-4 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition-colors">
                   Open mic with Premium — $4.99/mo
                 </Link>
               </div>

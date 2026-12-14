@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { playAdBreak, TEST_AD_SECONDS, type AdBreakOutcome, type AdBreakProvider, type AdBreakSlot } from '@/lib/ads/adBreaks';
+import { pricingHref } from '@bs/core/analytics/paywall';
 
 const SLOT_LABEL: Record<AdBreakSlot, string> = {
   q1_end: 'End of the 1st quarter',
@@ -82,7 +83,7 @@ export function AdBreakOverlay({ slot, provider, homeAbbr, awayAbbr, homeScore, 
         {phase === 'back' && <div className="mt-6 text-lg font-bold text-gray-900">Back to the action</div>}
 
         {(phase === 'card' || phase === 'loading') && (
-          <Link href="/pricing" onClick={onPremiumClick} className="mt-4 inline-block text-xs font-semibold text-amber-700 hover:text-amber-600">
+          <Link href={pricingHref('ad_break')} onClick={onPremiumClick} className="mt-4 inline-block text-xs font-semibold text-amber-700 hover:text-amber-600">
             ✨ Premium has no commercial breaks
           </Link>
         )}

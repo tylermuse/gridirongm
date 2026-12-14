@@ -4,6 +4,8 @@ import { createClient } from '@bs/core/supabase/server';
 import { PREMIUM_PRICE_ID, LEGACY_PAID_PRICE_IDS, EPISODE_PACK } from '@bs/core/billing';
 import { readCredits, getServiceClient } from '@bs/core/podcast';
 import { attributionMetadata } from '@bs/core/analytics/attribution';
+import { sanitizePaywallFrom } from '@bs/core/analytics/paywall';
+import { logCheckoutStarted } from '@bs/core/billing/checkout-events';
 import { getOrCreateCustomerId, hasLiveSubscription } from '@/lib/server/stripeSync';
 
 // Only the configured Premium price is allowed at checkout. Legacy prices
@@ -15,7 +17,7 @@ const ALLOWED_PRICE_IDS = new Set<string>(
 
 export async function POST(request: Request) {
   try {
-    const { priceId, product } = (await request.json()) as { priceId?: string; product?: string };
+    const { priceId, product, from: rawFrom } = (await request.json()) as { priceId?: string; product?: string; from?: unknown };
     // Episode pack: a one-time purchase, Premium subscribers only (BS Football parity).
     const pack = product === 'episode_pack';
     if (pack && !EPISODE_PACK.priceId) {
@@ -81,6 +83,7 @@ export async function POST(request: Request) {
     const customerId = await getOrCreateCustomerId(user.id, user.email, attribution);
 
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3001';
+    const paywallFrom = sanitizePaywallFrom(rawFrom);
     const session = await getStripe().checkout.sessions.create({
       customer: customerId,
       line_items: [{ price: priceId, quantity: 1 }],
@@ -89,12 +92,17 @@ export async function POST(request: Request) {
       // instead of waiting on the webhook.
       success_url: `${appUrl}/settings?subscription=success&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${appUrl}/pricing?subscription=canceled`,
-      metadata: { supabase_user_id: user.id },
+      // paywall_from: which upsell sent them to /pricing (?from=), so Stripe
+      // shows which paywall closed the sale.
+      metadata: { supabase_user_id: user.id, paywall_from: paywallFrom },
       // Put the user ID on the subscription itself so every later
       // subscription event can be tied back to the user, plus where they
       // came from.
-      subscription_data: { metadata: { ...attribution, supabase_user_id: user.id } },
+      subscription_data: { metadata: { ...attribution, supabase_user_id: user.id, paywall_from: paywallFrom } },
     });
+
+    // Server-side, so the navigation to Stripe can't drop it. Never blocks checkout.
+    await logCheckoutStarted(getServiceClient, { app: 'bs-hoops', userId: user.id, from: paywallFrom, priceId: priceId! });
 
     return NextResponse.json({ url: session.url });
   } catch (err) {

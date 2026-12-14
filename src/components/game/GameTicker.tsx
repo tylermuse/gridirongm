@@ -10,6 +10,7 @@ import { useSubscription } from '@/components/providers/SubscriptionProvider';
 import { Button } from '@/components/ui/Button';
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import type { GameResult } from '@/types';
+import { pricingHref } from '@bs/core/analytics/paywall';
 
 /**
  * Horizontal scrollable game results ticker showing all the user's team games
@@ -246,7 +247,7 @@ export function GameTicker({ onMenuToggle }: { onMenuToggle?: () => void } = {})
                 ) : (
                   /* Was a dead <span> reading "Free" — now the badge is the CTA. */
                   <Link
-                    href="/pricing"
+                    href={pricingHref('game_ticker')}
                     className="hidden sm:inline text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-700 hover:bg-blue-600 hover:text-white transition-colors"
                   >
                     Free · Upgrade

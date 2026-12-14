@@ -12,6 +12,7 @@ import {
   useBoothStore, boothEpisodeKey, boothFetchOptions, episodeTopics, spotlightWeek, MOMENT_LABEL, EMPTY_BOOTH_LOG,
   type BoothEpisodeTopic, type BoothHost, type BoothLog, type BoothMsg,
 } from '@/lib/show/booth';
+import { pricingHref } from '@bs/core/analytics/paywall';
 
 /**
  * The Booth — "Call in to the show" with Marcus Cole & Tony Blaze, on every
@@ -448,7 +449,7 @@ function BoothPanel({ fetchOpts, episode, weekKey, open, onClose, onAir, onAsk }
         ) : typedCapped ? (
           <div className="text-center py-1">
             <p className="text-xs text-[var(--text-sec)]">That&apos;s your 3 free questions this week. Quick questions above are still open.</p>
-            <Link href="/pricing" className="inline-block mt-2 px-4 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition-colors">
+            <Link href={pricingHref('booth')} className="inline-block mt-2 px-4 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition-colors">
               Open mic with Premium
             </Link>
           </div>

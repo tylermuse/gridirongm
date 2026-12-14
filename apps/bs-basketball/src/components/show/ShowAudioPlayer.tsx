@@ -13,6 +13,7 @@ import {
 } from '@/lib/show/showAudio';
 import { isSpeechSupported, speakLine, stopSpeech } from '@/lib/ui/speech';
 import { trackFeature } from '@bs/core/analytics/feature';
+import { pricingHref } from '@bs/core/analytics/paywall';
 
 const trackedEpisodes = new Set<string>();
 
@@ -77,7 +78,7 @@ function PremiumUpsell({ signedIn, onClose }: { signedIn: boolean; onClose?: () 
         <div className="text-sm font-semibold leading-snug">Hear Marcus &amp; Tony call your week — Premium</div>
         <p className="text-xs text-[var(--text-sec)] mt-0.5">Two studio voices, your stats, every episode. The written show is free below.</p>
         <div className="mt-2 flex flex-wrap gap-2">
-          <Link href="/pricing" className="inline-flex items-center min-h-9 px-3 rounded-lg text-xs font-bold text-white" style={{ background: 'var(--accent)' }}>Go Premium</Link>
+          <Link href={pricingHref('show_audio')} className="inline-flex items-center min-h-9 px-3 rounded-lg text-xs font-bold text-white" style={{ background: 'var(--accent)' }}>Go Premium</Link>
           {!signedIn && (
             <Link href="/login?next=/show" className="inline-flex items-center min-h-9 px-3 rounded-lg border text-xs font-semibold hover:bg-[var(--surface-2)]" style={{ borderColor: 'var(--border)' }}>Sign in</Link>
           )}

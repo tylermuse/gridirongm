@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
 import { listenState, nextCreditReset, formatResetDate } from '@/lib/engine/spotlightAccess';
 import { trackFeature } from '@bs/core/analytics/feature';
+import { pricingHref } from '@bs/core/analytics/paywall';
 
 interface SpotlightAudioPlayerProps {
   topics: { headline: string; icon: string; exchanges: { speakerId: string; text: string }[] }[];
@@ -164,7 +165,7 @@ export function SpotlightAudioPlayer({ topics, teamName }: SpotlightAudioPlayerP
   if (view === 'locked') {
     return (
       <Link
-        href="/pricing"
+        href={pricingHref('spotlight_audio')}
         className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-100 text-purple-700 hover:bg-purple-600 hover:text-white transition-colors"
       >
         <span>🔒</span> Podcast · Premium
@@ -178,7 +179,7 @@ export function SpotlightAudioPlayer({ topics, teamName }: SpotlightAudioPlayerP
     // monetization moment sells the upgrade instead of going silent. (vampkitty_07)
     return (
       <Link
-        href="/pricing"
+        href={pricingHref('spotlight_audio_out')}
         className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-100 text-purple-700 hover:bg-purple-600 hover:text-white transition-colors"
         title={`You've used this month's ${podcastCredits.limit} podcast episodes · resets ${resetLabel}`}
       >

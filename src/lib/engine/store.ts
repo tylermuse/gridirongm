@@ -8,6 +8,7 @@ import { livePracticeSquad, returnInjuredReserveToRoster } from './roster';
 import { getItem as idbGetItem, setItem as idbSetItem, removeItem as idbRemoveItem, queueWrite, flushPendingWrites, getWriteFailure, onWriteResult, type WriteFailure } from '@bs/core/storage';
 import { isCloudSyncEnabled } from '@bs/core/supabase/cloud-saves';
 import { scheduleCloudAutosavePush } from '@/lib/data/cloudAutosave';
+import { noteSeasonCompletedForSignup } from '@/lib/seasonSignup';
 function uuid(): string {
   return crypto.randomUUID();
 }
@@ -4455,6 +4456,9 @@ export const useGameStore = create<GameStore>()(
             playoff_result: seasonSummary.userPlayoffResult,
             spectator: !!state.isSpectator,
           });
+          // Season-end sign-up test: enrol a guest and, in the modal arm, queue
+          // this season's modal for the next non-game page (src/lib/seasonSignup.ts).
+          noteSeasonCompletedForSignup(state.season);
         }
 
         // Process end-of-season approval for user team

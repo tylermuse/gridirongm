@@ -1,6 +1,7 @@
 'use client';
 
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
+import { pricingHref } from '@bs/core/analytics/paywall';
 
 interface AdBannerProps {
   variant?: 'banner' | 'sidebar';
@@ -24,7 +25,7 @@ export function AdBanner({ variant = 'banner', className = '' }: AdBannerProps) 
         <div className="h-48 flex items-center justify-center text-xs text-[var(--text-sec)]">
           Ad Space
         </div>
-        <a href="/pricing" className="text-[10px] text-blue-600 hover:underline">Remove ads →</a>
+        <a href={pricingHref('ad_banner')} className="text-[10px] text-blue-600 hover:underline">Remove ads →</a>
       </div>
     );
   }
@@ -38,7 +39,7 @@ export function AdBanner({ variant = 'banner', className = '' }: AdBannerProps) 
           Banner Ad (468×60)
         </div>
       </div>
-      <a href="/pricing" className="text-[10px] text-blue-600 hover:underline shrink-0 ml-3">
+      <a href={pricingHref('ad_banner')} className="text-[10px] text-blue-600 hover:underline shrink-0 ml-3">
         Remove ads →
       </a>
     </div>
