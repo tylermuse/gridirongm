@@ -112,6 +112,7 @@ function CardView({ card, position, total }: { card: MomentCard; position: numbe
     if (soundOn) playSting(stingFor(card));
     for (const m of card.type === 'also' ? card.moments : [card.moment]) {
       trackEvent('moment_shown', { kind: m.kind, size: m.size, source: m.replay ? 'replay' : m.watched ? 'watched' : 'simmed', folded: card.type === 'also' });
+      if (m.kind === 'record') trackEvent('record_broken_moment_shown', { size: m.size, folded: card.type === 'also' });
     }
     // Announce once per card; the card and the sound setting don't change under it.
     // eslint-disable-next-line react-hooks/exhaustive-deps

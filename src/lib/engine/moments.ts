@@ -14,6 +14,7 @@
  * not to a game.
  */
 
+import { breakDetail, breakHeadline, chaseKey, recordBreaks } from './recordWatch';
 import type { GameResult, LeagueState, PlayoffMatchup, ScoringPlay, Team } from '@/types';
 
 export type MomentKind =
@@ -62,6 +63,8 @@ export interface Moment {
   streak?: number;
   /** Largest deficit the user overcame, for 'comeback'. */
   deficit?: number;
+  /** The player a 'record' moment is about. */
+  playerId?: string;
   /** Set by the queue: the player watched this game live. */
   watched?: boolean;
   /** Set by the queue: shown again on request, not a new result. */
@@ -399,6 +402,24 @@ export function detectMoments(prev: MomentState, next: MomentState): Moment[] {
       detail: CLINCH_COPY[after].detail,
       also: [],
       clinchLevel: after,
+    });
+  }
+
+  // Records and round career numbers that fell in this sim (Player Arcs).
+  // A record gets the full card; a round number is a banner.
+  const lastNew = newGames[newGames.length - 1];
+  for (const c of recordBreaks(prev, next)) {
+    moments.push({
+      id: `record:${chaseKey(c)}`,
+      kind: 'record',
+      size: c.scope === 'career-milestone' ? 'medium' : KIND_SIZE.record,
+      tone: 'win',
+      season: next.season,
+      week: lastNew ? Math.min(lastNew.week, 99) + 0.4 : 0,
+      headline: breakHeadline(c),
+      detail: breakDetail(c),
+      also: [],
+      playerId: c.playerId,
     });
   }
 
