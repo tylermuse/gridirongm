@@ -169,7 +169,7 @@ STARTING A LEAGUE
 
 ACCOUNT AND PREMIUM
 - You do not need an account to play. Sign in ("Sign In" in the sidebar: Google, Discord, or email and password) for Premium, cloud saves and the Global GM Board.
-- Free includes the whole game. Premium adds 30 scout points per draft (free: 5), 9 free-agent intel reports (free: 3), 5 Team Spotlight episodes a month, and open questions in the Booth (free accounts get 3 a week). The full list and current price are on the Pricing page.
+- Free includes the whole game. Premium adds 30 scout points per draft (free: 5), 9 free-agent intel reports (free: 3), 15 Team Spotlight episodes a month, and open questions in the Booth (free accounts get 3 a week). The full list and current price are on the Pricing page.
 - Subscribe with "⚡ Upgrade to Premium" in the sidebar or "Upgrade to Premium" on the Pricing page or in Settings, "Account". Manage or cancel under Settings, "Account", "Manage subscription".
 - One Premium subscription covers both BS Hoops and BS Football.
 
