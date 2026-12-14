@@ -148,3 +148,18 @@ export function installMomentWatcher(
     });
   });
 }
+
+/* ─── Trade grade reveal ─── */
+
+interface TradeRevealState {
+  reveal: (import('./tradeGrade').TradeGradeReveal & { id: number }) | null;
+  show: (reveal: import('./tradeGrade').TradeGradeReveal) => void;
+  clear: () => void;
+}
+
+/** The grade reveal that plays after the user makes a trade. One at a time; a new trade replaces it. */
+export const useTradeReveal = create<TradeRevealState>((set) => ({
+  reveal: null,
+  show: (reveal) => set({ reveal: { ...reveal, id: Date.now() } }),
+  clear: () => set({ reveal: null }),
+}));
