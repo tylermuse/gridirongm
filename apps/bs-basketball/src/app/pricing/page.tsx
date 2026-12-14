@@ -3,6 +3,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
+import { trackEvent } from '@bs/core/analytics/track';
+import { paywallFromParam } from '@bs/core/analytics/paywall';
 import { PREMIUM_PRICE_ID, PODCAST_CREDITS_PER_MONTH, EPISODE_PACK } from '@bs/core/billing';
 
 const PREMIUM_FEATURES = [
@@ -40,13 +42,27 @@ export default function PricingPage() {
     isFoundingMember,
   } = useSubscription();
   const [loading, setLoading] = useState<'checkout' | 'portal' | null>(null);
+  // Which upsell sent them here (?from=<source>, 'none' without one), sent with
+  // the checkout request so Stripe records which paywall closed the sale. Read
+  // in an effect, not during render: on a client-side navigation the URL is
+  // only updated after the new page renders. This effect runs before the
+  // intent=checkout one below, which strips the URL.
+  const fromRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (fromRef.current !== null) return;
+    const params = new URLSearchParams(window.location.search);
+    fromRef.current = paywallFromParam(params.get('from'));
+    trackEvent('pricing_viewed', { from: fromRef.current, canceled: params.get('subscription') === 'canceled' });
+  }, []);
 
   const handleSubscribe = useCallback(async () => {
+    const from = fromRef.current ?? 'none';
     if (!user) {
       // Preserve the upgrade intent through the login flow. After login the
       // user lands back here with ?intent=checkout, and the auto-fire effect
       // below picks up the action without losing their place in the game.
-      const next = encodeURIComponent('/pricing?intent=checkout');
+      trackEvent('pricing_signup_required', { from });
+      const next = encodeURIComponent(`/pricing?intent=checkout&from=${from}`);
       router.push(`/login?next=${next}`);
       return;
     }
@@ -59,7 +75,7 @@ export default function PricingPage() {
       const res = await fetch('/api/stripe/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ priceId: PREMIUM_PRICE_ID }),
+        body: JSON.stringify({ priceId: PREMIUM_PRICE_ID, from }),
       });
       const data = await res.json();
       if (data.url) {

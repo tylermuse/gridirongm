@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
 import type { Feature } from '@bs/core/billing';
+import { pricingHref } from '@bs/core/analytics/paywall';
 
 interface PremiumGateProps {
   /** What the user is trying to access — drives the upsell copy. */
@@ -53,7 +54,7 @@ export function PremiumGate({
   mode = 'block',
   title,
   description,
-  upgradeHref = '/pricing',
+  upgradeHref = pricingHref('premium_gate'),
   className,
 }: PremiumGateProps) {
   const { hasFeature, loading } = useSubscription();

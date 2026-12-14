@@ -27,6 +27,7 @@ import { TeamLogo } from '@/components/ui/TeamLogo';
 import { TeamQuickNav } from '@/components/game/TeamQuickNav';
 import { calculateSchemeFit, schemeFitDot, schemeFitColor } from '@/lib/engine/coaching';
 import { isDraftPickSpent } from '@/lib/engine/draftPicks';
+import { pricingHref } from '@bs/core/analytics/paywall';
 
 /** A pick that can still go in a trade: not used yet and its draft isn't over. */
 function isPickTradeable(pk: DraftPick): boolean {
@@ -1250,7 +1251,7 @@ function TradesPage() {
     return (
       <div className="mt-2 bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm text-blue-800">
         {code === 'sign_in' && (<><Link href="/login" className="font-semibold underline">Sign up or sign in</Link> to call GMs and negotiate trades out loud.</>)}
-        {code === 'premium_required' && (<>Calling GMs is a Premium feature. <Link href="/pricing" onClick={() => trackEvent('gm_call_upsell_click', { tier: callTier })} className="font-semibold underline">See Premium</Link></>)}
+        {code === 'premium_required' && (<>Calling GMs is a Premium feature. <Link href={pricingHref('trades_gm_call')} onClick={() => trackEvent('gm_call_upsell_click', { tier: callTier })} className="font-semibold underline">See Premium</Link></>)}
         {code === 'daily_limit' && <>{"You've made today's GM calls. Try again tomorrow."}</>}
         {code === 'phones_busy' && <>The phones are busy, try again tomorrow.</>}
         {code === 'cooloff' && <>{"This GM hung up on you and won't take another call until next week."}</>}

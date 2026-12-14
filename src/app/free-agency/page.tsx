@@ -20,6 +20,7 @@ import { getActiveRoster } from '@/lib/engine/roster';
 import { initNegotiation, processOffer, type NegotiationState } from '@/lib/engine/negotiation';
 import { generateFAEvaluation, type FAEvaluation } from '@/lib/engine/personnelReport';
 import { POSITIONS, ROSTER_LIMITS, type Position, type Player } from '@/types';
+import { pricingHref } from '@bs/core/analytics/paywall';
 
 /**
  * Determines if a free agent will accept a veteran minimum deal.
@@ -478,7 +479,7 @@ export default function FreeAgencyPage() {
                                       </button>
                                     ) : isFreeTier ? (
                                       <Link
-                                        href="/pricing"
+                                        href={pricingHref('fa_intel')}
                                         onClick={(e) => e.stopPropagation()}
                                         className="px-3 py-1.5 text-xs font-bold text-white bg-purple-600 rounded-lg hover:bg-purple-700 inline-flex items-center gap-1"
                                         title="You've used all 3 free intel reports. Upgrade to get 9 per period."
@@ -615,7 +616,7 @@ export default function FreeAgencyPage() {
             <div className="text-xs text-blue-800">
               🔒 <strong>Premium</strong> reveals exact OVR, potential, contract estimates, and pursuit intel for every free agent. Free shows name, position, age, and a coarse OVR bucket.
             </div>
-            <Link href="/pricing" className="text-xs font-bold text-blue-700 hover:underline whitespace-nowrap">
+            <Link href={pricingHref('fa_banner')} className="text-xs font-bold text-blue-700 hover:underline whitespace-nowrap">
               Upgrade →
             </Link>
           </div>
@@ -667,7 +668,7 @@ export default function FreeAgencyPage() {
                   <>
                     <span className="text-sm font-bold">{effectivePursuitState.pursuitPoints}/{effectivePursuitState.maxPursuitPoints}</span>
                     {(effectivePursuitState.pursuitPoints ?? 0) === 0 && tier === 'free' && (
-                      <Link href="/pricing" className="ml-1 text-[10px] font-bold text-blue-600 hover:underline">
+                      <Link href={pricingHref('fa_points')} className="ml-1 text-[10px] font-bold text-blue-600 hover:underline">
                         Need more? →
                       </Link>
                     )}

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getStripe } from '@bs/core/billing';
 import Stripe from 'stripe';
+import { logCheckoutCompleted } from '@bs/core/billing/checkout-events';
 import { grantEpisodePack } from '@bs/core/podcast';
 import {
   getServiceClient,
@@ -47,6 +48,14 @@ export async function POST(request: Request) {
             if (typeof session.customer === 'string') {
               await saveCustomerId(userId, session.customer);
             }
+            // Which paywall closed the sale. After the subscription is saved, and
+            // it swallows its own errors: it must never fail the webhook.
+            await logCheckoutCompleted(getServiceClient, {
+              app: 'bs-football',
+              userId,
+              from: session.metadata?.paywall_from ?? 'unknown',
+              sessionId: session.id,
+            });
           } else {
             console.error(`[stripe webhook] no user for subscription ${sub.id}`);
           }

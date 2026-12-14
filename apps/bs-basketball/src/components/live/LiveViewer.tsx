@@ -24,6 +24,7 @@ import { trackEvent } from '@bs/core/analytics/track';
 import { COURT_CAM_WEEKLY_FREE_GAMES, countGame, courtCamCapArm, readCourtCamQuota, type CourtCamQuotaState } from '@/lib/courtCamQuota';
 import type { BaseGameResult } from '@bs/core/adapter';
 import type { BasketballPlayer, BasketballStats, BasketballTeam, PlayLog } from '@bs/sport-basketball';
+import { pricingHref } from '@bs/core/analytics/paywall';
 
 type GameResult = BaseGameResult<BasketballStats>;
 type Speed = 1 | 2 | 5 | 'max';
@@ -599,7 +600,7 @@ export function LiveViewer({
               🎥 Court Cam <span className="text-[10px] font-black uppercase tracking-wider text-[#7c3aed]">0 left · Premium</span>
             </button>
           ) : (
-            <Link href="/pricing" className="rounded-lg px-3 py-1.5 text-sm font-bold bg-[var(--surface-2)] text-[var(--text-sec)]" title="Court Cam — live 3D view of every possession — is a Premium feature">
+            <Link href={pricingHref('court_cam_locked')} className="rounded-lg px-3 py-1.5 text-sm font-bold bg-[var(--surface-2)] text-[var(--text-sec)]" title="Court Cam — live 3D view of every possession — is a Premium feature">
               🎥 Court Cam <span className="text-[10px] font-black uppercase tracking-wider text-[#7c3aed]">Premium</span>
             </Link>
           ))}
@@ -659,7 +660,7 @@ export function LiveViewer({
                 : 'Premium is unlimited Court Cam for every game, with Marcus & Tony on the call. Free games reset Monday.'}
             </div>
           </div>
-          <Link href="/pricing" onClick={() => trackEvent('court_cam_upsell_clicked', { game_id: userGameId, reason: camUpsell, cap_arm: 'cap' })}
+          <Link href={pricingHref(`court_cam_${camUpsell}`)} onClick={() => trackEvent('court_cam_upsell_clicked', { game_id: userGameId, reason: camUpsell, cap_arm: 'cap' })}
             className="shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold text-white" style={{ background: '#7c3aed' }}>
             ✨ Go Premium
           </Link>
@@ -675,7 +676,7 @@ export function LiveViewer({
         <div className="absolute left-1/2 -translate-x-1/2 bottom-20 z-20 max-w-sm w-[calc(100%-2rem)] rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-xs shadow-lg flex items-center gap-3">
           <span className="flex-1">
             {broadcast.errorCode === 'premium_required' || broadcast.errorCode === 'auth_required'
-              ? <>The live audio broadcast is a Premium feature. <Link href="/pricing" className="font-bold text-[var(--accent)]">Go Premium →</Link></>
+              ? <>The live audio broadcast is a Premium feature. <Link href={pricingHref('broadcast')} className="font-bold text-[var(--accent)]">Go Premium →</Link></>
               : broadcast.errorCode === 'not_configured'
                 ? 'The audio broadcast isn\'t set up on this server yet.'
                 : broadcast.errorCode === 'tts_quota'
@@ -1081,7 +1082,7 @@ function HalftimeCard({ home, away, score, lines, players, game, otherGames, tea
                 </button>
               )}
               {!isPremium && (
-                <Link href="/pricing" className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-purple-500/40 bg-purple-500/10 px-3 py-2 hover:bg-purple-500/20 transition-colors">
+                <Link href={pricingHref('booth_notes')} className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-purple-500/40 bg-purple-500/10 px-3 py-2 hover:bg-purple-500/20 transition-colors">
                   <span className="text-xs">🔊 Hear Marcus &amp; Tony break it down out loud</span>
                   <span className="shrink-0 text-xs font-bold text-purple-500 whitespace-nowrap">Premium →</span>
                 </Link>
@@ -1142,7 +1143,7 @@ function SegmentAudioButton({ isPremium, audio, onListen, labels, upsell }: {
 }) {
   if (!isPremium) {
     return (
-      <Link href="/pricing" className="flex items-center justify-between gap-3 rounded-lg border border-purple-500/40 bg-purple-500/10 px-3 py-2 hover:bg-purple-500/20 transition-colors">
+      <Link href={pricingHref('segment_audio')} className="flex items-center justify-between gap-3 rounded-lg border border-purple-500/40 bg-purple-500/10 px-3 py-2 hover:bg-purple-500/20 transition-colors">
         <span className="text-xs">🔊 <span className="font-bold">Go Premium</span> {upsell}</span>
         <span className="shrink-0 text-xs font-bold text-purple-500 whitespace-nowrap">Upgrade →</span>
       </Link>

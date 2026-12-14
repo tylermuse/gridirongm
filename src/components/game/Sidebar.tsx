@@ -24,6 +24,7 @@ import {
 } from '@/lib/saves/cloudSlots';
 import { formatRecord } from '@/types';
 import { openFeedback } from '@bs/core/feedback/client';
+import { pricingHref } from '@bs/core/analytics/paywall';
 
 const NAV_SECTIONS = [
   {
@@ -364,7 +365,7 @@ function AccountSection() {
           completes (see SubscriptionProvider), so check the flags explicitly. */}
       {tier === 'free' && !isFoundingMember && !isAdmin && (
         <Link
-          href="/pricing"
+          href={pricingHref('sidebar')}
           className="block text-[10px] text-center py-1.5 mb-1 rounded bg-blue-600 text-white hover:bg-blue-700 transition-colors font-bold"
         >
           ⚡ Upgrade to Premium

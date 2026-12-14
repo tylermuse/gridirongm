@@ -13,6 +13,7 @@
     "./analytics/feature": "./src/analytics/feature.ts",
     "./analytics/server": "./src/analytics/server.ts",
     "./analytics/attribution": "./src/analytics/attribution.ts",
+    "./analytics/paywall": "./src/analytics/paywall.ts",
     "./feedback/server": "./src/feedback/server.ts",
     "./feedback/answer": "./src/feedback/answer.ts",
     "./feedback/client": "./src/feedback/client.tsx",
@@ -20,6 +21,7 @@
     "./supabase/client": "./src/supabase/client.ts",
     "./supabase/server": "./src/supabase/server.ts",
     "./billing": "./src/billing/index.ts",
+    "./billing/checkout-events": "./src/billing/checkoutEvents.ts",
     "./podcast": "./src/podcast/index.ts",
     "./supabase/cloud-saves": "./src/supabase/cloudSaves.ts"
   },

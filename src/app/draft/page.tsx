@@ -27,6 +27,7 @@ import { FilmReviewContent } from '@/components/draft/FilmReviewContent';
 import { InPersonEvalContent } from '@/components/draft/InPersonEvalContent';
 import { FullEvalContent } from '@/components/draft/FullEvalContent';
 import { TradePickModal } from '@/components/draft/TradePickModal';
+import { pricingHref } from '@bs/core/analytics/paywall';
 
 function ratingColor(val: number): string {
   if (val >= 80) return 'text-green-600';
@@ -1768,7 +1769,7 @@ export default function DraftPage() {
                       </div>
                       <span className="text-xs font-bold">{ss.scoutPoints ?? 0}/{ss.maxScoutPoints ?? 0}</span>
                       {(ss.scoutPoints ?? 0) === 0 && tier === 'free' && (
-                        <Link href="/pricing" className="ml-1 text-[10px] font-bold text-blue-600 hover:underline">
+                        <Link href={pricingHref('draft_points')} className="ml-1 text-[10px] font-bold text-blue-600 hover:underline">
                           Need more? →
                         </Link>
                       )}
@@ -1891,7 +1892,7 @@ export default function DraftPage() {
                       </td>
                       <td className="hidden sm:table-cell py-2.5 text-center text-xs text-[var(--text-sec)] font-mono">
                         {hasScouting ? projRank : (
-                          <Link href="/pricing" onClick={e => e.stopPropagation()} className="text-blue-600 hover:underline" title="Premium">🔒</Link>
+                          <Link href={pricingHref('draft_rank_lock')} onClick={e => e.stopPropagation()} className="text-blue-600 hover:underline" title="Premium">🔒</Link>
                         )}
                       </td>
                       <td className="py-2.5 pl-2 sm:pl-0 w-full sm:w-auto max-w-0 sm:max-w-none">
@@ -1988,7 +1989,7 @@ export default function DraftPage() {
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
-                                if (outOfPoints) { router.push('/pricing'); return; }
+                                if (outOfPoints) { router.push(pricingHref('draft_scout_out')); return; }
                                 const ok = scoutPlayer(player.id);
                                 if (ok) setExpandedProspectId(player.id);
                               }}
@@ -2027,7 +2028,7 @@ export default function DraftPage() {
                                 {' · '}{player.position}{' · '}Age {player.age}{player.college ? ` · ${player.college}` : ''}
                                 <div className="text-xs mt-1">Detailed scouting (exact OVR, ratings, film review, in-person observations) is a Premium feature.</div>
                               </div>
-                              <Link href="/pricing" className="text-xs font-bold text-blue-600 hover:underline whitespace-nowrap">
+                              <Link href={pricingHref('draft_intel')} className="text-xs font-bold text-blue-600 hover:underline whitespace-nowrap">
                                 Unlock Premium →
                               </Link>
                             </div>

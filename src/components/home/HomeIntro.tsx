@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { pricingHref } from '@bs/core/analytics/paywall';
 
 /**
  * Server-rendered content section for the homepage. Renders real, crawlable
@@ -127,7 +128,7 @@ export default function HomeIntro() {
           <Link href="/vs/madden-franchise-mode" className={pill}>BS Football vs Madden franchise mode</Link>
           <Link href="/vs/football-gm" className={pill}>BS Football vs Football GM</Link>
           <Link href="/best/football-gm-games" className={pill}>Best football GM games</Link>
-          <Link href="/pricing" className={pill}>Pricing &amp; Premium</Link>
+          <Link href={pricingHref('home_intro')} className={pill}>Pricing &amp; Premium</Link>
           <Link href="/about" className={pill}>About</Link>
         </div>
 

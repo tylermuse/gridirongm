@@ -9,6 +9,7 @@ import {
 } from '@/lib/freeAgency/intel';
 import type { BasketballLeagueState } from '@/lib/persistence/db';
 import type { BasketballTeam } from '@bs/sport-basketball';
+import { pricingHref } from '@bs/core/analytics/paywall';
 
 const INTEREST: Record<Interest, { label: string; color: string }> = {
   hot: { label: 'Hot', color: '#dc2626' },
@@ -50,7 +51,7 @@ export function SuitorIntel({ league, playerId, teamById }: { league: Basketball
               : `Pull report (${left}/${budget} left)`}
         </button>
         {left <= 0 && tier === 'free' && (
-          <Link href="/pricing" onClick={e => e.stopPropagation()} className="font-bold hover:underline" style={{ color: 'var(--accent)' }}>
+          <Link href={pricingHref('fa_intel')} onClick={e => e.stopPropagation()} className="font-bold hover:underline" style={{ color: 'var(--accent)' }}>
             Premium gets 9 →
           </Link>
         )}

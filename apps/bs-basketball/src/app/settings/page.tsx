@@ -21,6 +21,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import { ConfirmModal } from '@/components/modals/ConfirmModal';
+import { pricingHref } from '@bs/core/analytics/paywall';
 
 /**
  * /settings — appearance + sound preferences (Tier 3.1 + 3.7).
@@ -233,7 +234,7 @@ function SubscriptionCard() {
       <Section title="Account" desc="Sign in to manage billing, sync the global leaderboard, and unlock Premium.">
         <div className="flex flex-wrap gap-2">
           <Link href="/login?next=/settings" className={settingsLinkClass('primary')}>Sign in</Link>
-          <Link href="/pricing" className={settingsLinkClass('secondary')}>See Premium</Link>
+          <Link href={pricingHref('settings_card')} className={settingsLinkClass('secondary')}>See Premium</Link>
         </div>
       </Section>
     );
@@ -268,7 +269,7 @@ function SubscriptionCard() {
               {portalLoading ? 'Opening…' : 'Manage subscription'}
             </Button>
           ) : (
-            <Link href="/pricing" className={settingsLinkClass('primary')}>Upgrade to Premium</Link>
+            <Link href={pricingHref('settings')} className={settingsLinkClass('primary')}>Upgrade to Premium</Link>
           )}
           <Button variant="ghost" onClick={() => void signOut()}>Sign out</Button>
         </div>

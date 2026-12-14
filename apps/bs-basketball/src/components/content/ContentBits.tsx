@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { pricingHref } from '@bs/core/analytics/paywall';
 
 /**
  * Shared server-rendered pieces for the crawlable content pages (blog, roster
@@ -93,7 +94,7 @@ const CONTENT_FOOTER = [
     title: 'Game',
     links: [
       { label: 'Play Now', href: '/' },
-      { label: 'Pricing', href: '/pricing' },
+      { label: 'Pricing', href: pricingHref('marketing_nav') },
       { label: 'Real NBA Rosters', href: '/rosters' },
     ],
   },

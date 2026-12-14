@@ -8,6 +8,7 @@ import { RevenueSection } from './RevenueSection';
 import { GrowthSection } from './GrowthSection';
 import { EngagementSection, type ActiveUsersRolling } from './EngagementSection';
 import { Collapsible, SectionHeading } from './ui';
+import { PaywallSourcesSection, SeasonSignupTestBlock, type PaywallSources, type SeasonSignupTest } from './ConversionFunnel';
 import { DEFAULT_PERIOD, PERIODS, parsePeriod, resolveRange, type ActiveDay, type Period } from './periods';
 import { periodDays } from './businessMetrics';
 import type { SubscriberGrowth } from './subscriberGrowth';
@@ -43,6 +44,9 @@ interface AnalyticsData {
   sim3dCohorts: Sim3dCohorts | null;
   /** null until migration 20261106_sim3d_followup is applied (or the query failed) */
   sim3dFollowup?: Sim3dFollowup | null;
+  /** null until migration 20261213_conversion_funnel is applied (or the query failed) */
+  paywallSources?: PaywallSources | null;
+  seasonSignupTest?: SeasonSignupTest | null;
   // The four business reports (api/admin/analytics/business.ts). Each is its whole
   // history, independent of `period`, and null when its own query failed.
   subscriberGrowth?: SubscriberGrowth | null;
@@ -277,6 +281,11 @@ export default function AdminAnalyticsPage() {
               now={now}
             />
 
+            {/* Which paywall sends people to /pricing, and which ones pay. */}
+            <div className={stale}>
+              <PaywallSourcesSection data={data.paywallSources} when={trafficRange.phrase} />
+            </div>
+
             {/* 3. Top of the funnel and where it comes from. */}
             <div className={stale}>
             <GrowthSection
@@ -362,6 +371,9 @@ export default function AdminAnalyticsPage() {
 
             {/* 6. Detail for when a number above raises a question. Folded away so the page stays short. */}
             <div className={`space-y-6 border-t border-gray-200 pt-8 ${stale}`}>
+              <Collapsible title="Season-end sign-up test" note="modal vs banner, from Dec 13">
+                <SeasonSignupTestBlock data={data.seasonSignupTest} />
+              </Collapsible>
               {data.sim3dCohorts && (
                 <Collapsible title="3D live sim experiment" note="decided Nov 6: stays free">
                   <Sim3dSection c={data.sim3dCohorts} f={data.sim3dFollowup ?? null} when={trafficRange.phrase} />

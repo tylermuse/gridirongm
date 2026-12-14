@@ -15,6 +15,7 @@ import { ratingColor } from '@/lib/ui/ratingColor';
 import type { DraftState } from '@/lib/draft';
 import type { BasketballLeagueState } from '@/lib/persistence/db';
 import type { BasketballPlayer, BasketballPosition, BasketballTeam } from '@bs/sport-basketball';
+import { pricingHref } from '@bs/core/analytics/paywall';
 
 /**
  * Draft Board (parity §B): the rich prospect table — search + position + a
@@ -119,7 +120,7 @@ export function DraftBoardCard({
               </div>
               <span className="text-xs tabular-nums text-[var(--text-sec)]">{pointsLeft}/{scoutBudget}</span>
               {tier === 'free' && pointsLeft < tierCost(2) && (
-                <Link href="/pricing" className="text-[10px] font-bold hover:underline" style={{ color: 'var(--accent)' }}>
+                <Link href={pricingHref('draft_points')} className="text-[10px] font-bold hover:underline" style={{ color: 'var(--accent)' }}>
                   Premium: 30/draft →
                 </Link>
               )}

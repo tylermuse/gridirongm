@@ -29,6 +29,7 @@ import { ShowCaption, ShowGraphic, ThemeCard, TWO_SHOT_SRC, avatarSrc } from './
 import { wideLineAt, type Calls, type ShowThemeId, type Verdict } from '@/lib/videoShow/showThemes';
 import { ALL_SFX, MUSIC_LEVEL, SFX_GAIN, graphicCues, sfxSrc, type MusicId, type SfxId } from '@/lib/videoShow/showSfx';
 import { trackFeature } from '@bs/core/analytics/feature';
+import { pricingHref } from '@bs/core/analytics/paywall';
 
 /** Over-the-shoulder listening loops (studio screens frozen, so the
  *  footage on them doesn't run backward on the loop). */
@@ -1043,7 +1044,7 @@ export function SpotlightShowPlayer({ topics: storyTopics, game, teamName, stats
   // ── Button states (match SpotlightAudioPlayer styling) ─────────────
   if (phase === 'locked') {
     return (
-      <Link href="/pricing" className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-100 text-purple-700 hover:bg-purple-600 hover:text-white transition-colors">
+      <Link href={pricingHref('spotlight_show')} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-100 text-purple-700 hover:bg-purple-600 hover:text-white transition-colors">
         <span>🔒</span> Show is Premium — Upgrade
       </Link>
     );
