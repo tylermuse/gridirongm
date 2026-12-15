@@ -1,45 +1,45 @@
 {
- "asOf": "2026-12-09",
+ "asOf": "2026-12-15",
  "fits": {
   "CB": {
-   "corr": 0.13,
-   "pool": 121
+   "corr": 0.12,
+   "pool": 124
   },
   "DL": {
-   "corr": 0.49,
-   "pool": 248
+   "corr": 0.5,
+   "pool": 251
   },
   "K": {
-   "corr": 0.32,
-   "pool": 35
+   "corr": 0.35,
+   "pool": 36
   },
   "LB": {
    "corr": 0.33,
-   "pool": 95
+   "pool": 99
   },
   "P": {
-   "corr": 0.36,
+   "corr": 0.33,
    "pool": 33
   },
   "QB": {
-   "corr": 0.42,
-   "pool": 45
+   "corr": 0.48,
+   "pool": 49
   },
   "RB": {
    "corr": 0.54,
-   "pool": 74
+   "pool": 75
   },
   "S": {
-   "corr": 0.42,
-   "pool": 95
+   "corr": 0.39,
+   "pool": 96
   },
   "TE": {
-   "corr": 0.5,
-   "pool": 64
+   "corr": 0.48,
+   "pool": 65
   },
   "WR": {
-   "corr": 0.43,
-   "pool": 109
+   "corr": 0.44,
+   "pool": 112
   }
  },
  "players": {
@@ -57,24 +57,24 @@
    "ovrAfter": 62,
    "ovrBefore": 57,
    "pos": "DL",
-   "residualZ": 1.86,
-   "sample": 349,
+   "residualZ": 1.73,
+   "sample": 364,
    "tid": 12
   },
   "1008": {
    "applied": {
-    "ovr": -2,
-    "ovrs.P": -2,
-    "pac": -2,
-    "pot": -2,
-    "ppw": -2
+    "ovr": -1,
+    "ovrs.P": -1,
+    "pac": -1,
+    "pot": -1,
+    "ppw": -1
    },
-   "delta": -2,
+   "delta": -1,
    "name": "Tommy Townsend",
-   "ovrAfter": 67,
+   "ovrAfter": 68,
    "ovrBefore": 69,
    "pos": "P",
-   "residualZ": -0.55,
+   "residualZ": -0.52,
    "sample": 30,
    "tid": 30
   },
@@ -92,43 +92,61 @@
    "ovrAfter": 68,
    "ovrBefore": 70,
    "pos": "QB",
-   "residualZ": -0.57,
+   "residualZ": -0.64,
    "sample": 198,
    "tid": 20
   },
   "1023": {
    "applied": {
-    "kac": 1,
-    "kpw": 1,
-    "ovr": 1,
-    "ovrs.K": 1,
-    "pot": 1
+    "kac": 2,
+    "kpw": 2,
+    "ovr": 2,
+    "ovrs.K": 2,
+    "pot": 2
    },
-   "delta": 1,
+   "delta": 2,
    "name": "Brandon McManus",
-   "ovrAfter": 60,
+   "ovrAfter": 61,
    "ovrBefore": 59,
    "pos": "K",
-   "residualZ": 0.71,
-   "sample": 11,
+   "residualZ": 0.89,
+   "sample": 15,
    "tid": 18
+  },
+  "1032": {
+   "applied": {
+    "ovr": -1,
+    "ovrs.LB": -1,
+    "pcv": -1,
+    "pot": -1,
+    "rns": -1,
+    "tck": -1
+   },
+   "delta": -1,
+   "name": "Tyrel Dodson",
+   "ovrAfter": 65,
+   "ovrBefore": 66,
+   "pos": "LB",
+   "residualZ": -0.26,
+   "sample": 414,
+   "tid": 4
   },
   "1048": {
    "applied": {
-    "ovr": 1,
-    "ovrs.DL": 1,
-    "pot": 1,
-    "prs": 1,
-    "rns": 1,
-    "tck": 1
+    "ovr": 2,
+    "ovrs.DL": 2,
+    "pot": 2,
+    "prs": 2,
+    "rns": 2,
+    "tck": 2
    },
-   "delta": 1,
+   "delta": 2,
    "name": "Josh Hines-Allen",
-   "ovrAfter": 70,
+   "ovrAfter": 71,
    "ovrBefore": 69,
    "pos": "DL",
-   "residualZ": 0.39,
-   "sample": 591,
+   "residualZ": 0.56,
+   "sample": 633,
    "tid": 14
   },
   "1052": {
@@ -145,8 +163,8 @@
    "ovrAfter": 52,
    "ovrBefore": 55,
    "pos": "DL",
-   "residualZ": -1.01,
-   "sample": 370,
+   "residualZ": -1.12,
+   "sample": 399,
    "tid": -1
   },
   "10521": {
@@ -163,8 +181,8 @@
    "ovrAfter": 38,
    "ovrBefore": 36,
    "pos": "DL",
-   "residualZ": 0.74,
-   "sample": 330,
+   "residualZ": 0.61,
+   "sample": 374,
    "tid": 22
   },
   "10538": {
@@ -181,8 +199,8 @@
    "ovrAfter": 28,
    "ovrBefore": 23,
    "pos": "DL",
-   "residualZ": 1.57,
-   "sample": 443,
+   "residualZ": 1.47,
+   "sample": 496,
    "tid": 20
   },
   "10539": {
@@ -199,42 +217,42 @@
    "ovrAfter": 51,
    "ovrBefore": 50,
    "pos": "WR",
-   "residualZ": 0.27,
-   "sample": 74,
+   "residualZ": 0.22,
+   "sample": 78,
    "tid": 22
   },
   "10545": {
    "applied": {
-    "ovr": 1,
-    "ovrs.DL": 1,
-    "pot": 1,
-    "prs": 1,
-    "rns": 1,
-    "tck": 1
+    "ovr": 2,
+    "ovrs.DL": 2,
+    "pot": 2,
+    "prs": 2,
+    "rns": 2,
+    "tck": 2
    },
-   "delta": 1,
+   "delta": 2,
    "name": "Jowon Briggs",
-   "ovrAfter": 50,
+   "ovrAfter": 51,
    "ovrBefore": 49,
    "pos": "DL",
-   "residualZ": 0.47,
-   "sample": 418,
+   "residualZ": 0.72,
+   "sample": 440,
    "tid": 24
   },
   "10556": {
    "applied": {
-    "kac": -2,
-    "kpw": -2,
-    "ovr": -2,
-    "ovrs.K": -2,
-    "pot": -2
+    "kac": -3,
+    "kpw": -3,
+    "ovr": -3,
+    "ovrs.K": -3,
+    "pot": -3
    },
-   "delta": -2,
+   "delta": -3,
    "name": "Brandon Aubrey",
-   "ovrAfter": 73,
+   "ovrAfter": 72,
    "ovrBefore": 75,
    "pos": "K",
-   "residualZ": -0.76,
+   "residualZ": -0.82,
    "sample": 28,
    "tid": 8
   },
@@ -251,8 +269,8 @@
    "ovrAfter": 53,
    "ovrBefore": 50,
    "pos": "P",
-   "residualZ": 0.88,
-   "sample": 46,
+   "residualZ": 0.93,
+   "sample": 48,
    "tid": 11
   },
   "10562": {
@@ -268,25 +286,25 @@
    "ovrAfter": 67,
    "ovrBefore": 66,
    "pos": "K",
-   "residualZ": 0.2,
-   "sample": 24,
+   "residualZ": 0.35,
+   "sample": 25,
    "tid": 10
   },
   "10563": {
    "applied": {
-    "kac": -4,
-    "kpw": -4,
-    "ovr": -4,
-    "ovrs.K": -4,
-    "pot": -4
+    "kac": -5,
+    "kpw": -5,
+    "ovr": -5,
+    "ovrs.K": -5,
+    "pot": -5
    },
-   "delta": -4,
+   "delta": -5,
    "name": "Eddy Pineiro",
-   "ovrAfter": 66,
+   "ovrAfter": 65,
    "ovrBefore": 70,
    "pos": "K",
-   "residualZ": -1.6,
-   "sample": 16,
+   "residualZ": -1.62,
+   "sample": 19,
    "tid": 27
   },
   "10566": {
@@ -302,7 +320,7 @@
    "ovrAfter": 69,
    "ovrBefore": 74,
    "pos": "K",
-   "residualZ": -1.74,
+   "residualZ": -1.82,
    "sample": 18,
    "tid": 1
   },
@@ -320,7 +338,7 @@
    "ovrAfter": 45,
    "ovrBefore": 46,
    "pos": "TE",
-   "residualZ": -0.4,
+   "residualZ": -0.41,
    "sample": 24,
    "tid": 0
   },
@@ -338,8 +356,8 @@
    "ovrAfter": 54,
    "ovrBefore": 52,
    "pos": "WR",
-   "residualZ": 0.52,
-   "sample": 72,
+   "residualZ": 0.64,
+   "sample": 81,
    "tid": 4
   },
   "10576": {
@@ -355,8 +373,8 @@
    "ovrAfter": 64,
    "ovrBefore": 60,
    "pos": "P",
-   "residualZ": 1.23,
-   "sample": 40,
+   "residualZ": 1.31,
+   "sample": 41,
    "tid": 6
   },
   "10577": {
@@ -378,44 +396,27 @@
    "ovrAfter": 54,
    "ovrBefore": 35,
    "pos": "TE",
-   "residualZ": 0.45,
+   "residualZ": 0.42,
    "sample": 30,
    "tid": 8
   },
   "10580": {
    "applied": {
-    "bsc": 1,
-    "elu": 1,
-    "hnd": 1,
-    "ovr": 1,
-    "ovrs.RB": 1,
-    "pot": 1
+    "bsc": 2,
+    "elu": 2,
+    "hnd": 2,
+    "ovr": 2,
+    "ovrs.RB": 2,
+    "pot": 2
    },
-   "delta": 1,
+   "delta": 2,
    "name": "Emanuel Wilson",
-   "ovrAfter": 51,
+   "ovrAfter": 52,
    "ovrBefore": 50,
    "pos": "RB",
-   "residualZ": 0.43,
-   "sample": 132,
+   "residualZ": 0.55,
+   "sample": 142,
    "tid": 28
-  },
-  "10588": {
-   "applied": {
-    "hnd": -1,
-    "ovr": -1,
-    "ovrs.WR": -1,
-    "pot": -1,
-    "rtr": -1
-   },
-   "delta": -1,
-   "name": "Elic Ayomanor",
-   "ovrAfter": 57,
-   "ovrBefore": 58,
-   "pos": "WR",
-   "residualZ": -0.25,
-   "sample": 45,
-   "tid": 30
   },
   "106": {
    "applied": {
@@ -430,8 +431,8 @@
    "ovrAfter": 31,
    "ovrBefore": 32,
    "pos": "DL",
-   "residualZ": -0.58,
-   "sample": 250,
+   "residualZ": -0.44,
+   "sample": 273,
    "tid": 6
   },
   "10601": {
@@ -447,26 +448,26 @@
    "ovrAfter": 47,
    "ovrBefore": 49,
    "pos": "RB",
-   "residualZ": -0.79,
+   "residualZ": -0.88,
    "sample": 67,
    "tid": 11
   },
   "10602": {
    "applied": {
-    "bsc": -1,
-    "elu": -1,
-    "hnd": -1,
-    "ovr": -1,
-    "ovrs.RB": -1,
-    "pot": -1
+    "bsc": -2,
+    "elu": -2,
+    "hnd": -2,
+    "ovr": -2,
+    "ovrs.RB": -2,
+    "pot": -2
    },
-   "delta": -1,
+   "delta": -2,
    "name": "Woody Marks",
-   "ovrAfter": 57,
+   "ovrAfter": 56,
    "ovrBefore": 58,
    "pos": "RB",
-   "residualZ": -0.5,
-   "sample": 146,
+   "residualZ": -0.6,
+   "sample": 162,
    "tid": 12
   },
   "10603": {
@@ -483,8 +484,8 @@
    "ovrAfter": 63,
    "ovrBefore": 61,
    "pos": "RB",
-   "residualZ": 0.92,
-   "sample": 95,
+   "residualZ": 0.88,
+   "sample": 117,
    "tid": 5
   },
   "10607": {
@@ -501,8 +502,8 @@
    "ovrAfter": 70,
    "ovrBefore": 75,
    "pos": "TE",
-   "residualZ": -1.59,
-   "sample": 70,
+   "residualZ": -1.49,
+   "sample": 76,
    "tid": 13
   },
   "10608": {
@@ -519,8 +520,8 @@
    "ovrAfter": 69,
    "ovrBefore": 65,
    "pos": "TE",
-   "residualZ": 1.09,
-   "sample": 78,
+   "residualZ": 1.12,
+   "sample": 85,
    "tid": 7
   },
   "10609": {
@@ -537,26 +538,43 @@
    "ovrAfter": 50,
    "ovrBefore": 51,
    "pos": "TE",
-   "residualZ": -0.6,
-   "sample": 38,
+   "residualZ": -0.45,
+   "sample": 48,
    "tid": 30
   },
   "10613": {
    "applied": {
-    "kac": 1,
-    "kpw": 1,
-    "ovr": 1,
-    "ovrs.K": 1,
-    "pot": 1
+    "kac": 2,
+    "kpw": 2,
+    "ovr": 2,
+    "ovrs.K": 2,
+    "pot": 2
    },
-   "delta": 1,
+   "delta": 2,
    "name": "Andy Borregales",
-   "ovrAfter": 54,
+   "ovrAfter": 55,
    "ovrBefore": 53,
    "pos": "K",
-   "residualZ": 0.19,
-   "sample": 18,
+   "residualZ": 0.55,
+   "sample": 21,
    "tid": 21
+  },
+  "10621": {
+   "applied": {
+    "ovr": 1,
+    "ovrs.P": 1,
+    "pac": 1,
+    "pot": 1,
+    "ppw": 1
+   },
+   "delta": 1,
+   "name": "Kai Kroeger",
+   "ovrAfter": 51,
+   "ovrBefore": 50,
+   "pos": "P",
+   "residualZ": 0.2,
+   "sample": 51,
+   "tid": 12
   },
   "1074": {
    "applied": {
@@ -572,8 +590,8 @@
    "ovrAfter": 64,
    "ovrBefore": 62,
    "pos": "S",
-   "residualZ": 0.65,
-   "sample": 470,
+   "residualZ": 0.7,
+   "sample": 544,
    "tid": 9
   },
   "1079": {
@@ -590,25 +608,25 @@
    "ovrAfter": 70,
    "ovrBefore": 69,
    "pos": "LB",
-   "residualZ": 0.35,
-   "sample": 692,
+   "residualZ": 0.23,
+   "sample": 749,
    "tid": 14
   },
   "10944": {
    "applied": {
-    "kac": 3,
-    "kpw": 3,
-    "ovr": 3,
-    "ovrs.K": 3,
-    "pot": 3
+    "kac": 1,
+    "kpw": 1,
+    "ovr": 1,
+    "ovrs.K": 1,
+    "pot": 1
    },
-   "delta": 3,
+   "delta": 1,
    "name": "Spencer Shrader",
-   "ovrAfter": 68,
+   "ovrAfter": 66,
    "ovrBefore": 65,
    "pos": "K",
-   "residualZ": 0.82,
-   "sample": 31,
+   "residualZ": 0.39,
+   "sample": 35,
    "tid": 13
   },
   "10953": {
@@ -625,8 +643,8 @@
    "ovrAfter": 64,
    "ovrBefore": 65,
    "pos": "RB",
-   "residualZ": -0.26,
-   "sample": 161,
+   "residualZ": -0.27,
+   "sample": 173,
    "tid": 23
   },
   "10965": {
@@ -643,11 +661,11 @@
    "ovrAfter": 58,
    "ovrBefore": 59,
    "pos": "QB",
-   "residualZ": -0.18,
+   "residualZ": -0.19,
    "sample": 501,
    "tid": 22
   },
-  "10967": {
+  "10966": {
    "applied": {
     "bsc": 1,
     "elu": 1,
@@ -657,12 +675,30 @@
     "pot": 1
    },
    "delta": 1,
+   "name": "Dylan Sampson",
+   "ovrAfter": 55,
+   "ovrBefore": 54,
+   "pos": "RB",
+   "residualZ": 0.41,
+   "sample": 62,
+   "tid": 7
+  },
+  "10967": {
+   "applied": {
+    "bsc": 2,
+    "elu": 2,
+    "hnd": 2,
+    "ovr": 2,
+    "ovrs.RB": 2,
+    "pot": 2
+   },
+   "delta": 2,
    "name": "RJ Harvey",
-   "ovrAfter": 54,
+   "ovrAfter": 55,
    "ovrBefore": 53,
    "pos": "RB",
-   "residualZ": 0.54,
-   "sample": 58,
+   "residualZ": 0.81,
+   "sample": 67,
    "tid": 9
   },
   "10971": {
@@ -679,8 +715,8 @@
    "ovrAfter": 56,
    "ovrBefore": 51,
    "pos": "RB",
-   "residualZ": 1.44,
-   "sample": 179,
+   "residualZ": 1.38,
+   "sample": 199,
    "tid": 14
   },
   "10985": {
@@ -697,7 +733,7 @@
    "ovrAfter": 53,
    "ovrBefore": 50,
    "pos": "WR",
-   "residualZ": 2.12,
+   "residualZ": 2.21,
    "sample": 23,
    "tid": 12
   },
@@ -714,26 +750,26 @@
    "ovrAfter": 37,
    "ovrBefore": 39,
    "pos": "WR",
-   "residualZ": -1.16,
+   "residualZ": -1.18,
    "sample": 28,
    "tid": 20
   },
   "11003": {
    "applied": {
-    "elu": 5,
-    "hnd": 5,
-    "ovr": 5,
-    "ovrs.WR": 5,
-    "pot": 5,
-    "rtr": 5
+    "elu": 6,
+    "hnd": 6,
+    "ovr": 6,
+    "ovrs.WR": 6,
+    "pot": 6,
+    "rtr": 6
    },
-   "delta": 5,
+   "delta": 6,
    "name": "Matthew Golden",
-   "ovrAfter": 59,
+   "ovrAfter": 60,
    "ovrBefore": 54,
    "pos": "WR",
-   "residualZ": 1.42,
-   "sample": 115,
+   "residualZ": 1.65,
+   "sample": 121,
    "tid": 11
   },
   "11007": {
@@ -750,8 +786,8 @@
    "ovrAfter": 73,
    "ovrBefore": 67,
    "pos": "DL",
-   "residualZ": 2.07,
-   "sample": 444,
+   "residualZ": 1.95,
+   "sample": 505,
    "tid": 2
   },
   "11008": {
@@ -768,8 +804,8 @@
    "ovrAfter": 53,
    "ovrBefore": 51,
    "pos": "LB",
-   "residualZ": 0.51,
-   "sample": 600,
+   "residualZ": 0.56,
+   "sample": 646,
    "tid": 6
   },
   "11009": {
@@ -786,7 +822,7 @@
    "ovrAfter": 61,
    "ovrBefore": 60,
    "pos": "DL",
-   "residualZ": 0.18,
+   "residualZ": 0.19,
    "sample": 516,
    "tid": 8
   },
@@ -804,8 +840,8 @@
    "ovrAfter": 57,
    "ovrBefore": 60,
    "pos": "S",
-   "residualZ": -0.9,
-   "sample": 642,
+   "residualZ": -0.97,
+   "sample": 704,
    "tid": 15
   },
   "11011": {
@@ -822,7 +858,7 @@
    "ovrAfter": 73,
    "ovrBefore": 70,
    "pos": "LB",
-   "residualZ": 0.84,
+   "residualZ": 0.8,
    "sample": 771,
    "tid": 7
   },
@@ -840,44 +876,44 @@
    "ovrAfter": 50,
    "ovrBefore": 49,
    "pos": "LB",
-   "residualZ": 0.73,
+   "residualZ": 0.66,
    "sample": 129,
    "tid": 0
   },
   "11023": {
    "applied": {
-    "ovr": -3,
-    "ovrs.LB": -3,
-    "pcv": -3,
-    "pot": -3,
-    "rns": -3,
-    "tck": -3
+    "ovr": -4,
+    "ovrs.LB": -4,
+    "pcv": -4,
+    "pot": -4,
+    "rns": -4,
+    "tck": -4
    },
-   "delta": -3,
+   "delta": -4,
    "name": "Teddye Buchanan",
-   "ovrAfter": 58,
+   "ovrAfter": 57,
    "ovrBefore": 61,
    "pos": "LB",
-   "residualZ": -2.42,
-   "sample": 122,
+   "residualZ": -2.28,
+   "sample": 134,
    "tid": 2
   },
   "11035": {
    "applied": {
-    "bsc": 1,
-    "elu": 1,
-    "hnd": 1,
-    "ovr": 1,
-    "ovrs.RB": 1,
-    "pot": 1
+    "bsc": 2,
+    "elu": 2,
+    "hnd": 2,
+    "ovr": 2,
+    "ovrs.RB": 2,
+    "pot": 2
    },
-   "delta": 1,
+   "delta": 2,
    "name": "Jacory Croskey-Merritt",
-   "ovrAfter": 50,
+   "ovrAfter": 51,
    "ovrBefore": 49,
    "pos": "RB",
-   "residualZ": 0.21,
-   "sample": 116,
+   "residualZ": 0.83,
+   "sample": 134,
    "tid": 31
   },
   "11037": {
@@ -894,7 +930,7 @@
    "ovrAfter": 56,
    "ovrBefore": 57,
    "pos": "DL",
-   "residualZ": -0.33,
+   "residualZ": -0.32,
    "sample": 166,
    "tid": 26
   },
@@ -912,8 +948,8 @@
    "ovrAfter": 58,
    "ovrBefore": 61,
    "pos": "DL",
-   "residualZ": -1.26,
-   "sample": 266,
+   "residualZ": -1.36,
+   "sample": 285,
    "tid": 23
   },
   "11039": {
@@ -930,8 +966,8 @@
    "ovrAfter": 62,
    "ovrBefore": 64,
    "pos": "S",
-   "residualZ": -0.8,
-   "sample": 548,
+   "residualZ": -0.73,
+   "sample": 608,
    "tid": 28
   },
   "11044": {
@@ -948,9 +984,26 @@
    "ovrAfter": 59,
    "ovrBefore": 61,
    "pos": "DL",
-   "residualZ": -0.9,
-   "sample": 173,
+   "residualZ": -0.77,
+   "sample": 191,
    "tid": 30
+  },
+  "11047": {
+   "applied": {
+    "hnd": -1,
+    "ovr": -1,
+    "ovrs.WR": -1,
+    "pot": -1,
+    "rtr": -1
+   },
+   "delta": -1,
+   "name": "Isaac TeSlaa",
+   "ovrAfter": 47,
+   "ovrBefore": 48,
+   "pos": "WR",
+   "residualZ": -0.29,
+   "sample": 34,
+   "tid": 10
   },
   "11048": {
    "applied": {
@@ -966,8 +1019,8 @@
    "ovrAfter": 48,
    "ovrBefore": 49,
    "pos": "DL",
-   "residualZ": -0.32,
-   "sample": 404,
+   "residualZ": -0.33,
+   "sample": 454,
    "tid": 22
   },
   "11050": {
@@ -984,7 +1037,7 @@
    "ovrAfter": 51,
    "ovrBefore": 53,
    "pos": "DL",
-   "residualZ": -0.74,
+   "residualZ": -0.75,
    "sample": 236,
    "tid": 0
   },
@@ -1002,8 +1055,8 @@
    "ovrAfter": 58,
    "ovrBefore": 60,
    "pos": "DL",
-   "residualZ": -0.68,
-   "sample": 376,
+   "residualZ": -0.56,
+   "sample": 402,
    "tid": 17
   },
   "11060": {
@@ -1019,27 +1072,27 @@
    "ovrAfter": 55,
    "ovrBefore": 56,
    "pos": "WR",
-   "residualZ": -0.72,
+   "residualZ": -0.7,
    "sample": 31,
    "tid": 30
   },
-  "11062": {
+  "11061": {
    "applied": {
     "ovr": 1,
-    "ovrs.DL": 1,
+    "ovrs.S": 1,
+    "pcv": 1,
     "pot": 1,
-    "prs": 1,
     "rns": 1,
     "tck": 1
    },
    "delta": 1,
-   "name": "Ty Robinson",
-   "ovrAfter": 38,
-   "ovrBefore": 37,
-   "pos": "DL",
-   "residualZ": 0.35,
-   "sample": 124,
-   "tid": 25
+   "name": "Craig Woodson",
+   "ovrAfter": 60,
+   "ovrBefore": 59,
+   "pos": "S",
+   "residualZ": 0.26,
+   "sample": 713,
+   "tid": 21
   },
   "11064": {
    "applied": {
@@ -1055,8 +1108,8 @@
    "ovrAfter": 54,
    "ovrBefore": 48,
    "pos": "LB",
-   "residualZ": 2.69,
-   "sample": 239,
+   "residualZ": 2.46,
+   "sample": 253,
    "tid": 29
   },
   "11069": {
@@ -1073,8 +1126,8 @@
    "ovrAfter": 56,
    "ovrBefore": 57,
    "pos": "LB",
-   "residualZ": -0.38,
-   "sample": 376,
+   "residualZ": -0.26,
+   "sample": 408,
    "tid": 9
   },
   "11070": {
@@ -1091,8 +1144,8 @@
    "ovrAfter": 51,
    "ovrBefore": 52,
    "pos": "DL",
-   "residualZ": -0.28,
-   "sample": 272,
+   "residualZ": -0.21,
+   "sample": 312,
    "tid": 16
   },
   "11071": {
@@ -1109,8 +1162,8 @@
    "ovrAfter": 46,
    "ovrBefore": 47,
    "pos": "DL",
-   "residualZ": -0.5,
-   "sample": 169,
+   "residualZ": -0.56,
+   "sample": 177,
    "tid": 21
   },
   "11072": {
@@ -1127,29 +1180,11 @@
    "ovrAfter": 47,
    "ovrBefore": 44,
    "pos": "WR",
-   "residualZ": 2.38,
+   "residualZ": 2.4,
    "sample": 20,
    "tid": 27
   },
   "11073": {
-   "applied": {
-    "ovr": -3,
-    "ovrs.DL": -3,
-    "pot": -3,
-    "prs": -3,
-    "rns": -3,
-    "tck": -3
-   },
-   "delta": -3,
-   "name": "Tyrion Ingram-Dawkins",
-   "ovrAfter": 52,
-   "ovrBefore": 55,
-   "pos": "DL",
-   "residualZ": -0.89,
-   "sample": 385,
-   "tid": 20
-  },
-  "11076": {
    "applied": {
     "ovr": -2,
     "ovrs.DL": -2,
@@ -1159,12 +1194,30 @@
     "tck": -2
    },
    "delta": -2,
+   "name": "Tyrion Ingram-Dawkins",
+   "ovrAfter": 53,
+   "ovrBefore": 55,
+   "pos": "DL",
+   "residualZ": -0.73,
+   "sample": 417,
+   "tid": 20
+  },
+  "11076": {
+   "applied": {
+    "ovr": -1,
+    "ovrs.DL": -1,
+    "pot": -1,
+    "prs": -1,
+    "rns": -1,
+    "tck": -1
+   },
+   "delta": -1,
    "name": "Rylie Mills",
-   "ovrAfter": 40,
+   "ovrAfter": 41,
    "ovrBefore": 42,
    "pos": "DL",
-   "residualZ": -1.0,
-   "sample": 205,
+   "residualZ": -0.47,
+   "sample": 223,
    "tid": 28
   },
   "11077": {
@@ -1181,7 +1234,7 @@
    "ovrAfter": 52,
    "ovrBefore": 54,
    "pos": "DL",
-   "residualZ": -0.8,
+   "residualZ": -0.83,
    "sample": 327,
    "tid": 19
   },
@@ -1199,7 +1252,7 @@
    "ovrAfter": 56,
    "ovrBefore": 58,
    "pos": "DL",
-   "residualZ": -1.35,
+   "residualZ": -1.4,
    "sample": 138,
    "tid": 29
   },
@@ -1217,9 +1270,27 @@
    "ovrAfter": 47,
    "ovrBefore": 50,
    "pos": "DL",
-   "residualZ": -1.69,
-   "sample": 169,
+   "residualZ": -1.64,
+   "sample": 202,
    "tid": 18
+  },
+  "11084": {
+   "applied": {
+    "ovr": -1,
+    "ovrs.S": -1,
+    "pcv": -1,
+    "pot": -1,
+    "rns": -1,
+    "tck": -1
+   },
+   "delta": -1,
+   "name": "Dante Trader Jr.",
+   "ovrAfter": 47,
+   "ovrBefore": 48,
+   "pos": "S",
+   "residualZ": -0.17,
+   "sample": 585,
+   "tid": 19
   },
   "11097": {
    "applied": {
@@ -1234,7 +1305,7 @@
    "ovrAfter": 68,
    "ovrBefore": 70,
    "pos": "K",
-   "residualZ": -0.6,
+   "residualZ": -0.64,
    "sample": 17,
    "tid": 2
   },
@@ -1251,8 +1322,8 @@
    "ovrAfter": 58,
    "ovrBefore": 62,
    "pos": "S",
-   "residualZ": -2.67,
-   "sample": 208,
+   "residualZ": -2.52,
+   "sample": 228,
    "tid": 21
   },
   "11099": {
@@ -1269,8 +1340,8 @@
    "ovrAfter": 35,
    "ovrBefore": 37,
    "pos": "DL",
-   "residualZ": -0.97,
-   "sample": 169,
+   "residualZ": -1.05,
+   "sample": 175,
    "tid": 13
   },
   "11107": {
@@ -1287,7 +1358,7 @@
    "ovrAfter": 51,
    "ovrBefore": 50,
    "pos": "S",
-   "residualZ": 0.25,
+   "residualZ": 0.34,
    "sample": 278,
    "tid": 14
   },
@@ -1305,25 +1376,25 @@
    "ovrAfter": 39,
    "ovrBefore": 40,
    "pos": "TE",
-   "residualZ": -0.49,
+   "residualZ": -0.52,
    "sample": 17,
    "tid": 20
   },
   "11115": {
    "applied": {
-    "ovr": -3,
-    "ovrs.S": -3,
-    "pcv": -3,
-    "pot": -3,
-    "tck": -3
+    "ovr": -4,
+    "ovrs.S": -4,
+    "pcv": -4,
+    "pot": -4,
+    "tck": -4
    },
-   "delta": -3,
+   "delta": -4,
    "name": "R.J. Mickens",
-   "ovrAfter": 59,
+   "ovrAfter": 58,
    "ovrBefore": 62,
    "pos": "S",
-   "residualZ": -1.64,
-   "sample": 284,
+   "residualZ": -1.74,
+   "sample": 323,
    "tid": 17
   },
   "11116": {
@@ -1339,26 +1410,43 @@
    "ovrAfter": 57,
    "ovrBefore": 54,
    "pos": "P",
-   "residualZ": 0.86,
-   "sample": 55,
+   "residualZ": 0.72,
+   "sample": 61,
    "tid": 9
+  },
+  "11124": {
+   "applied": {
+    "ovr": -1,
+    "ovrs.S": -1,
+    "pcv": -1,
+    "pot": -1,
+    "tck": -1
+   },
+   "delta": -1,
+   "name": "Hunter Wohler",
+   "ovrAfter": 54,
+   "ovrBefore": 55,
+   "pos": "S",
+   "residualZ": -0.53,
+   "sample": 216,
+   "tid": 13
   },
   "11128": {
    "applied": {
-    "elu": 1,
-    "hnd": 1,
-    "ovr": 1,
-    "ovrs.WR": 1,
-    "pot": 1,
-    "rtr": 1
+    "elu": 2,
+    "hnd": 2,
+    "ovr": 2,
+    "ovrs.WR": 2,
+    "pot": 2,
+    "rtr": 2
    },
-   "delta": 1,
+   "delta": 2,
    "name": "Konata Mumpfield",
-   "ovrAfter": 36,
+   "ovrAfter": 37,
    "ovrBefore": 35,
    "pos": "WR",
-   "residualZ": 0.69,
-   "sample": 36,
+   "residualZ": 0.68,
+   "sample": 43,
    "tid": 18
   },
   "11133": {
@@ -1375,7 +1463,7 @@
    "ovrAfter": 50,
    "ovrBefore": 51,
    "pos": "DL",
-   "residualZ": -0.46,
+   "residualZ": -0.47,
    "sample": 303,
    "tid": 19
   },
@@ -1393,8 +1481,8 @@
    "ovrAfter": 76,
    "ovrBefore": 70,
    "pos": "LB",
-   "residualZ": 1.88,
-   "sample": 529,
+   "residualZ": 2.11,
+   "sample": 568,
    "tid": 20
   },
   "11186": {
@@ -1411,42 +1499,60 @@
    "ovrAfter": 57,
    "ovrBefore": 54,
    "pos": "DL",
-   "residualZ": 1.15,
-   "sample": 309,
+   "residualZ": 1.19,
+   "sample": 321,
+   "tid": 7
+  },
+  "11187": {
+   "applied": {
+    "ovr": 2,
+    "ovrs.LB": 2,
+    "pcv": 2,
+    "pot": 2,
+    "rns": 2,
+    "tck": 2
+   },
+   "delta": 2,
+   "name": "Easton Mascarenas-Arnold",
+   "ovrAfter": 46,
+   "ovrBefore": 44,
+   "pos": "LB",
+   "residualZ": 1.25,
+   "sample": 125,
    "tid": 7
   },
   "11190": {
    "applied": {
-    "kac": 2,
-    "kpw": 2,
-    "ovr": 2,
-    "ovrs.K": 2,
-    "pot": 2
+    "kac": 3,
+    "kpw": 3,
+    "ovr": 3,
+    "ovrs.K": 3,
+    "pot": 3
    },
-   "delta": 2,
+   "delta": 3,
    "name": "Andre Szmyt",
-   "ovrAfter": 61,
+   "ovrAfter": 62,
    "ovrBefore": 59,
    "pos": "K",
-   "residualZ": 0.57,
-   "sample": 28,
+   "residualZ": 0.76,
+   "sample": 30,
    "tid": 7
   },
   "11191": {
    "applied": {
-    "ovr": 2,
-    "ovrs.P": 2,
-    "pac": 2,
-    "pot": 2,
-    "ppw": 2
+    "ovr": 3,
+    "ovrs.P": 3,
+    "pac": 3,
+    "pot": 3,
+    "ppw": 3
    },
-   "delta": 2,
+   "delta": 3,
    "name": "Austin McNamara",
-   "ovrAfter": 44,
+   "ovrAfter": 45,
    "ovrBefore": 42,
    "pos": "P",
-   "residualZ": 0.65,
-   "sample": 44,
+   "residualZ": 0.79,
+   "sample": 50,
    "tid": 24
   },
   "11192": {
@@ -1463,9 +1569,27 @@
    "ovrAfter": 57,
    "ovrBefore": 56,
    "pos": "WR",
-   "residualZ": 0.2,
+   "residualZ": 0.22,
    "sample": 60,
    "tid": 8
+  },
+  "11198": {
+   "applied": {
+    "hnd": -1,
+    "ovr": -1,
+    "ovrs.TE": -1,
+    "pot": -1,
+    "rbk": -1,
+    "rtr": -1
+   },
+   "delta": -1,
+   "name": "Nate Adkins",
+   "ovrAfter": 43,
+   "ovrBefore": 44,
+   "pos": "TE",
+   "residualZ": -0.51,
+   "sample": 14,
+   "tid": 9
   },
   "11203": {
    "applied": {
@@ -1481,8 +1605,8 @@
    "ovrAfter": 31,
    "ovrBefore": 30,
    "pos": "WR",
-   "residualZ": 0.62,
-   "sample": 44,
+   "residualZ": 0.42,
+   "sample": 47,
    "tid": 25
   },
   "1125": {
@@ -1498,9 +1622,27 @@
    "ovrAfter": 38,
    "ovrBefore": 40,
    "pos": "DL",
-   "residualZ": -0.9,
+   "residualZ": -0.93,
    "sample": 150,
    "tid": 27
+  },
+  "1126": {
+   "applied": {
+    "elu": 1,
+    "hnd": 1,
+    "ovr": 1,
+    "ovrs.WR": 1,
+    "pot": 1,
+    "rtr": 1
+   },
+   "delta": 1,
+   "name": "Jakobi Meyers",
+   "ovrAfter": 58,
+   "ovrBefore": 57,
+   "pos": "WR",
+   "residualZ": 0.23,
+   "sample": 88,
+   "tid": 14
   },
   "1130": {
    "applied": {
@@ -1516,8 +1658,8 @@
    "ovrAfter": 62,
    "ovrBefore": 61,
    "pos": "DL",
-   "residualZ": 0.37,
-   "sample": 513,
+   "residualZ": 0.4,
+   "sample": 559,
    "tid": 19
   },
   "1133": {
@@ -1533,26 +1675,26 @@
    "ovrAfter": 48,
    "ovrBefore": 51,
    "pos": "DL",
-   "residualZ": -1.58,
+   "residualZ": -1.62,
    "sample": 170,
    "tid": 2
   },
   "1134": {
    "applied": {
-    "bsc": -2,
-    "elu": -2,
-    "hnd": -2,
-    "ovr": -2,
-    "ovrs.RB": -2,
-    "pot": -2
+    "bsc": -3,
+    "elu": -3,
+    "hnd": -3,
+    "ovr": -3,
+    "ovrs.RB": -3,
+    "pot": -3
    },
-   "delta": -2,
+   "delta": -3,
    "name": "Alvin Kamara",
-   "ovrAfter": 60,
+   "ovrAfter": 59,
    "ovrBefore": 62,
    "pos": "RB",
-   "residualZ": -1.06,
-   "sample": 82,
+   "residualZ": -1.16,
+   "sample": 83,
    "tid": 22
   },
   "114": {
@@ -1569,8 +1711,8 @@
    "ovrAfter": 76,
    "ovrBefore": 75,
    "pos": "DL",
-   "residualZ": 0.39,
-   "sample": 574,
+   "residualZ": 0.27,
+   "sample": 617,
    "tid": 27
   },
   "1146": {
@@ -1587,7 +1729,7 @@
    "ovrAfter": 52,
    "ovrBefore": 54,
    "pos": "DL",
-   "residualZ": -1.04,
+   "residualZ": -1.07,
    "sample": 123,
    "tid": 11
   },
@@ -1605,8 +1747,8 @@
    "ovrAfter": 57,
    "ovrBefore": 54,
    "pos": "QB",
-   "residualZ": 0.88,
-   "sample": 394,
+   "residualZ": 0.75,
+   "sample": 437,
    "tid": 24
   },
   "1160": {
@@ -1623,8 +1765,8 @@
    "ovrAfter": 65,
    "ovrBefore": 59,
    "pos": "DL",
-   "residualZ": 4.17,
-   "sample": 174,
+   "residualZ": 4.14,
+   "sample": 185,
    "tid": 1
   },
   "1169": {
@@ -1641,26 +1783,26 @@
    "ovrAfter": 57,
    "ovrBefore": 58,
    "pos": "DL",
-   "residualZ": -0.34,
-   "sample": 360,
+   "residualZ": -0.47,
+   "sample": 396,
    "tid": 31
   },
   "1179": {
    "applied": {
-    "ovr": -4,
-    "ovrs.DL": -4,
-    "pot": -4,
-    "prs": -4,
-    "rns": -4,
-    "tck": -4
+    "ovr": -3,
+    "ovrs.DL": -3,
+    "pot": -3,
+    "prs": -3,
+    "rns": -3,
+    "tck": -3
    },
-   "delta": -4,
+   "delta": -3,
    "name": "Derrick Brown",
-   "ovrAfter": 69,
+   "ovrAfter": 70,
    "ovrBefore": 73,
    "pos": "DL",
-   "residualZ": -1.07,
-   "sample": 585,
+   "residualZ": -0.92,
+   "sample": 622,
    "tid": 4
   },
   "1193": {
@@ -1676,8 +1818,8 @@
    "ovrAfter": 50,
    "ovrBefore": 52,
    "pos": "DL",
-   "residualZ": -0.61,
-   "sample": 339,
+   "residualZ": -0.58,
+   "sample": 368,
    "tid": 9
   },
   "120": {
@@ -1693,8 +1835,8 @@
    "ovrAfter": 50,
    "ovrBefore": 53,
    "pos": "DL",
-   "residualZ": -1.41,
-   "sample": 192,
+   "residualZ": -1.55,
+   "sample": 215,
    "tid": 24
   },
   "1205": {
@@ -1710,7 +1852,7 @@
    "ovrAfter": 75,
    "ovrBefore": 74,
    "pos": "P",
-   "residualZ": 0.32,
+   "residualZ": 0.39,
    "sample": 46,
    "tid": 16
   },
@@ -1728,8 +1870,8 @@
    "ovrAfter": 72,
    "ovrBefore": 76,
    "pos": "QB",
-   "residualZ": -1.17,
-   "sample": 308,
+   "residualZ": -0.99,
+   "sample": 361,
    "tid": 29
   },
   "1214": {
@@ -1746,8 +1888,8 @@
    "ovrAfter": 55,
    "ovrBefore": 56,
    "pos": "S",
-   "residualZ": -0.26,
-   "sample": 411,
+   "residualZ": -0.2,
+   "sample": 471,
    "tid": 20
   },
   "1223": {
@@ -1763,27 +1905,9 @@
    "ovrAfter": 69,
    "ovrBefore": 68,
    "pos": "P",
-   "residualZ": 0.29,
+   "residualZ": 0.33,
    "sample": 31,
    "tid": 8
-  },
-  "12243": {
-   "applied": {
-    "ovr": 1,
-    "ovrs.S": 1,
-    "pcv": 1,
-    "pot": 1,
-    "rns": 1,
-    "tck": 1
-   },
-   "delta": 1,
-   "name": "Ty Okada",
-   "ovrAfter": 56,
-   "ovrBefore": 55,
-   "pos": "S",
-   "residualZ": 0.29,
-   "sample": 469,
-   "tid": 28
   },
   "12258": {
    "applied": {
@@ -1798,7 +1922,7 @@
    "ovrAfter": 57,
    "ovrBefore": 56,
    "pos": "K",
-   "residualZ": 0.51,
+   "residualZ": 0.54,
    "sample": 11,
    "tid": 22
   },
@@ -1815,62 +1939,27 @@
    "ovrAfter": 45,
    "ovrBefore": 50,
    "pos": "P",
-   "residualZ": -3.76,
+   "residualZ": -3.84,
    "sample": 12,
    "tid": -1
   },
   "1249": {
    "applied": {
-    "elu": 1,
-    "hnd": 1,
-    "ovr": 1,
-    "ovrs.WR": 1,
-    "pot": 1,
-    "rtr": 1
+    "elu": 2,
+    "hnd": 2,
+    "ovr": 2,
+    "ovrs.WR": 2,
+    "pot": 2,
+    "rtr": 2
    },
-   "delta": 1,
+   "delta": 2,
    "name": "Amon-Ra St. Brown",
-   "ovrAfter": 81,
+   "ovrAfter": 82,
    "ovrBefore": 80,
    "pos": "WR",
-   "residualZ": 0.43,
-   "sample": 116,
+   "residualZ": 0.42,
+   "sample": 129,
    "tid": 10
-  },
-  "1256": {
-   "applied": {
-    "ovr": 1,
-    "ovrs.P": 1,
-    "pac": 1,
-    "pot": 1,
-    "ppw": 1
-   },
-   "delta": 1,
-   "name": "Tress Way",
-   "ovrAfter": 71,
-   "ovrBefore": 70,
-   "pos": "P",
-   "residualZ": 0.18,
-   "sample": 54,
-   "tid": 31
-  },
-  "1268": {
-   "applied": {
-    "ovr": -1,
-    "ovrs.DL": -1,
-    "pot": -1,
-    "prs": -1,
-    "rns": -1,
-    "tck": -1
-   },
-   "delta": -1,
-   "name": "D.J. Reader",
-   "ovrAfter": 60,
-   "ovrBefore": 61,
-   "pos": "DL",
-   "residualZ": -0.2,
-   "sample": 473,
-   "tid": 23
   },
   "1270": {
    "applied": {
@@ -1885,8 +1974,8 @@
    "ovrAfter": 65,
    "ovrBefore": 66,
    "pos": "P",
-   "residualZ": -0.47,
-   "sample": 43,
+   "residualZ": -0.36,
+   "sample": 45,
    "tid": 13
   },
   "1278": {
@@ -1903,26 +1992,26 @@
    "ovrAfter": 69,
    "ovrBefore": 63,
    "pos": "DL",
-   "residualZ": 1.91,
-   "sample": 516,
+   "residualZ": 1.69,
+   "sample": 567,
    "tid": 22
   },
   "1281": {
    "applied": {
-    "ovr": -2,
-    "ovrs.S": -2,
-    "pcv": -2,
-    "pot": -2,
-    "rns": -2,
-    "tck": -2
+    "ovr": -1,
+    "ovrs.S": -1,
+    "pcv": -1,
+    "pot": -1,
+    "rns": -1,
+    "tck": -1
    },
-   "delta": -2,
+   "delta": -1,
    "name": "Grant Delpit",
-   "ovrAfter": 65,
+   "ovrAfter": 66,
    "ovrBefore": 67,
    "pos": "S",
-   "residualZ": -0.55,
-   "sample": 728,
+   "residualZ": -0.31,
+   "sample": 782,
    "tid": 7
   },
   "1291": {
@@ -1938,8 +2027,8 @@
    "ovrAfter": 67,
    "ovrBefore": 69,
    "pos": "K",
-   "residualZ": -0.79,
-   "sample": 18,
+   "residualZ": -0.53,
+   "sample": 21,
    "tid": 19
   },
   "130": {
@@ -1956,44 +2045,44 @@
    "ovrAfter": 62,
    "ovrBefore": 64,
    "pos": "WR",
-   "residualZ": -0.78,
-   "sample": 71,
+   "residualZ": -0.65,
+   "sample": 75,
    "tid": 9
   },
   "13039": {
    "applied": {
     "elu": -1,
-    "hnd": -2,
-    "ovr": -2,
-    "ovrs.WR": -2,
-    "pot": -2,
-    "rtr": -2
+    "hnd": -3,
+    "ovr": -3,
+    "ovrs.WR": -3,
+    "pot": -3,
+    "rtr": -3
    },
-   "delta": -2,
+   "delta": -3,
    "name": "Germie Bernard",
-   "ovrAfter": 54,
+   "ovrAfter": 53,
    "ovrBefore": 56,
    "pos": "WR",
-   "residualZ": -0.87,
-   "sample": 59,
+   "residualZ": -0.98,
+   "sample": 63,
    "tid": 26
   },
   "13041": {
    "applied": {
-    "ovr": -1,
-    "ovrs.QB": -1,
-    "pot": -1,
-    "tha": -1,
-    "thp": -1,
-    "thv": -1
+    "ovr": -2,
+    "ovrs.QB": -2,
+    "pot": -2,
+    "tha": -2,
+    "thp": -2,
+    "thv": -2
    },
-   "delta": -1,
+   "delta": -2,
    "name": "Fernando Mendoza",
-   "ovrAfter": 69,
+   "ovrAfter": 68,
    "ovrBefore": 70,
    "pos": "QB",
-   "residualZ": -0.44,
-   "sample": 125,
+   "residualZ": -0.62,
+   "sample": 165,
    "tid": 16
   },
   "13046": {
@@ -2010,26 +2099,26 @@
    "ovrAfter": 38,
    "ovrBefore": 40,
    "pos": "QB",
-   "residualZ": -0.93,
+   "residualZ": -0.95,
    "sample": 129,
    "tid": 29
   },
   "13052": {
    "applied": {
     "elu": -2,
-    "hnd": -4,
-    "ovr": -4,
-    "ovrs.WR": -4,
-    "pot": -4,
-    "rtr": -4
+    "hnd": -3,
+    "ovr": -3,
+    "ovrs.WR": -3,
+    "pot": -3,
+    "rtr": -3
    },
-   "delta": -4,
+   "delta": -3,
    "name": "Kevin Coleman Jr.",
-   "ovrAfter": 43,
+   "ovrAfter": 44,
    "ovrBefore": 47,
    "pos": "WR",
-   "residualZ": -1.97,
-   "sample": 35,
+   "residualZ": -1.53,
+   "sample": 39,
    "tid": 19
   },
   "13057": {
@@ -2046,8 +2135,8 @@
    "ovrAfter": 63,
    "ovrBefore": 65,
    "pos": "WR",
-   "residualZ": -0.92,
-   "sample": 29,
+   "residualZ": -1.0,
+   "sample": 34,
    "tid": 22
   },
   "1306": {
@@ -2064,8 +2153,8 @@
    "ovrAfter": 69,
    "ovrBefore": 73,
    "pos": "TE",
-   "residualZ": -1.43,
-   "sample": 53,
+   "residualZ": -1.44,
+   "sample": 60,
    "tid": 1
   },
   "13065": {
@@ -2082,7 +2171,7 @@
    "ovrAfter": 50,
    "ovrBefore": 49,
    "pos": "WR",
-   "residualZ": 0.49,
+   "residualZ": 0.52,
    "sample": 56,
    "tid": 31
   },
@@ -2100,9 +2189,27 @@
    "ovrAfter": 42,
    "ovrBefore": 41,
    "pos": "WR",
-   "residualZ": 0.51,
+   "residualZ": 0.54,
    "sample": 23,
    "tid": 0
+  },
+  "13078": {
+   "applied": {
+    "elu": 1,
+    "hnd": 1,
+    "ovr": 1,
+    "ovrs.WR": 1,
+    "pot": 1,
+    "rtr": 1
+   },
+   "delta": 1,
+   "name": "KC Concepcion",
+   "ovrAfter": 58,
+   "ovrBefore": 57,
+   "pos": "WR",
+   "residualZ": 0.18,
+   "sample": 84,
+   "tid": 7
   },
   "13079": {
    "applied": {
@@ -2118,8 +2225,8 @@
    "ovrAfter": 59,
    "ovrBefore": 61,
    "pos": "TE",
-   "residualZ": -0.79,
-   "sample": 38,
+   "residualZ": -0.68,
+   "sample": 40,
    "tid": 24
   },
   "13090": {
@@ -2136,8 +2243,8 @@
    "ovrAfter": 57,
    "ovrBefore": 54,
    "pos": "RB",
-   "residualZ": 1.2,
-   "sample": 130,
+   "residualZ": 0.95,
+   "sample": 145,
    "tid": 9
   },
   "13091": {
@@ -2153,8 +2260,8 @@
    "ovrAfter": 59,
    "ovrBefore": 62,
    "pos": "WR",
-   "residualZ": -1.15,
-   "sample": 67,
+   "residualZ": -1.05,
+   "sample": 72,
    "tid": 25
   },
   "13093": {
@@ -2171,8 +2278,8 @@
    "ovrAfter": 68,
    "ovrBefore": 64,
    "pos": "WR",
-   "residualZ": 1.2,
-   "sample": 74,
+   "residualZ": 1.37,
+   "sample": 85,
    "tid": 30
   },
   "13099": {
@@ -2189,7 +2296,7 @@
    "ovrAfter": 63,
    "ovrBefore": 65,
    "pos": "RB",
-   "residualZ": -0.98,
+   "residualZ": -0.99,
    "sample": 87,
    "tid": 0
   },
@@ -2207,9 +2314,26 @@
    "ovrAfter": 78,
    "ovrBefore": 79,
    "pos": "LB",
-   "residualZ": -0.34,
-   "sample": 723,
+   "residualZ": -0.37,
+   "sample": 783,
    "tid": 19
+  },
+  "13106": {
+   "applied": {
+    "kac": -1,
+    "kpw": -1,
+    "ovr": -1,
+    "ovrs.K": -1,
+    "pot": -1
+   },
+   "delta": -1,
+   "name": "Dominic Zvada",
+   "ovrAfter": 55,
+   "ovrBefore": 56,
+   "pos": "K",
+   "residualZ": -0.34,
+   "sample": 32,
+   "tid": 23
   },
   "13107": {
    "applied": {
@@ -2224,8 +2348,8 @@
    "ovrAfter": 52,
    "ovrBefore": 51,
    "pos": "K",
-   "residualZ": 0.41,
-   "sample": 30,
+   "residualZ": 0.27,
+   "sample": 33,
    "tid": 31
   },
   "1311": {
@@ -2242,7 +2366,7 @@
    "ovrAfter": 70,
    "ovrBefore": 71,
    "pos": "DL",
-   "residualZ": -0.32,
+   "residualZ": -0.31,
    "sample": 500,
    "tid": 0
   },
@@ -2260,26 +2384,26 @@
    "ovrAfter": 51,
    "ovrBefore": 52,
    "pos": "RB",
-   "residualZ": -0.48,
+   "residualZ": -0.49,
    "sample": 76,
    "tid": 28
   },
   "13121": {
    "applied": {
-    "bsc": 4,
-    "elu": 4,
-    "hnd": 4,
-    "ovr": 4,
-    "ovrs.RB": 4,
-    "pot": 4
+    "bsc": 3,
+    "elu": 3,
+    "hnd": 3,
+    "ovr": 3,
+    "ovrs.RB": 3,
+    "pot": 3
    },
-   "delta": 4,
+   "delta": 3,
    "name": "Emmett Johnson",
-   "ovrAfter": 56,
+   "ovrAfter": 55,
    "ovrBefore": 52,
    "pos": "RB",
-   "residualZ": 1.4,
-   "sample": 120,
+   "residualZ": 1.24,
+   "sample": 121,
    "tid": 15
   },
   "13122": {
@@ -2296,27 +2420,45 @@
    "ovrAfter": 52,
    "ovrBefore": 51,
    "pos": "RB",
-   "residualZ": 0.49,
+   "residualZ": 0.41,
    "sample": 64,
    "tid": 13
   },
   "13137": {
    "applied": {
-    "elu": 3,
-    "hnd": 3,
-    "ovr": 3,
-    "ovrs.WR": 3,
-    "pot": 3,
-    "rtr": 3
+    "elu": 2,
+    "hnd": 2,
+    "ovr": 2,
+    "ovrs.WR": 2,
+    "pot": 2,
+    "rtr": 2
    },
-   "delta": 3,
+   "delta": 2,
    "name": "Omar Cooper Jr.",
-   "ovrAfter": 56,
+   "ovrAfter": 55,
    "ovrBefore": 53,
    "pos": "WR",
-   "residualZ": 1.77,
-   "sample": 24,
+   "residualZ": 1.25,
+   "sample": 29,
    "tid": 24
+  },
+  "13143": {
+   "applied": {
+    "elu": 1,
+    "hnd": 1,
+    "ovr": 1,
+    "ovrs.WR": 1,
+    "pot": 1,
+    "rtr": 1
+   },
+   "delta": 1,
+   "name": "Ted Hurst",
+   "ovrAfter": 46,
+   "ovrBefore": 45,
+   "pos": "WR",
+   "residualZ": 0.36,
+   "sample": 50,
+   "tid": 29
   },
   "1315": {
    "applied": {
@@ -2332,8 +2474,8 @@
    "ovrAfter": 63,
    "ovrBefore": 59,
    "pos": "S",
-   "residualZ": 2.34,
-   "sample": 729,
+   "residualZ": 2.32,
+   "sample": 791,
    "tid": 3
   },
   "13153": {
@@ -2350,116 +2492,98 @@
    "ovrAfter": 48,
    "ovrBefore": 49,
    "pos": "TE",
-   "residualZ": -0.41,
-   "sample": 13,
-   "tid": 6
-  },
-  "13156": {
-   "applied": {
-    "hnd": -1,
-    "ovr": -1,
-    "ovrs.TE": -1,
-    "pot": -1,
-    "rbk": -1,
-    "rtr": -1
-   },
-   "delta": -1,
-   "name": "Sam Roush",
-   "ovrAfter": 47,
-   "ovrBefore": 48,
-   "pos": "TE",
-   "residualZ": -0.37,
+   "residualZ": -0.38,
    "sample": 15,
-   "tid": 5
+   "tid": 6
   },
   "13158": {
    "applied": {
-    "hnd": 1,
-    "ovr": 1,
-    "ovrs.TE": 1,
-    "pot": 1,
-    "rbk": 1,
-    "rtr": 1
+    "hnd": 2,
+    "ovr": 2,
+    "ovrs.TE": 2,
+    "pot": 2,
+    "rbk": 2,
+    "rtr": 2
    },
-   "delta": 1,
+   "delta": 2,
    "name": "Josh Cuevas",
-   "ovrAfter": 48,
+   "ovrAfter": 49,
    "ovrBefore": 47,
    "pos": "TE",
-   "residualZ": 0.76,
-   "sample": 19,
+   "residualZ": 0.83,
+   "sample": 23,
    "tid": 2
   },
   "13160": {
    "applied": {
-    "hnd": 5,
-    "ovr": 5,
-    "ovrs.TE": 5,
-    "pot": 5,
-    "rbk": 5,
-    "rtr": 5
+    "hnd": 4,
+    "ovr": 4,
+    "ovrs.TE": 4,
+    "pot": 4,
+    "rbk": 4,
+    "rtr": 4
    },
-   "delta": 5,
+   "delta": 4,
    "name": "Eli Raridon",
-   "ovrAfter": 49,
+   "ovrAfter": 48,
    "ovrBefore": 44,
    "pos": "TE",
-   "residualZ": 2.0,
+   "residualZ": 1.84,
    "sample": 33,
    "tid": 21
   },
   "13163": {
    "applied": {
-    "hnd": 1,
-    "ovr": 1,
-    "ovrs.TE": 1,
-    "pot": 1,
-    "rbk": 1,
-    "rtr": 1
+    "hnd": 2,
+    "ovr": 2,
+    "ovrs.TE": 2,
+    "pot": 2,
+    "rbk": 2,
+    "rtr": 2
    },
-   "delta": 1,
+   "delta": 2,
    "name": "Nate Boerkircher",
-   "ovrAfter": 48,
+   "ovrAfter": 49,
    "ovrBefore": 47,
    "pos": "TE",
-   "residualZ": 0.89,
-   "sample": 18,
+   "residualZ": 1.04,
+   "sample": 19,
    "tid": 14
   },
   "13175": {
    "applied": {
-    "hnd": 1,
-    "ovr": 1,
-    "ovrs.TE": 1,
-    "pot": 1,
-    "rbk": 1,
-    "rtr": 1
+    "hnd": 2,
+    "ovr": 2,
+    "ovrs.TE": 2,
+    "pot": 2,
+    "rbk": 2,
+    "rtr": 2
    },
-   "delta": 1,
+   "delta": 2,
    "name": "Matthew Hibner",
-   "ovrAfter": 48,
+   "ovrAfter": 49,
    "ovrBefore": 47,
    "pos": "TE",
-   "residualZ": 0.89,
-   "sample": 13,
+   "residualZ": 1.19,
+   "sample": 16,
    "tid": 2
   },
   "13183": {
    "applied": {
-    "ovr": 1,
-    "ovrs.LB": 1,
-    "pcv": 1,
-    "pot": 1,
-    "rns": 1,
-    "tck": 1
+    "ovr": 2,
+    "ovrs.LB": 2,
+    "pcv": 2,
+    "pot": 2,
+    "rns": 2,
+    "tck": 2
    },
-   "delta": 1,
+   "delta": 2,
    "name": "Kendal Daniels",
-   "ovrAfter": 51,
+   "ovrAfter": 52,
    "ovrBefore": 50,
    "pos": "LB",
-   "residualZ": 0.21,
-   "sample": 604,
+   "residualZ": 0.47,
+   "sample": 677,
    "tid": 1
   },
   "1319": {
@@ -2476,8 +2600,8 @@
    "ovrAfter": 76,
    "ovrBefore": 75,
    "pos": "DL",
-   "residualZ": 0.31,
-   "sample": 425,
+   "residualZ": 0.2,
+   "sample": 473,
    "tid": 26
   },
   "132": {
@@ -2494,8 +2618,8 @@
    "ovrAfter": 71,
    "ovrBefore": 74,
    "pos": "RB",
-   "residualZ": -1.6,
-   "sample": 68,
+   "residualZ": -1.1,
+   "sample": 90,
    "tid": 11
   },
   "13201": {
@@ -2512,8 +2636,8 @@
    "ovrAfter": 56,
    "ovrBefore": 59,
    "pos": "DL",
-   "residualZ": -1.77,
-   "sample": 149,
+   "residualZ": -1.87,
+   "sample": 156,
    "tid": 20
   },
   "13219": {
@@ -2530,8 +2654,8 @@
    "ovrAfter": 51,
    "ovrBefore": 53,
    "pos": "DL",
-   "residualZ": -0.94,
-   "sample": 284,
+   "residualZ": -0.96,
+   "sample": 307,
    "tid": 4
   },
   "13222": {
@@ -2548,26 +2672,26 @@
    "ovrAfter": 56,
    "ovrBefore": 59,
    "pos": "DL",
-   "residualZ": -0.99,
-   "sample": 377,
+   "residualZ": -1.09,
+   "sample": 404,
    "tid": 27
   },
   "13224": {
    "applied": {
-    "ovr": 1,
-    "ovrs.S": 1,
-    "pcv": 1,
-    "pot": 1,
-    "rns": 1,
-    "tck": 1
+    "ovr": 3,
+    "ovrs.S": 3,
+    "pcv": 3,
+    "pot": 3,
+    "rns": 3,
+    "tck": 3
    },
-   "delta": 1,
+   "delta": 3,
    "name": "A.J. Haulcy",
-   "ovrAfter": 58,
+   "ovrAfter": 60,
    "ovrBefore": 57,
    "pos": "S",
-   "residualZ": 0.46,
-   "sample": 548,
+   "residualZ": 0.91,
+   "sample": 576,
    "tid": 13
   },
   "1323": {
@@ -2584,7 +2708,7 @@
    "ovrAfter": 55,
    "ovrBefore": 54,
    "pos": "LB",
-   "residualZ": 0.35,
+   "residualZ": 0.3,
    "sample": 429,
    "tid": 12
   },
@@ -2602,27 +2726,9 @@
    "ovrAfter": 55,
    "ovrBefore": 51,
    "pos": "DL",
-   "residualZ": 1.49,
-   "sample": 450,
+   "residualZ": 1.37,
+   "sample": 488,
    "tid": 7
-  },
-  "13255": {
-   "applied": {
-    "ovr": 1,
-    "ovrs.S": 1,
-    "pcv": 1,
-    "pot": 1,
-    "rns": 1,
-    "tck": 1
-   },
-   "delta": 1,
-   "name": "Robert Spears-Jennings",
-   "ovrAfter": 45,
-   "ovrBefore": 44,
-   "pos": "S",
-   "residualZ": 0.3,
-   "sample": 380,
-   "tid": 26
   },
   "13258": {
    "applied": {
@@ -2638,9 +2744,27 @@
    "ovrAfter": 50,
    "ovrBefore": 51,
    "pos": "DL",
-   "residualZ": -0.58,
+   "residualZ": -0.6,
    "sample": 252,
    "tid": 8
+  },
+  "1326": {
+   "applied": {
+    "ovr": -1,
+    "ovrs.LB": -1,
+    "pcv": -1,
+    "pot": -1,
+    "rns": -1,
+    "tck": -1
+   },
+   "delta": -1,
+   "name": "Roquan Smith",
+   "ovrAfter": 76,
+   "ovrBefore": 77,
+   "pos": "LB",
+   "residualZ": -0.27,
+   "sample": 821,
+   "tid": 2
   },
   "13265": {
    "applied": {
@@ -2656,44 +2780,44 @@
    "ovrAfter": 48,
    "ovrBefore": 50,
    "pos": "LB",
-   "residualZ": -0.91,
+   "residualZ": -0.86,
    "sample": 346,
    "tid": 8
   },
   "13273": {
    "applied": {
-    "ovr": 1,
-    "ovrs.LB": 1,
-    "pcv": 1,
-    "pot": 1,
-    "rns": 1,
-    "tck": 1
+    "ovr": 2,
+    "ovrs.LB": 2,
+    "pcv": 2,
+    "pot": 2,
+    "rns": 2,
+    "tck": 2
    },
-   "delta": 1,
+   "delta": 2,
    "name": "Sonny Styles",
-   "ovrAfter": 64,
+   "ovrAfter": 65,
    "ovrBefore": 63,
    "pos": "LB",
-   "residualZ": 0.36,
-   "sample": 747,
+   "residualZ": 0.57,
+   "sample": 829,
    "tid": 31
   },
   "13274": {
    "applied": {
-    "ovr": -3,
-    "ovrs.DL": -3,
-    "pot": -3,
-    "prs": -3,
-    "rns": -3,
-    "tck": -3
+    "ovr": -2,
+    "ovrs.DL": -2,
+    "pot": -2,
+    "prs": -2,
+    "rns": -2,
+    "tck": -2
    },
-   "delta": -3,
+   "delta": -2,
    "name": "Zion Young",
-   "ovrAfter": 52,
+   "ovrAfter": 53,
    "ovrBefore": 55,
    "pos": "DL",
-   "residualZ": -1.22,
-   "sample": 281,
+   "residualZ": -0.76,
+   "sample": 333,
    "tid": 2
   },
   "13286": {
@@ -2710,8 +2834,8 @@
    "ovrAfter": 71,
    "ovrBefore": 67,
    "pos": "LB",
-   "residualZ": 1.05,
-   "sample": 781,
+   "residualZ": 0.98,
+   "sample": 832,
    "tid": 23
   },
   "13290": {
@@ -2728,8 +2852,8 @@
    "ovrAfter": 59,
    "ovrBefore": 57,
    "pos": "LB",
-   "residualZ": 0.65,
-   "sample": 363,
+   "residualZ": 0.86,
+   "sample": 409,
    "tid": 13
   },
   "13303": {
@@ -2746,8 +2870,8 @@
    "ovrAfter": 56,
    "ovrBefore": 59,
    "pos": "DL",
-   "residualZ": -1.78,
-   "sample": 162,
+   "residualZ": -1.79,
+   "sample": 179,
    "tid": 12
   },
   "13307": {
@@ -2764,8 +2888,8 @@
    "ovrAfter": 65,
    "ovrBefore": 68,
    "pos": "DL",
-   "residualZ": -1.2,
-   "sample": 336,
+   "residualZ": -1.22,
+   "sample": 365,
    "tid": 29
   },
   "1332": {
@@ -2782,8 +2906,8 @@
    "ovrAfter": 64,
    "ovrBefore": 66,
    "pos": "DL",
-   "residualZ": -0.48,
-   "sample": 536,
+   "residualZ": -0.6,
+   "sample": 578,
    "tid": 3
   },
   "13356": {
@@ -2800,26 +2924,26 @@
    "ovrAfter": 50,
    "ovrBefore": 53,
    "pos": "DL",
-   "residualZ": -1.02,
-   "sample": 320,
+   "residualZ": -1.11,
+   "sample": 340,
    "tid": 15
   },
   "13371": {
    "applied": {
-    "ovr": 2,
-    "ovrs.S": 2,
-    "pcv": 2,
-    "pot": 2,
-    "rns": 2,
-    "tck": 2
+    "ovr": 1,
+    "ovrs.S": 1,
+    "pcv": 1,
+    "pot": 1,
+    "rns": 1,
+    "tck": 1
    },
-   "delta": 2,
+   "delta": 1,
    "name": "Genesis Smith",
-   "ovrAfter": 53,
+   "ovrAfter": 52,
    "ovrBefore": 51,
    "pos": "S",
-   "residualZ": 0.75,
-   "sample": 348,
+   "residualZ": 0.56,
+   "sample": 401,
    "tid": 17
   },
   "13374": {
@@ -2836,9 +2960,27 @@
    "ovrAfter": 43,
    "ovrBefore": 45,
    "pos": "DL",
-   "residualZ": -0.91,
-   "sample": 172,
+   "residualZ": -1.03,
+   "sample": 185,
    "tid": 27
+  },
+  "13391": {
+   "applied": {
+    "ovr": 1,
+    "ovrs.LB": 1,
+    "pcv": 1,
+    "pot": 1,
+    "rns": 1,
+    "tck": 1
+   },
+   "delta": 1,
+   "name": "Anthony Hill Jr.",
+   "ovrAfter": 57,
+   "ovrBefore": 56,
+   "pos": "LB",
+   "residualZ": 0.23,
+   "sample": 796,
+   "tid": 30
   },
   "13400": {
    "applied": {
@@ -2854,44 +2996,44 @@
    "ovrAfter": 59,
    "ovrBefore": 56,
    "pos": "DL",
-   "residualZ": 1.19,
-   "sample": 286,
+   "residualZ": 0.96,
+   "sample": 334,
    "tid": 3
   },
   "13401": {
    "applied": {
-    "ovr": -3,
-    "ovrs.DL": -3,
-    "pot": -3,
-    "prs": -3,
-    "rns": -3,
-    "tck": -3
+    "ovr": -4,
+    "ovrs.DL": -4,
+    "pot": -4,
+    "prs": -4,
+    "rns": -4,
+    "tck": -4
    },
-   "delta": -3,
+   "delta": -4,
    "name": "Peter Woods",
-   "ovrAfter": 58,
+   "ovrAfter": 57,
    "ovrBefore": 61,
    "pos": "DL",
-   "residualZ": -1.58,
-   "sample": 205,
+   "residualZ": -1.72,
+   "sample": 221,
    "tid": 15
   },
   "13405": {
    "applied": {
-    "ovr": -1,
-    "ovrs.DL": -1,
-    "pot": -1,
-    "prs": -1,
-    "rns": -1,
-    "tck": -1
+    "ovr": -2,
+    "ovrs.DL": -2,
+    "pot": -2,
+    "prs": -2,
+    "rns": -2,
+    "tck": -2
    },
-   "delta": -1,
+   "delta": -2,
    "name": "Keldric Faulk",
-   "ovrAfter": 59,
+   "ovrAfter": 58,
    "ovrBefore": 60,
    "pos": "DL",
-   "residualZ": -0.61,
-   "sample": 284,
+   "residualZ": -0.74,
+   "sample": 311,
    "tid": 30
   },
   "13406": {
@@ -2908,8 +3050,8 @@
    "ovrAfter": 62,
    "ovrBefore": 58,
    "pos": "S",
-   "residualZ": 1.74,
-   "sample": 703,
+   "residualZ": 1.68,
+   "sample": 781,
    "tid": 5
   },
   "13407": {
@@ -2926,7 +3068,7 @@
    "ovrAfter": 51,
    "ovrBefore": 53,
    "pos": "DL",
-   "residualZ": -1.13,
+   "residualZ": -1.15,
    "sample": 224,
    "tid": 8
   },
@@ -2944,26 +3086,26 @@
    "ovrAfter": 64,
    "ovrBefore": 67,
    "pos": "DL",
-   "residualZ": -1.54,
+   "residualZ": -1.57,
    "sample": 152,
    "tid": 18
   },
   "13416": {
    "applied": {
-    "ovr": 4,
-    "ovrs.DL": 4,
-    "pot": 4,
-    "prs": 4,
-    "rns": 4,
-    "tck": 4
+    "ovr": 5,
+    "ovrs.DL": 5,
+    "pot": 5,
+    "prs": 5,
+    "rns": 5,
+    "tck": 5
    },
-   "delta": 4,
+   "delta": 5,
    "name": "Derrick Moore",
-   "ovrAfter": 58,
+   "ovrAfter": 59,
    "ovrBefore": 54,
    "pos": "DL",
-   "residualZ": 1.63,
-   "sample": 308,
+   "residualZ": 1.7,
+   "sample": 357,
    "tid": 10
   },
   "13417": {
@@ -2980,8 +3122,8 @@
    "ovrAfter": 52,
    "ovrBefore": 55,
    "pos": "DL",
-   "residualZ": -1.38,
-   "sample": 186,
+   "residualZ": -1.24,
+   "sample": 205,
    "tid": 31
   },
   "13418": {
@@ -2998,8 +3140,8 @@
    "ovrAfter": 73,
    "ovrBefore": 67,
    "pos": "DL",
-   "residualZ": 2.36,
-   "sample": 565,
+   "residualZ": 2.42,
+   "sample": 615,
    "tid": 24
   },
   "13419": {
@@ -3015,25 +3157,25 @@
    "ovrAfter": 67,
    "ovrBefore": 62,
    "pos": "P",
-   "residualZ": 1.73,
-   "sample": 34,
+   "residualZ": 1.8,
+   "sample": 40,
    "tid": 20
   },
   "1343": {
    "applied": {
-    "kac": 5,
-    "kpw": 5,
-    "ovr": 5,
-    "ovrs.K": 5,
-    "pot": 5
+    "kac": 4,
+    "kpw": 4,
+    "ovr": 4,
+    "ovrs.K": 4,
+    "pot": 4
    },
-   "delta": 5,
+   "delta": 4,
    "name": "Matt Gay",
-   "ovrAfter": 61,
+   "ovrAfter": 60,
    "ovrBefore": 56,
    "pos": "K",
-   "residualZ": 1.42,
-   "sample": 27,
+   "residualZ": 1.25,
+   "sample": 32,
    "tid": 16
   },
   "13439": {
@@ -3050,8 +3192,8 @@
    "ovrAfter": 51,
    "ovrBefore": 54,
    "pos": "DL",
-   "residualZ": -0.92,
-   "sample": 401,
+   "residualZ": -0.99,
+   "sample": 434,
    "tid": 11
   },
   "13440": {
@@ -3068,44 +3210,26 @@
    "ovrAfter": 54,
    "ovrBefore": 57,
    "pos": "TE",
-   "residualZ": -2.47,
-   "sample": 12,
+   "residualZ": -2.25,
+   "sample": 15,
    "tid": 19
-  },
-  "13441": {
-   "applied": {
-    "bsc": -1,
-    "elu": -1,
-    "hnd": -1,
-    "ovr": -1,
-    "ovrs.RB": -1,
-    "pot": -1
-   },
-   "delta": -1,
-   "name": "Kaelon Black",
-   "ovrAfter": 53,
-   "ovrBefore": 54,
-   "pos": "RB",
-   "residualZ": -0.26,
-   "sample": 101,
-   "tid": 27
   },
   "13454": {
    "applied": {
-    "ovr": -3,
-    "ovrs.LB": -3,
-    "pcv": -3,
-    "pot": -3,
-    "rns": -3,
-    "tck": -3
+    "ovr": -4,
+    "ovrs.LB": -4,
+    "pcv": -4,
+    "pot": -4,
+    "rns": -4,
+    "tck": -4
    },
-   "delta": -3,
+   "delta": -4,
    "name": "Kaleb Elarms-Orr",
-   "ovrAfter": 43,
+   "ovrAfter": 42,
    "ovrBefore": 46,
    "pos": "LB",
-   "residualZ": -1.78,
-   "sample": 184,
+   "residualZ": -1.74,
+   "sample": 205,
    "tid": 3
   },
   "13463": {
@@ -3122,8 +3246,8 @@
    "ovrAfter": 41,
    "ovrBefore": 42,
    "pos": "DL",
-   "residualZ": -0.29,
-   "sample": 187,
+   "residualZ": -0.38,
+   "sample": 196,
    "tid": 17
   },
   "13478": {
@@ -3140,26 +3264,26 @@
    "ovrAfter": 43,
    "ovrBefore": 45,
    "pos": "DL",
-   "residualZ": -1.11,
-   "sample": 174,
+   "residualZ": -1.01,
+   "sample": 205,
    "tid": 23
   },
   "135": {
    "applied": {
-    "ovr": -1,
-    "ovrs.DL": -1,
-    "pot": -1,
-    "prs": -1,
-    "rns": -1,
-    "tck": -1
+    "ovr": -2,
+    "ovrs.DL": -2,
+    "pot": -2,
+    "prs": -2,
+    "rns": -2,
+    "tck": -2
    },
-   "delta": -1,
+   "delta": -2,
    "name": "Michael Hoecht",
-   "ovrAfter": 53,
+   "ovrAfter": 52,
    "ovrBefore": 54,
    "pos": "DL",
-   "residualZ": -0.71,
-   "sample": 216,
+   "residualZ": -0.81,
+   "sample": 233,
    "tid": 3
   },
   "13519": {
@@ -3176,45 +3300,45 @@
    "ovrAfter": 61,
    "ovrBefore": 58,
    "pos": "LB",
-   "residualZ": 0.88,
-   "sample": 755,
+   "residualZ": 0.94,
+   "sample": 815,
    "tid": 19
   },
   "13520": {
    "applied": {
-    "ovr": 3,
-    "ovrs.LB": 3,
-    "pcv": 3,
-    "pot": 3,
-    "rns": 3,
-    "tck": 3
+    "ovr": 4,
+    "ovrs.LB": 4,
+    "pcv": 4,
+    "pot": 4,
+    "rns": 4,
+    "tck": 4
    },
-   "delta": 3,
+   "delta": 4,
    "name": "Josiah Trotter",
-   "ovrAfter": 58,
+   "ovrAfter": 59,
    "ovrBefore": 55,
    "pos": "LB",
-   "residualZ": 1.01,
-   "sample": 618,
+   "residualZ": 1.05,
+   "sample": 672,
    "tid": 29
   },
-  "13527": {
+  "13529": {
    "applied": {
-    "ovr": -1,
-    "ovrs.LB": -1,
-    "pcv": -1,
-    "pot": -1,
-    "rns": -1,
-    "tck": -1
+    "ovr": 1,
+    "ovrs.S": 1,
+    "pcv": 1,
+    "pot": 1,
+    "rns": 1,
+    "tck": 1
    },
-   "delta": -1,
-   "name": "Gabe Jacas",
-   "ovrAfter": 54,
-   "ovrBefore": 55,
-   "pos": "LB",
-   "residualZ": -0.19,
-   "sample": 438,
-   "tid": 21
+   "delta": 1,
+   "name": "Emmanuel McNeil-Warren",
+   "ovrAfter": 61,
+   "ovrBefore": 60,
+   "pos": "S",
+   "residualZ": 0.29,
+   "sample": 410,
+   "tid": 7
   },
   "1354": {
    "applied": {
@@ -3229,61 +3353,60 @@
    "ovrAfter": 54,
    "ovrBefore": 56,
    "pos": "WR",
-   "residualZ": -0.98,
-   "sample": 42,
-   "tid": 23
-  },
-  "13540": {
-   "applied": {
-    "elu": 1,
-    "hnd": 1,
-    "ovr": 1,
-    "ovrs.WR": 1,
-    "pot": 1,
-    "rtr": 1
-   },
-   "delta": 1,
-   "name": "Malachi Fields",
-   "ovrAfter": 55,
-   "ovrBefore": 54,
-   "pos": "WR",
-   "residualZ": 0.31,
-   "sample": 59,
+   "residualZ": -1.07,
+   "sample": 43,
    "tid": 23
   },
   "13541": {
    "applied": {
-    "elu": 2,
-    "hnd": 2,
-    "ovr": 2,
-    "ovrs.WR": 2,
-    "pot": 2,
-    "rtr": 2
+    "elu": 3,
+    "hnd": 3,
+    "ovr": 3,
+    "ovrs.WR": 3,
+    "pot": 3,
+    "rtr": 3
    },
-   "delta": 2,
+   "delta": 3,
    "name": "Caleb Douglas",
-   "ovrAfter": 47,
+   "ovrAfter": 48,
    "ovrBefore": 45,
    "pos": "WR",
-   "residualZ": 0.85,
-   "sample": 60,
+   "residualZ": 0.93,
+   "sample": 64,
    "tid": 19
+  },
+  "13545": {
+   "applied": {
+    "hnd": -3,
+    "ovr": -3,
+    "ovrs.WR": -3,
+    "pot": -3,
+    "rtr": -3
+   },
+   "delta": -3,
+   "name": "Zachariah Branch",
+   "ovrAfter": 53,
+   "ovrBefore": 56,
+   "pos": "WR",
+   "residualZ": -2.07,
+   "sample": 22,
+   "tid": 1
   },
   "13546": {
    "applied": {
-    "hnd": -2,
-    "ovr": -2,
-    "ovrs.WR": -2,
-    "pot": -2,
-    "rtr": -2
+    "hnd": -1,
+    "ovr": -1,
+    "ovrs.WR": -1,
+    "pot": -1,
+    "rtr": -1
    },
-   "delta": -2,
+   "delta": -1,
    "name": "Ja'Kobi Lane",
-   "ovrAfter": 56,
+   "ovrAfter": 57,
    "ovrBefore": 58,
    "pos": "WR",
-   "residualZ": -1.44,
-   "sample": 25,
+   "residualZ": -0.78,
+   "sample": 29,
    "tid": 2
   },
   "13548": {
@@ -3300,8 +3423,8 @@
    "ovrAfter": 37,
    "ovrBefore": 39,
    "pos": "DL",
-   "residualZ": -1.02,
-   "sample": 194,
+   "residualZ": -1.03,
+   "sample": 198,
    "tid": 20
   },
   "1355": {
@@ -3318,8 +3441,8 @@
    "ovrAfter": 45,
    "ovrBefore": 50,
    "pos": "LB",
-   "residualZ": -2.19,
-   "sample": 281,
+   "residualZ": -2.13,
+   "sample": 303,
    "tid": 19
   },
   "1356": {
@@ -3354,7 +3477,7 @@
    "ovrAfter": 47,
    "ovrBefore": 45,
    "pos": "DL",
-   "residualZ": 0.77,
+   "residualZ": 0.8,
    "sample": 228,
    "tid": 27
   },
@@ -3372,45 +3495,27 @@
    "ovrAfter": 56,
    "ovrBefore": 55,
    "pos": "DL",
-   "residualZ": 0.29,
-   "sample": 369,
+   "residualZ": 0.18,
+   "sample": 383,
    "tid": 11
   },
   "13577": {
    "applied": {
-    "bsc": -3,
-    "elu": -3,
-    "hnd": -3,
-    "ovr": -3,
-    "ovrs.RB": -3,
-    "pot": -3
+    "bsc": -2,
+    "elu": -2,
+    "hnd": -2,
+    "ovr": -2,
+    "ovrs.RB": -2,
+    "pot": -2
    },
-   "delta": -3,
+   "delta": -2,
    "name": "Mike Washington Jr.",
-   "ovrAfter": 55,
+   "ovrAfter": 56,
    "ovrBefore": 58,
    "pos": "RB",
-   "residualZ": -1.11,
-   "sample": 101,
+   "residualZ": -0.96,
+   "sample": 109,
    "tid": 16
-  },
-  "13586": {
-   "applied": {
-    "ovr": -1,
-    "ovrs.LB": -1,
-    "pcv": -1,
-    "pot": -1,
-    "rns": -1,
-    "tck": -1
-   },
-   "delta": -1,
-   "name": "Bryce Boettcher",
-   "ovrAfter": 43,
-   "ovrBefore": 44,
-   "pos": "LB",
-   "residualZ": -0.43,
-   "sample": 321,
-   "tid": 13
   },
   "13587": {
    "applied": {
@@ -3425,7 +3530,7 @@
    "ovrAfter": 49,
    "ovrBefore": 53,
    "pos": "WR",
-   "residualZ": -2.32,
+   "residualZ": -2.36,
    "sample": 24,
    "tid": 22
   },
@@ -3443,8 +3548,8 @@
    "ovrAfter": 54,
    "ovrBefore": 52,
    "pos": "S",
-   "residualZ": 0.82,
-   "sample": 550,
+   "residualZ": 0.61,
+   "sample": 606,
    "tid": 4
   },
   "13606": {
@@ -3461,8 +3566,8 @@
    "ovrAfter": 54,
    "ovrBefore": 52,
    "pos": "S",
-   "residualZ": 0.75,
-   "sample": 725,
+   "residualZ": 0.55,
+   "sample": 783,
    "tid": 19
   },
   "13642": {
@@ -3478,8 +3583,8 @@
    "ovrAfter": 57,
    "ovrBefore": 56,
    "pos": "P",
-   "residualZ": 0.24,
-   "sample": 52,
+   "residualZ": 0.38,
+   "sample": 55,
    "tid": 2
   },
   "13646": {
@@ -3496,61 +3601,43 @@
    "ovrAfter": 50,
    "ovrBefore": 52,
    "pos": "LB",
-   "residualZ": -0.67,
-   "sample": 438,
+   "residualZ": -0.76,
+   "sample": 466,
    "tid": 1
   },
   "13647": {
    "applied": {
-    "kac": -2,
-    "kpw": -2,
-    "ovr": -2,
-    "ovrs.K": -2,
-    "pot": -2
+    "kac": -3,
+    "kpw": -3,
+    "ovr": -3,
+    "ovrs.K": -3,
+    "pot": -3
    },
-   "delta": -2,
+   "delta": -3,
    "name": "Trey Smack",
-   "ovrAfter": 49,
+   "ovrAfter": 48,
    "ovrBefore": 51,
    "pos": "K",
-   "residualZ": -0.55,
-   "sample": 27,
+   "residualZ": -0.79,
+   "sample": 29,
    "tid": 11
   },
   "13664": {
    "applied": {
-    "ovr": 2,
-    "ovrs.P": 2,
-    "pac": 2,
-    "pot": 2,
-    "ppw": 2
+    "ovr": 1,
+    "ovrs.P": 1,
+    "pac": 1,
+    "pot": 1,
+    "ppw": 1
    },
-   "delta": 2,
+   "delta": 1,
    "name": "Tommy Doman",
-   "ovrAfter": 58,
+   "ovrAfter": 57,
    "ovrBefore": 56,
    "pos": "P",
-   "residualZ": 0.63,
-   "sample": 29,
+   "residualZ": 0.51,
+   "sample": 31,
    "tid": 3
-  },
-  "1369": {
-   "applied": {
-    "hnd": -1,
-    "ovr": -1,
-    "ovrs.TE": -1,
-    "pot": -1,
-    "rbk": -1,
-    "rtr": -1
-   },
-   "delta": -1,
-   "name": "Adam Trautman",
-   "ovrAfter": 42,
-   "ovrBefore": 43,
-   "pos": "TE",
-   "residualZ": -0.6,
-   "sample": 14,
-   "tid": 9
   },
   "1370": {
    "applied": {
@@ -3566,8 +3653,8 @@
    "ovrAfter": 68,
    "ovrBefore": 70,
    "pos": "WR",
-   "residualZ": -0.51,
-   "sample": 77,
+   "residualZ": -0.49,
+   "sample": 82,
    "tid": 31
   },
   "1371": {
@@ -3583,8 +3670,8 @@
    "ovrAfter": 68,
    "ovrBefore": 66,
    "pos": "P",
-   "residualZ": 0.51,
-   "sample": 45,
+   "residualZ": 0.49,
+   "sample": 52,
    "tid": 21
   },
   "1375": {
@@ -3600,8 +3687,8 @@
    "ovrAfter": 70,
    "ovrBefore": 67,
    "pos": "P",
-   "residualZ": 1.0,
-   "sample": 42,
+   "residualZ": 0.99,
+   "sample": 44,
    "tid": 10
   },
   "1394": {
@@ -3618,8 +3705,8 @@
    "ovrAfter": 74,
    "ovrBefore": 75,
    "pos": "LB",
-   "residualZ": -0.17,
-   "sample": 745,
+   "residualZ": -0.3,
+   "sample": 807,
    "tid": 24
   },
   "1399": {
@@ -3636,26 +3723,26 @@
    "ovrAfter": 52,
    "ovrBefore": 55,
    "pos": "TE",
-   "residualZ": -1.56,
-   "sample": 27,
+   "residualZ": -1.58,
+   "sample": 29,
    "tid": 3
   },
   "140": {
    "applied": {
-    "hnd": -2,
-    "ovr": -2,
-    "ovrs.TE": -2,
-    "pot": -2,
-    "rbk": -2,
-    "rtr": -2
+    "hnd": -1,
+    "ovr": -1,
+    "ovrs.TE": -1,
+    "pot": -1,
+    "rbk": -1,
+    "rtr": -1
    },
-   "delta": -2,
+   "delta": -1,
    "name": "Evan Engram",
-   "ovrAfter": 53,
+   "ovrAfter": 54,
    "ovrBefore": 55,
    "pos": "TE",
-   "residualZ": -0.69,
-   "sample": 40,
+   "residualZ": -0.53,
+   "sample": 42,
    "tid": 9
   },
   "1401": {
@@ -3672,9 +3759,27 @@
    "ovrAfter": 65,
    "ovrBefore": 62,
    "pos": "TE",
-   "residualZ": 1.23,
-   "sample": 47,
+   "residualZ": 1.12,
+   "sample": 53,
    "tid": 21
+  },
+  "1403": {
+   "applied": {
+    "ovr": -1,
+    "ovrs.QB": -1,
+    "pot": -1,
+    "tha": -1,
+    "thp": -1,
+    "thv": -1
+   },
+   "delta": -1,
+   "name": "Andy Dalton",
+   "ovrAfter": 44,
+   "ovrBefore": 45,
+   "pos": "QB",
+   "residualZ": -0.59,
+   "sample": 86,
+   "tid": 1
   },
   "1405": {
    "applied": {
@@ -3690,27 +3795,27 @@
    "ovrAfter": 52,
    "ovrBefore": 53,
    "pos": "LB",
-   "residualZ": -0.28,
-   "sample": 487,
+   "residualZ": -0.36,
+   "sample": 552,
    "tid": 11
   },
-  "1408": {
+  "1409": {
    "applied": {
     "ovr": 1,
-    "ovrs.S": 1,
-    "pcv": 1,
+    "ovrs.QB": 1,
     "pot": 1,
-    "rns": 1,
-    "tck": 1
+    "tha": 1,
+    "thp": 1,
+    "thv": 1
    },
    "delta": 1,
-   "name": "Josh Metellus",
-   "ovrAfter": 58,
-   "ovrBefore": 57,
-   "pos": "S",
-   "residualZ": 0.19,
-   "sample": 720,
-   "tid": 20
+   "name": "Mason Rudolph",
+   "ovrAfter": 51,
+   "ovrBefore": 50,
+   "pos": "QB",
+   "residualZ": 0.29,
+   "sample": 93,
+   "tid": 26
   },
   "141": {
    "applied": {
@@ -3726,9 +3831,27 @@
    "ovrAfter": 80,
    "ovrBefore": 77,
    "pos": "QB",
-   "residualZ": 0.8,
-   "sample": 456,
+   "residualZ": 0.87,
+   "sample": 496,
    "tid": 10
+  },
+  "1424": {
+   "applied": {
+    "hnd": -3,
+    "ovr": -3,
+    "ovrs.TE": -3,
+    "pot": -3,
+    "rbk": -3,
+    "rtr": -3
+   },
+   "delta": -3,
+   "name": "Zach Ertz",
+   "ovrAfter": 56,
+   "ovrBefore": 59,
+   "pos": "TE",
+   "residualZ": -2.44,
+   "sample": 14,
+   "tid": 25
   },
   "143": {
    "applied": {
@@ -3744,44 +3867,62 @@
    "ovrAfter": 59,
    "ovrBefore": 58,
    "pos": "LB",
-   "residualZ": 0.34,
+   "residualZ": 0.35,
    "sample": 827,
    "tid": 0
   },
+  "1447": {
+   "applied": {
+    "hnd": -1,
+    "ovr": -1,
+    "ovrs.TE": -1,
+    "pot": -1,
+    "rbk": -1,
+    "rtr": -1
+   },
+   "delta": -1,
+   "name": "Austin Hooper",
+   "ovrAfter": 48,
+   "ovrBefore": 49,
+   "pos": "TE",
+   "residualZ": -0.48,
+   "sample": 15,
+   "tid": 1
+  },
   "1450": {
    "applied": {
-    "hnd": 1,
-    "ovr": 1,
-    "ovrs.TE": 1,
-    "pot": 1,
-    "rbk": 1,
-    "rtr": 1
+    "hnd": 2,
+    "ovr": 2,
+    "ovrs.TE": 2,
+    "pot": 2,
+    "rbk": 2,
+    "rtr": 2
    },
-   "delta": 1,
+   "delta": 2,
    "name": "Pat Freiermuth",
-   "ovrAfter": 56,
+   "ovrAfter": 57,
    "ovrBefore": 55,
    "pos": "TE",
-   "residualZ": 0.36,
-   "sample": 50,
+   "residualZ": 0.55,
+   "sample": 54,
    "tid": 26
   },
   "1456": {
    "applied": {
-    "ovr": 2,
-    "ovrs.S": 2,
-    "pcv": 2,
-    "pot": 2,
-    "rns": 2,
-    "tck": 2
+    "ovr": 3,
+    "ovrs.S": 3,
+    "pcv": 3,
+    "pot": 3,
+    "rns": 3,
+    "tck": 3
    },
-   "delta": 2,
+   "delta": 3,
    "name": "Brandon Jones",
-   "ovrAfter": 73,
+   "ovrAfter": 74,
    "ovrBefore": 71,
    "pos": "S",
-   "residualZ": 0.71,
-   "sample": 617,
+   "residualZ": 0.84,
+   "sample": 691,
    "tid": 9
   },
   "1470": {
@@ -3798,8 +3939,8 @@
    "ovrAfter": 60,
    "ovrBefore": 62,
    "pos": "RB",
-   "residualZ": -0.7,
-   "sample": 90,
+   "residualZ": -0.98,
+   "sample": 99,
    "tid": 26
   },
   "1479": {
@@ -3816,9 +3957,9 @@
    "ovrAfter": 36,
    "ovrBefore": 37,
    "pos": "S",
-   "residualZ": -0.42,
+   "residualZ": -0.66,
    "sample": 151,
-   "tid": 2
+   "tid": -1
   },
   "148": {
    "applied": {
@@ -3834,8 +3975,8 @@
    "ovrAfter": 58,
    "ovrBefore": 55,
    "pos": "QB",
-   "residualZ": 0.86,
-   "sample": 510,
+   "residualZ": 0.76,
+   "sample": 552,
    "tid": 20
   },
   "1480": {
@@ -3852,8 +3993,8 @@
    "ovrAfter": 70,
    "ovrBefore": 68,
    "pos": "LB",
-   "residualZ": 0.65,
-   "sample": 752,
+   "residualZ": 0.45,
+   "sample": 795,
    "tid": 7
   },
   "1484": {
@@ -3870,27 +4011,9 @@
    "ovrAfter": 57,
    "ovrBefore": 59,
    "pos": "DL",
-   "residualZ": -0.76,
-   "sample": 299,
+   "residualZ": -0.89,
+   "sample": 334,
    "tid": 28
-  },
-  "1485": {
-   "applied": {
-    "ovr": 1,
-    "ovrs.S": 1,
-    "pcv": 1,
-    "pot": 1,
-    "rns": 1,
-    "tck": 1
-   },
-   "delta": 1,
-   "name": "M.J. Stewart Jr.",
-   "ovrAfter": 33,
-   "ovrBefore": 32,
-   "pos": "S",
-   "residualZ": 0.45,
-   "sample": 216,
-   "tid": 12
   },
   "150": {
    "applied": {
@@ -3906,29 +4029,47 @@
    "ovrAfter": 70,
    "ovrBefore": 74,
    "pos": "LB",
-   "residualZ": -1.24,
-   "sample": 565,
+   "residualZ": -1.15,
+   "sample": 643,
    "tid": 5
   },
   "1500": {
    "applied": {
-    "ovr": 5,
-    "ovrs.DL": 5,
-    "pot": 5,
-    "prs": 5,
-    "rns": 5,
-    "tck": 5
+    "ovr": 6,
+    "ovrs.DL": 6,
+    "pot": 6,
+    "prs": 6,
+    "rns": 6,
+    "tck": 6
    },
-   "delta": 5,
+   "delta": 6,
    "name": "Andrew Van Ginkel",
-   "ovrAfter": 73,
+   "ovrAfter": 74,
    "ovrBefore": 68,
    "pos": "DL",
-   "residualZ": 1.62,
+   "residualZ": 1.7,
    "sample": 560,
    "tid": 20
   },
   "1506": {
+   "applied": {
+    "ovr": 2,
+    "ovrs.LB": 2,
+    "pcv": 2,
+    "pot": 2,
+    "rns": 2,
+    "tck": 2
+   },
+   "delta": 2,
+   "name": "Kaden Elliss",
+   "ovrAfter": 67,
+   "ovrBefore": 65,
+   "pos": "LB",
+   "residualZ": 0.51,
+   "sample": 668,
+   "tid": 22
+  },
+  "1511": {
    "applied": {
     "ovr": 1,
     "ovrs.LB": 1,
@@ -3938,13 +4079,31 @@
     "tck": 1
    },
    "delta": 1,
-   "name": "Kaden Elliss",
-   "ovrAfter": 66,
-   "ovrBefore": 65,
+   "name": "Alex Anzalone",
+   "ovrAfter": 54,
+   "ovrBefore": 53,
    "pos": "LB",
-   "residualZ": 0.42,
-   "sample": 592,
-   "tid": 22
+   "residualZ": 0.16,
+   "sample": 773,
+   "tid": 29
+  },
+  "1522": {
+   "applied": {
+    "ovr": -1,
+    "ovrs.LB": -1,
+    "pcv": -1,
+    "pot": -1,
+    "rns": -1,
+    "tck": -1
+   },
+   "delta": -1,
+   "name": "Isaiah McDuffie",
+   "ovrAfter": 47,
+   "ovrBefore": 48,
+   "pos": "LB",
+   "residualZ": -0.28,
+   "sample": 529,
+   "tid": 11
   },
   "1523": {
    "applied": {
@@ -3960,8 +4119,8 @@
    "ovrAfter": 51,
    "ovrBefore": 53,
    "pos": "DL",
-   "residualZ": -0.77,
-   "sample": 218,
+   "residualZ": -0.83,
+   "sample": 223,
    "tid": 23
   },
   "1541": {
@@ -3978,24 +4137,24 @@
    "ovrAfter": 68,
    "ovrBefore": 67,
    "pos": "RB",
-   "residualZ": 0.16,
-   "sample": 248,
+   "residualZ": 0.25,
+   "sample": 271,
    "tid": 30
   },
   "1542": {
    "applied": {
-    "hnd": -4,
-    "ovr": -4,
-    "ovrs.WR": -4,
-    "pot": -4,
-    "rtr": -4
+    "hnd": -5,
+    "ovr": -5,
+    "ovrs.WR": -5,
+    "pot": -5,
+    "rtr": -5
    },
-   "delta": -4,
+   "delta": -5,
    "name": "Olamide Zaccheaus",
-   "ovrAfter": 48,
+   "ovrAfter": 47,
    "ovrBefore": 52,
    "pos": "WR",
-   "residualZ": -3.0,
+   "residualZ": -3.07,
    "sample": 21,
    "tid": 1
   },
@@ -4013,45 +4172,27 @@
    "ovrAfter": 58,
    "ovrBefore": 60,
    "pos": "S",
-   "residualZ": -0.53,
-   "sample": 797,
+   "residualZ": -0.63,
+   "sample": 853,
    "tid": 4
   },
   "1556": {
    "applied": {
     "elu": -1,
-    "hnd": -2,
-    "ovr": -2,
-    "ovrs.WR": -2,
-    "pot": -2,
-    "rtr": -2
+    "hnd": -1,
+    "ovr": -1,
+    "ovrs.WR": -1,
+    "pot": -1,
+    "rtr": -1
    },
-   "delta": -2,
+   "delta": -1,
    "name": "Kalif Raymond",
-   "ovrAfter": 46,
+   "ovrAfter": 47,
    "ovrBefore": 48,
    "pos": "WR",
-   "residualZ": -0.63,
-   "sample": 54,
+   "residualZ": -0.51,
+   "sample": 61,
    "tid": 5
-  },
-  "1564": {
-   "applied": {
-    "bsc": 1,
-    "elu": 1,
-    "hnd": 1,
-    "ovr": 1,
-    "ovrs.RB": 1,
-    "pot": 1
-   },
-   "delta": 1,
-   "name": "Samaje Perine",
-   "ovrAfter": 50,
-   "ovrBefore": 49,
-   "pos": "RB",
-   "residualZ": 0.33,
-   "sample": 95,
-   "tid": 6
   },
   "1571": {
    "applied": {
@@ -4067,26 +4208,26 @@
    "ovrAfter": 51,
    "ovrBefore": 48,
    "pos": "DL",
-   "residualZ": 0.89,
-   "sample": 520,
+   "residualZ": 0.82,
+   "sample": 584,
    "tid": 31
   },
   "1575": {
    "applied": {
-    "bsc": 4,
-    "elu": 4,
-    "hnd": 4,
-    "ovr": 4,
-    "ovrs.RB": 4,
-    "pot": 4
+    "bsc": 6,
+    "elu": 6,
+    "hnd": 6,
+    "ovr": 6,
+    "ovrs.RB": 6,
+    "pot": 6
    },
-   "delta": 4,
+   "delta": 6,
    "name": "Justice Hill",
-   "ovrAfter": 55,
+   "ovrAfter": 57,
    "ovrBefore": 51,
    "pos": "RB",
-   "residualZ": 1.8,
-   "sample": 81,
+   "residualZ": 2.48,
+   "sample": 88,
    "tid": 2
   },
   "1581": {
@@ -4103,8 +4244,8 @@
    "ovrAfter": 70,
    "ovrBefore": 71,
    "pos": "RB",
-   "residualZ": -0.48,
-   "sample": 104,
+   "residualZ": -0.54,
+   "sample": 117,
    "tid": 22
   },
   "1589": {
@@ -4121,8 +4262,8 @@
    "ovrAfter": 72,
    "ovrBefore": 74,
    "pos": "LB",
-   "residualZ": -0.53,
-   "sample": 763,
+   "residualZ": -0.58,
+   "sample": 818,
    "tid": 24
   },
   "1596": {
@@ -4139,8 +4280,8 @@
    "ovrAfter": 39,
    "ovrBefore": 44,
    "pos": "LB",
-   "residualZ": -1.74,
-   "sample": 433,
+   "residualZ": -1.55,
+   "sample": 453,
    "tid": 30
   },
   "1597": {
@@ -4157,8 +4298,8 @@
    "ovrAfter": 68,
    "ovrBefore": 69,
    "pos": "LB",
-   "residualZ": -0.15,
-   "sample": 637,
+   "residualZ": -0.23,
+   "sample": 719,
    "tid": 31
   },
   "1602": {
@@ -4175,26 +4316,26 @@
    "ovrAfter": 41,
    "ovrBefore": 42,
    "pos": "TE",
-   "residualZ": -0.57,
-   "sample": 31,
+   "residualZ": -0.46,
+   "sample": 37,
    "tid": 18
   },
   "1617": {
    "applied": {
-    "elu": 1,
-    "hnd": 1,
-    "ovr": 1,
-    "ovrs.WR": 1,
-    "pot": 1,
-    "rtr": 1
+    "elu": 2,
+    "hnd": 2,
+    "ovr": 2,
+    "ovrs.WR": 2,
+    "pot": 2,
+    "rtr": 2
    },
-   "delta": 1,
+   "delta": 2,
    "name": "D.J. Moore",
-   "ovrAfter": 63,
+   "ovrAfter": 64,
    "ovrBefore": 62,
    "pos": "WR",
-   "residualZ": 0.22,
-   "sample": 59,
+   "residualZ": 0.6,
+   "sample": 67,
    "tid": 3
   },
   "1623": {
@@ -4211,8 +4352,8 @@
    "ovrAfter": 49,
    "ovrBefore": 50,
    "pos": "S",
-   "residualZ": -0.4,
-   "sample": 286,
+   "residualZ": -0.38,
+   "sample": 293,
    "tid": 3
   },
   "1629": {
@@ -4229,98 +4370,81 @@
    "ovrAfter": 68,
    "ovrBefore": 61,
    "pos": "RB",
-   "residualZ": 2.41,
-   "sample": 263,
+   "residualZ": 2.77,
+   "sample": 296,
    "tid": 4
   },
   "166": {
    "applied": {
-    "ovr": -1,
-    "ovrs.DL": -1,
-    "pot": -1,
-    "prs": -1,
-    "rns": -1
+    "ovr": 1,
+    "ovrs.DL": 1,
+    "pot": 1,
+    "prs": 1,
+    "rns": 1,
+    "tck": 1
    },
-   "delta": -1,
+   "delta": 1,
    "name": "Naquan Jones",
-   "ovrAfter": 27,
+   "ovrAfter": 29,
    "ovrBefore": 28,
    "pos": "DL",
-   "residualZ": -0.38,
-   "sample": 130,
+   "residualZ": 0.61,
+   "sample": 151,
    "tid": 12
   },
   "167": {
    "applied": {
-    "elu": 2,
-    "hnd": 2,
-    "ovr": 2,
-    "ovrs.WR": 2,
-    "pot": 2,
-    "rtr": 2
+    "elu": 1,
+    "hnd": 1,
+    "ovr": 1,
+    "ovrs.WR": 1,
+    "pot": 1,
+    "rtr": 1
    },
-   "delta": 2,
+   "delta": 1,
    "name": "DeVonta Smith",
-   "ovrAfter": 71,
+   "ovrAfter": 70,
    "ovrBefore": 69,
    "pos": "WR",
-   "residualZ": 0.69,
-   "sample": 75,
+   "residualZ": 0.21,
+   "sample": 79,
    "tid": 25
   },
   "175": {
    "applied": {
-    "ovr": 2,
-    "ovrs.DL": 2,
-    "pot": 2,
-    "prs": 2,
-    "rns": 2,
-    "tck": 2
+    "ovr": 1,
+    "ovrs.DL": 1,
+    "pot": 1,
+    "prs": 1,
+    "rns": 1,
+    "tck": 1
    },
-   "delta": 2,
+   "delta": 1,
    "name": "Alim McNeill",
-   "ovrAfter": 72,
+   "ovrAfter": 71,
    "ovrBefore": 70,
    "pos": "DL",
-   "residualZ": 0.48,
-   "sample": 655,
+   "residualZ": 0.38,
+   "sample": 703,
    "tid": 10
   },
   "179": {
    "applied": {
-    "ovr": 4,
-    "ovrs.DL": 4,
-    "pot": 4,
-    "prs": 4,
-    "rns": 4,
-    "tck": 4
+    "ovr": 5,
+    "ovrs.DL": 5,
+    "pot": 5,
+    "prs": 5,
+    "rns": 5,
+    "tck": 5
    },
-   "delta": 4,
+   "delta": 5,
    "name": "D.J. Wonnum",
-   "ovrAfter": 60,
+   "ovrAfter": 61,
    "ovrBefore": 56,
    "pos": "DL",
-   "residualZ": 1.44,
-   "sample": 426,
+   "residualZ": 1.78,
+   "sample": 483,
    "tid": 10
-  },
-  "18": {
-   "applied": {
-    "ovr": -1,
-    "ovrs.DL": -1,
-    "pot": -1,
-    "prs": -1,
-    "rns": -1,
-    "tck": -1
-   },
-   "delta": -1,
-   "name": "Nick Bosa",
-   "ovrAfter": 86,
-   "ovrBefore": 87,
-   "pos": "DL",
-   "residualZ": -0.55,
-   "sample": 302,
-   "tid": 27
   },
   "182": {
    "applied": {
@@ -4336,7 +4460,7 @@
    "ovrAfter": 67,
    "ovrBefore": 66,
    "pos": "LB",
-   "residualZ": 0.33,
+   "residualZ": 0.32,
    "sample": 380,
    "tid": 23
   },
@@ -4354,8 +4478,8 @@
    "ovrAfter": 74,
    "ovrBefore": 68,
    "pos": "WR",
-   "residualZ": 1.99,
-   "sample": 76,
+   "residualZ": 1.8,
+   "sample": 82,
    "tid": 6
   },
   "193": {
@@ -4372,25 +4496,25 @@
    "ovrAfter": 59,
    "ovrBefore": 56,
    "pos": "QB",
-   "residualZ": 1.31,
+   "residualZ": 1.45,
    "sample": 95,
    "tid": 31
   },
   "198": {
    "applied": {
-    "ovr": -3,
-    "ovrs.DL": -3,
-    "pot": -3,
-    "prs": -3,
-    "rns": -3
+    "ovr": -4,
+    "ovrs.DL": -4,
+    "pot": -4,
+    "prs": -4,
+    "rns": -4
    },
-   "delta": -3,
+   "delta": -4,
    "name": "Derek Barnett",
-   "ovrAfter": 53,
+   "ovrAfter": 52,
    "ovrBefore": 56,
    "pos": "DL",
-   "residualZ": -1.6,
-   "sample": 228,
+   "residualZ": -1.71,
+   "sample": 239,
    "tid": 7
   },
   "202": {
@@ -4413,38 +4537,38 @@
   },
   "208": {
    "applied": {
-    "ovr": 5,
-    "ovrs.LB": 5,
-    "pcv": 5,
-    "pot": 5,
-    "rns": 5,
-    "tck": 5
+    "ovr": 4,
+    "ovrs.LB": 4,
+    "pcv": 4,
+    "pot": 4,
+    "rns": 4,
+    "tck": 4
    },
-   "delta": 5,
+   "delta": 4,
    "name": "Troy Dye",
-   "ovrAfter": 39,
+   "ovrAfter": 38,
    "ovrBefore": 34,
    "pos": "LB",
-   "residualZ": 2.48,
-   "sample": 181,
+   "residualZ": 1.8,
+   "sample": 228,
    "tid": 17
   },
   "21": {
    "applied": {
-    "ovr": 3,
-    "ovrs.DL": 3,
-    "pot": 3,
-    "prs": 3,
-    "rns": 3,
-    "tck": 3
+    "ovr": 2,
+    "ovrs.DL": 2,
+    "pot": 2,
+    "prs": 2,
+    "rns": 2,
+    "tck": 2
    },
-   "delta": 3,
+   "delta": 2,
    "name": "Ed Oliver",
-   "ovrAfter": 61,
+   "ovrAfter": 60,
    "ovrBefore": 58,
    "pos": "DL",
-   "residualZ": 1.03,
-   "sample": 317,
+   "residualZ": 0.78,
+   "sample": 365,
    "tid": 3
   },
   "214": {
@@ -4461,9 +4585,27 @@
    "ovrAfter": 57,
    "ovrBefore": 58,
    "pos": "WR",
-   "residualZ": -0.46,
-   "sample": 20,
+   "residualZ": -0.59,
+   "sample": 21,
    "tid": 30
+  },
+  "238": {
+   "applied": {
+    "ovr": -1,
+    "ovrs.LB": -1,
+    "pcv": -1,
+    "pot": -1,
+    "rns": -1,
+    "tck": -1
+   },
+   "delta": -1,
+   "name": "Nick Bolton",
+   "ovrAfter": 82,
+   "ovrBefore": 83,
+   "pos": "LB",
+   "residualZ": -0.16,
+   "sample": 828,
+   "tid": 15
   },
   "243": {
    "applied": {
@@ -4497,26 +4639,26 @@
    "ovrAfter": 51,
    "ovrBefore": 54,
    "pos": "DL",
-   "residualZ": -1.47,
-   "sample": 196,
+   "residualZ": -1.54,
+   "sample": 209,
    "tid": 5
   },
   "256": {
    "applied": {
-    "ovr": 3,
-    "ovrs.S": 3,
-    "pcv": 3,
-    "pot": 3,
-    "rns": 3,
-    "tck": 3
+    "ovr": 2,
+    "ovrs.S": 2,
+    "pcv": 2,
+    "pot": 2,
+    "rns": 2,
+    "tck": 2
    },
-   "delta": 3,
+   "delta": 2,
    "name": "Chuck Clark",
-   "ovrAfter": 57,
+   "ovrAfter": 56,
    "ovrBefore": 54,
    "pos": "S",
-   "residualZ": 0.9,
-   "sample": 656,
+   "residualZ": 0.62,
+   "sample": 672,
    "tid": 10
   },
   "257": {
@@ -4533,7 +4675,7 @@
    "ovrAfter": 85,
    "ovrBefore": 80,
    "pos": "DL",
-   "residualZ": 1.59,
+   "residualZ": 1.68,
    "sample": 562,
    "tid": 8
   },
@@ -4551,44 +4693,26 @@
    "ovrAfter": 61,
    "ovrBefore": 65,
    "pos": "RB",
-   "residualZ": -1.33,
+   "residualZ": -1.32,
    "sample": 114,
    "tid": 12
   },
-  "266": {
-   "applied": {
-    "ovr": 1,
-    "ovrs.LB": 1,
-    "pcv": 1,
-    "pot": 1,
-    "rns": 1,
-    "tck": 1
-   },
-   "delta": 1,
-   "name": "Bobby Okereke",
-   "ovrAfter": 76,
-   "ovrBefore": 75,
-   "pos": "LB",
-   "residualZ": 0.26,
-   "sample": 451,
-   "tid": 4
-  },
   "269": {
    "applied": {
-    "ovr": -3,
-    "ovrs.DL": -3,
-    "pot": -3,
-    "prs": -3,
-    "rns": -3,
-    "tck": -3
+    "ovr": -4,
+    "ovrs.DL": -4,
+    "pot": -4,
+    "prs": -4,
+    "rns": -4,
+    "tck": -4
    },
-   "delta": -3,
+   "delta": -4,
    "name": "Levi Onwuzurike",
-   "ovrAfter": 47,
+   "ovrAfter": 46,
    "ovrBefore": 50,
    "pos": "DL",
-   "residualZ": -2.08,
-   "sample": 150,
+   "residualZ": -2.16,
+   "sample": 161,
    "tid": 10
   },
   "290": {
@@ -4623,8 +4747,8 @@
    "ovrAfter": 46,
    "ovrBefore": 44,
    "pos": "DL",
-   "residualZ": 0.8,
-   "sample": 338,
+   "residualZ": 0.65,
+   "sample": 364,
    "tid": 4
   },
   "306": {
@@ -4641,7 +4765,7 @@
    "ovrAfter": 62,
    "ovrBefore": 65,
    "pos": "S",
-   "residualZ": -1.26,
+   "residualZ": -1.32,
    "sample": 271,
    "tid": 8
   },
@@ -4658,8 +4782,8 @@
    "ovrAfter": 42,
    "ovrBefore": 46,
    "pos": "S",
-   "residualZ": -1.94,
-   "sample": 383,
+   "residualZ": -2.04,
+   "sample": 424,
    "tid": 29
   },
   "319": {
@@ -4676,8 +4800,8 @@
    "ovrAfter": 58,
    "ovrBefore": 57,
    "pos": "LB",
-   "residualZ": 0.25,
-   "sample": 285,
+   "residualZ": 0.36,
+   "sample": 317,
    "tid": 20
   },
   "32": {
@@ -4711,8 +4835,8 @@
    "ovrAfter": 59,
    "ovrBefore": 61,
    "pos": "S",
-   "residualZ": -0.64,
-   "sample": 751,
+   "residualZ": -0.71,
+   "sample": 797,
    "tid": 13
   },
   "3269": {
@@ -4729,8 +4853,8 @@
    "ovrAfter": 62,
    "ovrBefore": 60,
    "pos": "RB",
-   "residualZ": 0.75,
-   "sample": 178,
+   "residualZ": 0.49,
+   "sample": 195,
    "tid": 21
   },
   "3289": {
@@ -4747,8 +4871,8 @@
    "ovrAfter": 55,
    "ovrBefore": 57,
    "pos": "TE",
-   "residualZ": -1.09,
-   "sample": 19,
+   "residualZ": -0.87,
+   "sample": 22,
    "tid": 17
   },
   "333": {
@@ -4765,7 +4889,7 @@
    "ovrAfter": 55,
    "ovrBefore": 57,
    "pos": "LB",
-   "residualZ": -0.68,
+   "residualZ": -0.59,
    "sample": 408,
    "tid": 0
   },
@@ -4783,8 +4907,8 @@
    "ovrAfter": 59,
    "ovrBefore": 61,
    "pos": "TE",
-   "residualZ": -0.73,
-   "sample": 57,
+   "residualZ": -0.83,
+   "sample": 59,
    "tid": 2
   },
   "3348": {
@@ -4801,9 +4925,27 @@
    "ovrAfter": 59,
    "ovrBefore": 55,
    "pos": "S",
-   "residualZ": 1.57,
-   "sample": 441,
+   "residualZ": 1.39,
+   "sample": 492,
    "tid": 23
+  },
+  "3359": {
+   "applied": {
+    "hnd": 2,
+    "ovr": 2,
+    "ovrs.TE": 2,
+    "pot": 2,
+    "rbk": 2,
+    "rtr": 2
+   },
+   "delta": 2,
+   "name": "Tommy Tremble",
+   "ovrAfter": 53,
+   "ovrBefore": 51,
+   "pos": "TE",
+   "residualZ": 0.68,
+   "sample": 50,
+   "tid": 4
   },
   "3376": {
    "applied": {
@@ -4819,9 +4961,27 @@
    "ovrAfter": 29,
    "ovrBefore": 28,
    "pos": "TE",
-   "residualZ": 0.65,
+   "residualZ": 0.59,
    "sample": 16,
    "tid": 6
+  },
+  "3385": {
+   "applied": {
+    "hnd": -1,
+    "ovr": -1,
+    "ovrs.TE": -1,
+    "pot": -1,
+    "rbk": -1,
+    "rtr": -1
+   },
+   "delta": -1,
+   "name": "Dalton Schultz",
+   "ovrAfter": 63,
+   "ovrBefore": 64,
+   "pos": "TE",
+   "residualZ": -0.2,
+   "sample": 64,
+   "tid": 12
   },
   "3393": {
    "applied": {
@@ -4837,7 +4997,7 @@
    "ovrAfter": 53,
    "ovrBefore": 56,
    "pos": "TE",
-   "residualZ": -1.55,
+   "residualZ": -1.57,
    "sample": 32,
    "tid": 22
   },
@@ -4855,7 +5015,7 @@
    "ovrAfter": 69,
    "ovrBefore": 77,
    "pos": "QB",
-   "residualZ": -2.12,
+   "residualZ": -2.35,
    "sample": 412,
    "tid": 1
   },
@@ -4873,8 +5033,8 @@
    "ovrAfter": 63,
    "ovrBefore": 59,
    "pos": "TE",
-   "residualZ": 1.38,
-   "sample": 61,
+   "residualZ": 1.2,
+   "sample": 69,
    "tid": 20
   },
   "348": {
@@ -4891,9 +5051,27 @@
    "ovrAfter": 63,
    "ovrBefore": 64,
    "pos": "DL",
-   "residualZ": -0.25,
+   "residualZ": -0.26,
    "sample": 558,
    "tid": 8
+  },
+  "35": {
+   "applied": {
+    "ovr": -1,
+    "ovrs.DL": -1,
+    "pot": -1,
+    "prs": -1,
+    "rns": -1,
+    "tck": -1
+   },
+   "delta": -1,
+   "name": "Dalvin Tomlinson",
+   "ovrAfter": 54,
+   "ovrBefore": 55,
+   "pos": "DL",
+   "residualZ": -0.21,
+   "sample": 349,
+   "tid": 17
   },
   "350": {
    "applied": {
@@ -4909,8 +5087,8 @@
    "ovrAfter": 56,
    "ovrBefore": 52,
    "pos": "TE",
-   "residualZ": 1.76,
-   "sample": 37,
+   "residualZ": 1.72,
+   "sample": 41,
    "tid": 6
   },
   "358": {
@@ -4927,8 +5105,8 @@
    "ovrAfter": 85,
    "ovrBefore": 84,
    "pos": "QB",
-   "residualZ": 0.17,
-   "sample": 470,
+   "residualZ": 0.27,
+   "sample": 507,
    "tid": 11
   },
   "364": {
@@ -4945,8 +5123,8 @@
    "ovrAfter": 51,
    "ovrBefore": 50,
    "pos": "DL",
-   "residualZ": 0.2,
-   "sample": 418,
+   "residualZ": 0.45,
+   "sample": 450,
    "tid": 17
   },
   "368": {
@@ -4981,8 +5159,8 @@
    "ovrAfter": 83,
    "ovrBefore": 86,
    "pos": "RB",
-   "residualZ": -0.76,
-   "sample": 240,
+   "residualZ": -0.91,
+   "sample": 255,
    "tid": 2
   },
   "394": {
@@ -4999,8 +5177,8 @@
    "ovrAfter": 45,
    "ovrBefore": 47,
    "pos": "S",
-   "residualZ": -0.76,
-   "sample": 276,
+   "residualZ": -0.91,
+   "sample": 319,
    "tid": 25
   },
   "402": {
@@ -5017,7 +5195,7 @@
    "ovrAfter": 88,
    "ovrBefore": 85,
    "pos": "WR",
-   "residualZ": 0.7,
+   "residualZ": 0.69,
    "sample": 152,
    "tid": 8
   },
@@ -5035,7 +5213,7 @@
    "ovrAfter": 49,
    "ovrBefore": 53,
    "pos": "LB",
-   "residualZ": -2.66,
+   "residualZ": -2.46,
    "sample": 148,
    "tid": -1
   },
@@ -5053,7 +5231,7 @@
    "ovrAfter": 50,
    "ovrBefore": 49,
    "pos": "DL",
-   "residualZ": 0.25,
+   "residualZ": 0.26,
    "sample": 376,
    "tid": 31
   },
@@ -5071,7 +5249,7 @@
    "ovrAfter": 64,
    "ovrBefore": 62,
    "pos": "RB",
-   "residualZ": 0.6,
+   "residualZ": 0.64,
    "sample": 222,
    "tid": 5
   },
@@ -5089,8 +5267,8 @@
    "ovrAfter": 91,
    "ovrBefore": 89,
    "pos": "RB",
-   "residualZ": 0.65,
-   "sample": 207,
+   "residualZ": 0.57,
+   "sample": 226,
    "tid": 27
   },
   "421": {
@@ -5107,26 +5285,26 @@
    "ovrAfter": 65,
    "ovrBefore": 67,
    "pos": "QB",
-   "residualZ": -0.55,
-   "sample": 478,
+   "residualZ": -0.4,
+   "sample": 509,
    "tid": 2
   },
   "43": {
    "applied": {
-    "ovr": 1,
-    "ovrs.DL": 1,
-    "pot": 1,
-    "prs": 1,
-    "rns": 1,
-    "tck": 1
+    "ovr": 2,
+    "ovrs.DL": 2,
+    "pot": 2,
+    "prs": 2,
+    "rns": 2,
+    "tck": 2
    },
-   "delta": 1,
+   "delta": 2,
    "name": "Kwity Paye",
-   "ovrAfter": 57,
+   "ovrAfter": 58,
    "ovrBefore": 56,
    "pos": "DL",
-   "residualZ": 0.31,
-   "sample": 504,
+   "residualZ": 0.48,
+   "sample": 551,
    "tid": 16
   },
   "4300": {
@@ -5143,8 +5321,8 @@
    "ovrAfter": 48,
    "ovrBefore": 52,
    "pos": "DL",
-   "residualZ": -1.69,
-   "sample": 226,
+   "residualZ": -1.74,
+   "sample": 252,
    "tid": -1
   },
   "433": {
@@ -5161,8 +5339,8 @@
    "ovrAfter": 49,
    "ovrBefore": 52,
    "pos": "DL",
-   "residualZ": -1.35,
-   "sample": 257,
+   "residualZ": -1.22,
+   "sample": 275,
    "tid": 14
   },
   "4371": {
@@ -5185,20 +5363,20 @@
   },
   "4372": {
    "applied": {
-    "ovr": -1,
-    "ovrs.DL": -1,
-    "pot": -1,
-    "prs": -1,
-    "rns": -1,
-    "tck": -1
+    "ovr": -2,
+    "ovrs.DL": -2,
+    "pot": -2,
+    "prs": -2,
+    "rns": -2,
+    "tck": -2
    },
-   "delta": -1,
+   "delta": -2,
    "name": "Jonathan Greenard",
-   "ovrAfter": 64,
+   "ovrAfter": 63,
    "ovrBefore": 65,
    "pos": "DL",
-   "residualZ": -0.54,
-   "sample": 272,
+   "residualZ": -0.72,
+   "sample": 308,
    "tid": 25
   },
   "4373": {
@@ -5215,9 +5393,27 @@
    "ovrAfter": 50,
    "ovrBefore": 44,
    "pos": "DL",
-   "residualZ": 2.79,
-   "sample": 492,
+   "residualZ": 2.67,
+   "sample": 535,
    "tid": 30
+  },
+  "4375": {
+   "applied": {
+    "ovr": -3,
+    "ovrs.LB": -3,
+    "pcv": -3,
+    "pot": -3,
+    "rns": -3,
+    "tck": -3
+   },
+   "delta": -3,
+   "name": "Garret Wallow",
+   "ovrAfter": 31,
+   "ovrBefore": 34,
+   "pos": "LB",
+   "residualZ": -2.08,
+   "sample": 124,
+   "tid": 27
   },
   "438": {
    "applied": {
@@ -5232,7 +5428,7 @@
    "ovrAfter": 41,
    "ovrBefore": 42,
    "pos": "DL",
-   "residualZ": -0.69,
+   "residualZ": -0.73,
    "sample": 127,
    "tid": 23
   },
@@ -5250,27 +5446,9 @@
    "ovrAfter": 54,
    "ovrBefore": 55,
    "pos": "DL",
-   "residualZ": -0.34,
-   "sample": 465,
+   "residualZ": -0.45,
+   "sample": 493,
    "tid": 13
-  },
-  "4391": {
-   "applied": {
-    "ovr": 1,
-    "ovrs.DL": 1,
-    "pot": 1,
-    "prs": 1,
-    "rns": 1,
-    "tck": 1
-   },
-   "delta": 1,
-   "name": "Dawuane Smoot",
-   "ovrAfter": 50,
-   "ovrBefore": 49,
-   "pos": "DL",
-   "residualZ": 0.35,
-   "sample": 194,
-   "tid": 23
   },
   "4395": {
    "applied": {
@@ -5286,9 +5464,27 @@
    "ovrAfter": 49,
    "ovrBefore": 45,
    "pos": "S",
-   "residualZ": 1.59,
+   "residualZ": 1.46,
    "sample": 399,
    "tid": 0
+  },
+  "4397": {
+   "applied": {
+    "hnd": 1,
+    "ovr": 1,
+    "ovrs.TE": 1,
+    "pot": 1,
+    "rbk": 1,
+    "rtr": 1
+   },
+   "delta": 1,
+   "name": "Noah Gray",
+   "ovrAfter": 55,
+   "ovrBefore": 54,
+   "pos": "TE",
+   "residualZ": 0.42,
+   "sample": 33,
+   "tid": 15
   },
   "4399": {
    "applied": {
@@ -5304,8 +5500,8 @@
    "ovrAfter": 60,
    "ovrBefore": 59,
    "pos": "DL",
-   "residualZ": 0.23,
-   "sample": 348,
+   "residualZ": 0.46,
+   "sample": 385,
    "tid": 4
   },
   "440": {
@@ -5321,7 +5517,7 @@
    "ovrAfter": 47,
    "ovrBefore": 52,
    "pos": "LB",
-   "residualZ": -1.7,
+   "residualZ": -1.58,
    "sample": 438,
    "tid": 0
   },
@@ -5338,27 +5534,9 @@
    "ovrAfter": 48,
    "ovrBefore": 51,
    "pos": "S",
-   "residualZ": -1.34,
+   "residualZ": -1.43,
    "sample": 250,
    "tid": 9
-  },
-  "4419": {
-   "applied": {
-    "elu": 1,
-    "hnd": 1,
-    "ovr": 1,
-    "ovrs.WR": 1,
-    "pot": 1,
-    "rtr": 1
-   },
-   "delta": 1,
-   "name": "Mack Hollins",
-   "ovrAfter": 53,
-   "ovrBefore": 52,
-   "pos": "WR",
-   "residualZ": 0.54,
-   "sample": 40,
-   "tid": 21
   },
   "4428": {
    "applied": {
@@ -5374,9 +5552,27 @@
    "ovrAfter": 62,
    "ovrBefore": 61,
    "pos": "DL",
-   "residualZ": 0.41,
+   "residualZ": 0.42,
    "sample": 375,
    "tid": 19
+  },
+  "4443": {
+   "applied": {
+    "ovr": -1,
+    "ovrs.LB": -1,
+    "pcv": -1,
+    "pot": -1,
+    "rns": -1,
+    "tck": -1
+   },
+   "delta": -1,
+   "name": "Anfernee Jennings",
+   "ovrAfter": 50,
+   "ovrBefore": 51,
+   "pos": "LB",
+   "residualZ": -0.43,
+   "sample": 199,
+   "tid": 22
   },
   "446": {
    "applied": {
@@ -5392,8 +5588,8 @@
    "ovrAfter": 75,
    "ovrBefore": 73,
    "pos": "S",
-   "residualZ": 0.59,
-   "sample": 650,
+   "residualZ": 0.73,
+   "sample": 716,
    "tid": 28
   },
   "4471": {
@@ -5410,7 +5606,7 @@
    "ovrAfter": 49,
    "ovrBefore": 50,
    "pos": "DL",
-   "residualZ": -0.34,
+   "residualZ": -0.36,
    "sample": 260,
    "tid": 22
   },
@@ -5427,7 +5623,7 @@
    "ovrAfter": 44,
    "ovrBefore": 46,
    "pos": "S",
-   "residualZ": -1.22,
+   "residualZ": -1.23,
    "sample": 214,
    "tid": 11
   },
@@ -5445,26 +5641,26 @@
    "ovrAfter": 69,
    "ovrBefore": 72,
    "pos": "DL",
-   "residualZ": -1.08,
-   "sample": 511,
+   "residualZ": -1.07,
+   "sample": 559,
    "tid": 21
   },
   "4496": {
    "applied": {
-    "ovr": -3,
-    "ovrs.LB": -3,
-    "pcv": -3,
-    "pot": -3,
-    "rns": -3,
-    "tck": -3
+    "ovr": -2,
+    "ovrs.LB": -2,
+    "pcv": -2,
+    "pot": -2,
+    "rns": -2,
+    "tck": -2
    },
-   "delta": -3,
+   "delta": -2,
    "name": "Robert Spillane",
-   "ovrAfter": 57,
+   "ovrAfter": 58,
    "ovrBefore": 60,
    "pos": "LB",
-   "residualZ": -0.73,
-   "sample": 719,
+   "residualZ": -0.55,
+   "sample": 787,
    "tid": 21
   },
   "4553": {
@@ -5498,8 +5694,8 @@
    "ovrAfter": 58,
    "ovrBefore": 53,
    "pos": "LB",
-   "residualZ": 1.4,
-   "sample": 797,
+   "residualZ": 1.37,
+   "sample": 871,
    "tid": 9
   },
   "47": {
@@ -5534,8 +5730,8 @@
    "ovrAfter": 42,
    "ovrBefore": 41,
    "pos": "DL",
-   "residualZ": 0.36,
-   "sample": 301,
+   "residualZ": 0.24,
+   "sample": 322,
    "tid": 29
   },
   "48": {
@@ -5551,61 +5747,43 @@
    "ovrAfter": 44,
    "ovrBefore": 46,
    "pos": "DL",
-   "residualZ": -1.09,
-   "sample": 204,
+   "residualZ": -1.11,
+   "sample": 237,
    "tid": 31
-  },
-  "490": {
-   "applied": {
-    "ovr": 1,
-    "ovrs.S": 1,
-    "pcv": 1,
-    "pot": 1,
-    "rns": 1,
-    "tck": 1
-   },
-   "delta": 1,
-   "name": "Jeremy Chinn",
-   "ovrAfter": 59,
-   "ovrBefore": 58,
-   "pos": "S",
-   "residualZ": 0.2,
-   "sample": 807,
-   "tid": 16
   },
   "492": {
    "applied": {
-    "ovr": 1,
-    "ovrs.LB": 1,
-    "pcv": 1,
-    "pot": 1,
-    "rns": 1,
-    "tck": 1
+    "ovr": 2,
+    "ovrs.LB": 2,
+    "pcv": 2,
+    "pot": 2,
+    "rns": 2,
+    "tck": 2
    },
-   "delta": 1,
+   "delta": 2,
    "name": "Ernest Jones",
-   "ovrAfter": 78,
+   "ovrAfter": 79,
    "ovrBefore": 77,
    "pos": "LB",
-   "residualZ": 0.35,
-   "sample": 726,
+   "residualZ": 0.48,
+   "sample": 788,
    "tid": 28
   },
   "495": {
    "applied": {
-    "kac": 4,
-    "kpw": 4,
-    "ovr": 4,
-    "ovrs.K": 4,
-    "pot": 4
+    "kac": 5,
+    "kpw": 5,
+    "ovr": 5,
+    "ovrs.K": 5,
+    "pot": 5
    },
-   "delta": 4,
+   "delta": 5,
    "name": "Evan McPherson",
-   "ovrAfter": 69,
+   "ovrAfter": 70,
    "ovrBefore": 65,
    "pos": "K",
-   "residualZ": 1.43,
-   "sample": 19,
+   "residualZ": 1.63,
+   "sample": 22,
    "tid": 6
   },
   "5": {
@@ -5622,8 +5800,8 @@
    "ovrAfter": 70,
    "ovrBefore": 68,
    "pos": "S",
-   "residualZ": 0.77,
-   "sample": 618,
+   "residualZ": 0.68,
+   "sample": 681,
    "tid": 24
   },
   "502": {
@@ -5639,7 +5817,7 @@
    "ovrAfter": 56,
    "ovrBefore": 59,
    "pos": "DL",
-   "residualZ": -0.96,
+   "residualZ": -1.01,
    "sample": 571,
    "tid": 8
   },
@@ -5657,7 +5835,7 @@
    "ovrAfter": 92,
    "ovrBefore": 88,
    "pos": "QB",
-   "residualZ": 1.83,
+   "residualZ": 1.92,
    "sample": 123,
    "tid": 2
   },
@@ -5675,8 +5853,8 @@
    "ovrAfter": 79,
    "ovrBefore": 80,
    "pos": "DL",
-   "residualZ": -0.37,
-   "sample": 407,
+   "residualZ": -0.23,
+   "sample": 452,
    "tid": 12
   },
   "509": {
@@ -5693,26 +5871,26 @@
    "ovrAfter": 68,
    "ovrBefore": 67,
    "pos": "TE",
-   "residualZ": 0.19,
+   "residualZ": 0.25,
    "sample": 44,
    "tid": 25
   },
   "511": {
    "applied": {
-    "ovr": 2,
-    "ovrs.DL": 2,
-    "pot": 2,
-    "prs": 2,
-    "rns": 2,
-    "tck": 2
+    "ovr": 1,
+    "ovrs.DL": 1,
+    "pot": 1,
+    "prs": 1,
+    "rns": 1,
+    "tck": 1
    },
-   "delta": 2,
+   "delta": 1,
    "name": "Samson Ebukam",
-   "ovrAfter": 59,
+   "ovrAfter": 58,
    "ovrBefore": 57,
    "pos": "DL",
-   "residualZ": 0.8,
-   "sample": 231,
+   "residualZ": 0.6,
+   "sample": 259,
    "tid": 1
   },
   "52": {
@@ -5729,7 +5907,7 @@
    "ovrAfter": 58,
    "ovrBefore": 55,
    "pos": "TE",
-   "residualZ": 1.04,
+   "residualZ": 1.06,
    "sample": 48,
    "tid": 4
   },
@@ -5747,8 +5925,8 @@
    "ovrAfter": 79,
    "ovrBefore": 80,
    "pos": "S",
-   "residualZ": -0.36,
-   "sample": 729,
+   "residualZ": -0.17,
+   "sample": 797,
    "tid": 21
   },
   "526": {
@@ -5765,26 +5943,26 @@
    "ovrAfter": 57,
    "ovrBefore": 58,
    "pos": "DL",
-   "residualZ": -0.49,
-   "sample": 349,
+   "residualZ": -0.21,
+   "sample": 380,
    "tid": 2
   },
   "53": {
    "applied": {
-    "ovr": -2,
-    "ovrs.QB": -2,
-    "pot": -2,
-    "tha": -2,
-    "thp": -2,
-    "thv": -2
+    "ovr": -3,
+    "ovrs.QB": -3,
+    "pot": -3,
+    "tha": -3,
+    "thp": -3,
+    "thv": -3
    },
-   "delta": -2,
+   "delta": -3,
    "name": "Matthew Stafford",
-   "ovrAfter": 86,
+   "ovrAfter": 85,
    "ovrBefore": 88,
    "pos": "QB",
-   "residualZ": -0.61,
-   "sample": 457,
+   "residualZ": -0.88,
+   "sample": 496,
    "tid": 18
   },
   "532": {
@@ -5801,8 +5979,8 @@
    "ovrAfter": 60,
    "ovrBefore": 59,
    "pos": "WR",
-   "residualZ": 0.56,
-   "sample": 35,
+   "residualZ": 0.63,
+   "sample": 43,
    "tid": 27
   },
   "537": {
@@ -5819,7 +5997,7 @@
    "ovrBefore": 63,
    "pos": "WR",
    "residualZ": -0.37,
-   "sample": 79,
+   "sample": 82,
    "tid": 27
   },
   "541": {
@@ -5835,7 +6013,7 @@
    "ovrAfter": 65,
    "ovrBefore": 69,
    "pos": "P",
-   "residualZ": -1.52,
+   "residualZ": -1.5,
    "sample": 30,
    "tid": 19
   },
@@ -5853,8 +6031,8 @@
    "ovrAfter": 70,
    "ovrBefore": 66,
    "pos": "S",
-   "residualZ": 1.72,
-   "sample": 723,
+   "residualZ": 1.62,
+   "sample": 767,
    "tid": 23
   },
   "549": {
@@ -5870,8 +6048,8 @@
    "ovrAfter": 68,
    "ovrBefore": 67,
    "pos": "K",
-   "residualZ": 0.2,
-   "sample": 24,
+   "residualZ": 0.26,
+   "sample": 27,
    "tid": 9
   },
   "555": {
@@ -5888,8 +6066,8 @@
    "ovrAfter": 51,
    "ovrBefore": 53,
    "pos": "RB",
-   "residualZ": -1.1,
-   "sample": 70,
+   "residualZ": -1.16,
+   "sample": 74,
    "tid": 15
   },
   "5551": {
@@ -5906,26 +6084,26 @@
    "ovrAfter": 58,
    "ovrBefore": 59,
    "pos": "QB",
-   "residualZ": -0.39,
+   "residualZ": -0.41,
    "sample": 270,
    "tid": 19
   },
   "5559": {
    "applied": {
-    "ovr": 7,
-    "ovrs.QB": 7,
-    "pot": 7,
-    "tha": 7,
-    "thp": 7,
-    "thv": 7
+    "ovr": 8,
+    "ovrs.QB": 8,
+    "pot": 8,
+    "tha": 8,
+    "thp": 8,
+    "thv": 8
    },
-   "delta": 7,
+   "delta": 8,
    "name": "Brock Purdy",
-   "ovrAfter": 86,
+   "ovrAfter": 87,
    "ovrBefore": 79,
    "pos": "QB",
-   "residualZ": 2.04,
-   "sample": 387,
+   "residualZ": 2.11,
+   "sample": 424,
    "tid": 27
   },
   "5568": {
@@ -5942,8 +6120,8 @@
    "ovrAfter": 75,
    "ovrBefore": 68,
    "pos": "RB",
-   "residualZ": 2.31,
-   "sample": 208,
+   "residualZ": 2.04,
+   "sample": 230,
    "tid": 15
   },
   "5569": {
@@ -5960,8 +6138,8 @@
    "ovrAfter": 66,
    "ovrBefore": 67,
    "pos": "RB",
-   "residualZ": -0.25,
-   "sample": 128,
+   "residualZ": -0.37,
+   "sample": 142,
    "tid": 24
   },
   "5571": {
@@ -5978,26 +6156,26 @@
    "ovrAfter": 69,
    "ovrBefore": 68,
    "pos": "RB",
-   "residualZ": 0.29,
-   "sample": 198,
+   "residualZ": 0.22,
+   "sample": 204,
    "tid": 18
   },
   "5572": {
    "applied": {
-    "bsc": 3,
-    "elu": 3,
-    "hnd": 3,
-    "ovr": 3,
-    "ovrs.RB": 3,
-    "pot": 3
+    "bsc": 4,
+    "elu": 4,
+    "hnd": 4,
+    "ovr": 4,
+    "ovrs.RB": 4,
+    "pot": 4
    },
-   "delta": 3,
+   "delta": 4,
    "name": "James Cook III",
-   "ovrAfter": 83,
+   "ovrAfter": 84,
    "ovrBefore": 80,
    "pos": "RB",
-   "residualZ": 0.94,
-   "sample": 273,
+   "residualZ": 1.14,
+   "sample": 290,
    "tid": 3
   },
   "5573": {
@@ -6014,27 +6192,9 @@
    "ovrAfter": 56,
    "ovrBefore": 55,
    "pos": "RB",
-   "residualZ": 0.34,
+   "residualZ": 0.32,
    "sample": 176,
    "tid": 0
-  },
-  "5575": {
-   "applied": {
-    "bsc": 1,
-    "elu": 1,
-    "hnd": 1,
-    "ovr": 1,
-    "ovrs.RB": 1,
-    "pot": 1
-   },
-   "delta": 1,
-   "name": "Brian Robinson Jr.",
-   "ovrAfter": 57,
-   "ovrBefore": 56,
-   "pos": "RB",
-   "residualZ": 0.27,
-   "sample": 58,
-   "tid": 1
   },
   "5580": {
    "applied": {
@@ -6049,9 +6209,27 @@
    "ovrAfter": 44,
    "ovrBefore": 45,
    "pos": "RB",
-   "residualZ": -0.82,
+   "residualZ": -0.79,
    "sample": 44,
    "tid": 5
+  },
+  "5581": {
+   "applied": {
+    "bsc": -1,
+    "elu": -1,
+    "hnd": -1,
+    "ovr": -1,
+    "ovrs.RB": -1,
+    "pot": -1
+   },
+   "delta": -1,
+   "name": "Rachaad White",
+   "ovrAfter": 55,
+   "ovrBefore": 56,
+   "pos": "RB",
+   "residualZ": -0.23,
+   "sample": 95,
+   "tid": 31
   },
   "5586": {
    "applied": {
@@ -6067,7 +6245,7 @@
    "ovrAfter": 52,
    "ovrBefore": 51,
    "pos": "RB",
-   "residualZ": 0.36,
+   "residualZ": 0.29,
    "sample": 55,
    "tid": 0
   },
@@ -6085,26 +6263,26 @@
    "ovrAfter": 66,
    "ovrBefore": 65,
    "pos": "WR",
-   "residualZ": 0.34,
-   "sample": 87,
+   "residualZ": 0.22,
+   "sample": 95,
    "tid": 24
   },
   "5605": {
    "applied": {
-    "elu": 2,
-    "hnd": 2,
-    "ovr": 2,
-    "ovrs.WR": 2,
-    "pot": 2,
-    "rtr": 2
+    "elu": 3,
+    "hnd": 3,
+    "ovr": 3,
+    "ovrs.WR": 3,
+    "pot": 3,
+    "rtr": 3
    },
-   "delta": 2,
+   "delta": 3,
    "name": "Jameson Williams",
-   "ovrAfter": 72,
+   "ovrAfter": 73,
    "ovrBefore": 70,
    "pos": "WR",
-   "residualZ": 0.56,
-   "sample": 68,
+   "residualZ": 0.84,
+   "sample": 78,
    "tid": 10
   },
   "5606": {
@@ -6121,29 +6299,11 @@
    "ovrAfter": 50,
    "ovrBefore": 48,
    "pos": "WR",
-   "residualZ": 0.94,
-   "sample": 33,
+   "residualZ": 0.79,
+   "sample": 34,
    "tid": 31
   },
   "5607": {
-   "applied": {
-    "elu": 1,
-    "hnd": 1,
-    "ovr": 1,
-    "ovrs.WR": 1,
-    "pot": 1,
-    "rtr": 1
-   },
-   "delta": 1,
-   "name": "Chris Olave",
-   "ovrAfter": 76,
-   "ovrBefore": 75,
-   "pos": "WR",
-   "residualZ": 0.24,
-   "sample": 120,
-   "tid": 22
-  },
-  "5608": {
    "applied": {
     "elu": 2,
     "hnd": 2,
@@ -6153,49 +6313,31 @@
     "rtr": 2
    },
    "delta": 2,
+   "name": "Chris Olave",
+   "ovrAfter": 77,
+   "ovrBefore": 75,
+   "pos": "WR",
+   "residualZ": 0.51,
+   "sample": 131,
+   "tid": 22
+  },
+  "5608": {
+   "applied": {
+    "elu": 3,
+    "hnd": 3,
+    "ovr": 3,
+    "ovrs.WR": 3,
+    "pot": 3,
+    "rtr": 3
+   },
+   "delta": 3,
    "name": "Drake London",
-   "ovrAfter": 76,
+   "ovrAfter": 77,
    "ovrBefore": 74,
    "pos": "WR",
-   "residualZ": 0.52,
-   "sample": 100,
+   "residualZ": 0.75,
+   "sample": 112,
    "tid": 1
-  },
-  "5609": {
-   "applied": {
-    "elu": 1,
-    "hnd": 1,
-    "ovr": 1,
-    "ovrs.WR": 1,
-    "pot": 1,
-    "rtr": 1
-   },
-   "delta": 1,
-   "name": "Jahan Dotson",
-   "ovrAfter": 56,
-   "ovrBefore": 55,
-   "pos": "WR",
-   "residualZ": 0.26,
-   "sample": 38,
-   "tid": 1
-  },
-  "561": {
-   "applied": {
-    "ovr": 1,
-    "ovrs.LB": 1,
-    "pcv": 1,
-    "pot": 1,
-    "rns": 1,
-    "tck": 1
-   },
-   "delta": 1,
-   "name": "Devin White",
-   "ovrAfter": 52,
-   "ovrBefore": 51,
-   "pos": "LB",
-   "residualZ": 0.89,
-   "sample": 132,
-   "tid": 10
   },
   "5611": {
    "applied": {
@@ -6211,8 +6353,8 @@
    "ovrAfter": 61,
    "ovrBefore": 60,
    "pos": "WR",
-   "residualZ": 0.66,
-   "sample": 26,
+   "residualZ": 0.46,
+   "sample": 33,
    "tid": 21
   },
   "5613": {
@@ -6228,7 +6370,7 @@
    "ovrAfter": 60,
    "ovrBefore": 64,
    "pos": "WR",
-   "residualZ": -1.4,
+   "residualZ": -1.43,
    "sample": 54,
    "tid": 30
   },
@@ -6246,8 +6388,8 @@
    "ovrAfter": 61,
    "ovrBefore": 59,
    "pos": "WR",
-   "residualZ": 0.53,
-   "sample": 67,
+   "residualZ": 0.63,
+   "sample": 76,
    "tid": 3
   },
   "5615": {
@@ -6264,8 +6406,8 @@
    "ovrAfter": 67,
    "ovrBefore": 60,
    "pos": "WR",
-   "residualZ": 2.36,
-   "sample": 90,
+   "residualZ": 2.12,
+   "sample": 101,
    "tid": 11
   },
   "5617": {
@@ -6282,7 +6424,7 @@
    "ovrAfter": 51,
    "ovrBefore": 53,
    "pos": "WR",
-   "residualZ": -0.87,
+   "residualZ": -0.9,
    "sample": 29,
    "tid": 4
   },
@@ -6300,9 +6442,9 @@
    "ovrAfter": 57,
    "ovrBefore": 55,
    "pos": "DL",
-   "residualZ": 1.0,
-   "sample": 290,
-   "tid": 21
+   "residualZ": 0.83,
+   "sample": 310,
+   "tid": -1
   },
   "5655": {
    "applied": {
@@ -6317,8 +6459,8 @@
    "ovrAfter": 47,
    "ovrBefore": 51,
    "pos": "WR",
-   "residualZ": -1.82,
-   "sample": 37,
+   "residualZ": -1.98,
+   "sample": 41,
    "tid": 16
   },
   "5659": {
@@ -6335,8 +6477,8 @@
    "ovrAfter": 65,
    "ovrBefore": 60,
    "pos": "TE",
-   "residualZ": 1.43,
-   "sample": 96,
+   "residualZ": 1.4,
+   "sample": 108,
    "tid": 23
   },
   "566": {
@@ -6353,7 +6495,7 @@
    "ovrAfter": 77,
    "ovrBefore": 75,
    "pos": "WR",
-   "residualZ": 0.83,
+   "residualZ": 0.84,
    "sample": 49,
    "tid": 18
   },
@@ -6371,26 +6513,26 @@
    "ovrAfter": 41,
    "ovrBefore": 43,
    "pos": "TE",
-   "residualZ": -0.78,
-   "sample": 26,
+   "residualZ": -0.83,
+   "sample": 28,
    "tid": 17
   },
   "5662": {
    "applied": {
-    "hnd": -2,
-    "ovr": -2,
-    "ovrs.TE": -2,
-    "pot": -2,
-    "rbk": -2,
-    "rtr": -2
+    "hnd": -1,
+    "ovr": -1,
+    "ovrs.TE": -1,
+    "pot": -1,
+    "rbk": -1,
+    "rtr": -1
    },
-   "delta": -2,
+   "delta": -1,
    "name": "Cade Otton",
-   "ovrAfter": 57,
+   "ovrAfter": 58,
    "ovrBefore": 59,
    "pos": "TE",
-   "residualZ": -0.68,
-   "sample": 53,
+   "residualZ": -0.35,
+   "sample": 62,
    "tid": 29
   },
   "5664": {
@@ -6407,26 +6549,26 @@
    "ovrAfter": 63,
    "ovrBefore": 66,
    "pos": "TE",
-   "residualZ": -1.57,
+   "residualZ": -1.49,
    "sample": 27,
    "tid": 8
   },
   "567": {
    "applied": {
-    "ovr": -1,
-    "ovrs.DL": -1,
-    "pot": -1,
-    "prs": -1,
-    "rns": -1,
-    "tck": -1
+    "ovr": 1,
+    "ovrs.DL": 1,
+    "pot": 1,
+    "prs": 1,
+    "rns": 1,
+    "tck": 1
    },
-   "delta": -1,
+   "delta": 1,
    "name": "Khalil Mack",
-   "ovrAfter": 70,
+   "ovrAfter": 72,
    "ovrBefore": 71,
    "pos": "DL",
-   "residualZ": -0.25,
-   "sample": 533,
+   "residualZ": 0.3,
+   "sample": 587,
    "tid": 17
   },
   "5671": {
@@ -6443,26 +6585,26 @@
    "ovrAfter": 33,
    "ovrBefore": 35,
    "pos": "TE",
-   "residualZ": -0.88,
-   "sample": 25,
+   "residualZ": -0.99,
+   "sample": 27,
    "tid": 30
   },
   "569": {
    "applied": {
-    "ovr": 2,
-    "ovrs.QB": 2,
-    "pot": 2,
-    "tha": 2,
-    "thp": 2,
-    "thv": 2
+    "ovr": 1,
+    "ovrs.QB": 1,
+    "pot": 1,
+    "tha": 1,
+    "thp": 1,
+    "thv": 1
    },
-   "delta": 2,
+   "delta": 1,
    "name": "Patrick Mahomes II",
-   "ovrAfter": 88,
+   "ovrAfter": 87,
    "ovrBefore": 86,
    "pos": "QB",
-   "residualZ": 0.46,
-   "sample": 456,
+   "residualZ": 0.28,
+   "sample": 496,
    "tid": 15
   },
   "571": {
@@ -6479,8 +6621,8 @@
    "ovrAfter": 79,
    "ovrBefore": 81,
    "pos": "RB",
-   "residualZ": -0.79,
-   "sample": 112,
+   "residualZ": -0.88,
+   "sample": 123,
    "tid": 25
   },
   "572": {
@@ -6497,8 +6639,8 @@
    "ovrAfter": 76,
    "ovrBefore": 82,
    "pos": "QB",
-   "residualZ": -1.77,
-   "sample": 395,
+   "residualZ": -1.59,
+   "sample": 433,
    "tid": 17
   },
   "574": {
@@ -6514,7 +6656,7 @@
    "ovrAfter": 76,
    "ovrBefore": 74,
    "pos": "K",
-   "residualZ": 0.76,
+   "residualZ": 0.5,
    "sample": 26,
    "tid": 29
   },
@@ -6532,44 +6674,44 @@
    "ovrAfter": 57,
    "ovrBefore": 59,
    "pos": "DL",
-   "residualZ": -0.55,
-   "sample": 416,
+   "residualZ": -0.64,
+   "sample": 441,
    "tid": 14
   },
   "5743": {
    "applied": {
-    "ovr": 2,
-    "ovrs.DL": 2,
-    "pot": 2,
-    "prs": 2,
-    "rns": 2,
-    "tck": 2
+    "ovr": 3,
+    "ovrs.DL": 3,
+    "pot": 3,
+    "prs": 3,
+    "rns": 3,
+    "tck": 3
    },
-   "delta": 2,
+   "delta": 3,
    "name": "Travon Walker",
-   "ovrAfter": 54,
+   "ovrAfter": 55,
    "ovrBefore": 52,
    "pos": "DL",
-   "residualZ": 0.48,
-   "sample": 591,
+   "residualZ": 0.88,
+   "sample": 635,
    "tid": 14
   },
   "5745": {
    "applied": {
-    "ovr": 2,
-    "ovrs.DL": 2,
-    "pot": 2,
-    "prs": 2,
-    "rns": 2,
-    "tck": 2
+    "ovr": 1,
+    "ovrs.DL": 1,
+    "pot": 1,
+    "prs": 1,
+    "rns": 1,
+    "tck": 1
    },
-   "delta": 2,
+   "delta": 1,
    "name": "Logan Hall",
-   "ovrAfter": 65,
+   "ovrAfter": 64,
    "ovrBefore": 63,
    "pos": "DL",
-   "residualZ": 0.6,
-   "sample": 312,
+   "residualZ": 0.54,
+   "sample": 319,
    "tid": 12
   },
   "5748": {
@@ -6586,9 +6728,26 @@
    "ovrAfter": 57,
    "ovrBefore": 56,
    "pos": "DL",
-   "residualZ": 0.2,
-   "sample": 467,
+   "residualZ": 0.18,
+   "sample": 512,
    "tid": 2
+  },
+  "5752": {
+   "applied": {
+    "ovr": -2,
+    "ovrs.DL": -2,
+    "pot": -2,
+    "prs": -2,
+    "rns": -2
+   },
+   "delta": -2,
+   "name": "John Ridgeway III",
+   "ovrAfter": 35,
+   "ovrBefore": 37,
+   "pos": "DL",
+   "residualZ": -0.95,
+   "sample": 144,
+   "tid": 22
   },
   "5754": {
    "applied": {
@@ -6604,7 +6763,7 @@
    "ovrAfter": 36,
    "ovrBefore": 35,
    "pos": "DL",
-   "residualZ": 0.19,
+   "residualZ": 0.18,
    "sample": 374,
    "tid": 8
   },
@@ -6622,44 +6781,44 @@
    "ovrAfter": 48,
    "ovrBefore": 50,
    "pos": "DL",
-   "residualZ": -0.94,
+   "residualZ": -0.97,
    "sample": 228,
    "tid": 16
   },
   "5763": {
    "applied": {
-    "ovr": 1,
-    "ovrs.DL": 1,
-    "pot": 1,
-    "prs": 1,
-    "rns": 1,
-    "tck": 1
+    "ovr": 2,
+    "ovrs.DL": 2,
+    "pot": 2,
+    "prs": 2,
+    "rns": 2,
+    "tck": 2
    },
-   "delta": 1,
+   "delta": 2,
    "name": "Aidan Hutchinson",
-   "ovrAfter": 86,
+   "ovrAfter": 87,
    "ovrBefore": 85,
    "pos": "DL",
-   "residualZ": 0.44,
+   "residualZ": 0.48,
    "sample": 506,
    "tid": 10
   },
   "5764": {
    "applied": {
-    "ovr": -3,
-    "ovrs.DL": -3,
-    "pot": -3,
-    "prs": -3,
-    "rns": -3,
-    "tck": -3
+    "ovr": -2,
+    "ovrs.DL": -2,
+    "pot": -2,
+    "prs": -2,
+    "rns": -2,
+    "tck": -2
    },
-   "delta": -3,
+   "delta": -2,
    "name": "Kayvon Thibodeaux",
-   "ovrAfter": 55,
+   "ovrAfter": 56,
    "ovrBefore": 58,
    "pos": "DL",
-   "residualZ": -0.87,
-   "sample": 596,
+   "residualZ": -0.65,
+   "sample": 635,
    "tid": 23
   },
   "5765": {
@@ -6676,8 +6835,8 @@
    "ovrAfter": 72,
    "ovrBefore": 66,
    "pos": "DL",
-   "residualZ": 2.25,
-   "sample": 635,
+   "residualZ": 2.26,
+   "sample": 700,
    "tid": 15
   },
   "5767": {
@@ -6694,8 +6853,8 @@
    "ovrAfter": 59,
    "ovrBefore": 58,
    "pos": "DL",
-   "residualZ": 0.37,
-   "sample": 512,
+   "residualZ": 0.28,
+   "sample": 555,
    "tid": 30
   },
   "5768": {
@@ -6713,25 +6872,25 @@
    "ovrBefore": 55,
    "pos": "DL",
    "residualZ": -1.15,
-   "sample": 355,
+   "sample": 405,
    "tid": 25
   },
   "5770": {
    "applied": {
-    "ovr": 2,
-    "ovrs.DL": 2,
-    "pot": 2,
-    "prs": 2,
-    "rns": 2,
-    "tck": 2
+    "ovr": 4,
+    "ovrs.DL": 4,
+    "pot": 4,
+    "prs": 4,
+    "rns": 4,
+    "tck": 4
    },
-   "delta": 2,
+   "delta": 4,
    "name": "Kingsley \"JJ\" Enagbare",
-   "ovrAfter": 54,
+   "ovrAfter": 56,
    "ovrBefore": 52,
    "pos": "DL",
-   "residualZ": 0.62,
-   "sample": 487,
+   "residualZ": 1.11,
+   "sample": 528,
    "tid": 24
   },
   "5771": {
@@ -6748,8 +6907,8 @@
    "ovrAfter": 50,
    "ovrBefore": 48,
    "pos": "DL",
-   "residualZ": 0.63,
-   "sample": 525,
+   "residualZ": 0.61,
+   "sample": 569,
    "tid": 1
   },
   "5773": {
@@ -6766,26 +6925,26 @@
    "ovrAfter": 79,
    "ovrBefore": 77,
    "pos": "DL",
-   "residualZ": 0.54,
-   "sample": 482,
+   "residualZ": 0.48,
+   "sample": 529,
    "tid": 9
   },
   "5774": {
    "applied": {
-    "ovr": 2,
-    "ovrs.DL": 2,
-    "pot": 2,
-    "prs": 2,
-    "rns": 2,
-    "tck": 2
+    "ovr": 1,
+    "ovrs.DL": 1,
+    "pot": 1,
+    "prs": 1,
+    "rns": 1,
+    "tck": 1
    },
-   "delta": 2,
+   "delta": 1,
    "name": "Sam Williams",
-   "ovrAfter": 58,
+   "ovrAfter": 57,
    "ovrBefore": 56,
    "pos": "DL",
-   "residualZ": 0.64,
-   "sample": 288,
+   "residualZ": 0.46,
+   "sample": 311,
    "tid": 7
   },
   "5775": {
@@ -6802,8 +6961,8 @@
    "ovrAfter": 70,
    "ovrBefore": 64,
    "pos": "DL",
-   "residualZ": 2.14,
-   "sample": 607,
+   "residualZ": 2.32,
+   "sample": 657,
    "tid": 6
   },
   "5781": {
@@ -6820,44 +6979,44 @@
    "ovrAfter": 41,
    "ovrBefore": 43,
    "pos": "DL",
-   "residualZ": -1.22,
-   "sample": 152,
+   "residualZ": -1.2,
+   "sample": 156,
    "tid": 12
   },
   "579": {
    "applied": {
-    "ovr": 2,
-    "ovrs.LB": 2,
-    "pcv": 2,
-    "pot": 2,
-    "rns": 2,
-    "tck": 2
+    "ovr": 5,
+    "ovrs.LB": 5,
+    "pcv": 5,
+    "pot": 5,
+    "rns": 5,
+    "tck": 5
    },
-   "delta": 2,
+   "delta": 5,
    "name": "Dante Fowler Jr.",
-   "ovrAfter": 53,
+   "ovrAfter": 56,
    "ovrBefore": 51,
    "pos": "LB",
-   "residualZ": 1.23,
-   "sample": 152,
+   "residualZ": 2.61,
+   "sample": 175,
    "tid": 28
   },
   "5791": {
    "applied": {
-    "ovr": 4,
-    "ovrs.LB": 4,
-    "pcv": 4,
-    "pot": 4,
-    "rns": 4,
-    "tck": 4
+    "ovr": 3,
+    "ovrs.LB": 3,
+    "pcv": 3,
+    "pot": 3,
+    "rns": 3,
+    "tck": 3
    },
-   "delta": 4,
+   "delta": 3,
    "name": "Nakobe Dean",
-   "ovrAfter": 78,
+   "ovrAfter": 77,
    "ovrBefore": 74,
    "pos": "LB",
-   "residualZ": 0.98,
-   "sample": 803,
+   "residualZ": 0.8,
+   "sample": 861,
    "tid": 16
   },
   "5792": {
@@ -6874,27 +7033,9 @@
    "ovrAfter": 74,
    "ovrBefore": 73,
    "pos": "LB",
-   "residualZ": 0.31,
-   "sample": 716,
+   "residualZ": 0.17,
+   "sample": 735,
    "tid": 4
-  },
-  "5802": {
-   "applied": {
-    "ovr": -1,
-    "ovrs.LB": -1,
-    "pcv": -1,
-    "pot": -1,
-    "rns": -1,
-    "tck": -1
-   },
-   "delta": -1,
-   "name": "Terrel Bernard",
-   "ovrAfter": 50,
-   "ovrBefore": 51,
-   "pos": "LB",
-   "residualZ": -0.19,
-   "sample": 671,
-   "tid": 3
   },
   "5811": {
    "applied": {
@@ -6910,27 +7051,9 @@
    "ovrAfter": 37,
    "ovrBefore": 39,
    "pos": "LB",
-   "residualZ": -1.15,
-   "sample": 221,
+   "residualZ": -1.01,
+   "sample": 260,
    "tid": 5
-  },
-  "5817": {
-   "applied": {
-    "ovr": -1,
-    "ovrs.LB": -1,
-    "pcv": -1,
-    "pot": -1,
-    "rns": -1,
-    "tck": -1
-   },
-   "delta": -1,
-   "name": "Micah McFadden",
-   "ovrAfter": 50,
-   "ovrBefore": 51,
-   "pos": "LB",
-   "residualZ": -0.32,
-   "sample": 403,
-   "tid": 23
   },
   "582": {
    "applied": {
@@ -6946,7 +7069,7 @@
    "ovrAfter": 55,
    "ovrBefore": 56,
    "pos": "LB",
-   "residualZ": -0.3,
+   "residualZ": -0.32,
    "sample": 445,
    "tid": 13
   },
@@ -6964,26 +7087,26 @@
    "ovrAfter": 48,
    "ovrBefore": 51,
    "pos": "QB",
-   "residualZ": -1.57,
+   "residualZ": -1.67,
    "sample": 85,
    "tid": 20
   },
   "5858": {
    "applied": {
-    "ovr": 1,
-    "ovrs.S": 1,
-    "pcv": 1,
-    "pot": 1,
-    "rns": 1,
-    "tck": 1
+    "ovr": 2,
+    "ovrs.S": 2,
+    "pcv": 2,
+    "pot": 2,
+    "rns": 2,
+    "tck": 2
    },
-   "delta": 1,
+   "delta": 2,
    "name": "Kyle Hamilton",
-   "ovrAfter": 82,
+   "ovrAfter": 83,
    "ovrBefore": 81,
    "pos": "S",
-   "residualZ": 0.31,
-   "sample": 737,
+   "residualZ": 0.47,
+   "sample": 815,
    "tid": 2
   },
   "5861": {
@@ -7000,45 +7123,45 @@
    "ovrAfter": 57,
    "ovrBefore": 56,
    "pos": "S",
-   "residualZ": 0.42,
-   "sample": 743,
+   "residualZ": 0.29,
+   "sample": 807,
    "tid": 26
-  },
-  "5862": {
-   "applied": {
-    "ovr": -1,
-    "ovrs.S": -1,
-    "pcv": -1,
-    "pot": -1,
-    "rns": -1,
-    "tck": -1
-   },
-   "delta": -1,
-   "name": "Jalen Pitre",
-   "ovrAfter": 70,
-   "ovrBefore": 71,
-   "pos": "S",
-   "residualZ": -0.18,
-   "sample": 615,
-   "tid": 12
   },
   "5863": {
    "applied": {
-    "ovr": 1,
-    "ovrs.S": 1,
-    "pcv": 1,
-    "pot": 1,
-    "rns": 1,
-    "tck": 1
+    "ovr": 2,
+    "ovrs.S": 2,
+    "pcv": 2,
+    "pot": 2,
+    "rns": 2,
+    "tck": 2
    },
-   "delta": 1,
+   "delta": 2,
    "name": "Bryan Cook",
-   "ovrAfter": 47,
+   "ovrAfter": 48,
    "ovrBefore": 46,
    "pos": "S",
-   "residualZ": 0.26,
-   "sample": 673,
+   "residualZ": 0.7,
+   "sample": 735,
    "tid": 6
+  },
+  "587": {
+   "applied": {
+    "ovr": 2,
+    "ovrs.DL": 2,
+    "pot": 2,
+    "prs": 2,
+    "rns": 2,
+    "tck": 2
+   },
+   "delta": 2,
+   "name": "Leonard Williams",
+   "ovrAfter": 77,
+   "ovrBefore": 75,
+   "pos": "DL",
+   "residualZ": 0.55,
+   "sample": 471,
+   "tid": 28
   },
   "5871": {
    "applied": {
@@ -7054,8 +7177,8 @@
    "ovrAfter": 73,
    "ovrBefore": 71,
    "pos": "S",
-   "residualZ": 0.72,
-   "sample": 559,
+   "residualZ": 0.66,
+   "sample": 641,
    "tid": 31
   },
   "5872": {
@@ -7072,8 +7195,8 @@
    "ovrAfter": 51,
    "ovrBefore": 47,
    "pos": "S",
-   "residualZ": 3.2,
-   "sample": 735,
+   "residualZ": 3.08,
+   "sample": 797,
    "tid": 18
   },
   "5875": {
@@ -7090,9 +7213,26 @@
    "ovrAfter": 69,
    "ovrBefore": 68,
    "pos": "S",
-   "residualZ": 0.27,
-   "sample": 498,
+   "residualZ": 0.3,
+   "sample": 549,
    "tid": 12
+  },
+  "5876": {
+   "applied": {
+    "ovr": -1,
+    "ovrs.S": -1,
+    "pcv": -1,
+    "pot": -1,
+    "tck": -1
+   },
+   "delta": -1,
+   "name": "Markquese Bell",
+   "ovrAfter": 28,
+   "ovrBefore": 29,
+   "pos": "S",
+   "residualZ": -0.29,
+   "sample": 323,
+   "tid": 8
   },
   "588": {
    "applied": {
@@ -7108,8 +7248,8 @@
    "ovrAfter": 57,
    "ovrBefore": 58,
    "pos": "DL",
-   "residualZ": -0.35,
-   "sample": 361,
+   "residualZ": -0.46,
+   "sample": 389,
    "tid": 16
   },
   "5885": {
@@ -7125,7 +7265,7 @@
    "ovrAfter": 74,
    "ovrBefore": 72,
    "pos": "K",
-   "residualZ": 0.59,
+   "residualZ": 0.57,
    "sample": 26,
    "tid": 17
   },
@@ -7143,8 +7283,8 @@
    "ovrAfter": 61,
    "ovrBefore": 60,
    "pos": "RB",
-   "residualZ": 0.28,
-   "sample": 177,
+   "residualZ": 0.19,
+   "sample": 190,
    "tid": 20
   },
   "5890": {
@@ -7160,61 +7300,79 @@
    "ovrAfter": 62,
    "ovrBefore": 65,
    "pos": "P",
-   "residualZ": -0.89,
-   "sample": 43,
+   "residualZ": -0.82,
+   "sample": 45,
    "tid": 15
   },
   "5892": {
    "applied": {
-    "ovr": 4,
-    "ovrs.P": 4,
-    "pac": 4,
-    "pot": 4,
-    "ppw": 4
+    "ovr": 2,
+    "ovrs.P": 2,
+    "pac": 2,
+    "pot": 2,
+    "ppw": 2
    },
-   "delta": 4,
+   "delta": 2,
    "name": "Jordan Stout",
-   "ovrAfter": 69,
+   "ovrAfter": 67,
    "ovrBefore": 65,
    "pos": "P",
-   "residualZ": 1.09,
-   "sample": 48,
+   "residualZ": 0.66,
+   "sample": 51,
    "tid": 23
+  },
+  "5897": {
+   "applied": {
+    "hnd": -1,
+    "ovr": -1,
+    "ovrs.TE": -1,
+    "pot": -1,
+    "rbk": -1,
+    "rtr": -1
+   },
+   "delta": -1,
+   "name": "Chig Okonkwo",
+   "ovrAfter": 49,
+   "ovrBefore": 50,
+   "pos": "TE",
+   "residualZ": -0.26,
+   "sample": 63,
+   "tid": 31
   },
   "5962": {
    "applied": {
-    "bsc": 4,
-    "elu": 4,
-    "hnd": 4,
-    "ovr": 4,
-    "ovrs.RB": 4,
-    "pot": 4
+    "bsc": 3,
+    "elu": 3,
+    "hnd": 3,
+    "ovr": 3,
+    "ovrs.RB": 3,
+    "pot": 3
    },
-   "delta": 4,
+   "delta": 3,
    "name": "Jaylen Warren",
-   "ovrAfter": 66,
+   "ovrAfter": 65,
    "ovrBefore": 62,
    "pos": "RB",
-   "residualZ": 1.06,
-   "sample": 209,
+   "residualZ": 0.88,
+   "sample": 225,
    "tid": 26
   },
   "598": {
    "applied": {
-    "ovr": 5,
-    "ovrs.DL": 5,
-    "pot": 5,
-    "prs": 5,
-    "rns": 5,
-    "tck": 5
+    "ovr": 6,
+    "ovrs.DL": 6,
+    "pot": 6,
+    "prs": 6,
+    "rns": 6,
+    "tck": 6
    },
-   "delta": 5,
+   "delta": 6,
    "name": "Zach Allen",
-   "ovrAfter": 63,
+   "ovrAfter": 64,
    "ovrBefore": 58,
    "pos": "DL",
-   "residualZ": 1.66,
-   "sample": 564,
+   "residualZ": 1.65,
+   "sample": 622,
    "tid": 9
   },
   "600": {
@@ -7231,8 +7389,8 @@
    "ovrAfter": 55,
    "ovrBefore": 53,
    "pos": "DL",
-   "residualZ": 0.61,
-   "sample": 455,
+   "residualZ": 0.51,
+   "sample": 476,
    "tid": 28
   },
   "606": {
@@ -7248,42 +7406,42 @@
    "ovrAfter": 62,
    "ovrBefore": 68,
    "pos": "WR",
-   "residualZ": -2.09,
-   "sample": 56,
+   "residualZ": -2.18,
+   "sample": 62,
    "tid": 9
   },
   "608": {
    "applied": {
-    "hnd": -3,
-    "ovr": -3,
-    "ovrs.WR": -3,
-    "pot": -3,
-    "rtr": -3
+    "hnd": -2,
+    "ovr": -2,
+    "ovrs.WR": -2,
+    "pot": -2,
+    "rtr": -2
    },
-   "delta": -3,
+   "delta": -2,
    "name": "DK Metcalf",
-   "ovrAfter": 64,
+   "ovrAfter": 65,
    "ovrBefore": 67,
    "pos": "WR",
-   "residualZ": -0.92,
-   "sample": 85,
+   "residualZ": -0.72,
+   "sample": 91,
    "tid": 26
   },
   "61": {
    "applied": {
-    "ovr": -2,
-    "ovrs.QB": -2,
-    "pot": -2,
-    "tha": -2,
-    "thp": -2,
-    "thv": -2
+    "ovr": -3,
+    "ovrs.QB": -3,
+    "pot": -3,
+    "tha": -3,
+    "thp": -3,
+    "thv": -3
    },
-   "delta": -2,
+   "delta": -3,
    "name": "Jalen Hurts",
-   "ovrAfter": 76,
+   "ovrAfter": 75,
    "ovrBefore": 78,
    "pos": "QB",
-   "residualZ": -0.82,
+   "residualZ": -0.93,
    "sample": 190,
    "tid": 25
   },
@@ -7301,7 +7459,7 @@
    "ovrAfter": 75,
    "ovrBefore": 76,
    "pos": "S",
-   "residualZ": -0.57,
+   "residualZ": -0.56,
    "sample": 193,
    "tid": 17
   },
@@ -7318,8 +7476,8 @@
    "ovrAfter": 59,
    "ovrBefore": 63,
    "pos": "P",
-   "residualZ": -1.2,
-   "sample": 48,
+   "residualZ": -1.28,
+   "sample": 53,
    "tid": 29
   },
   "631": {
@@ -7336,8 +7494,8 @@
    "ovrAfter": 67,
    "ovrBefore": 66,
    "pos": "DL",
-   "residualZ": 0.39,
-   "sample": 441,
+   "residualZ": 0.17,
+   "sample": 507,
    "tid": 5
   },
   "632": {
@@ -7354,26 +7512,26 @@
    "ovrAfter": 77,
    "ovrBefore": 74,
    "pos": "QB",
-   "residualZ": 0.79,
-   "sample": 430,
+   "residualZ": 0.68,
+   "sample": 465,
    "tid": 14
   },
   "638": {
    "applied": {
-    "ovr": 4,
-    "ovrs.DL": 4,
-    "pot": 4,
-    "prs": 4,
-    "rns": 4,
-    "tck": 4
+    "ovr": 3,
+    "ovrs.DL": 3,
+    "pot": 3,
+    "prs": 3,
+    "rns": 3,
+    "tck": 3
    },
-   "delta": 4,
+   "delta": 3,
    "name": "Jeffery Simmons",
-   "ovrAfter": 80,
+   "ovrAfter": 79,
    "ovrBefore": 76,
    "pos": "DL",
-   "residualZ": 1.1,
-   "sample": 740,
+   "residualZ": 0.93,
+   "sample": 814,
    "tid": 5
   },
   "64": {
@@ -7390,25 +7548,25 @@
    "ovrAfter": 82,
    "ovrBefore": 79,
    "pos": "TE",
-   "residualZ": 0.9,
-   "sample": 78,
+   "residualZ": 0.87,
+   "sample": 82,
    "tid": 27
   },
   "644": {
    "applied": {
-    "ovr": -3,
-    "ovrs.S": -3,
-    "pcv": -3,
-    "pot": -3,
-    "rns": -3,
-    "tck": -3
+    "ovr": -4,
+    "ovrs.S": -4,
+    "pcv": -4,
+    "pot": -4,
+    "rns": -4,
+    "tck": -4
    },
-   "delta": -3,
+   "delta": -4,
    "name": "Justin Reid",
-   "ovrAfter": 62,
+   "ovrAfter": 61,
    "ovrBefore": 65,
    "pos": "S",
-   "residualZ": -1.17,
+   "residualZ": -1.23,
    "sample": 555,
    "tid": 22
   },
@@ -7426,8 +7584,8 @@
    "ovrAfter": 65,
    "ovrBefore": 64,
    "pos": "S",
-   "residualZ": 0.38,
-   "sample": 787,
+   "residualZ": 0.27,
+   "sample": 850,
    "tid": 24
   },
   "6449": {
@@ -7444,8 +7602,8 @@
    "ovrAfter": 37,
    "ovrBefore": 35,
    "pos": "DL",
-   "residualZ": 0.62,
-   "sample": 303,
+   "residualZ": 0.65,
+   "sample": 323,
    "tid": 9
   },
   "6465": {
@@ -7462,7 +7620,7 @@
    "ovrAfter": 56,
    "ovrBefore": 57,
    "pos": "LB",
-   "residualZ": -0.44,
+   "residualZ": -0.42,
    "sample": 328,
    "tid": 10
   },
@@ -7479,7 +7637,7 @@
    "ovrAfter": 52,
    "ovrBefore": 56,
    "pos": "S",
-   "residualZ": -1.8,
+   "residualZ": -1.92,
    "sample": 322,
    "tid": 20
   },
@@ -7497,26 +7655,26 @@
    "ovrAfter": 59,
    "ovrBefore": 56,
    "pos": "DL",
-   "residualZ": 1.59,
+   "residualZ": 1.69,
    "sample": 181,
    "tid": 8
   },
   "6492": {
    "applied": {
-    "ovr": -4,
-    "ovrs.S": -4,
-    "pcv": -4,
-    "pot": -4,
-    "rns": -4,
-    "tck": -4
+    "ovr": -1,
+    "ovrs.S": -1,
+    "pcv": -1,
+    "pot": -1,
+    "rns": -1,
+    "tck": -1
    },
-   "delta": -4,
+   "delta": -1,
    "name": "Rodney Thomas II",
-   "ovrAfter": 44,
+   "ovrAfter": 47,
    "ovrBefore": 48,
    "pos": "S",
-   "residualZ": -1.72,
-   "sample": 275,
+   "residualZ": -0.58,
+   "sample": 295,
    "tid": 28
   },
   "658": {
@@ -7533,8 +7691,8 @@
    "ovrAfter": 81,
    "ovrBefore": 83,
    "pos": "S",
-   "residualZ": -0.52,
-   "sample": 789,
+   "residualZ": -0.54,
+   "sample": 846,
    "tid": 14
   },
   "66": {
@@ -7551,7 +7709,7 @@
    "ovrAfter": 71,
    "ovrBefore": 75,
    "pos": "WR",
-   "residualZ": -2.17,
+   "residualZ": -2.21,
    "sample": 26,
    "tid": 21
   },
@@ -7569,41 +7727,41 @@
    "ovrAfter": 63,
    "ovrBefore": 65,
    "pos": "S",
-   "residualZ": -0.68,
+   "residualZ": -0.63,
    "sample": 486,
    "tid": 8
   },
   "667": {
    "applied": {
-    "hnd": -1,
-    "ovr": -1,
-    "ovrs.WR": -1,
-    "pot": -1,
-    "rtr": -1
+    "hnd": -2,
+    "ovr": -2,
+    "ovrs.WR": -2,
+    "pot": -2,
+    "rtr": -2
    },
-   "delta": -1,
+   "delta": -2,
    "name": "Justin Jefferson",
-   "ovrAfter": 85,
+   "ovrAfter": 84,
    "ovrBefore": 86,
    "pos": "WR",
-   "residualZ": -0.37,
-   "sample": 105,
+   "residualZ": -0.5,
+   "sample": 119,
    "tid": 20
   },
   "668": {
    "applied": {
-    "kac": 4,
-    "kpw": 4,
-    "ovr": 4,
-    "ovrs.K": 4,
-    "pot": 4
+    "kac": 3,
+    "kpw": 3,
+    "ovr": 3,
+    "ovrs.K": 3,
+    "pot": 3
    },
-   "delta": 4,
+   "delta": 3,
    "name": "Tyler Bass",
-   "ovrAfter": 67,
+   "ovrAfter": 66,
    "ovrBefore": 63,
    "pos": "K",
-   "residualZ": 1.23,
+   "residualZ": 0.99,
    "sample": 28,
    "tid": 3
   },
@@ -7621,26 +7779,26 @@
    "ovrAfter": 55,
    "ovrBefore": 56,
    "pos": "RB",
-   "residualZ": -0.56,
-   "sample": 64,
+   "residualZ": -0.47,
+   "sample": 70,
    "tid": 31
   },
   "675": {
    "applied": {
-    "ovr": 1,
-    "ovrs.LB": 1,
-    "pcv": 1,
-    "pot": 1,
-    "rns": 1,
-    "tck": 1
+    "ovr": 2,
+    "ovrs.LB": 2,
+    "pcv": 2,
+    "pot": 2,
+    "rns": 2,
+    "tck": 2
    },
-   "delta": 1,
+   "delta": 2,
    "name": "Patrick Queen",
-   "ovrAfter": 68,
+   "ovrAfter": 69,
    "ovrBefore": 67,
    "pos": "LB",
-   "residualZ": 0.34,
-   "sample": 761,
+   "residualZ": 0.42,
+   "sample": 825,
    "tid": 26
   },
   "6797": {
@@ -7656,25 +7814,25 @@
    "ovrAfter": 69,
    "ovrBefore": 70,
    "pos": "P",
-   "residualZ": -0.4,
-   "sample": 47,
+   "residualZ": -0.2,
+   "sample": 49,
    "tid": 17
   },
   "6798": {
    "applied": {
-    "ovr": -1,
-    "ovrs.P": -1,
-    "pac": -1,
-    "pot": -1,
-    "ppw": -1
+    "ovr": -2,
+    "ovrs.P": -2,
+    "pac": -2,
+    "pot": -2,
+    "ppw": -2
    },
-   "delta": -1,
+   "delta": -2,
    "name": "Thomas Morstead",
-   "ovrAfter": 64,
+   "ovrAfter": 63,
    "ovrBefore": 65,
    "pos": "P",
-   "residualZ": -0.79,
-   "sample": 13,
+   "residualZ": -0.82,
+   "sample": 17,
    "tid": 30
   },
   "681": {
@@ -7691,43 +7849,43 @@
    "ovrAfter": 55,
    "ovrBefore": 54,
    "pos": "DL",
-   "residualZ": 0.47,
+   "residualZ": 0.48,
    "sample": 412,
    "tid": 4
   },
   "683": {
    "applied": {
-    "ovr": -3,
-    "ovrs.S": -3,
-    "pcv": -3,
-    "pot": -3,
-    "rns": -3,
-    "tck": -3
+    "ovr": -4,
+    "ovrs.S": -4,
+    "pcv": -4,
+    "pot": -4,
+    "rns": -4,
+    "tck": -4
    },
-   "delta": -3,
+   "delta": -4,
    "name": "Nick Scott",
-   "ovrAfter": 47,
+   "ovrAfter": 46,
    "ovrBefore": 50,
    "pos": "S",
-   "residualZ": -1.1,
-   "sample": 482,
+   "residualZ": -1.33,
+   "sample": 486,
    "tid": 4
   },
   "687": {
    "applied": {
-    "ovr": -3,
-    "ovrs.LB": -3,
-    "pcv": -3,
-    "pot": -3,
-    "rns": -3,
-    "tck": -3
+    "ovr": -4,
+    "ovrs.LB": -4,
+    "pcv": -4,
+    "pot": -4,
+    "rns": -4,
+    "tck": -4
    },
-   "delta": -3,
+   "delta": -4,
    "name": "Kenneth Murray Jr.",
-   "ovrAfter": 46,
+   "ovrAfter": 45,
    "ovrBefore": 49,
    "pos": "LB",
-   "residualZ": -2.24,
+   "residualZ": -2.36,
    "sample": 128,
    "tid": 12
   },
@@ -7745,45 +7903,45 @@
    "ovrAfter": 56,
    "ovrBefore": 58,
    "pos": "DL",
-   "residualZ": -0.64,
-   "sample": 513,
+   "residualZ": -0.59,
+   "sample": 576,
    "tid": 5
   },
   "695": {
    "applied": {
-    "ovr": 3,
-    "ovrs.S": 3,
-    "pcv": 3,
-    "pot": 3,
-    "rns": 3,
-    "tck": 3
+    "ovr": 4,
+    "ovrs.S": 4,
+    "pcv": 4,
+    "pot": 4,
+    "rns": 4,
+    "tck": 4
    },
-   "delta": 3,
+   "delta": 4,
    "name": "Xavier McKinney",
-   "ovrAfter": 86,
+   "ovrAfter": 87,
    "ovrBefore": 83,
    "pos": "S",
-   "residualZ": 0.97,
-   "sample": 818,
+   "residualZ": 1.39,
+   "sample": 883,
    "tid": 11
   },
-  "697": {
+  "7": {
    "applied": {
-    "ovr": 1,
-    "ovrs.DL": 1,
-    "pot": 1,
-    "prs": 1,
-    "rns": 1,
-    "tck": 1
+    "ovr": -1,
+    "ovrs.DL": -1,
+    "pot": -1,
+    "prs": -1,
+    "rns": -1,
+    "tck": -1
    },
-   "delta": 1,
-   "name": "Maxx Crosby",
-   "ovrAfter": 85,
-   "ovrBefore": 84,
+   "delta": -1,
+   "name": "Myles Garrett",
+   "ovrAfter": 93,
+   "ovrBefore": 94,
    "pos": "DL",
-   "residualZ": 0.27,
-   "sample": 722,
-   "tid": 16
+   "residualZ": -0.7,
+   "sample": 210,
+   "tid": 18
   },
   "709": {
    "applied": {
@@ -7799,8 +7957,8 @@
    "ovrAfter": 70,
    "ovrBefore": 74,
    "pos": "S",
-   "residualZ": -1.27,
-   "sample": 693,
+   "residualZ": -1.1,
+   "sample": 755,
    "tid": 18
   },
   "7150": {
@@ -7817,8 +7975,8 @@
    "ovrAfter": 46,
    "ovrBefore": 42,
    "pos": "S",
-   "residualZ": 1.95,
-   "sample": 695,
+   "residualZ": 1.84,
+   "sample": 768,
    "tid": 31
   },
   "7161": {
@@ -7835,9 +7993,27 @@
    "ovrAfter": 52,
    "ovrBefore": 53,
    "pos": "S",
-   "residualZ": -0.3,
-   "sample": 366,
+   "residualZ": -0.44,
+   "sample": 414,
    "tid": 30
+  },
+  "7168": {
+   "applied": {
+    "ovr": -1,
+    "ovrs.DL": -1,
+    "pot": -1,
+    "prs": -1,
+    "rns": -1,
+    "tck": -1
+   },
+   "delta": -1,
+   "name": "Timothy Horne",
+   "ovrAfter": 26,
+   "ovrBefore": 27,
+   "pos": "DL",
+   "residualZ": -0.28,
+   "sample": 167,
+   "tid": -1
   },
   "7185": {
    "applied": {
@@ -7852,8 +8028,8 @@
    "ovrAfter": 54,
    "ovrBefore": 51,
    "pos": "P",
-   "residualZ": 1.06,
-   "sample": 36,
+   "residualZ": 0.98,
+   "sample": 39,
    "tid": 27
   },
   "719": {
@@ -7870,7 +8046,7 @@
    "ovrAfter": 84,
    "ovrBefore": 82,
    "pos": "QB",
-   "residualZ": 0.55,
+   "residualZ": 0.54,
    "sample": 531,
    "tid": 8
   },
@@ -7888,7 +8064,7 @@
    "ovrAfter": 36,
    "ovrBefore": 35,
    "pos": "LB",
-   "residualZ": 0.44,
+   "residualZ": 0.45,
    "sample": 453,
    "tid": 12
   },
@@ -7906,8 +8082,8 @@
    "ovrAfter": 64,
    "ovrBefore": 62,
    "pos": "DL",
-   "residualZ": 0.69,
-   "sample": 502,
+   "residualZ": 0.62,
+   "sample": 560,
    "tid": 31
   },
   "720": {
@@ -7924,7 +8100,7 @@
    "ovrAfter": 55,
    "ovrBefore": 54,
    "pos": "QB",
-   "residualZ": 0.25,
+   "residualZ": 0.3,
    "sample": 429,
    "tid": 7
   },
@@ -7941,42 +8117,25 @@
    "ovrAfter": 73,
    "ovrBefore": 75,
    "pos": "K",
-   "residualZ": -0.73,
-   "sample": 23,
+   "residualZ": -0.65,
+   "sample": 24,
    "tid": 28
-  },
-  "722": {
-   "applied": {
-    "ovr": 2,
-    "ovrs.P": 2,
-    "pac": 2,
-    "pot": 2,
-    "ppw": 2
-   },
-   "delta": 2,
-   "name": "Braden Mann",
-   "ovrAfter": 70,
-   "ovrBefore": 68,
-   "pos": "P",
-   "residualZ": 0.45,
-   "sample": 59,
-   "tid": 25
   },
   "7229": {
    "applied": {
-    "ovr": -2,
-    "ovrs.P": -2,
-    "pac": -2,
-    "pot": -2,
-    "ppw": -2
+    "ovr": -3,
+    "ovrs.P": -3,
+    "pac": -3,
+    "pot": -3,
+    "ppw": -3
    },
-   "delta": -2,
+   "delta": -3,
    "name": "Ryan Wright",
-   "ovrAfter": 51,
+   "ovrAfter": 50,
    "ovrBefore": 53,
    "pos": "P",
-   "residualZ": -0.78,
-   "sample": 44,
+   "residualZ": -0.8,
+   "sample": 48,
    "tid": 22
   },
   "7239": {
@@ -7993,8 +8152,8 @@
    "ovrAfter": 59,
    "ovrBefore": 60,
    "pos": "RB",
-   "residualZ": -0.49,
-   "sample": 101,
+   "residualZ": -0.54,
+   "sample": 114,
    "tid": 20
   },
   "7317": {
@@ -8010,25 +8169,25 @@
    "ovrAfter": 52,
    "ovrBefore": 56,
    "pos": "WR",
-   "residualZ": -1.74,
-   "sample": 36,
+   "residualZ": -1.67,
+   "sample": 38,
    "tid": 28
   },
   "736": {
    "applied": {
-    "ovr": -2,
-    "ovrs.P": -2,
-    "pac": -2,
-    "pot": -2,
-    "ppw": -2
+    "ovr": -1,
+    "ovrs.P": -1,
+    "pac": -1,
+    "pot": -1,
+    "ppw": -1
    },
-   "delta": -2,
+   "delta": -1,
    "name": "Logan Cooke",
-   "ovrAfter": 70,
+   "ovrAfter": 71,
    "ovrBefore": 72,
    "pos": "P",
-   "residualZ": -0.55,
-   "sample": 40,
+   "residualZ": -0.36,
+   "sample": 42,
    "tid": 14
   },
   "74": {
@@ -8045,8 +8204,8 @@
    "ovrAfter": 74,
    "ovrBefore": 71,
    "pos": "WR",
-   "residualZ": 1.15,
-   "sample": 60,
+   "residualZ": 0.94,
+   "sample": 63,
    "tid": 27
   },
   "741": {
@@ -8063,9 +8222,45 @@
    "ovrAfter": 67,
    "ovrBefore": 71,
    "pos": "DL",
-   "residualZ": -1.17,
-   "sample": 506,
+   "residualZ": -1.28,
+   "sample": 550,
    "tid": 29
+  },
+  "7413": {
+   "applied": {
+    "ovr": 1,
+    "ovrs.QB": 1,
+    "pot": 1,
+    "tha": 1,
+    "thp": 1,
+    "thv": 1
+   },
+   "delta": 1,
+   "name": "Anthony Richardson",
+   "ovrAfter": 57,
+   "ovrBefore": 56,
+   "pos": "QB",
+   "residualZ": 0.76,
+   "sample": 88,
+   "tid": 13
+  },
+  "7416": {
+   "applied": {
+    "ovr": 1,
+    "ovrs.QB": 1,
+    "pot": 1,
+    "tha": 1,
+    "thp": 1,
+    "thv": 1
+   },
+   "delta": 1,
+   "name": "Bryce Young",
+   "ovrAfter": 70,
+   "ovrBefore": 69,
+   "pos": "QB",
+   "residualZ": 0.35,
+   "sample": 521,
+   "tid": 4
   },
   "7417": {
    "applied": {
@@ -8081,8 +8276,8 @@
    "ovrAfter": 82,
    "ovrBefore": 81,
    "pos": "QB",
-   "residualZ": 0.36,
-   "sample": 491,
+   "residualZ": 0.15,
+   "sample": 544,
    "tid": 12
   },
   "7421": {
@@ -8099,8 +8294,8 @@
    "ovrAfter": 45,
    "ovrBefore": 47,
    "pos": "QB",
-   "residualZ": -0.89,
-   "sample": 130,
+   "residualZ": -0.88,
+   "sample": 139,
    "tid": 25
   },
   "7426": {
@@ -8117,7 +8312,7 @@
    "ovrAfter": 87,
    "ovrBefore": 80,
    "pos": "RB",
-   "residualZ": 2.32,
+   "residualZ": 2.43,
    "sample": 315,
    "tid": 10
   },
@@ -8135,7 +8330,7 @@
    "ovrAfter": 74,
    "ovrBefore": 76,
    "pos": "RB",
-   "residualZ": -1.52,
+   "residualZ": -1.54,
    "sample": 41,
    "tid": 19
   },
@@ -8153,8 +8348,8 @@
    "ovrAfter": 57,
    "ovrBefore": 55,
    "pos": "RB",
-   "residualZ": 0.84,
-   "sample": 89,
+   "residualZ": 0.92,
+   "sample": 109,
    "tid": 28
   },
   "7434": {
@@ -8171,8 +8366,8 @@
    "ovrAfter": 90,
    "ovrBefore": 83,
    "pos": "WR",
-   "residualZ": 2.0,
-   "sample": 120,
+   "residualZ": 2.39,
+   "sample": 129,
    "tid": 28
   },
   "7435": {
@@ -8189,7 +8384,7 @@
    "ovrAfter": 56,
    "ovrBefore": 54,
    "pos": "WR",
-   "residualZ": 0.99,
+   "residualZ": 1.04,
    "sample": 31,
    "tid": 12
   },
@@ -8206,8 +8401,8 @@
    "ovrAfter": 59,
    "ovrBefore": 61,
    "pos": "WR",
-   "residualZ": -0.91,
-   "sample": 41,
+   "residualZ": -0.69,
+   "sample": 46,
    "tid": 20
   },
   "7437": {
@@ -8224,7 +8419,7 @@
    "ovrAfter": 50,
    "ovrBefore": 51,
    "pos": "WR",
-   "residualZ": -0.59,
+   "residualZ": -0.6,
    "sample": 21,
    "tid": 9
   },
@@ -8242,25 +8437,26 @@
    "ovrAfter": 60,
    "ovrBefore": 56,
    "pos": "WR",
-   "residualZ": 1.36,
+   "residualZ": 1.38,
    "sample": 81,
    "tid": 14
   },
   "7440": {
    "applied": {
-    "hnd": -1,
-    "ovr": -1,
-    "ovrs.WR": -1,
-    "pot": -1,
-    "rtr": -1
+    "elu": 1,
+    "hnd": 1,
+    "ovr": 1,
+    "ovrs.WR": 1,
+    "pot": 1,
+    "rtr": 1
    },
-   "delta": -1,
+   "delta": 1,
    "name": "Quentin Johnston",
-   "ovrAfter": 55,
+   "ovrAfter": 57,
    "ovrBefore": 56,
    "pos": "WR",
-   "residualZ": -0.46,
-   "sample": 40,
+   "residualZ": 0.23,
+   "sample": 48,
    "tid": 17
   },
   "7441": {
@@ -8277,26 +8473,26 @@
    "ovrAfter": 50,
    "ovrBefore": 51,
    "pos": "WR",
-   "residualZ": -0.28,
-   "sample": 67,
+   "residualZ": -0.23,
+   "sample": 77,
    "tid": 12
   },
   "7442": {
    "applied": {
-    "elu": 2,
-    "hnd": 2,
-    "ovr": 2,
-    "ovrs.WR": 2,
-    "pot": 2,
-    "rtr": 2
+    "elu": 3,
+    "hnd": 3,
+    "ovr": 3,
+    "ovrs.WR": 3,
+    "pot": 3,
+    "rtr": 3
    },
-   "delta": 2,
+   "delta": 3,
    "name": "Zay Flowers",
-   "ovrAfter": 74,
+   "ovrAfter": 75,
    "ovrBefore": 72,
    "pos": "WR",
-   "residualZ": 0.7,
-   "sample": 89,
+   "residualZ": 0.8,
+   "sample": 98,
    "tid": 2
   },
   "7446": {
@@ -8313,7 +8509,7 @@
    "ovrAfter": 51,
    "ovrBefore": 50,
    "pos": "WR",
-   "residualZ": 0.69,
+   "residualZ": 0.72,
    "sample": 32,
    "tid": 25
   },
@@ -8331,9 +8527,26 @@
    "ovrAfter": 59,
    "ovrBefore": 58,
    "pos": "DL",
-   "residualZ": 0.48,
-   "sample": 482,
+   "residualZ": 0.34,
+   "sample": 519,
    "tid": 6
+  },
+  "7450": {
+   "applied": {
+    "hnd": -1,
+    "ovr": -1,
+    "ovrs.WR": -1,
+    "pot": -1,
+    "rtr": -1
+   },
+   "delta": -1,
+   "name": "Josh Downs",
+   "ovrAfter": 55,
+   "ovrBefore": 56,
+   "pos": "WR",
+   "residualZ": -0.24,
+   "sample": 86,
+   "tid": 15
   },
   "7454": {
    "applied": {
@@ -8349,8 +8562,8 @@
    "ovrAfter": 58,
    "ovrBefore": 56,
    "pos": "TE",
-   "residualZ": 0.76,
-   "sample": 58,
+   "residualZ": 0.55,
+   "sample": 64,
    "tid": 16
   },
   "7456": {
@@ -8367,8 +8580,8 @@
    "ovrAfter": 68,
    "ovrBefore": 66,
    "pos": "TE",
-   "residualZ": 0.6,
-   "sample": 71,
+   "residualZ": 0.57,
+   "sample": 75,
    "tid": 10
   },
   "7457": {
@@ -8385,8 +8598,8 @@
    "ovrAfter": 70,
    "ovrBefore": 66,
    "pos": "TE",
-   "residualZ": 1.48,
-   "sample": 50,
+   "residualZ": 1.32,
+   "sample": 55,
    "tid": 3
   },
   "746": {
@@ -8402,8 +8615,8 @@
    "ovrAfter": 54,
    "ovrBefore": 57,
    "pos": "DL",
-   "residualZ": -1.04,
-   "sample": 341,
+   "residualZ": -0.94,
+   "sample": 371,
    "tid": 29
   },
   "7460": {
@@ -8420,8 +8633,8 @@
    "ovrAfter": 50,
    "ovrBefore": 48,
    "pos": "TE",
-   "residualZ": 1.03,
-   "sample": 36,
+   "residualZ": 0.83,
+   "sample": 38,
    "tid": 26
   },
   "747": {
@@ -8438,8 +8651,8 @@
    "ovrAfter": 75,
    "ovrBefore": 74,
    "pos": "DL",
-   "residualZ": 0.31,
-   "sample": 451,
+   "residualZ": 0.2,
+   "sample": 499,
    "tid": 4
   },
   "7498": {
@@ -8456,9 +8669,27 @@
    "ovrAfter": 64,
    "ovrBefore": 66,
    "pos": "DL",
-   "residualZ": -0.62,
-   "sample": 569,
+   "residualZ": -0.68,
+   "sample": 618,
    "tid": 6
+  },
+  "7499": {
+   "applied": {
+    "ovr": 1,
+    "ovrs.DL": 1,
+    "pot": 1,
+    "prs": 1,
+    "rns": 1,
+    "tck": 1
+   },
+   "delta": 1,
+   "name": "Jalen Carter",
+   "ovrAfter": 68,
+   "ovrBefore": 67,
+   "pos": "DL",
+   "residualZ": 0.38,
+   "sample": 732,
+   "tid": 25
   },
   "7503": {
    "applied": {
@@ -8474,8 +8705,8 @@
    "ovrAfter": 60,
    "ovrBefore": 59,
    "pos": "DL",
-   "residualZ": 0.32,
-   "sample": 388,
+   "residualZ": 0.27,
+   "sample": 416,
    "tid": 24
   },
   "7505": {
@@ -8492,8 +8723,8 @@
    "ovrAfter": 36,
    "ovrBefore": 34,
    "pos": "DL",
-   "residualZ": 0.97,
-   "sample": 264,
+   "residualZ": 0.93,
+   "sample": 305,
    "tid": 1
   },
   "7507": {
@@ -8510,26 +8741,26 @@
    "ovrAfter": 65,
    "ovrBefore": 61,
    "pos": "DL",
-   "residualZ": 1.3,
-   "sample": 514,
+   "residualZ": 1.21,
+   "sample": 559,
    "tid": 11
   },
   "7511": {
    "applied": {
-    "ovr": -2,
-    "ovrs.DL": -2,
-    "pot": -2,
-    "prs": -2,
-    "rns": -2,
-    "tck": -2
+    "ovr": -1,
+    "ovrs.DL": -1,
+    "pot": -1,
+    "prs": -1,
+    "rns": -1,
+    "tck": -1
    },
-   "delta": -2,
+   "delta": -1,
    "name": "Calijah Kancey",
-   "ovrAfter": 58,
+   "ovrAfter": 59,
    "ovrBefore": 60,
    "pos": "DL",
-   "residualZ": -0.63,
-   "sample": 447,
+   "residualZ": -0.35,
+   "sample": 486,
    "tid": 29
   },
   "7513": {
@@ -8546,8 +8777,8 @@
    "ovrAfter": 89,
    "ovrBefore": 83,
    "pos": "DL",
-   "residualZ": 2.0,
-   "sample": 565,
+   "residualZ": 1.76,
+   "sample": 616,
    "tid": 12
   },
   "7515": {
@@ -8564,8 +8795,8 @@
    "ovrAfter": 72,
    "ovrBefore": 69,
    "pos": "DL",
-   "residualZ": 0.96,
-   "sample": 495,
+   "residualZ": 0.79,
+   "sample": 545,
    "tid": 25
   },
   "7516": {
@@ -8582,8 +8813,8 @@
    "ovrAfter": 54,
    "ovrBefore": 55,
    "pos": "LB",
-   "residualZ": -0.47,
-   "sample": 490,
+   "residualZ": -0.32,
+   "sample": 547,
    "tid": 12
   },
   "7517": {
@@ -8600,8 +8831,8 @@
    "ovrAfter": 65,
    "ovrBefore": 61,
    "pos": "DL",
-   "residualZ": 1.54,
-   "sample": 391,
+   "residualZ": 1.33,
+   "sample": 425,
    "tid": 28
   },
   "7521": {
@@ -8618,7 +8849,7 @@
    "ovrAfter": 59,
    "ovrBefore": 56,
    "pos": "LB",
-   "residualZ": 1.66,
+   "residualZ": 1.58,
    "sample": 201,
    "tid": 8
   },
@@ -8636,45 +8867,27 @@
    "ovrAfter": 36,
    "ovrBefore": 33,
    "pos": "DL",
-   "residualZ": 0.95,
-   "sample": 374,
+   "residualZ": 1.04,
+   "sample": 394,
    "tid": 11
   },
   "7529": {
    "applied": {
-    "ovr": 2,
-    "ovrs.LB": 2,
-    "pcv": 2,
-    "pot": 2,
-    "rns": 2,
-    "tck": 2
+    "ovr": 3,
+    "ovrs.LB": 3,
+    "pcv": 3,
+    "pot": 3,
+    "rns": 3,
+    "tck": 3
    },
-   "delta": 2,
+   "delta": 3,
    "name": "Trenton Simpson",
-   "ovrAfter": 62,
+   "ovrAfter": 63,
    "ovrBefore": 60,
    "pos": "LB",
-   "residualZ": 0.5,
-   "sample": 521,
+   "residualZ": 0.84,
+   "sample": 581,
    "tid": 2
-  },
-  "7530": {
-   "applied": {
-    "ovr": -2,
-    "ovrs.LB": -2,
-    "pcv": -2,
-    "pot": -2,
-    "rns": -2,
-    "tck": -2
-   },
-   "delta": -2,
-   "name": "Noah Sewell",
-   "ovrAfter": 45,
-   "ovrBefore": 47,
-   "pos": "LB",
-   "residualZ": -0.96,
-   "sample": 139,
-   "tid": 5
   },
   "7531": {
    "applied": {
@@ -8696,38 +8909,56 @@
   },
   "7534": {
    "applied": {
-    "ovr": 2,
-    "ovrs.LB": 2,
-    "pcv": 2,
-    "pot": 2,
-    "rns": 2,
-    "tck": 2
-   },
-   "delta": 2,
-   "name": "Ventrell Miller",
-   "ovrAfter": 43,
-   "ovrBefore": 41,
-   "pos": "LB",
-   "residualZ": 0.65,
-   "sample": 562,
-   "tid": 14
-  },
-  "7565": {
-   "applied": {
     "ovr": 1,
-    "ovrs.S": 1,
+    "ovrs.LB": 1,
     "pcv": 1,
     "pot": 1,
     "rns": 1,
     "tck": 1
    },
    "delta": 1,
+   "name": "Ventrell Miller",
+   "ovrAfter": 42,
+   "ovrBefore": 41,
+   "pos": "LB",
+   "residualZ": 0.44,
+   "sample": 611,
+   "tid": 14
+  },
+  "7545": {
+   "applied": {
+    "ovr": -1,
+    "ovrs.S": -1,
+    "pcv": -1,
+    "pot": -1,
+    "rns": -1,
+    "tck": -1
+   },
+   "delta": -1,
+   "name": "Antonio Johnson Jr.",
+   "ovrAfter": 52,
+   "ovrBefore": 53,
+   "pos": "S",
+   "residualZ": -0.17,
+   "sample": 688,
+   "tid": 14
+  },
+  "7565": {
+   "applied": {
+    "ovr": 2,
+    "ovrs.S": 2,
+    "pcv": 2,
+    "pot": 2,
+    "rns": 2,
+    "tck": 2
+   },
+   "delta": 2,
    "name": "Brian Branch",
-   "ovrAfter": 75,
+   "ovrAfter": 76,
    "ovrBefore": 74,
    "pos": "S",
-   "residualZ": 0.55,
-   "sample": 389,
+   "residualZ": 0.82,
+   "sample": 457,
    "tid": 10
   },
   "7571": {
@@ -8744,8 +8975,8 @@
    "ovrAfter": 71,
    "ovrBefore": 67,
    "pos": "S",
-   "residualZ": 1.06,
-   "sample": 778,
+   "residualZ": 1.44,
+   "sample": 840,
    "tid": 6
   },
   "7572": {
@@ -8762,25 +8993,43 @@
    "ovrAfter": 58,
    "ovrBefore": 57,
    "pos": "WR",
-   "residualZ": 0.47,
-   "sample": 29,
+   "residualZ": 0.46,
+   "sample": 32,
    "tid": 12
+  },
+  "7574": {
+   "applied": {
+    "ovr": 2,
+    "ovrs.S": 2,
+    "pcv": 2,
+    "pot": 2,
+    "rns": 2,
+    "tck": 2
+   },
+   "delta": 2,
+   "name": "DeMarcco Hellams",
+   "ovrAfter": 28,
+   "ovrBefore": 26,
+   "pos": "S",
+   "residualZ": 1.5,
+   "sample": 186,
+   "tid": 1
   },
   "759": {
    "applied": {
-    "ovr": 6,
-    "ovrs.QB": 6,
-    "pot": 6,
-    "tha": 6,
-    "thp": 6,
-    "thv": 6
+    "ovr": 7,
+    "ovrs.QB": 7,
+    "pot": 7,
+    "tha": 7,
+    "thp": 7,
+    "thv": 7
    },
-   "delta": 6,
+   "delta": 7,
    "name": "Drew Lock",
-   "ovrAfter": 55,
+   "ovrAfter": 56,
    "ovrBefore": 49,
    "pos": "QB",
-   "residualZ": 2.9,
+   "residualZ": 3.19,
    "sample": 111,
    "tid": 28
   },
@@ -8797,7 +9046,7 @@
    "ovrAfter": 43,
    "ovrBefore": 44,
    "pos": "P",
-   "residualZ": -0.31,
+   "residualZ": -0.39,
    "sample": 39,
    "tid": 18
   },
@@ -8814,8 +9063,8 @@
    "ovrAfter": 68,
    "ovrBefore": 65,
    "pos": "K",
-   "residualZ": 0.94,
-   "sample": 24,
+   "residualZ": 0.95,
+   "sample": 25,
    "tid": 30
   },
   "7614": {
@@ -8832,8 +9081,8 @@
    "ovrAfter": 69,
    "ovrBefore": 68,
    "pos": "DL",
-   "residualZ": 0.25,
-   "sample": 390,
+   "residualZ": 0.18,
+   "sample": 426,
    "tid": 26
   },
   "762": {
@@ -8850,8 +9099,8 @@
    "ovrAfter": 86,
    "ovrBefore": 84,
    "pos": "DL",
-   "residualZ": 0.74,
-   "sample": 518,
+   "residualZ": 0.64,
+   "sample": 563,
    "tid": 26
   },
   "7629": {
@@ -8868,8 +9117,8 @@
    "ovrAfter": 41,
    "ovrBefore": 40,
    "pos": "LB",
-   "residualZ": 0.38,
-   "sample": 500,
+   "residualZ": 0.31,
+   "sample": 528,
    "tid": 28
   },
   "7635": {
@@ -8886,7 +9135,7 @@
    "ovrAfter": 41,
    "ovrBefore": 43,
    "pos": "RB",
-   "residualZ": -0.95,
+   "residualZ": -0.98,
    "sample": 49,
    "tid": 28
   },
@@ -8904,8 +9153,8 @@
    "ovrAfter": 48,
    "ovrBefore": 50,
    "pos": "RB",
-   "residualZ": -0.73,
-   "sample": 72,
+   "residualZ": -0.91,
+   "sample": 73,
    "tid": 17
   },
   "7649": {
@@ -8922,7 +9171,7 @@
    "ovrAfter": 52,
    "ovrBefore": 51,
    "pos": "RB",
-   "residualZ": 0.33,
+   "residualZ": 0.27,
    "sample": 88,
    "tid": 14
   },
@@ -8940,26 +9189,26 @@
    "ovrAfter": 56,
    "ovrBefore": 55,
    "pos": "DL",
-   "residualZ": 0.2,
-   "sample": 457,
+   "residualZ": 0.29,
+   "sample": 490,
    "tid": 1
   },
   "7654": {
    "applied": {
-    "ovr": -1,
-    "ovrs.DL": -1,
-    "pot": -1,
-    "prs": -1,
-    "rns": -1,
-    "tck": -1
+    "ovr": 1,
+    "ovrs.DL": 1,
+    "pot": 1,
+    "prs": 1,
+    "rns": 1,
+    "tck": 1
    },
-   "delta": -1,
+   "delta": 1,
    "name": "Tyree Wilson",
-   "ovrAfter": 53,
+   "ovrAfter": 55,
    "ovrBefore": 54,
    "pos": "DL",
-   "residualZ": -0.47,
-   "sample": 152,
+   "residualZ": 0.3,
+   "sample": 169,
    "tid": 22
   },
   "766": {
@@ -8976,27 +9225,9 @@
    "ovrAfter": 54,
    "ovrBefore": 56,
    "pos": "S",
-   "residualZ": -1.13,
-   "sample": 315,
+   "residualZ": -0.81,
+   "sample": 375,
    "tid": 2
-  },
-  "7660": {
-   "applied": {
-    "ovr": 1,
-    "ovrs.S": 1,
-    "pcv": 1,
-    "pot": 1,
-    "rns": 1,
-    "tck": 1
-   },
-   "delta": 1,
-   "name": "Ronnie Hickman",
-   "ovrAfter": 66,
-   "ovrBefore": 65,
-   "pos": "S",
-   "residualZ": 0.16,
-   "sample": 694,
-   "tid": 7
   },
   "7670": {
    "applied": {
@@ -9012,7 +9243,7 @@
    "ovrAfter": 45,
    "ovrBefore": 46,
    "pos": "LB",
-   "residualZ": -0.25,
+   "residualZ": -0.22,
    "sample": 447,
    "tid": 8
   },
@@ -9030,8 +9261,8 @@
    "ovrAfter": 58,
    "ovrBefore": 54,
    "pos": "S",
-   "residualZ": 1.48,
-   "sample": 695,
+   "residualZ": 1.84,
+   "sample": 754,
    "tid": 27
   },
   "7675": {
@@ -9048,8 +9279,8 @@
    "ovrAfter": 72,
    "ovrBefore": 73,
    "pos": "DL",
-   "residualZ": -0.44,
-   "sample": 596,
+   "residualZ": -0.27,
+   "sample": 662,
    "tid": 17
   },
   "7676": {
@@ -9066,8 +9297,8 @@
    "ovrAfter": 60,
    "ovrBefore": 57,
    "pos": "TE",
-   "residualZ": 1.19,
-   "sample": 48,
+   "residualZ": 1.0,
+   "sample": 49,
    "tid": 14
   },
   "768": {
@@ -9083,45 +9314,27 @@
    "ovrAfter": 67,
    "ovrBefore": 73,
    "pos": "K",
-   "residualZ": -1.85,
+   "residualZ": -1.94,
    "sample": 23,
    "tid": 15
   },
   "7684": {
    "applied": {
-    "bsc": -3,
-    "elu": -3,
-    "hnd": -3,
-    "ovr": -3,
-    "ovrs.RB": -3,
-    "pot": -3
+    "bsc": -2,
+    "elu": -2,
+    "hnd": -2,
+    "ovr": -2,
+    "ovrs.RB": -2,
+    "pot": -2
    },
-   "delta": -3,
+   "delta": -2,
    "name": "Chase Brown",
-   "ovrAfter": 67,
+   "ovrAfter": 68,
    "ovrBefore": 70,
    "pos": "RB",
-   "residualZ": -0.93,
-   "sample": 192,
+   "residualZ": -0.71,
+   "sample": 213,
    "tid": 6
-  },
-  "7685": {
-   "applied": {
-    "hnd": -1,
-    "ovr": -1,
-    "ovrs.TE": -1,
-    "pot": -1,
-    "rbk": -1,
-    "rtr": -1
-   },
-   "delta": -1,
-   "name": "Tucker Kraft",
-   "ovrAfter": 62,
-   "ovrBefore": 63,
-   "pos": "TE",
-   "residualZ": -0.3,
-   "sample": 63,
-   "tid": 11
   },
   "7688": {
    "applied": {
@@ -9137,8 +9350,8 @@
    "ovrAfter": 77,
    "ovrBefore": 75,
    "pos": "DL",
-   "residualZ": 0.64,
-   "sample": 590,
+   "residualZ": 0.49,
+   "sample": 640,
    "tid": 18
   },
   "7690": {
@@ -9155,27 +9368,45 @@
    "ovrAfter": 58,
    "ovrBefore": 56,
    "pos": "DL",
-   "residualZ": 0.66,
-   "sample": 470,
+   "residualZ": 0.53,
+   "sample": 496,
    "tid": 27
   },
   "7692": {
    "applied": {
-    "ovr": 4,
-    "ovrs.DL": 4,
-    "pot": 4,
-    "prs": 4,
-    "rns": 4,
-    "tck": 4
+    "ovr": 3,
+    "ovrs.DL": 3,
+    "pot": 3,
+    "prs": 3,
+    "rns": 3,
+    "tck": 3
    },
-   "delta": 4,
+   "delta": 3,
    "name": "Colby Wooden",
-   "ovrAfter": 45,
+   "ovrAfter": 44,
    "ovrBefore": 41,
    "pos": "DL",
-   "residualZ": 1.24,
-   "sample": 391,
+   "residualZ": 1.14,
+   "sample": 435,
    "tid": 22
+  },
+  "7697": {
+   "applied": {
+    "ovr": 1,
+    "ovrs.DL": 1,
+    "pot": 1,
+    "prs": 1,
+    "rns": 1,
+    "tck": 1
+   },
+   "delta": 1,
+   "name": "Mike Morris",
+   "ovrAfter": 38,
+   "ovrBefore": 37,
+   "pos": "DL",
+   "residualZ": 0.75,
+   "sample": 141,
+   "tid": 28
   },
   "7706": {
    "applied": {
@@ -9191,7 +9422,7 @@
    "ovrAfter": 34,
    "ovrBefore": 35,
    "pos": "QB",
-   "residualZ": -0.5,
+   "residualZ": -0.47,
    "sample": 75,
    "tid": 5
   },
@@ -9227,8 +9458,8 @@
    "ovrAfter": 55,
    "ovrBefore": 53,
    "pos": "WR",
-   "residualZ": 0.57,
-   "sample": 59,
+   "residualZ": 0.67,
+   "sample": 63,
    "tid": 21
   },
   "772": {
@@ -9244,26 +9475,26 @@
    "ovrAfter": 74,
    "ovrBefore": 73,
    "pos": "P",
-   "residualZ": 0.26,
-   "sample": 47,
+   "residualZ": 0.4,
+   "sample": 49,
    "tid": 28
   },
   "7721": {
    "applied": {
-    "elu": 1,
-    "hnd": 1,
-    "ovr": 1,
-    "ovrs.WR": 1,
-    "pot": 1,
-    "rtr": 1
+    "elu": 2,
+    "hnd": 2,
+    "ovr": 2,
+    "ovrs.WR": 2,
+    "pot": 2,
+    "rtr": 2
    },
-   "delta": 1,
+   "delta": 2,
    "name": "Tre Tucker",
-   "ovrAfter": 52,
+   "ovrAfter": 53,
    "ovrBefore": 51,
    "pos": "WR",
-   "residualZ": 0.43,
-   "sample": 70,
+   "residualZ": 0.7,
+   "sample": 77,
    "tid": 16
   },
   "7725": {
@@ -9279,7 +9510,7 @@
    "ovrAfter": 87,
    "ovrBefore": 86,
    "pos": "WR",
-   "residualZ": 0.25,
+   "residualZ": 0.23,
    "sample": 93,
    "tid": 18
   },
@@ -9296,26 +9527,26 @@
    "ovrAfter": 67,
    "ovrBefore": 69,
    "pos": "WR",
-   "residualZ": -0.69,
+   "residualZ": -0.71,
    "sample": 88,
    "tid": 0
   },
   "7736": {
    "applied": {
-    "ovr": 5,
-    "ovrs.DL": 5,
-    "pot": 5,
-    "prs": 5,
-    "rns": 5,
-    "tck": 5
+    "ovr": 6,
+    "ovrs.DL": 6,
+    "pot": 6,
+    "prs": 6,
+    "rns": 6,
+    "tck": 6
    },
-   "delta": 5,
+   "delta": 6,
    "name": "Adetomiwa Adebawore",
-   "ovrAfter": 55,
+   "ovrAfter": 56,
    "ovrBefore": 50,
    "pos": "DL",
-   "residualZ": 1.76,
-   "sample": 422,
+   "residualZ": 1.93,
+   "sample": 454,
    "tid": 13
   },
   "7739": {
@@ -9332,8 +9563,8 @@
    "ovrAfter": 36,
    "ovrBefore": 30,
    "pos": "DL",
-   "residualZ": 2.02,
-   "sample": 606,
+   "residualZ": 2.26,
+   "sample": 662,
    "tid": 20
   },
   "7747": {
@@ -9350,61 +9581,26 @@
    "ovrAfter": 37,
    "ovrBefore": 36,
    "pos": "TE",
-   "residualZ": 0.73,
+   "residualZ": 0.71,
    "sample": 19,
    "tid": 18
   },
-  "780": {
-   "applied": {
-    "kac": 1,
-    "kpw": 1,
-    "ovr": 1,
-    "ovrs.K": 1,
-    "pot": 1
-   },
-   "delta": 1,
-   "name": "Jason Sanders",
-   "ovrAfter": 69,
-   "ovrBefore": 68,
-   "pos": "K",
-   "residualZ": 0.18,
-   "sample": 34,
-   "tid": 24
-  },
-  "787": {
-   "applied": {
-    "ovr": -2,
-    "ovrs.DL": -2,
-    "pot": -2,
-    "prs": -2,
-    "rns": -2,
-    "tck": -2
-   },
-   "delta": -2,
-   "name": "Nnamdi Madubuike",
-   "ovrAfter": 67,
-   "ovrBefore": 69,
-   "pos": "DL",
-   "residualZ": -0.68,
-   "sample": 360,
-   "tid": 2
-  },
   "788": {
    "applied": {
-    "ovr": -3,
-    "ovrs.S": -3,
-    "pcv": -3,
-    "pot": -3,
+    "ovr": -4,
+    "ovrs.S": -4,
+    "pcv": -4,
+    "pot": -4,
     "rns": -2,
-    "tck": -3
+    "tck": -4
    },
-   "delta": -3,
+   "delta": -4,
    "name": "Andre Cisco",
-   "ovrAfter": 55,
+   "ovrAfter": 54,
    "ovrBefore": 58,
    "pos": "S",
-   "residualZ": -1.51,
-   "sample": 253,
+   "residualZ": -1.75,
+   "sample": 297,
    "tid": 10
   },
   "791": {
@@ -9420,8 +9616,8 @@
    "ovrAfter": 72,
    "ovrBefore": 73,
    "pos": "P",
-   "residualZ": -0.32,
-   "sample": 59,
+   "residualZ": -0.36,
+   "sample": 60,
    "tid": 7
   },
   "792": {
@@ -9438,7 +9634,7 @@
    "ovrAfter": 83,
    "ovrBefore": 77,
    "pos": "DL",
-   "residualZ": 2.57,
+   "residualZ": 2.7,
    "sample": 560,
    "tid": 3
   },
@@ -9456,8 +9652,8 @@
    "ovrAfter": 68,
    "ovrBefore": 64,
    "pos": "DL",
-   "residualZ": 1.23,
-   "sample": 573,
+   "residualZ": 1.06,
+   "sample": 622,
    "tid": 22
   },
   "8018": {
@@ -9474,8 +9670,8 @@
    "ovrAfter": 43,
    "ovrBefore": 39,
    "pos": "LB",
-   "residualZ": 1.38,
-   "sample": 440,
+   "residualZ": 1.19,
+   "sample": 486,
    "tid": 3
   },
   "8020": {
@@ -9492,8 +9688,8 @@
    "ovrAfter": 71,
    "ovrBefore": 69,
    "pos": "DL",
-   "residualZ": 0.84,
-   "sample": 357,
+   "residualZ": 0.83,
+   "sample": 395,
    "tid": 29
   },
   "8028": {
@@ -9510,9 +9706,27 @@
    "ovrAfter": 37,
    "ovrBefore": 31,
    "pos": "DL",
-   "residualZ": 2.42,
+   "residualZ": 2.48,
    "sample": 280,
    "tid": -1
+  },
+  "803": {
+   "applied": {
+    "ovr": -1,
+    "ovrs.QB": -1,
+    "pot": -1,
+    "tha": -1,
+    "thp": -1,
+    "thv": -1
+   },
+   "delta": -1,
+   "name": "Jameis Winston",
+   "ovrAfter": 50,
+   "ovrBefore": 51,
+   "pos": "QB",
+   "residualZ": -0.28,
+   "sample": 213,
+   "tid": 23
   },
   "8033": {
    "applied": {
@@ -9528,8 +9742,8 @@
    "ovrAfter": 46,
    "ovrBefore": 42,
    "pos": "DL",
-   "residualZ": 1.35,
-   "sample": 497,
+   "residualZ": 1.39,
+   "sample": 526,
    "tid": 7
   },
   "8035": {
@@ -9546,7 +9760,7 @@
    "ovrAfter": 29,
    "ovrBefore": 26,
    "pos": "DL",
-   "residualZ": 0.93,
+   "residualZ": 0.92,
    "sample": 469,
    "tid": 0
   },
@@ -9564,8 +9778,8 @@
    "ovrAfter": 58,
    "ovrBefore": 60,
    "pos": "DL",
-   "residualZ": -0.54,
-   "sample": 537,
+   "residualZ": -0.61,
+   "sample": 587,
    "tid": 25
   },
   "8037": {
@@ -9582,8 +9796,8 @@
    "ovrAfter": 60,
    "ovrBefore": 62,
    "pos": "DL",
-   "residualZ": -0.68,
-   "sample": 458,
+   "residualZ": -0.76,
+   "sample": 503,
    "tid": 26
   },
   "8052": {
@@ -9599,43 +9813,43 @@
    "ovrAfter": 50,
    "ovrBefore": 53,
    "pos": "S",
-   "residualZ": -0.95,
-   "sample": 490,
+   "residualZ": -1.1,
+   "sample": 533,
    "tid": 31
   },
   "8053": {
    "applied": {
-    "ovr": -2,
-    "ovrs.S": -2,
-    "pcv": -2,
-    "pot": -2,
-    "rns": -2,
-    "tck": -2
+    "ovr": -3,
+    "ovrs.S": -3,
+    "pcv": -3,
+    "pot": -3,
+    "rns": -3,
+    "tck": -3
    },
-   "delta": -2,
+   "delta": -3,
    "name": "Sydney Brown",
-   "ovrAfter": 54,
+   "ovrAfter": 53,
    "ovrBefore": 56,
    "pos": "S",
-   "residualZ": -1.2,
-   "sample": 261,
+   "residualZ": -1.39,
+   "sample": 281,
    "tid": 1
   },
   "8054": {
    "applied": {
-    "ovr": -2,
-    "ovrs.S": -2,
-    "pcv": -2,
-    "pot": -2,
-    "tck": -2
+    "ovr": -1,
+    "ovrs.S": -1,
+    "pcv": -1,
+    "pot": -1,
+    "tck": -1
    },
-   "delta": -2,
+   "delta": -1,
    "name": "Jordan Howden",
-   "ovrAfter": 30,
+   "ovrAfter": 31,
    "ovrBefore": 32,
    "pos": "S",
-   "residualZ": -0.9,
-   "sample": 271,
+   "residualZ": -0.28,
+   "sample": 347,
    "tid": 22
   },
   "8058": {
@@ -9651,7 +9865,7 @@
    "ovrAfter": 23,
    "ovrBefore": 24,
    "pos": "S",
-   "residualZ": -0.54,
+   "residualZ": -0.71,
    "sample": 173,
    "tid": 14
   },
@@ -9669,8 +9883,8 @@
    "ovrAfter": 51,
    "ovrBefore": 53,
    "pos": "DL",
-   "residualZ": -0.98,
-   "sample": 276,
+   "residualZ": -0.92,
+   "sample": 306,
    "tid": 6
   },
   "815": {
@@ -9686,27 +9900,9 @@
    "ovrAfter": 64,
    "ovrBefore": 65,
    "pos": "P",
-   "residualZ": -0.35,
-   "sample": 49,
+   "residualZ": -0.36,
+   "sample": 53,
    "tid": 1
-  },
-  "821": {
-   "applied": {
-    "ovr": 1,
-    "ovrs.DL": 1,
-    "pot": 1,
-    "prs": 1,
-    "rns": 1,
-    "tck": 1
-   },
-   "delta": 1,
-   "name": "Jerry Tillery",
-   "ovrAfter": 38,
-   "ovrBefore": 37,
-   "pos": "DL",
-   "residualZ": 0.34,
-   "sample": 204,
-   "tid": 13
   },
   "825": {
    "applied": {
@@ -9722,62 +9918,62 @@
    "ovrAfter": 73,
    "ovrBefore": 72,
    "pos": "DL",
-   "residualZ": 0.27,
-   "sample": 550,
+   "residualZ": 0.37,
+   "sample": 594,
    "tid": 6
   },
   "828": {
    "applied": {
-    "ovr": -4,
-    "ovrs.DL": -4,
-    "pot": -4,
-    "prs": -4,
-    "rns": -4,
-    "tck": -4
+    "ovr": -5,
+    "ovrs.DL": -5,
+    "pot": -5,
+    "prs": -5,
+    "rns": -5,
+    "tck": -5
    },
-   "delta": -4,
+   "delta": -5,
    "name": "Cameron Jordan",
-   "ovrAfter": 64,
+   "ovrAfter": 63,
    "ovrBefore": 68,
    "pos": "DL",
-   "residualZ": -1.82,
-   "sample": 275,
+   "residualZ": -1.92,
+   "sample": 301,
    "tid": 22
   },
   "829": {
    "applied": {
-    "hnd": 5,
-    "ovr": 5,
-    "ovrs.TE": 5,
-    "pot": 5,
-    "rbk": 5,
-    "rtr": 5
+    "hnd": 6,
+    "ovr": 6,
+    "ovrs.TE": 6,
+    "pot": 6,
+    "rbk": 6,
+    "rtr": 6
    },
-   "delta": 5,
+   "delta": 6,
    "name": "Travis Kelce",
-   "ovrAfter": 71,
+   "ovrAfter": 72,
    "ovrBefore": 66,
    "pos": "TE",
-   "residualZ": 1.49,
-   "sample": 71,
+   "residualZ": 1.71,
+   "sample": 81,
    "tid": 15
   },
   "833": {
    "applied": {
-    "ovr": -1,
-    "ovrs.DL": -1,
-    "pot": -1,
-    "prs": -1,
-    "rns": -1,
-    "tck": -1
+    "ovr": -2,
+    "ovrs.DL": -2,
+    "pot": -2,
+    "prs": -2,
+    "rns": -2,
+    "tck": -2
    },
-   "delta": -1,
+   "delta": -2,
    "name": "Cameron Heyward",
-   "ovrAfter": 73,
+   "ovrAfter": 72,
    "ovrBefore": 74,
    "pos": "DL",
-   "residualZ": -0.44,
-   "sample": 478,
+   "residualZ": -0.56,
+   "sample": 531,
    "tid": 26
   },
   "8438": {
@@ -9794,8 +9990,8 @@
    "ovrAfter": 58,
    "ovrBefore": 61,
    "pos": "DL",
-   "residualZ": -1.29,
-   "sample": 298,
+   "residualZ": -1.26,
+   "sample": 340,
    "tid": 18
   },
   "8443": {
@@ -9811,7 +10007,7 @@
    "ovrAfter": 59,
    "ovrBefore": 56,
    "pos": "K",
-   "residualZ": 0.93,
+   "residualZ": 0.97,
    "sample": 29,
    "tid": 0
   },
@@ -9829,8 +10025,8 @@
    "ovrAfter": 38,
    "ovrBefore": 35,
    "pos": "DL",
-   "residualZ": 0.92,
-   "sample": 506,
+   "residualZ": 0.8,
+   "sample": 522,
    "tid": 11
   },
   "8506": {
@@ -9846,8 +10042,8 @@
    "ovrAfter": 49,
    "ovrBefore": 51,
    "pos": "K",
-   "residualZ": -0.75,
-   "sample": 16,
+   "residualZ": -0.92,
+   "sample": 17,
    "tid": 2
   },
   "852": {
@@ -9864,26 +10060,26 @@
    "ovrAfter": 45,
    "ovrBefore": 48,
    "pos": "LB",
-   "residualZ": -1.02,
+   "residualZ": -0.95,
    "sample": 416,
    "tid": 1
   },
   "866": {
    "applied": {
-    "ovr": 3,
-    "ovrs.DL": 3,
-    "pot": 3,
-    "prs": 3,
-    "rns": 3,
-    "tck": 3
+    "ovr": 4,
+    "ovrs.DL": 4,
+    "pot": 4,
+    "prs": 4,
+    "rns": 4,
+    "tck": 4
    },
-   "delta": 3,
+   "delta": 4,
    "name": "Osa Odighizuwa",
-   "ovrAfter": 64,
+   "ovrAfter": 65,
    "ovrBefore": 61,
    "pos": "DL",
-   "residualZ": 0.94,
-   "sample": 543,
+   "residualZ": 1.13,
+   "sample": 579,
    "tid": 27
   },
   "868": {
@@ -9900,8 +10096,8 @@
    "ovrAfter": 52,
    "ovrBefore": 50,
    "pos": "DL",
-   "residualZ": 0.74,
-   "sample": 522,
+   "residualZ": 0.61,
+   "sample": 551,
    "tid": 12
   },
   "869": {
@@ -9918,29 +10114,11 @@
    "ovrAfter": 49,
    "ovrBefore": 48,
    "pos": "QB",
-   "residualZ": 0.37,
+   "residualZ": 0.44,
    "sample": 139,
    "tid": 2
   },
   "871": {
-   "applied": {
-    "ovr": -1,
-    "ovrs.DL": -1,
-    "pot": -1,
-    "prs": -1,
-    "rns": -1,
-    "tck": -1
-   },
-   "delta": -1,
-   "name": "Chris Jones",
-   "ovrAfter": 77,
-   "ovrBefore": 78,
-   "pos": "DL",
-   "residualZ": -0.45,
-   "sample": 568,
-   "tid": 15
-  },
-  "874": {
    "applied": {
     "ovr": -2,
     "ovrs.DL": -2,
@@ -9950,12 +10128,30 @@
     "tck": -2
    },
    "delta": -2,
+   "name": "Chris Jones",
+   "ovrAfter": 76,
+   "ovrBefore": 78,
+   "pos": "DL",
+   "residualZ": -0.53,
+   "sample": 625,
+   "tid": 15
+  },
+  "874": {
+   "applied": {
+    "ovr": -3,
+    "ovrs.DL": -3,
+    "pot": -3,
+    "prs": -3,
+    "rns": -3,
+    "tck": -3
+   },
+   "delta": -3,
    "name": "John Franklin-Myers",
-   "ovrAfter": 60,
+   "ovrAfter": 59,
    "ovrBefore": 62,
    "pos": "DL",
-   "residualZ": -0.84,
-   "sample": 389,
+   "residualZ": -0.95,
+   "sample": 425,
    "tid": 30
   },
   "8776": {
@@ -9972,8 +10168,8 @@
    "ovrAfter": 30,
    "ovrBefore": 26,
    "pos": "LB",
-   "residualZ": 1.08,
-   "sample": 730,
+   "residualZ": 1.07,
+   "sample": 796,
    "tid": 21
   },
   "878": {
@@ -9989,27 +10185,45 @@
    "ovrAfter": 59,
    "ovrBefore": 62,
    "pos": "WR",
-   "residualZ": -1.3,
+   "residualZ": -1.31,
    "sample": 54,
    "tid": 29
   },
   "8780": {
    "applied": {
-    "ovr": 1,
-    "ovrs.QB": 1,
-    "pot": 1,
-    "tha": 1,
-    "thp": 1,
-    "thv": 1
+    "ovr": -1,
+    "ovrs.QB": -1,
+    "pot": -1,
+    "tha": -1,
+    "thp": -1,
+    "thv": -1
    },
-   "delta": 1,
+   "delta": -1,
    "name": "Tommy DeVito",
-   "ovrAfter": 44,
+   "ovrAfter": 42,
    "ovrBefore": 43,
    "pos": "QB",
-   "residualZ": 0.44,
-   "sample": 104,
+   "residualZ": -0.28,
+   "sample": 143,
    "tid": 21
+  },
+  "881": {
+   "applied": {
+    "elu": -1,
+    "hnd": -1,
+    "ovr": -1,
+    "ovrs.WR": -1,
+    "pot": -1,
+    "rtr": -1
+   },
+   "delta": -1,
+   "name": "Jerry Jeudy",
+   "ovrAfter": 52,
+   "ovrBefore": 53,
+   "pos": "WR",
+   "residualZ": -0.25,
+   "sample": 46,
+   "tid": 7
   },
   "887": {
    "applied": {
@@ -10025,8 +10239,8 @@
    "ovrAfter": 84,
    "ovrBefore": 85,
    "pos": "RB",
-   "residualZ": -0.4,
-   "sample": 244,
+   "residualZ": -0.33,
+   "sample": 279,
    "tid": 13
   },
   "888": {
@@ -10043,8 +10257,8 @@
    "ovrAfter": 88,
    "ovrBefore": 87,
    "pos": "WR",
-   "residualZ": 0.33,
-   "sample": 124,
+   "residualZ": 0.29,
+   "sample": 132,
    "tid": 6
   },
   "8884": {
@@ -10061,8 +10275,8 @@
    "ovrAfter": 43,
    "ovrBefore": 44,
    "pos": "DL",
-   "residualZ": -0.46,
-   "sample": 300,
+   "residualZ": -0.56,
+   "sample": 330,
    "tid": 17
   },
   "8897": {
@@ -10079,7 +10293,7 @@
    "ovrAfter": 49,
    "ovrBefore": 51,
    "pos": "DL",
-   "residualZ": -0.73,
+   "residualZ": -0.74,
    "sample": 266,
    "tid": 3
   },
@@ -10097,8 +10311,8 @@
    "ovrAfter": 57,
    "ovrBefore": 59,
    "pos": "DL",
-   "residualZ": -1.18,
-   "sample": 157,
+   "residualZ": -1.31,
+   "sample": 170,
    "tid": 3
   },
   "8944": {
@@ -10115,8 +10329,8 @@
    "ovrAfter": 35,
    "ovrBefore": 33,
    "pos": "RB",
-   "residualZ": 0.83,
-   "sample": 64,
+   "residualZ": 0.84,
+   "sample": 73,
    "tid": 10
   },
   "896": {
@@ -10133,45 +10347,9 @@
    "ovrAfter": 68,
    "ovrBefore": 70,
    "pos": "LB",
-   "residualZ": -0.55,
-   "sample": 687,
+   "residualZ": -0.64,
+   "sample": 724,
    "tid": 5
-  },
-  "8960": {
-   "applied": {
-    "bsc": 1,
-    "elu": 1,
-    "hnd": 1,
-    "ovr": 1,
-    "ovrs.RB": 1,
-    "pot": 1
-   },
-   "delta": 1,
-   "name": "Audric Estime",
-   "ovrAfter": 47,
-   "ovrBefore": 46,
-   "pos": "RB",
-   "residualZ": 0.5,
-   "sample": 58,
-   "tid": 22
-  },
-  "8962": {
-   "applied": {
-    "ovr": -1,
-    "ovrs.S": -1,
-    "pcv": -1,
-    "pot": -1,
-    "rns": -1,
-    "tck": -1
-   },
-   "delta": -1,
-   "name": "Cole Bishop",
-   "ovrAfter": 58,
-   "ovrBefore": 59,
-   "pos": "S",
-   "residualZ": -0.3,
-   "sample": 754,
-   "tid": 3
   },
   "8964": {
    "applied": {
@@ -10187,8 +10365,8 @@
    "ovrAfter": 66,
    "ovrBefore": 62,
    "pos": "S",
-   "residualZ": 1.86,
-   "sample": 839,
+   "residualZ": 1.64,
+   "sample": 904,
    "tid": 11
   },
   "8971": {
@@ -10205,26 +10383,44 @@
    "ovrAfter": 50,
    "ovrBefore": 53,
    "pos": "DL",
-   "residualZ": -1.04,
-   "sample": 352,
+   "residualZ": -1.03,
+   "sample": 389,
    "tid": 14
+  },
+  "8978": {
+   "applied": {
+    "ovr": -2,
+    "ovrs.LB": -2,
+    "pcv": -2,
+    "pot": -2,
+    "rns": -2,
+    "tck": -2
+   },
+   "delta": -2,
+   "name": "Tyrice Knight",
+   "ovrAfter": 60,
+   "ovrBefore": 62,
+   "pos": "LB",
+   "residualZ": -1.63,
+   "sample": 123,
+   "tid": 28
   },
   "8985": {
    "applied": {
-    "ovr": 5,
-    "ovrs.LB": 5,
-    "pcv": 5,
-    "pot": 5,
-    "rns": 5,
-    "tck": 5
+    "ovr": 4,
+    "ovrs.LB": 4,
+    "pcv": 4,
+    "pot": 4,
+    "rns": 4,
+    "tck": 4
    },
-   "delta": 5,
+   "delta": 4,
    "name": "Payton Wilson",
-   "ovrAfter": 50,
+   "ovrAfter": 49,
    "ovrBefore": 45,
    "pos": "LB",
-   "residualZ": 1.34,
-   "sample": 669,
+   "residualZ": 1.11,
+   "sample": 731,
    "tid": 26
   },
   "8988": {
@@ -10241,7 +10437,7 @@
    "ovrAfter": 43,
    "ovrBefore": 46,
    "pos": "LB",
-   "residualZ": -1.38,
+   "residualZ": -1.3,
    "sample": 219,
    "tid": 13
   },
@@ -10259,27 +10455,45 @@
    "ovrAfter": 45,
    "ovrBefore": 48,
    "pos": "S",
-   "residualZ": -1.23,
-   "sample": 365,
+   "residualZ": -1.42,
+   "sample": 376,
    "tid": 15
   },
   "900": {
    "applied": {
-    "ovr": -3,
-    "ovrs.QB": -3,
-    "pot": -3,
-    "tha": -3,
-    "thp": -3,
-    "thv": -3
+    "ovr": -2,
+    "ovrs.QB": -2,
+    "pot": -2,
+    "tha": -2,
+    "thp": -2,
+    "thv": -2
    },
-   "delta": -3,
+   "delta": -2,
    "name": "Sam Darnold",
-   "ovrAfter": 78,
+   "ovrAfter": 79,
    "ovrBefore": 81,
    "pos": "QB",
-   "residualZ": -0.95,
-   "sample": 293,
+   "residualZ": -0.53,
+   "sample": 313,
    "tid": 28
+  },
+  "9000": {
+   "applied": {
+    "ovr": -2,
+    "ovrs.QB": -2,
+    "pot": -2,
+    "tha": -2,
+    "thp": -2,
+    "thv": -2
+   },
+   "delta": -2,
+   "name": "Joe Milton",
+   "ovrAfter": 49,
+   "ovrBefore": 51,
+   "pos": "QB",
+   "residualZ": -0.71,
+   "sample": 175,
+   "tid": 25
   },
   "9004": {
    "applied": {
@@ -10295,7 +10509,7 @@
    "ovrAfter": 56,
    "ovrBefore": 57,
    "pos": "TE",
-   "residualZ": -1.0,
+   "residualZ": -0.95,
    "sample": 13,
    "tid": 23
   },
@@ -10313,8 +10527,8 @@
    "ovrAfter": 54,
    "ovrBefore": 53,
    "pos": "DL",
-   "residualZ": 0.21,
-   "sample": 432,
+   "residualZ": 0.28,
+   "sample": 464,
    "tid": 18
   },
   "9008": {
@@ -10331,8 +10545,8 @@
    "ovrAfter": 51,
    "ovrBefore": 47,
    "pos": "LB",
-   "residualZ": 1.52,
-   "sample": 398,
+   "residualZ": 1.31,
+   "sample": 429,
    "tid": 11
   },
   "9009": {
@@ -10349,8 +10563,8 @@
    "ovrAfter": 47,
    "ovrBefore": 51,
    "pos": "LB",
-   "residualZ": -1.24,
-   "sample": 442,
+   "residualZ": -1.25,
+   "sample": 446,
    "tid": 25
   },
   "9014": {
@@ -10367,8 +10581,8 @@
    "ovrAfter": 44,
    "ovrBefore": 38,
    "pos": "DL",
-   "residualZ": 1.87,
-   "sample": 464,
+   "residualZ": 1.84,
+   "sample": 506,
    "tid": 5
   },
   "9019": {
@@ -10385,8 +10599,8 @@
    "ovrAfter": 45,
    "ovrBefore": 44,
    "pos": "DL",
-   "residualZ": 0.47,
-   "sample": 448,
+   "residualZ": 0.48,
+   "sample": 481,
    "tid": 1
   },
   "9020": {
@@ -10403,8 +10617,8 @@
    "ovrAfter": 74,
    "ovrBefore": 77,
    "pos": "QB",
-   "residualZ": -0.77,
-   "sample": 451,
+   "residualZ": -0.79,
+   "sample": 496,
    "tid": 9
   },
   "9021": {
@@ -10421,27 +10635,9 @@
    "ovrAfter": 61,
    "ovrBefore": 54,
    "pos": "RB",
-   "residualZ": 2.1,
-   "sample": 171,
+   "residualZ": 2.22,
+   "sample": 183,
    "tid": 18
-  },
-  "9024": {
-   "applied": {
-    "ovr": -1,
-    "ovrs.DL": -1,
-    "pot": -1,
-    "prs": -1,
-    "rns": -1,
-    "tck": -1
-   },
-   "delta": -1,
-   "name": "Maason Smith",
-   "ovrAfter": 51,
-   "ovrBefore": 52,
-   "pos": "DL",
-   "residualZ": -0.24,
-   "sample": 436,
-   "tid": 1
   },
   "9025": {
    "applied": {
@@ -10458,7 +10654,7 @@
    "ovrBefore": 38,
    "pos": "LB",
    "residualZ": -1.08,
-   "sample": 169,
+   "sample": 171,
    "tid": 16
   },
   "903": {
@@ -10475,8 +10671,8 @@
    "ovrAfter": 88,
    "ovrBefore": 86,
    "pos": "QB",
-   "residualZ": 0.65,
-   "sample": 506,
+   "residualZ": 0.53,
+   "sample": 545,
    "tid": 6
   },
   "9051": {
@@ -10493,25 +10689,25 @@
    "ovrAfter": 53,
    "ovrBefore": 56,
    "pos": "TE",
-   "residualZ": -1.07,
-   "sample": 49,
+   "residualZ": -1.05,
+   "sample": 51,
    "tid": 28
   },
   "9059": {
    "applied": {
-    "bsc": -1,
-    "elu": -1,
-    "hnd": -1,
-    "ovr": -1,
-    "ovrs.RB": -1,
-    "pot": -1
+    "bsc": -2,
+    "elu": -2,
+    "hnd": -2,
+    "ovr": -2,
+    "ovrs.RB": -2,
+    "pot": -2
    },
-   "delta": -1,
+   "delta": -2,
    "name": "Will Shipley",
-   "ovrAfter": 49,
+   "ovrAfter": 48,
    "ovrBefore": 50,
    "pos": "RB",
-   "residualZ": -0.96,
+   "residualZ": -1.06,
    "sample": 45,
    "tid": 25
   },
@@ -10529,8 +10725,8 @@
    "ovrAfter": 64,
    "ovrBefore": 66,
    "pos": "LB",
-   "residualZ": -0.56,
-   "sample": 472,
+   "residualZ": -0.5,
+   "sample": 538,
    "tid": 30
   },
   "9069": {
@@ -10547,8 +10743,8 @@
    "ovrAfter": 55,
    "ovrBefore": 58,
    "pos": "DL",
-   "residualZ": -1.25,
-   "sample": 251,
+   "residualZ": -1.32,
+   "sample": 278,
    "tid": 24
   },
   "9071": {
@@ -10565,7 +10761,7 @@
    "ovrAfter": 47,
    "ovrBefore": 49,
    "pos": "RB",
-   "residualZ": -1.03,
+   "residualZ": -1.05,
    "sample": 79,
    "tid": 11
   },
@@ -10583,8 +10779,8 @@
    "ovrAfter": 45,
    "ovrBefore": 44,
    "pos": "DL",
-   "residualZ": 0.47,
-   "sample": 319,
+   "residualZ": 0.37,
+   "sample": 334,
    "tid": 3
   },
   "9075": {
@@ -10601,7 +10797,7 @@
    "ovrAfter": 39,
    "ovrBefore": 35,
    "pos": "S",
-   "residualZ": 1.46,
+   "residualZ": 1.44,
    "sample": 455,
    "tid": 27
   },
@@ -10619,27 +10815,9 @@
    "ovrAfter": 67,
    "ovrBefore": 64,
    "pos": "S",
-   "residualZ": 1.08,
-   "sample": 693,
+   "residualZ": 1.07,
+   "sample": 749,
    "tid": 29
-  },
-  "9086": {
-   "applied": {
-    "ovr": -1,
-    "ovrs.DL": -1,
-    "pot": -1,
-    "prs": -1,
-    "rns": -1,
-    "tck": -1
-   },
-   "delta": -1,
-   "name": "Laiatu Latu",
-   "ovrAfter": 66,
-   "ovrBefore": 67,
-   "pos": "DL",
-   "residualZ": -0.23,
-   "sample": 588,
-   "tid": 13
   },
   "9094": {
    "applied": {
@@ -10655,26 +10833,26 @@
    "ovrAfter": 49,
    "ovrBefore": 50,
    "pos": "LB",
-   "residualZ": -0.47,
-   "sample": 400,
+   "residualZ": -0.51,
+   "sample": 436,
    "tid": 22
   },
   "9095": {
    "applied": {
-    "bsc": 2,
-    "elu": 2,
-    "hnd": 2,
-    "ovr": 2,
-    "ovrs.RB": 2,
-    "pot": 2
+    "bsc": 1,
+    "elu": 1,
+    "hnd": 1,
+    "ovr": 1,
+    "ovrs.RB": 1,
+    "pot": 1
    },
-   "delta": 2,
+   "delta": 1,
    "name": "Braelon Allen",
-   "ovrAfter": 65,
+   "ovrAfter": 64,
    "ovrBefore": 63,
    "pos": "RB",
-   "residualZ": 0.52,
-   "sample": 179,
+   "residualZ": 0.39,
+   "sample": 196,
    "tid": 24
   },
   "9098": {
@@ -10691,7 +10869,7 @@
    "ovrAfter": 67,
    "ovrBefore": 62,
    "pos": "LB",
-   "residualZ": 2.34,
+   "residualZ": 2.35,
    "sample": 227,
    "tid": 11
   },
@@ -10709,8 +10887,8 @@
    "ovrAfter": 64,
    "ovrBefore": 63,
    "pos": "WR",
-   "residualZ": 0.53,
-   "sample": 47,
+   "residualZ": 0.54,
+   "sample": 54,
    "tid": 17
   },
   "9114": {
@@ -10727,8 +10905,8 @@
    "ovrAfter": 73,
    "ovrBefore": 75,
    "pos": "DL",
-   "residualZ": -0.63,
-   "sample": 507,
+   "residualZ": -0.77,
+   "sample": 541,
    "tid": 7
   },
   "9116": {
@@ -10745,8 +10923,8 @@
    "ovrAfter": 54,
    "ovrBefore": 53,
    "pos": "S",
-   "residualZ": 0.49,
-   "sample": 219,
+   "residualZ": 0.39,
+   "sample": 229,
    "tid": 23
   },
   "9118": {
@@ -10763,44 +10941,44 @@
    "ovrAfter": 58,
    "ovrBefore": 57,
    "pos": "LB",
-   "residualZ": 0.41,
+   "residualZ": 0.36,
    "sample": 431,
    "tid": 25
   },
   "9122": {
    "applied": {
-    "ovr": 3,
-    "ovrs.S": 3,
-    "pcv": 3,
-    "pot": 3,
-    "rns": 3,
-    "tck": 3
+    "ovr": 2,
+    "ovrs.S": 2,
+    "pcv": 2,
+    "pot": 2,
+    "rns": 2,
+    "tck": 2
    },
-   "delta": 3,
+   "delta": 2,
    "name": "Kamren Kinchens",
-   "ovrAfter": 66,
+   "ovrAfter": 65,
    "ovrBefore": 63,
    "pos": "S",
-   "residualZ": 1.04,
-   "sample": 412,
+   "residualZ": 0.69,
+   "sample": 469,
    "tid": 18
   },
   "9124": {
    "applied": {
-    "ovr": 4,
-    "ovrs.DL": 4,
-    "pot": 4,
-    "prs": 4,
-    "rns": 4,
-    "tck": 4
+    "ovr": 5,
+    "ovrs.DL": 5,
+    "pot": 5,
+    "prs": 5,
+    "rns": 5,
+    "tck": 5
    },
-   "delta": 4,
+   "delta": 5,
    "name": "Chop Robinson",
-   "ovrAfter": 71,
+   "ovrAfter": 72,
    "ovrBefore": 67,
    "pos": "DL",
-   "residualZ": 1.37,
-   "sample": 482,
+   "residualZ": 1.6,
+   "sample": 532,
    "tid": 19
   },
   "9125": {
@@ -10817,26 +10995,26 @@
    "ovrAfter": 56,
    "ovrBefore": 57,
    "pos": "QB",
-   "residualZ": -0.37,
+   "residualZ": -0.39,
    "sample": 310,
    "tid": 1
   },
   "9127": {
    "applied": {
-    "ovr": 2,
-    "ovrs.S": 2,
-    "pcv": 2,
-    "pot": 2,
-    "rns": 2,
-    "tck": 2
+    "ovr": 1,
+    "ovrs.S": 1,
+    "pcv": 1,
+    "pot": 1,
+    "rns": 1,
+    "tck": 1
    },
-   "delta": 2,
+   "delta": 1,
    "name": "Javon Bullard",
-   "ovrAfter": 53,
+   "ovrAfter": 52,
    "ovrBefore": 51,
    "pos": "S",
-   "residualZ": 0.61,
-   "sample": 553,
+   "residualZ": 0.47,
+   "sample": 609,
    "tid": 11
   },
   "9128": {
@@ -10853,26 +11031,26 @@
    "ovrAfter": 77,
    "ovrBefore": 73,
    "pos": "RB",
-   "residualZ": 1.16,
-   "sample": 260,
+   "residualZ": 0.97,
+   "sample": 281,
    "tid": 29
   },
   "9132": {
    "applied": {
-    "ovr": 2,
-    "ovrs.DL": 2,
-    "pot": 2,
-    "prs": 2,
-    "rns": 2,
-    "tck": 2
+    "ovr": 3,
+    "ovrs.DL": 3,
+    "pot": 3,
+    "prs": 3,
+    "rns": 3,
+    "tck": 3
    },
-   "delta": 2,
+   "delta": 3,
    "name": "Byron Murphy II",
-   "ovrAfter": 71,
+   "ovrAfter": 72,
    "ovrBefore": 69,
    "pos": "DL",
-   "residualZ": 0.56,
-   "sample": 525,
+   "residualZ": 0.78,
+   "sample": 567,
    "tid": 28
   },
   "9134": {
@@ -10889,8 +11067,8 @@
    "ovrAfter": 74,
    "ovrBefore": 75,
    "pos": "QB",
-   "residualZ": -0.25,
-   "sample": 358,
+   "residualZ": -0.4,
+   "sample": 387,
    "tid": 31
   },
   "9137": {
@@ -10907,8 +11085,8 @@
    "ovrAfter": 53,
    "ovrBefore": 51,
    "pos": "QB",
-   "residualZ": 0.73,
-   "sample": 240,
+   "residualZ": 0.65,
+   "sample": 278,
    "tid": 23
   },
   "9138": {
@@ -10924,63 +11102,28 @@
    "ovrAfter": 71,
    "ovrBefore": 72,
    "pos": "WR",
-   "residualZ": -0.21,
-   "sample": 109,
+   "residualZ": -0.23,
+   "sample": 118,
    "tid": 23
   },
   "9139": {
    "applied": {
-    "hnd": -3,
-    "ovr": -3,
-    "ovrs.WR": -3,
-    "pot": -3,
-    "rtr": -3
+    "hnd": -4,
+    "ovr": -4,
+    "ovrs.WR": -4,
+    "pot": -4,
+    "rtr": -4
    },
-   "delta": -3,
+   "delta": -4,
    "name": "Brian Thomas Jr.",
-   "ovrAfter": 61,
+   "ovrAfter": 60,
    "ovrBefore": 64,
    "pos": "WR",
-   "residualZ": -1.58,
-   "sample": 33,
+   "residualZ": -1.74,
+   "sample": 37,
    "tid": 14
   },
   "9140": {
-   "applied": {
-    "hnd": -3,
-    "ovr": -3,
-    "ovrs.WR": -3,
-    "pot": -3,
-    "rtr": -3
-   },
-   "delta": -3,
-   "name": "Troy Franklin",
-   "ovrAfter": 55,
-   "ovrBefore": 58,
-   "pos": "WR",
-   "residualZ": -1.75,
-   "sample": 21,
-   "tid": 9
-  },
-  "9141": {
-   "applied": {
-    "ovr": -1,
-    "ovrs.DL": -1,
-    "pot": -1,
-    "prs": -1,
-    "rns": -1,
-    "tck": -1
-   },
-   "delta": -1,
-   "name": "Michael Hall Jr.",
-   "ovrAfter": 53,
-   "ovrBefore": 54,
-   "pos": "DL",
-   "residualZ": -0.57,
-   "sample": 254,
-   "tid": 7
-  },
-  "9144": {
    "applied": {
     "hnd": -2,
     "ovr": -2,
@@ -10989,12 +11132,47 @@
     "rtr": -2
    },
    "delta": -2,
+   "name": "Troy Franklin",
+   "ovrAfter": 56,
+   "ovrBefore": 58,
+   "pos": "WR",
+   "residualZ": -1.33,
+   "sample": 22,
+   "tid": 9
+  },
+  "9141": {
+   "applied": {
+    "ovr": -2,
+    "ovrs.DL": -2,
+    "pot": -2,
+    "prs": -2,
+    "rns": -2,
+    "tck": -2
+   },
+   "delta": -2,
+   "name": "Michael Hall Jr.",
+   "ovrAfter": 52,
+   "ovrBefore": 54,
+   "pos": "DL",
+   "residualZ": -0.7,
+   "sample": 264,
+   "tid": 7
+  },
+  "9144": {
+   "applied": {
+    "hnd": -3,
+    "ovr": -3,
+    "ovrs.WR": -3,
+    "pot": -3,
+    "rtr": -3
+   },
+   "delta": -3,
    "name": "Xavier Worthy",
-   "ovrAfter": 53,
+   "ovrAfter": 52,
    "ovrBefore": 55,
    "pos": "WR",
-   "residualZ": -0.82,
-   "sample": 61,
+   "residualZ": -0.96,
+   "sample": 63,
    "tid": 15
   },
   "9146": {
@@ -11010,8 +11188,8 @@
    "ovrAfter": 75,
    "ovrBefore": 74,
    "pos": "K",
-   "residualZ": 0.34,
-   "sample": 32,
+   "residualZ": 0.4,
+   "sample": 33,
    "tid": 20
   },
   "9150": {
@@ -11028,8 +11206,8 @@
    "ovrAfter": 48,
    "ovrBefore": 47,
    "pos": "WR",
-   "residualZ": 0.57,
-   "sample": 33,
+   "residualZ": 0.66,
+   "sample": 34,
    "tid": 26
   },
   "9159": {
@@ -11046,8 +11224,8 @@
    "ovrAfter": 72,
    "ovrBefore": 68,
    "pos": "DL",
-   "residualZ": 1.21,
-   "sample": 585,
+   "residualZ": 1.14,
+   "sample": 640,
    "tid": 20
   },
   "9161": {
@@ -11064,8 +11242,8 @@
    "ovrAfter": 66,
    "ovrBefore": 65,
    "pos": "S",
-   "residualZ": 0.28,
-   "sample": 762,
+   "residualZ": 0.22,
+   "sample": 818,
    "tid": 12
   },
   "9162": {
@@ -11082,44 +11260,44 @@
    "ovrAfter": 84,
    "ovrBefore": 78,
    "pos": "TE",
-   "residualZ": 2.26,
-   "sample": 71,
+   "residualZ": 2.13,
+   "sample": 78,
    "tid": 16
   },
   "9165": {
    "applied": {
-    "ovr": -2,
-    "ovrs.DL": -2,
-    "pot": -2,
-    "prs": -2,
-    "rns": -2,
-    "tck": -2
+    "ovr": -1,
+    "ovrs.DL": -1,
+    "pot": -1,
+    "prs": -1,
+    "rns": -1,
+    "tck": -1
    },
-   "delta": -2,
+   "delta": -1,
    "name": "Jer'Zhan Newton",
-   "ovrAfter": 57,
+   "ovrAfter": 58,
    "ovrBefore": 59,
    "pos": "DL",
-   "residualZ": -1.46,
-   "sample": 120,
+   "residualZ": -0.36,
+   "sample": 159,
    "tid": 31
   },
   "9166": {
    "applied": {
-    "bsc": -4,
-    "elu": -4,
-    "hnd": -4,
-    "ovr": -4,
-    "ovrs.RB": -4,
-    "pot": -4
+    "bsc": -5,
+    "elu": -5,
+    "hnd": -5,
+    "ovr": -5,
+    "ovrs.RB": -5,
+    "pot": -5
    },
-   "delta": -4,
+   "delta": -5,
    "name": "Jaylen Wright",
-   "ovrAfter": 43,
+   "ovrAfter": 42,
    "ovrBefore": 47,
    "pos": "RB",
-   "residualZ": -3.0,
-   "sample": 41,
+   "residualZ": -2.61,
+   "sample": 53,
    "tid": 19
   },
   "9167": {
@@ -11136,7 +11314,7 @@
    "ovrAfter": 57,
    "ovrBefore": 56,
    "pos": "DL",
-   "residualZ": 0.53,
+   "residualZ": 0.57,
    "sample": 326,
    "tid": 0
   },
@@ -11154,8 +11332,8 @@
    "ovrAfter": 68,
    "ovrBefore": 64,
    "pos": "WR",
-   "residualZ": 1.31,
-   "sample": 71,
+   "residualZ": 1.26,
+   "sample": 77,
    "tid": 5
   },
   "9170": {
@@ -11171,7 +11349,7 @@
    "ovrAfter": 52,
    "ovrBefore": 56,
    "pos": "K",
-   "residualZ": -2.14,
+   "residualZ": -2.18,
    "sample": 9,
    "tid": 2
   },
@@ -11187,27 +11365,44 @@
    "ovrAfter": 76,
    "ovrBefore": 74,
    "pos": "K",
-   "residualZ": 0.54,
-   "sample": 28,
+   "residualZ": 0.49,
+   "sample": 30,
    "tid": 14
   },
   "9174": {
    "applied": {
-    "elu": 2,
-    "hnd": 2,
-    "ovr": 2,
-    "ovrs.WR": 2,
-    "pot": 2,
-    "rtr": 2
+    "elu": 1,
+    "hnd": 1,
+    "ovr": 1,
+    "ovrs.WR": 1,
+    "pot": 1,
+    "rtr": 1
    },
-   "delta": 2,
+   "delta": 1,
    "name": "Adonai Mitchell",
-   "ovrAfter": 52,
+   "ovrAfter": 51,
    "ovrBefore": 50,
    "pos": "WR",
-   "residualZ": 0.68,
-   "sample": 49,
+   "residualZ": 0.35,
+   "sample": 55,
    "tid": 24
+  },
+  "9175": {
+   "applied": {
+    "hnd": -1,
+    "ovr": -1,
+    "ovrs.WR": -1,
+    "pot": -1,
+    "rtr": -1
+   },
+   "delta": -1,
+   "name": "Keon Coleman",
+   "ovrAfter": 54,
+   "ovrBefore": 55,
+   "pos": "WR",
+   "residualZ": -0.27,
+   "sample": 45,
+   "tid": 3
   },
   "9176": {
    "applied": {
@@ -11223,7 +11418,7 @@
    "ovrAfter": 62,
    "ovrBefore": 64,
    "pos": "DL",
-   "residualZ": -0.96,
+   "residualZ": -0.99,
    "sample": 249,
    "tid": 9
   },
@@ -11241,42 +11436,42 @@
    "ovrAfter": 77,
    "ovrBefore": 76,
    "pos": "QB",
-   "residualZ": 0.41,
-   "sample": 358,
+   "residualZ": 0.38,
+   "sample": 389,
    "tid": 5
   },
   "9180": {
    "applied": {
-    "hnd": -1,
-    "ovr": -1,
-    "ovrs.WR": -1,
-    "pot": -1,
-    "rtr": -1
+    "hnd": -2,
+    "ovr": -2,
+    "ovrs.WR": -2,
+    "pot": -2,
+    "rtr": -2
    },
-   "delta": -1,
+   "delta": -2,
    "name": "Marvin Harrison Jr.",
-   "ovrAfter": 66,
+   "ovrAfter": 65,
    "ovrBefore": 67,
    "pos": "WR",
-   "residualZ": -0.7,
-   "sample": 34,
+   "residualZ": -0.85,
+   "sample": 42,
    "tid": 12
   },
   "9181": {
    "applied": {
-    "ovr": 1,
-    "ovrs.P": 1,
-    "pac": 1,
-    "pot": 1,
-    "ppw": 1
+    "ovr": 2,
+    "ovrs.P": 2,
+    "pac": 2,
+    "pot": 2,
+    "ppw": 2
    },
-   "delta": 1,
+   "delta": 2,
    "name": "Tory Taylor",
-   "ovrAfter": 67,
+   "ovrAfter": 68,
    "ovrBefore": 66,
    "pos": "P",
-   "residualZ": 0.45,
-   "sample": 39,
+   "residualZ": 0.51,
+   "sample": 41,
    "tid": 5
   },
   "9182": {
@@ -11292,9 +11487,27 @@
    "ovrAfter": 86,
    "ovrBefore": 85,
    "pos": "QB",
-   "residualZ": 0.31,
+   "residualZ": 0.27,
    "sample": 345,
    "tid": 21
+  },
+  "919": {
+   "applied": {
+    "ovr": -1,
+    "ovrs.DL": -1,
+    "pot": -1,
+    "prs": -1,
+    "rns": -1,
+    "tck": -1
+   },
+   "delta": -1,
+   "name": "Shelby Harris",
+   "ovrAfter": 47,
+   "ovrBefore": 48,
+   "pos": "DL",
+   "residualZ": -0.2,
+   "sample": 447,
+   "tid": 23
   },
   "9212": {
    "applied": {
@@ -11310,8 +11523,8 @@
    "ovrAfter": 53,
    "ovrBefore": 56,
    "pos": "DL",
-   "residualZ": -1.27,
-   "sample": 268,
+   "residualZ": -1.21,
+   "sample": 313,
    "tid": 19
   },
   "9213": {
@@ -11328,8 +11541,8 @@
    "ovrAfter": 50,
    "ovrBefore": 48,
    "pos": "TE",
-   "residualZ": 0.96,
-   "sample": 26,
+   "residualZ": 0.91,
+   "sample": 27,
    "tid": 4
   },
   "922": {
@@ -11346,44 +11559,9 @@
    "ovrAfter": 89,
    "ovrBefore": 90,
    "pos": "LB",
-   "residualZ": -0.17,
-   "sample": 775,
+   "residualZ": -0.18,
+   "sample": 834,
    "tid": 27
-  },
-  "9247": {
-   "applied": {
-    "hnd": -1,
-    "ovr": -1,
-    "ovrs.WR": -1,
-    "pot": -1,
-    "rtr": -1
-   },
-   "delta": -1,
-   "name": "Jack Bech",
-   "ovrAfter": 47,
-   "ovrBefore": 48,
-   "pos": "WR",
-   "residualZ": -0.49,
-   "sample": 25,
-   "tid": 16
-  },
-  "9253": {
-   "applied": {
-    "elu": 1,
-    "hnd": 1,
-    "ovr": 1,
-    "ovrs.WR": 1,
-    "pot": 1,
-    "rtr": 1
-   },
-   "delta": 1,
-   "name": "Tez Johnson",
-   "ovrAfter": 56,
-   "ovrBefore": 55,
-   "pos": "WR",
-   "residualZ": 0.31,
-   "sample": 26,
-   "tid": 29
   },
   "9264": {
    "applied": {
@@ -11399,9 +11577,27 @@
    "ovrAfter": 54,
    "ovrBefore": 53,
    "pos": "DL",
-   "residualZ": 0.38,
-   "sample": 474,
+   "residualZ": 0.4,
+   "sample": 534,
    "tid": 15
+  },
+  "929": {
+   "applied": {
+    "hnd": 1,
+    "ovr": 1,
+    "ovrs.TE": 1,
+    "pot": 1,
+    "rbk": 1,
+    "rtr": 1
+   },
+   "delta": 1,
+   "name": "Juwan Johnson",
+   "ovrAfter": 61,
+   "ovrBefore": 60,
+   "pos": "TE",
+   "residualZ": 0.23,
+   "sample": 53,
+   "tid": 22
   },
   "9305": {
    "applied": {
@@ -11417,7 +11613,7 @@
    "ovrAfter": 46,
    "ovrBefore": 47,
    "pos": "S",
-   "residualZ": -0.53,
+   "residualZ": -0.47,
    "sample": 162,
    "tid": 1
   },
@@ -11435,80 +11631,98 @@
    "ovrAfter": 30,
    "ovrBefore": 29,
    "pos": "DL",
-   "residualZ": 0.43,
+   "residualZ": 0.45,
    "sample": 168,
    "tid": 9
   },
   "934": {
    "applied": {
-    "bsc": -4,
-    "elu": -4,
-    "ovr": -4,
-    "ovrs.RB": -4,
-    "pot": -4
+    "bsc": -3,
+    "elu": -3,
+    "ovr": -3,
+    "ovrs.RB": -3,
+    "pot": -3
    },
-   "delta": -4,
+   "delta": -3,
    "name": "JK Dobbins",
-   "ovrAfter": 58,
+   "ovrAfter": 59,
    "ovrBefore": 62,
    "pos": "RB",
-   "residualZ": -1.37,
-   "sample": 108,
+   "residualZ": -1.16,
+   "sample": 117,
    "tid": 14
   },
   "9350": {
    "applied": {
-    "elu": 3,
-    "hnd": 3,
-    "ovr": 3,
-    "ovrs.WR": 3,
-    "pot": 3,
-    "rtr": 3
+    "elu": 4,
+    "hnd": 4,
+    "ovr": 4,
+    "ovrs.WR": 4,
+    "pot": 4,
+    "rtr": 4
    },
-   "delta": 3,
+   "delta": 4,
    "name": "Pat Bryant",
-   "ovrAfter": 55,
+   "ovrAfter": 56,
    "ovrBefore": 52,
    "pos": "WR",
-   "residualZ": 1.55,
-   "sample": 36,
+   "residualZ": 1.7,
+   "sample": 42,
    "tid": 9
   },
-  "9351": {
+  "9361": {
    "applied": {
-    "ovr": 1,
-    "ovrs.DL": 1,
-    "pot": 1,
-    "prs": 1,
-    "rns": 1,
-    "tck": 1
+    "ovr": -1,
+    "ovrs.S": -1,
+    "pcv": -1,
+    "pot": -1,
+    "rns": -1,
+    "tck": -1
    },
-   "delta": 1,
-   "name": "Barryn Sorrell",
-   "ovrAfter": 48,
-   "ovrBefore": 47,
-   "pos": "DL",
-   "residualZ": 0.23,
-   "sample": 392,
-   "tid": 11
+   "delta": -1,
+   "name": "Xavier Watts",
+   "ovrAfter": 66,
+   "ovrBefore": 67,
+   "pos": "S",
+   "residualZ": -0.19,
+   "sample": 865,
+   "tid": 1
   },
   "9371": {
    "applied": {
-    "ovr": 4,
-    "ovrs.DL": 4,
-    "pot": 4,
-    "prs": 4,
-    "rns": 4,
-    "tck": 4
+    "ovr": 5,
+    "ovrs.DL": 5,
+    "pot": 5,
+    "prs": 5,
+    "rns": 5,
+    "tck": 5
    },
-   "delta": 4,
+   "delta": 5,
    "name": "Princely Umanmielen",
-   "ovrAfter": 63,
+   "ovrAfter": 64,
    "ovrBefore": 59,
    "pos": "DL",
-   "residualZ": 1.43,
-   "sample": 374,
+   "residualZ": 1.68,
+   "sample": 404,
    "tid": 4
+  },
+  "9381": {
+   "applied": {
+    "ovr": -1,
+    "ovrs.S": -1,
+    "pcv": -1,
+    "pot": -1,
+    "rns": -1,
+    "tck": -1
+   },
+   "delta": -1,
+   "name": "Kevin Winston Jr.",
+   "ovrAfter": 50,
+   "ovrBefore": 51,
+   "pos": "S",
+   "residualZ": -0.24,
+   "sample": 725,
+   "tid": 30
   },
   "9383": {
    "applied": {
@@ -11524,8 +11738,8 @@
    "ovrAfter": 63,
    "ovrBefore": 64,
    "pos": "LB",
-   "residualZ": -0.38,
-   "sample": 611,
+   "residualZ": -0.35,
+   "sample": 685,
    "tid": 25
   },
   "9389": {
@@ -11542,7 +11756,7 @@
    "ovrAfter": 53,
    "ovrBefore": 51,
    "pos": "RB",
-   "residualZ": 0.73,
+   "residualZ": 0.72,
    "sample": 183,
    "tid": 19
   },
@@ -11559,8 +11773,8 @@
    "ovrAfter": 64,
    "ovrBefore": 62,
    "pos": "P",
-   "residualZ": 0.58,
-   "sample": 51,
+   "residualZ": 0.64,
+   "sample": 53,
    "tid": 26
   },
   "9392": {
@@ -11577,26 +11791,26 @@
    "ovrAfter": 59,
    "ovrBefore": 58,
    "pos": "S",
-   "residualZ": 0.24,
-   "sample": 841,
+   "residualZ": 0.15,
+   "sample": 919,
    "tid": 25
   },
   "9403": {
    "applied": {
-    "ovr": 3,
-    "ovrs.LB": 3,
-    "pcv": 3,
-    "pot": 3,
-    "rns": 3,
-    "tck": 3
+    "ovr": 2,
+    "ovrs.LB": 2,
+    "pcv": 2,
+    "pot": 2,
+    "rns": 2,
+    "tck": 2
    },
-   "delta": 3,
+   "delta": 2,
    "name": "Barrett Carter",
-   "ovrAfter": 54,
+   "ovrAfter": 53,
    "ovrBefore": 51,
    "pos": "LB",
-   "residualZ": 0.8,
-   "sample": 785,
+   "residualZ": 0.66,
+   "sample": 847,
    "tid": 6
   },
   "9410": {
@@ -11613,25 +11827,25 @@
    "ovrAfter": 58,
    "ovrBefore": 57,
    "pos": "DL",
-   "residualZ": 0.22,
+   "residualZ": 0.24,
    "sample": 408,
    "tid": 0
   },
   "944": {
    "applied": {
-    "ovr": -2,
-    "ovrs.DL": -2,
-    "pot": -2,
-    "prs": -2,
-    "rns": -2
+    "ovr": -3,
+    "ovrs.DL": -3,
+    "pot": -3,
+    "prs": -3,
+    "rns": -3
    },
-   "delta": -2,
+   "delta": -3,
    "name": "Bobby Brown III",
-   "ovrAfter": 36,
+   "ovrAfter": 35,
    "ovrBefore": 38,
    "pos": "DL",
-   "residualZ": -1.15,
-   "sample": 229,
+   "residualZ": -1.21,
+   "sample": 245,
    "tid": 4
   },
   "9440": {
@@ -11648,7 +11862,7 @@
    "ovrAfter": 63,
    "ovrBefore": 64,
    "pos": "TE",
-   "residualZ": -0.46,
+   "residualZ": -0.4,
    "sample": 61,
    "tid": 5
   },
@@ -11666,7 +11880,7 @@
    "ovrBefore": 67,
    "pos": "WR",
    "residualZ": -1.07,
-   "sample": 75,
+   "sample": 81,
    "tid": 29
   },
   "9447": {
@@ -11683,8 +11897,8 @@
    "ovrAfter": 53,
    "ovrBefore": 54,
    "pos": "S",
-   "residualZ": -0.73,
-   "sample": 195,
+   "residualZ": -0.64,
+   "sample": 200,
    "tid": 4
   },
   "9448": {
@@ -11701,8 +11915,8 @@
    "ovrAfter": 49,
    "ovrBefore": 52,
    "pos": "DL",
-   "residualZ": -1.08,
-   "sample": 408,
+   "residualZ": -1.1,
+   "sample": 442,
    "tid": 10
   },
   "9462": {
@@ -11719,8 +11933,8 @@
    "ovrAfter": 65,
    "ovrBefore": 64,
    "pos": "DL",
-   "residualZ": 0.37,
-   "sample": 609,
+   "residualZ": 0.3,
+   "sample": 653,
    "tid": 23
   },
   "9474": {
@@ -11736,8 +11950,8 @@
    "ovrAfter": 58,
    "ovrBefore": 59,
    "pos": "S",
-   "residualZ": -0.24,
-   "sample": 756,
+   "residualZ": -0.31,
+   "sample": 834,
    "tid": 2
   },
   "9478": {
@@ -11754,8 +11968,8 @@
    "ovrAfter": 71,
    "ovrBefore": 69,
    "pos": "WR",
-   "residualZ": 0.54,
-   "sample": 103,
+   "residualZ": 0.63,
+   "sample": 109,
    "tid": 4
   },
   "9483": {
@@ -11772,7 +11986,7 @@
    "ovrAfter": 61,
    "ovrBefore": 63,
    "pos": "RB",
-   "residualZ": -0.57,
+   "residualZ": -0.56,
    "sample": 179,
    "tid": 7
   },
@@ -11808,8 +12022,8 @@
    "ovrAfter": 59,
    "ovrBefore": 63,
    "pos": "TE",
-   "residualZ": -1.93,
-   "sample": 32,
+   "residualZ": -1.57,
+   "sample": 34,
    "tid": 17
   },
   "95": {
@@ -11826,8 +12040,8 @@
    "ovrAfter": 44,
    "ovrBefore": 47,
    "pos": "DL",
-   "residualZ": -1.31,
-   "sample": 196,
+   "residualZ": -1.37,
+   "sample": 213,
    "tid": 29
   },
   "9534": {
@@ -11844,25 +12058,25 @@
    "ovrAfter": 53,
    "ovrBefore": 52,
    "pos": "DL",
-   "residualZ": 0.53,
-   "sample": 211,
+   "residualZ": 0.29,
+   "sample": 236,
    "tid": 27
   },
   "9536": {
    "applied": {
-    "ovr": -4,
-    "ovrs.LB": -4,
-    "pcv": -4,
-    "pot": -4,
-    "rns": -4,
-    "tck": -4
+    "ovr": -3,
+    "ovrs.LB": -3,
+    "pcv": -3,
+    "pot": -3,
+    "rns": -3,
+    "tck": -3
    },
-   "delta": -4,
+   "delta": -3,
    "name": "Shemar James",
-   "ovrAfter": 44,
+   "ovrAfter": 45,
    "ovrBefore": 48,
    "pos": "LB",
-   "residualZ": -1.09,
+   "residualZ": -1.03,
    "sample": 611,
    "tid": 8
   },
@@ -11880,7 +12094,7 @@
    "ovrAfter": 61,
    "ovrBefore": 63,
    "pos": "RB",
-   "residualZ": -1.13,
+   "residualZ": -1.15,
    "sample": 57,
    "tid": 21
   },
@@ -11898,8 +12112,8 @@
    "ovrAfter": 55,
    "ovrBefore": 53,
    "pos": "WR",
-   "residualZ": 0.61,
-   "sample": 82,
+   "residualZ": 0.74,
+   "sample": 87,
    "tid": 5
   },
   "956": {
@@ -11915,27 +12129,45 @@
    "ovrAfter": 54,
    "ovrBefore": 56,
    "pos": "P",
-   "residualZ": -0.5,
+   "residualZ": -0.52,
    "sample": 57,
    "tid": 0
   },
   "9563": {
    "applied": {
-    "ovr": 4,
-    "ovrs.DL": 4,
-    "pot": 4,
-    "prs": 4,
-    "rns": 4,
-    "tck": 4
+    "ovr": 3,
+    "ovrs.DL": 3,
+    "pot": 3,
+    "prs": 3,
+    "rns": 3,
+    "tck": 3
    },
-   "delta": 4,
+   "delta": 3,
    "name": "Mason Graham",
-   "ovrAfter": 65,
+   "ovrAfter": 64,
    "ovrBefore": 61,
    "pos": "DL",
-   "residualZ": 1.32,
-   "sample": 408,
+   "residualZ": 1.09,
+   "sample": 445,
    "tid": 7
+  },
+  "9573": {
+   "applied": {
+    "ovr": 1,
+    "ovrs.LB": 1,
+    "pcv": 1,
+    "pot": 1,
+    "rns": 1,
+    "tck": 1
+   },
+   "delta": 1,
+   "name": "Smael Mondon Jr.",
+   "ovrAfter": 48,
+   "ovrBefore": 47,
+   "pos": "LB",
+   "residualZ": 0.72,
+   "sample": 134,
+   "tid": 25
   },
   "9579": {
    "applied": {
@@ -11951,44 +12183,44 @@
    "ovrAfter": 67,
    "ovrBefore": 69,
    "pos": "RB",
-   "residualZ": -0.47,
-   "sample": 203,
+   "residualZ": -0.53,
+   "sample": 223,
    "tid": 16
   },
   "9588": {
    "applied": {
-    "ovr": 3,
-    "ovrs.QB": 3,
-    "pot": 3,
-    "tha": 3,
-    "thp": 3,
-    "thv": 3
+    "ovr": 4,
+    "ovrs.QB": 4,
+    "pot": 4,
+    "tha": 4,
+    "thp": 4,
+    "thv": 4
    },
-   "delta": 3,
+   "delta": 4,
    "name": "Shedeur Sanders",
-   "ovrAfter": 58,
+   "ovrAfter": 59,
    "ovrBefore": 55,
    "pos": "QB",
-   "residualZ": 1.4,
-   "sample": 84,
+   "residualZ": 1.66,
+   "sample": 122,
    "tid": 7
   },
   "9630": {
    "applied": {
-    "ovr": -4,
-    "ovrs.QB": -4,
-    "pot": -4,
-    "tha": -4,
-    "thp": -4,
-    "thv": -4
+    "ovr": -3,
+    "ovrs.QB": -3,
+    "pot": -3,
+    "tha": -3,
+    "thp": -3,
+    "thv": -3
    },
-   "delta": -4,
+   "delta": -3,
    "name": "Kyle McCord",
-   "ovrAfter": 39,
+   "ovrAfter": 40,
    "ovrBefore": 43,
    "pos": "QB",
-   "residualZ": -1.51,
-   "sample": 150,
+   "residualZ": -1.01,
+   "sample": 200,
    "tid": 19
   },
   "969": {
@@ -12005,7 +12237,7 @@
    "ovrAfter": 51,
    "ovrBefore": 48,
    "pos": "DL",
-   "residualZ": 1.75,
+   "residualZ": 1.83,
    "sample": 147,
    "tid": 5
   },
@@ -12023,7 +12255,7 @@
    "ovrAfter": 47,
    "ovrBefore": 48,
    "pos": "DL",
-   "residualZ": -0.34,
+   "residualZ": -0.35,
    "sample": 375,
    "tid": 0
   },
@@ -12058,8 +12290,8 @@
    "ovrAfter": 45,
    "ovrBefore": 48,
    "pos": "DL",
-   "residualZ": -1.13,
-   "sample": 331,
+   "residualZ": -1.2,
+   "sample": 360,
    "tid": 30
   },
   "992": {
@@ -12075,26 +12307,26 @@
    "ovrAfter": 77,
    "ovrBefore": 74,
    "pos": "K",
-   "residualZ": 0.8,
-   "sample": 28,
+   "residualZ": 0.81,
+   "sample": 32,
    "tid": 12
   },
   "993": {
    "applied": {
-    "ovr": -3,
-    "ovrs.DL": -3,
-    "pot": -3,
-    "prs": -3,
-    "rns": -3,
-    "tck": -3
+    "ovr": -4,
+    "ovrs.DL": -4,
+    "pot": -4,
+    "prs": -4,
+    "rns": -4,
+    "tck": -4
    },
-   "delta": -3,
+   "delta": -4,
    "name": "Arik Armstead",
-   "ovrAfter": 58,
+   "ovrAfter": 57,
    "ovrBefore": 61,
    "pos": "DL",
-   "residualZ": -1.05,
-   "sample": 493,
+   "residualZ": -1.13,
+   "sample": 531,
    "tid": 14
   },
   "995": {
@@ -12111,7 +12343,7 @@
    "ovrAfter": 73,
    "ovrBefore": 77,
    "pos": "QB",
-   "residualZ": -0.97,
+   "residualZ": -1.09,
    "sample": 411,
    "tid": 26
   }
