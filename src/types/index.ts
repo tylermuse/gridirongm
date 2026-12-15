@@ -1025,6 +1025,10 @@ export interface LeagueState {
   /** Franchise greats who retired off the user's team and whose farewell screen
    *  has not been answered yet (Player Arcs). Absent on older saves. */
   pendingFarewells?: string[];
+  /** League Hall of Fame inductions, oldest class first (Player Arcs). Absent on older saves. */
+  hallOfFame?: import('@/lib/engine/hallOfFame').HofEntry[];
+  /** The Hall of Fame class the user has not looked at yet, by its season. */
+  pendingHofClass?: number | null;
   /** Free agency intel report pursuit state */
   pursuitState?: {
     pursuitPoints: number;

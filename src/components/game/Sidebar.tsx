@@ -38,6 +38,7 @@ const NAV_SECTIONS = [
       { href: '/players', label: 'Player Search', icon: '🔍' },
       { href: '/news', label: 'News', icon: '📰' },
       { href: '/history', label: 'History', icon: '🗃️' },
+      { href: '/hall-of-fame', label: 'Hall of Fame', icon: '🏛️' },
     ],
   },
   {

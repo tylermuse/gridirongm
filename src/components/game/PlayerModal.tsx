@@ -16,6 +16,7 @@ import { potentialLabel, potentialColor } from '@/lib/engine/development';
 import { calculateSchemeFit } from '@/lib/engine/coaching';
 import { calculateDeadCap, calculateCapSavings, SUB_POSITION_PIN_OPTIONS } from '@/types';
 import { PlayerAvatar } from '@/components/ui/PlayerAvatar';
+import { HallOfFameBadge } from '@/components/awards/AwardWinnerBadge';
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import { getOvrColor, getOvrBgColor } from '@/lib/ovrColor';
 import { initNegotiation, processOffer, type NegotiationState } from '@/lib/engine/negotiation';
@@ -259,6 +260,7 @@ export function PlayerModal({ playerId, onClose }: PlayerModalProps) {
                   )}
                   {player.firstName} {player.lastName}
                   {isChampionPlayer && <span className="ml-1.5 text-lg" title="Championship Ring">💍</span>}
+                  <span className="ml-1.5"><HallOfFameBadge playerId={player.id} size="md" /></span>
                 </h2>
                 {archetype && (
                   <div className="mt-0.5">
