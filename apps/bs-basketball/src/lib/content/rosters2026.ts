@@ -48,6 +48,31 @@ export interface RosterPlayer {
   draft: string | null;
   isRookie: boolean;
   injury: string | null;
+  /** Games the injury is expected to keep him out (0 when healthy). */
+  injuryGames: number;
+  /** URL slug for /rosters/2026/players/[slug]. Name-based, so it survives trades. */
+  slug: string;
+  heightIn: number;
+  weightLb: number | null;
+  birthplace: string | null;
+  jersey: string | null;
+  /** The full BS Hoops rating set (0-100 scale; height/wingspan excluded). */
+  ratings: PlayerRatings;
+}
+
+/** Skill ratings shown on the player pages, in display order. */
+export const RATING_GROUPS: { title: string; keys: [keyof PlayerRatings, string][] }[] = [
+  { title: 'Scoring', keys: [['threePoint', 'Three-point'], ['midRange', 'Mid-range'], ['finishing', 'Finishing'], ['postScoring', 'Post scoring'], ['freeThrow', 'Free throw']] },
+  { title: 'Playmaking', keys: [['handles', 'Ball handling'], ['passing', 'Passing'], ['basketballIQ', 'Basketball IQ']] },
+  { title: 'Defense & boards', keys: [['perimeterDefense', 'Perimeter defense'], ['interiorDefense', 'Interior defense'], ['steal', 'Steals'], ['block', 'Blocks'], ['rebounding', 'Rebounding']] },
+  { title: 'Athleticism', keys: [['speed', 'Speed'], ['strength', 'Strength'], ['vertical', 'Vertical'], ['intangibles', 'Intangibles']] },
+];
+
+export interface PlayerRatings {
+  threePoint: number; midRange: number; finishing: number; postScoring: number; freeThrow: number;
+  handles: number; passing: number; basketballIQ: number;
+  perimeterDefense: number; interiorDefense: number; steal: number; block: number; rebounding: number;
+  speed: number; strength: number; vertical: number; intangibles: number;
 }
 
 export type CapTier = 'under-cap' | 'over-cap' | 'taxpayer' | 'first-apron' | 'second-apron';
@@ -122,6 +147,20 @@ export const CAP_TIER_LABEL: Record<CapTier, string> = {
 interface RawPlayer {
   college?: string;
   draft?: { year?: number; round?: number; pick?: number };
+  weight?: number;
+  born?: { year?: number; loc?: string };
+  stats?: { jerseyNumber?: string }[];
+  injury?: { type?: string; gamesRemaining?: number };
+}
+
+export function slugify(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/['’.]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
 }
 
 let cached: LeagueSummary | null = null;
@@ -192,6 +231,18 @@ export function getLeague2026(): LeagueSummary {
       draft: d && (d.round ?? 0) > 0 && d.year ? `${d.year} R${d.round} #${d.pick}` : null,
       isRookie: d?.year === season,
       injury: p.injury ? p.injury.type : null,
+      injuryGames: p.injury ? Math.max(0, Math.round(rp.injury?.gamesRemaining ?? 0)) : 0,
+      slug: '', // assigned below, once every name is known
+      heightIn: r.height,
+      weightLb: rp.weight && rp.weight > 0 ? rp.weight : null,
+      birthplace: rp.born?.loc && rp.born.loc.trim() ? rp.born.loc.trim() : null,
+      jersey: rp.stats?.length ? rp.stats[rp.stats.length - 1].jerseyNumber ?? null : null,
+      ratings: {
+        threePoint: r.threePoint, midRange: r.midRange, finishing: r.finishing, postScoring: r.postScoring, freeThrow: r.freeThrow,
+        handles: r.handles, passing: r.passing, basketballIQ: r.basketballIQ,
+        perimeterDefense: r.perimeterDefense, interiorDefense: r.interiorDefense, steal: r.steal, block: r.block, rebounding: r.rebounding,
+        speed: r.speed, strength: r.strength, vertical: r.vertical, intangibles: r.intangibles,
+      },
     };
   };
 
@@ -230,6 +281,15 @@ export function getLeague2026(): LeagueSummary {
   });
 
   [...teams].sort((a, b) => b.top8 - a.top8).forEach((t, i) => { t.strengthRank = i + 1; });
+
+  // Name slugs; a shared name gets the team abbreviation so both pages exist.
+  const allRows = teams.flatMap(t => t.players.map(p => ({ p, t })));
+  const count = new Map<string, number>();
+  for (const { p } of allRows) { const b = slugify(p.name); count.set(b, (count.get(b) ?? 0) + 1); }
+  for (const { p, t } of allRows) {
+    const b = slugify(p.name) || p.id;
+    p.slug = (count.get(b) ?? 0) > 1 ? `${b}-${t.slug}` : b;
+  }
   teams.sort((a, b) => a.fullName.localeCompare(b.fullName));
 
   const any = teams[0];
@@ -249,6 +309,45 @@ export function getLeague2026(): LeagueSummary {
 export function getTeam2026(slug: string): RosterTeam | undefined {
   return getLeague2026().teams.find(t => t.slug === slug.toLowerCase());
 }
+
+export interface RankedPlayer extends RosterPlayer {
+  team: RosterTeam;
+  /** 1 = highest OVR at his primary position, league-wide. */
+  posRank: number;
+  posCount: number;
+  /** 1 = highest OVR in the league. */
+  leagueRank: number;
+  /** 1 = highest OVR on his team. */
+  teamRank: number;
+}
+
+let rankedCache: RankedPlayer[] | null = null;
+
+/** Every rostered player with league, position and team ranks (by OVR, then POT). */
+export function getPlayers2026(): RankedPlayer[] {
+  if (rankedCache) return rankedCache;
+  const league = getLeague2026();
+  const byOvr = (a: RosterPlayer, b: RosterPlayer) => b.ovr - a.ovr || b.pot - a.pot || a.name.localeCompare(b.name);
+  const all = league.teams.flatMap(team => team.players.map((p, i) => ({ ...p, team, posRank: 0, posCount: 0, leagueRank: 0, teamRank: i + 1 })));
+  all.sort(byOvr).forEach((p, i) => { p.leagueRank = i + 1; });
+  const byPos = new Map<string, RankedPlayer[]>();
+  for (const p of all) byPos.set(p.pos, [...(byPos.get(p.pos) ?? []), p]);
+  for (const list of byPos.values()) list.forEach((p, i) => { p.posRank = i + 1; p.posCount = list.length; });
+  rankedCache = all;
+  return all;
+}
+
+export function getPlayer2026(slug: string): RankedPlayer | undefined {
+  return getPlayers2026().find(p => p.slug === slug);
+}
+
+export const POS_NAMES: Record<string, { one: string; many: string }> = {
+  PG: { one: 'point guard', many: 'point guards' },
+  SG: { one: 'shooting guard', many: 'shooting guards' },
+  SF: { one: 'small forward', many: 'small forwards' },
+  PF: { one: 'power forward', many: 'power forwards' },
+  C: { one: 'center', many: 'centers' },
+};
 
 export function money(n: number): string {
   if (!n) return '—';
