@@ -606,7 +606,7 @@ export function GmCallPanel({ counterpartTeamId, openingOffer, direction = 'outg
           <div className="text-center space-y-2 pt-2">
             <p className="text-sm font-semibold">{endLine(session, persona)}</p>
             <button onClick={close} className="min-h-11 px-5 rounded-lg border border-[var(--border)] text-sm font-semibold hover:bg-[var(--bg-hover)]">
-              Back to the trade builder
+              {incoming ? 'Back to the offer' : 'Back to the trade builder'}
             </button>
           </div>
         )}

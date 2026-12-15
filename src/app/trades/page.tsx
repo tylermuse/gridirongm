@@ -14,6 +14,7 @@ import { SpectatorBanner } from '@/components/game/SpectatorBanner';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { CallUpgradePrompt, IncomingCallStrip } from '@/components/game/IncomingCall';
 import { TradeValueBar } from '@/components/trades/TradeValueBar';
 import { offerKey } from '@/lib/gmCall/session';
 import { useBusyAction } from '@/components/ui/useBusyAction';
@@ -32,7 +33,6 @@ import { TeamLogo } from '@/components/ui/TeamLogo';
 import { TeamQuickNav } from '@/components/game/TeamQuickNav';
 import { calculateSchemeFit, schemeFitDot, schemeFitColor } from '@/lib/engine/coaching';
 import { isDraftPickSpent } from '@/lib/engine/draftPicks';
-import { pricingHref } from '@bs/core/analytics/paywall';
 
 /** A pick that can still go in a trade: not used yet and its draft isn't over. */
 function isPickTradeable(pk: DraftPick): boolean {
@@ -1178,10 +1178,18 @@ function TradesPage() {
   function gmCallNoteBox(where: string) {
     if (!gmCallNote || gmCallNote.where !== where) return null;
     const code = gmCallNote.code;
+    if (code === 'sign_in' || code === 'premium_required') {
+      return (
+        <CallUpgradePrompt
+          title={where === 'propose' ? 'Upgrade to call the GM' : undefined}
+          from="trades_gm_call"
+          signedOut={code === 'sign_in'}
+          onUpgradeClick={() => trackEvent('gm_call_upsell_click', { tier: callTier, direction: where === 'propose' ? 'outgoing' : 'incoming' })}
+        />
+      );
+    }
     return (
       <div className="mt-2 bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm text-blue-800">
-        {code === 'sign_in' && (<><Link href="/login" className="font-semibold underline">Sign up or sign in</Link> to call GMs and negotiate trades out loud.</>)}
-        {code === 'premium_required' && (<>Calling GMs is a Premium feature. <Link href={pricingHref('trades_gm_call')} onClick={() => trackEvent('gm_call_upsell_click', { tier: callTier })} className="font-semibold underline">See Premium</Link></>)}
         {code === 'daily_limit' && <>{"You've made today's GM calls. Try again tomorrow."}</>}
         {code === 'phones_busy' && <>The phones are busy, try again tomorrow.</>}
         {code === 'cooloff' && <>{"This GM hung up on you and won't take another call until next week."}</>}
@@ -1712,24 +1720,7 @@ function TradesPage() {
                   <Card key={proposal.id} className={proposalCardExtra}>
                     {callGm && (
                       <div className="-mt-1 mb-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-green-200 bg-green-50 px-3 py-2">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-green-600 text-white" aria-hidden>
-                              {proposalIdx === 0 && <span className="absolute inset-0 rounded-full bg-green-500 opacity-60 animate-ping" />}
-                              <svg viewBox="0 0 24 24" className="relative h-4 w-4 fill-current"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" /></svg>
-                            </span>
-                            <div className="min-w-0 text-sm">
-                              <div className="font-bold text-green-800 leading-tight">Incoming call</div>
-                              <div className="text-xs text-green-800/80 truncate">{callGm.name}, {proposingTeam?.abbreviation ?? ''} GM, wants to talk about this offer</div>
-                            </div>
-                          </div>
-                          <button
-                            onClick={() => handleAnswerCall(proposal)}
-                            className="min-h-10 px-4 rounded-lg bg-green-600 text-white text-sm font-bold hover:bg-green-700"
-                          >
-                            Answer
-                          </button>
-                        </div>
+                        <IncomingCallStrip gmName={callGm.name} teamAbbr={proposingTeam?.abbreviation ?? ''} about="wants to talk about this offer" ringing={proposalIdx === 0} onAnswer={() => handleAnswerCall(proposal)} />
                         {gmCallNoteBox(proposal.id)}
                       </div>
                     )}
@@ -2201,7 +2192,7 @@ function TradesPage() {
                 return blockProposals.length > 0 ? (
                   <div className="mt-6 space-y-3">
                     <h3 className="text-lg font-bold">Proposals ({blockProposals.length})</h3>
-                    {blockProposals.map(proposal => {
+                    {blockProposals.map((proposal, blockIdx) => {
                       const proposingTeam = teams.find(t => t.id === proposal.proposingTeamId);
                       const offPlayers = proposal.offeredPlayerIds.map(id => players.find(p => p.id === id)).filter(Boolean) as Player[];
                       const offPicks = proposal.offeredPickIds.map(id =>
@@ -2227,8 +2218,16 @@ function TradesPage() {
                       const blockGrade = computeTradeGrade(blockReceiveValue, blockSendValue);
                       const blockCardExtra = tradeGradeCardStyle(blockGrade);
 
+                      const blockGm = gmCallAccess?.enabled && isTradeOpen ? gmPersonaFor(useGameStore.getState(), proposal.proposingTeamId) : null;
+
                       return (
                         <Card key={proposal.id} className={blockCardExtra}>
+                          {blockGm && (
+                            <div className="mb-3">
+                              <IncomingCallStrip gmName={blockGm.name} teamAbbr={proposingTeam?.abbreviation ?? ''} about="wants to talk about this offer" ringing={blockIdx === 0} onAnswer={() => handleAnswerCall(proposal)} />
+                              {gmCallNoteBox(proposal.id)}
+                            </div>
+                          )}
                           <div className="flex items-start justify-between gap-4">
                             <div className="flex-1">
                               <div className="flex items-center gap-2 mb-1">
