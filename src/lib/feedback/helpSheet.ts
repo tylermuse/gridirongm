@@ -36,7 +36,7 @@ ROSTER LIMITS, PRACTICE SQUAD, IR
 - The "Roster Composition" box on the Roster tab shows how many players you have at each position against a recommended range.
 
 DEPTH CHART / WHO STARTS
-- To change who starts: Roster, "Depth Chart" tab ("Depth" on phones). Drag a player's tile to a new spot in his position row, or use the small "▲" / "▼" buttons on the tile (the buttons are the way to do it on a phone). The first tile in a row is the "Starter".
+- To change who starts: Roster, "Depth Chart" tab ("Depth" on phones). Drag a player's tile to a new spot in his position row, or use the small "▲" / "▼" buttons on the tile (the buttons are the way to do it on a phone). Each position row lists its "Starters" first, each tile labelled with the lineup spot he fills, then its "Backups" in order.
 - To bench your QB for the backup: in the "QB" row, move the backup up until he is the first tile, labelled "Starter". Do this before the game.
 - OL, DL, LB and S are split into sub-rows (Tackles, Guards, Centers; Edge, Interior DL; Outside LB, Inside LB; Free Safety, Strong Safety). You can only reorder inside a sub-row.
 - There is no auto depth chart button for the whole team. Each position has "↺ Reset" to restore its default order.
@@ -98,7 +98,7 @@ OFFSEASON ORDER
 - You move on with the top bar button: "Advance to Re-signing →" after the championship, "Advance to Free Agency →" (or "Skip to Free Agency"), "End Free Agency Early" or "Advance to Draft →" on day 30, and "Start New Season →" after the last draft pick.
 
 RE-SIGNING
-- In the Re-signing phase, open "Re-signing" in the sidebar. Each expiring player has "Extend" (negotiate), "Tag ($XM)" and "Let Walk". "Re-sign All" signs everyone at their asking price. Anyone left undecided when you advance becomes a free agent.
+- In the Re-signing phase, open "Re-signing" in the sidebar. Each expiring player has "Extend" (negotiate), "Tag ($XM)" and "Let Walk". "Re-sign All" signs everyone at their asking price. Anyone left undecided when you advance becomes a free agent, so "Skip to Free Agency" asks you to confirm first when players are still undecided.
 - A player marked as refusing to re-sign can only be tagged or let go.
 - Letting an expiring player walk costs no dead cap: his contract ended with the season. The same goes for releasing him from his player card while he is still waiting on a re-sign decision. The "Projected Cap Space" on the Re-signing page already leaves out undecided players, so letting one walk does not change it.
 
