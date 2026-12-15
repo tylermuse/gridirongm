@@ -6,7 +6,7 @@
  * the time a card shows; if it isn't, the sting is skipped rather than queued.
  */
 
-export type StingId = 'small' | 'big' | 'champion' | 'heartbreak';
+export type StingId = 'small' | 'big' | 'champion' | 'heartbreak' | 'ring';
 
 /** [frequency Hz, start s, length s]. */
 const STINGS: Record<StingId, { notes: [number, number, number][]; wave: OscillatorType; gain: number }> = {
@@ -15,6 +15,11 @@ const STINGS: Record<StingId, { notes: [number, number, number][]; wave: Oscilla
   champion: {
     wave: 'sawtooth', gain: 0.07,
     notes: [[392, 0, 0.16], [523, 0.16, 0.16], [659, 0.32, 0.16], [784, 0.48, 0.3], [659, 0.8, 0.12], [784, 0.92, 0.12], [1047, 1.04, 0.8]],
+  },
+  // Draft-day call: two short phone rings.
+  ring: {
+    wave: 'sine', gain: 0.08,
+    notes: [0, 0.1, 0.2, 0.3, 0.75, 0.85, 0.95, 1.05].map((at, i): [number, number, number] => [i % 2 ? 1318 : 1047, at, 0.1]),
   },
   heartbreak: { wave: 'sine', gain: 0.1, notes: [[392, 0, 0.3], [330, 0.26, 0.3], [262, 0.52, 0.6]] },
 };

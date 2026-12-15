@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { useGameStore } from '@/lib/engine/store';
-import { suggestCounter, type TradeOffer } from '@/lib/engine/tradeEvaluator';
+import { evaluateTradeOffer, suggestCounter, type TradeOffer } from '@/lib/engine/tradeEvaluator';
 import { buildGmPersona, leagueCoachNames, type GmPersona } from '@/lib/gmCall/persona';
 import { buildCallContext, type CallContext } from '@/lib/gmCall/context';
 import { buildGmInstructions } from '@/lib/gmCall/prompt';
@@ -55,7 +55,8 @@ describe('GM call engine', () => {
     vi.spyOn(Math, 'random').mockImplementation(seeded(20261206));
     await st().newLeague('', '/rosters/FBGM_NFL_Roster_2026_Updated.json', 'regular', true);
     vi.restoreAllMocks();
-    useGameStore.setState({ userTeamId: st().teams[0].id });
+    // The roster file opens at the real current week, which can be past the trade deadline.
+    useGameStore.setState({ userTeamId: st().teams[0].id, week: 1 });
     base = st();
     ai = base.teams[5];
     ctx = buildCallContext(base, ai.id)!;
@@ -151,6 +152,27 @@ describe('GM call engine', () => {
       const low = seedOffer(fresh, { ...deal, sendPlayerIds: [], sendPickIds: [] }, st());
       expect(low.acceptedOfferKey).toBeNull();
       expect(call(low, 'request_confirmation').output).toEqual({ result: 'not_agreed' });
+    });
+
+    it('incoming call: the GM stands by their own offer even where it overpays', () => {
+      // An offer 10-25% in the caller's favor: the engine would turn it down from the caller.
+      const value = (o: TradeOffer) => evaluateTradeOffer(st(), o);
+      const send = ctx.user.picks.map(p => p.id);
+      let own: TradeOffer | null = null;
+      for (const s1 of send) for (const r1 of ctx.ai.picks.map(p => p.id)) {
+        const o = { counterpartTeamId: ai.id, sendPlayerIds: [], sendPickIds: [s1], receivePlayerIds: [], receivePickIds: [r1] };
+        const ev = value(o);
+        if (ev.blocker === 'value' && ev.ratio >= 0.8 && ev.ratio < 0.94) own ??= o;
+      }
+      expect(own).not.toBeNull();
+      const seeded = seedOffer(createCallSession(persona, ai.id), own!, st());
+      expect(seeded.lastVerdict).toBe('accept');
+      expect(call(seeded, 'request_confirmation').output).toEqual({ result: 'shown' });
+      // Saying it back through set_offer changes nothing.
+      const args = { send_pick_ids: own!.sendPickIds, receive_pick_ids: own!.receivePickIds };
+      expect(call(seeded, 'set_offer', args).output.verdict).toBe('accept');
+      // The same terms proposed by the caller on an ordinary call are still refused.
+      expect(call(createCallSession(persona, ai.id), 'set_offer', args).output.verdict).not.toBe('accept');
     });
 
     it('incoming call: the prompt has the GM pitch their proposal instead of answering a call', () => {

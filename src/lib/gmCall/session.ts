@@ -27,6 +27,8 @@ export type CallOutcome = 'deal' | 'no_deal' | 'gm_hung_up' | 'user_hung_up' | '
 export interface CallSession {
   counterpartTeamId: string;
   currentOffer: TradeOffer | null;
+  /** Incoming call: key of the offer the GM's own team made. They stand by it even where it overpays. */
+  ownOfferKey: string | null;
   /** Key of the last offer the engine accepted, or null. */
   acceptedOfferKey: string | null;
   /** The Confirm card is up for `currentOffer`. */
@@ -46,6 +48,7 @@ export function createCallSession(persona: GmPersona, counterpartTeamId: string)
   return {
     counterpartTeamId,
     currentOffer: null,
+    ownOfferKey: null,
     acceptedOfferKey: null,
     confirmShown: false,
     offersMade: 0,
@@ -72,6 +75,15 @@ export function verdictFor(ev: TradeEvaluation): Verdict {
   if (ev.ratio >= VERDICT_BANDS.close) return 'close';
   if (ev.ratio >= VERDICT_BANDS.far) return 'far';
   return 'insulting';
+}
+
+/** A GM may overpay in an offer they made (draft-day callers go up to 1.25x). Below this
+ *  ratio it is not a real proposal, and the normal verdict applies. */
+const OWN_OFFER_MIN_RATIO = 0.75;
+
+/** Cap, deadline and spent picks still block the GM's own offer; only the value check is waived. */
+function standsByOwnOffer(ev: TradeEvaluation): boolean {
+  return ev.blocker === 'value' && ev.ratio >= OWN_OFFER_MIN_RATIO;
 }
 
 function patienceLeft(patience: number): PatienceLeft {
@@ -185,7 +197,7 @@ function handleSetOffer(session: CallSession, args: Record<string, unknown>, sta
 
   const offer: TradeOffer = { counterpartTeamId: session.counterpartTeamId, sendPlayerIds: sp, sendPickIds: sk, receivePlayerIds: rp, receivePickIds: rk };
   const ev = evaluateTradeOffer(state, offer);
-  const verdict = verdictFor(ev);
+  const verdict = session.ownOfferKey === offerKey(offer) && standsByOwnOffer(ev) ? 'accept' : verdictFor(ev);
   const cost = verdict === 'far' ? PATIENCE_COST.far : verdict === 'insulting' ? PATIENCE_COST.insulting : 0;
   const patience = Math.max(0, session.patience - cost);
   const left = patienceLeft(patience);
@@ -270,10 +282,12 @@ export function handleToolCall(
  * it does not count as one of the caller's and costs no patience.
  */
 export function seedOffer(session: CallSession, offer: TradeOffer, state: TradeEvalState): CallSession {
-  const verdict = verdictFor(evaluateTradeOffer(state, offer));
+  const ev = evaluateTradeOffer(state, offer);
+  const verdict = standsByOwnOffer(ev) ? 'accept' : verdictFor(ev);
   return {
     ...session,
     currentOffer: offer,
+    ownOfferKey: offerKey(offer),
     acceptedOfferKey: verdict === 'accept' ? offerKey(offer) : null,
     confirmShown: false,
     lastVerdict: verdict,

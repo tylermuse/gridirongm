@@ -15,7 +15,7 @@
 import { POSITIONS, ROSTER_LIMITS, type DraftPick, type LeagueState, type Player, type Position, type Team } from '@/types';
 import { rankProspects, teamContextFromRoster, type DraftAIProspect, type DraftAITeamContext } from './draftAI';
 import { isDraftPickSpent, resolvePickOnClock } from './draftPicks';
-import { pickTradeValue } from './tradeEvaluator';
+import { pickTradeValue, type TradeOffer } from './tradeEvaluator';
 
 export type DraftCallReason = 'need' | 'qb' | 'run' | 'value';
 
@@ -40,6 +40,27 @@ export type DraftCallState = Pick<
   | 'teams' | 'players' | 'userTeamId' | 'season' | 'phase' | 'freeAgents'
   | 'draftOrder' | 'draftPickOrder' | 'currentDraftYear' | 'draftResults' | 'champions'
 >;
+
+/** The caller's package as a trade from the user's side. */
+export function draftCallOffer(call: DraftCall): TradeOffer {
+  return {
+    counterpartTeamId: call.fromTeamId,
+    sendPlayerIds: [], sendPickIds: call.take.pickIds,
+    receivePlayerIds: call.give.playerIds, receivePickIds: call.give.pickIds,
+  };
+}
+
+/**
+ * True when `offer` costs the caller no more than the package they called with
+ * (the same terms, or the user asks for less or adds more). They already agreed
+ * to pay that, so it skips the value check their overpay would fail.
+ */
+export function withinCallersOffer(call: DraftCall, offer: TradeOffer): boolean {
+  return offer.counterpartTeamId === call.fromTeamId
+    && call.take.pickIds.every(id => offer.sendPickIds.includes(id))
+    && offer.receivePickIds.every(id => call.give.pickIds.includes(id))
+    && offer.receivePlayerIds.every(id => call.give.playerIds.includes(id));
+}
 
 // ---------------------------------------------------------------------------
 // Tuning
@@ -155,7 +176,15 @@ function buildPitch(
     const word = ROUND_WORDS[pk.round - 1] ?? `round ${pk.round} pick`;
     return pk.year === draftYear ? `${whose} ${word}${slot ? ` (#${slot})` : ''}` : `${whose} ${pk.year} ${word}`;
   };
-  const get = joinWords(pkg.give.map(pk => label(pk, 'our')));
+  const [first, ...extras] = pkg.give;
+  const [a, b] = extras;
+  // Two picks in the same later round: "our seconds (#39 and #58)", not "our second (#39) and our second (#58)".
+  const paired = extras.length === 2 && a.year === b.year && a.round === b.round && a.round !== pkg.take[0].round;
+  const word = paired ? `${ROUND_WORDS[a.round - 1] ?? `round ${a.round} pick`}s` : '';
+  const slots = paired && slotNumber(a) && slotNumber(b) ? ` (#${slotNumber(a)} and #${slotNumber(b)})` : '';
+  const get = joinWords(paired
+    ? [label(first, 'our'), `${a.year === draftYear ? 'our' : `two ${a.year}`} ${word}${slots}`]
+    : pkg.give.map(pk => label(pk, 'our')));
   const give = joinWords(pkg.take.map((pk, i) => (i === 0 ? `#${slotNumber(pk)}` : label(pk, 'your'))));
   const deal = `Give us ${give} and you get ${get}.`;
   const name = target.lastName;
