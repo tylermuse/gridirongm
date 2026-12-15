@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useGameStore } from '@/lib/engine/store';
 import { PlayerModal } from '@/components/game/PlayerModal';
 import { GameShell } from '@/components/game/GameShell';
@@ -144,7 +145,8 @@ export default function HistoryPage() {
           Currently in Season {season}. {seasonHistory.length} season{seasonHistory.length !== 1 ? 's' : ''} completed.
         </p>
 
-        <div className="flex gap-1 bg-[var(--surface)] border border-[var(--border)] rounded-lg p-1 mb-6 w-fit">
+        <div className="flex flex-wrap items-center gap-3 mb-6">
+        <div className="flex gap-1 bg-[var(--surface)] border border-[var(--border)] rounded-lg p-1 w-fit">
           {HISTORY_TABS.map(t => (
             <button
               key={t.key}
@@ -157,6 +159,8 @@ export default function HistoryPage() {
               {t.label}
             </button>
           ))}
+        </div>
+        <Link href="/hall-of-fame" className="text-sm font-semibold text-blue-600 hover:underline">🏛️ Hall of Fame</Link>
         </div>
 
         {tab === 'records' && (

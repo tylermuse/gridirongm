@@ -4,6 +4,7 @@ import { use, useState } from 'react';
 import Link from 'next/link';
 import { useGameStore } from '@/lib/engine/store';
 import { GameShell } from '@/components/game/GameShell';
+import { HallOfFameBadge } from '@/components/awards/AwardWinnerBadge';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -168,7 +169,7 @@ export default function PlayerPage({ params }: { params: Promise<{ id: string }>
             <div className="flex-1">
               <div className="flex items-start justify-between">
                 <div>
-                  <h1 className="text-3xl font-black">{player.firstName} {player.lastName}</h1>
+                  <h1 className="text-3xl font-black">{player.firstName} {player.lastName} <HallOfFameBadge playerId={player.id} size="md" /></h1>
                   <div className="flex items-center gap-3 mt-2">
                     <Badge>{getSubPosition(player)}</Badge>
                     {/* Jersey number — editable for players on the user's

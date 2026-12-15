@@ -58,6 +58,7 @@ import { evaluateTradeOffer, suggestCounter, playerTradeValue, pickTradeValue } 
 import { buildTradeGradeReveal } from './tradeGrade';
 import { breakDetail, breakHeadline, recordBreaks } from './recordWatch';
 import { farewellsFor, playedForTeam } from './farewell';
+import { inductClass } from './hallOfFame';
 import { useTradeReveal } from './momentQueue';
 export { playerTradeValue, positionalNeedMultiplier, playerTradeValueForTeam, pickTradeValue } from './tradeEvaluator';
 
@@ -327,6 +328,8 @@ interface GameStore extends LeagueState {
   retireJerseyNumber: (playerId: string) => string;
   /** The user answered a retiring great's farewell screen (either button). */
   dismissFarewell: (playerId: string) => void;
+  /** The user has seen the Hall of Fame class screen. */
+  dismissHofClass: () => void;
   /** Edit a player's jersey number. Validates 0-99. Returns '' on success
    *  or a non-empty reason string on rejection. A same-team collision is
    *  reported as a non-empty warning prefix "warn:..." but the write still
@@ -2181,6 +2184,8 @@ const EMPTY_LEAGUE_STATE: LeagueState = {
   extensionsUsedThisSeason: 0,
   retiredSigningsThisSeason: 0,
   pendingFarewells: [],
+  hallOfFame: [],
+  pendingHofClass: null,
 };
 
 // ---------------------------------------------------------------------------
@@ -3225,6 +3230,8 @@ export const useGameStore = create<GameStore>()(
             extensionsUsedThisSeason: 0,
             retiredSigningsThisSeason: 0,
             pendingFarewells: [],
+            hallOfFame: [],
+            pendingHofClass: null,
           });
           // Retrofit cut + cap-compliance for imported FBGM rosters. The
           // raw JSON snapshots ship with ~90-player rosters and team
@@ -3423,6 +3430,8 @@ export const useGameStore = create<GameStore>()(
           extensionsUsedThisSeason: 0,
           retiredSigningsThisSeason: 0,
           pendingFarewells: [],
+          hallOfFame: [],
+          pendingHofClass: null,
         });
         // Trim AI teams to 53 + enforce cap-compliance for synthetic
         // generation too. generateRoster intentionally over-builds so
@@ -7535,6 +7544,10 @@ export const useGameStore = create<GameStore>()(
         return '';
       },
 
+      dismissHofClass: () => {
+        if (get().pendingHofClass != null) set({ pendingHofClass: null });
+      },
+
       dismissFarewell: (playerId: string) => {
         const pending = get().pendingFarewells ?? [];
         if (pending.includes(playerId)) set({ pendingFarewells: pending.filter(id => id !== playerId) });
@@ -10304,6 +10317,34 @@ export const useGameStore = create<GameStore>()(
           } : { qbTiers: undefined }),
         });
         setSubstep("commit:set-main:end");
+
+        // Player Arcs: induct this offseason's Hall of Fame class. Runs on the
+        // committed league so last season's stats are in the season logs, and
+        // never stops a rollover.
+        try {
+          const committed = get();
+          const hofClass = inductClass({
+            season: state.season,
+            players: committed.players,
+            champions: committed.champions,
+            seasonHistory: committed.seasonHistory,
+            hallOfFame: committed.hallOfFame,
+          }, newSeason);
+          if (hofClass.length > 0) {
+            const names = hofClass.map(e => `${e.name} (${e.position})`).join(', ');
+            set({
+              hallOfFame: [...(committed.hallOfFame ?? []), ...hofClass],
+              pendingHofClass: newSeason,
+              newsItems: [...committed.newsItems, makeNews({
+                season: newSeason, week: 0, type: 'milestone',
+                playerIds: hofClass.map(e => e.playerId),
+                headline: `Hall of Fame Class of ${newSeason}: ${hofClass.length} inducted`,
+                body: names,
+                isUserTeam: false,
+              })],
+            });
+          }
+        } catch { /* no class is better than no new season */ }
 
         // BS Mode: generate QB Pyramid news
         if (state.leagueSettings?.bsMode) {
