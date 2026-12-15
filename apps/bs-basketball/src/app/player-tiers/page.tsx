@@ -39,7 +39,7 @@ type RankedPlayer = RosterPlayer & { team: RosterTeam };
 function PlayerChip({ p, rank, big }: { p: RankedPlayer; rank: number; big?: boolean }) {
   return (
     <Link
-      href={`/rosters/2026/${p.team.slug}`}
+      href={`/rosters/2026/players/${p.slug}`}
       className={`flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--accent)] transition-colors ${big ? 'px-4 py-3' : 'px-3 py-2'}`}
       style={{ borderLeft: `4px solid ${p.team.color}` }}
     >
@@ -90,7 +90,7 @@ export default function PlayerTiersPage() {
             '@type': 'ListItem',
             position: i + 1,
             name: `${p.name} (${p.team.fullName}, ${p.ovr} OVR)`,
-            url: `${SITE}/rosters/2026/${p.team.slug}`,
+            url: `${SITE}/rosters/2026/players/${p.slug}`,
           })),
         }}
       />
@@ -109,7 +109,7 @@ export default function PlayerTiersPage() {
         <p className="text-[var(--text-sec)] text-lg leading-relaxed">
           Every player in the 2026-27 pool ({league.playerCount.toLocaleString()} of them), ranked by BS Hoops overall rating and
           stacked into a six-tier pyramid. Ratings come from the same real-roster file you can import and play with —
-          ties break on potential, then youth. Tap any player to see his team&apos;s full depth chart, cap sheet and contracts.
+          ties break on potential, then youth. Tap any player for his full ratings, contract and trade options.
         </p>
         <Link href="/predictions" className="inline-block mt-3 font-semibold hover:underline" style={{ color: 'var(--accent)' }}>
           How these rosters project: NBA playoff &amp; title odds →
@@ -149,7 +149,7 @@ export default function PlayerTiersPage() {
                 {players.map((p, i) => (
                   <li key={p.id} className="flex items-baseline gap-2 text-sm">
                     <span className="text-[var(--text-sec)] font-mono text-xs w-3">{i + 1}</span>
-                    <Link href={`/rosters/2026/${p.team.slug}`} className="font-semibold hover:underline truncate">{p.name}</Link>
+                    <Link href={`/rosters/2026/players/${p.slug}`} className="font-semibold hover:underline truncate">{p.name}</Link>
                     <span className="ml-auto font-bold tabular-nums">{p.ovr}</span>
                   </li>
                 ))}
@@ -174,7 +174,7 @@ export default function PlayerTiersPage() {
               <tbody>
                 {risers.map(p => (
                   <tr key={p.id} className="border-t border-[var(--border)]">
-                    <td className="px-3 py-2 font-semibold whitespace-nowrap">{p.name} <span className="text-[var(--text-sec)] font-normal">{p.pos}</span></td>
+                    <td className="px-3 py-2 font-semibold whitespace-nowrap"><Link href={`/rosters/2026/players/${p.slug}`} className="hover:underline">{p.name}</Link> <span className="text-[var(--text-sec)] font-normal">{p.pos}</span></td>
                     <td className="px-3 py-2"><Link href={`/rosters/2026/${p.team.slug}`} className="hover:underline">{p.team.abbrev}</Link></td>
                     <td className="px-3 py-2">{p.age}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{p.ovr}</td>

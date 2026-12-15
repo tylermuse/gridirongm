@@ -161,7 +161,7 @@ export default async function TeamRosterPage({ params }: Props) {
               {t.players.map(p => (
                 <tr key={p.id} className="border-t border-[var(--border)]">
                   <td className="px-3 py-2">
-                    <span className="font-semibold">{p.name}</span>
+                    <Link href={`/rosters/2026/players/${p.slug}`} className="font-semibold hover:underline hover:text-[var(--accent)]">{p.name}</Link>
                     {p.isRookie && <span className="ml-1.5 text-[10px] font-bold uppercase text-[var(--accent)]">Rookie</span>}
                     {p.injury && <span className="ml-1.5 text-[10px] font-semibold text-red-600">{p.injury}</span>}
                     <div className="text-[11px] text-[var(--text-sec)]">{[p.college, p.draft ? `Drafted ${p.draft}` : null].filter(Boolean).join(' · ') || 'Undrafted'}</div>
@@ -208,6 +208,7 @@ export default async function TeamRosterPage({ params }: Props) {
             </Link>
           ))}
           <Link href="/rosters/2026" className="text-sm px-3 py-1.5 rounded-full font-semibold text-[var(--accent)]">All 30 teams →</Link>
+          <Link href={`/trade-machine/${t.slug}`} className="text-sm px-3 py-1.5 rounded-full font-semibold text-[var(--accent)]">{t.name} trade machine →</Link>
         </div>
       </section>
     </ContentFrame>

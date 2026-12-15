@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { getPublishedPosts } from '@/lib/content/posts';
-import { getLeague2026 } from '@/lib/content/rosters2026';
+import { getLeague2026, getPlayers2026 } from '@/lib/content/rosters2026';
 import { seoPages } from '@/lib/content/pages';
 import { getTradeMachineData } from '@/lib/tradeMachine/server';
 
@@ -29,6 +29,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     page(`/${p.section}/${p.slug}`, p.section === 'vs' || p.section === 'best' ? 0.8 : 0.6, 'monthly'));
 
   const rosters: MetadataRoute.Sitemap = getLeague2026().teams.map(t => page(`/rosters/2026/${t.slug}`, 0.6, 'monthly'));
+  const players: MetadataRoute.Sitemap = getPlayers2026().map(p => page(`/rosters/2026/players/${p.slug}`, 0.5, 'weekly'));
   const tradeTeams: MetadataRoute.Sitemap = getTradeMachineData().teams.map(t => page(`/trade-machine/${t.slug}`, 0.7, 'weekly'));
 
   return [
@@ -43,6 +44,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     page('/rosters', 0.8, 'weekly'),
     page('/rosters/2026', 0.8, 'monthly'),
     ...rosters,
+    page('/rosters/2026/players', 0.8, 'weekly'),
+    ...players,
     page('/about', 0.6, 'monthly'),
     page('/contact', 0.3, 'yearly'),
     page('/pricing', 0.5, 'monthly'),

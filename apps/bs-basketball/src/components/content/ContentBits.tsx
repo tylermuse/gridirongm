@@ -103,6 +103,7 @@ const CONTENT_FOOTER = [
     links: [
       { label: '2026-27 Team Rosters', href: '/rosters/2026' },
       { label: 'Player Tiers', href: '/player-tiers' },
+      { label: 'Player Ratings', href: '/rosters/2026/players' },
       { label: 'Playoff Odds', href: '/predictions' },
       { label: 'NBA Trade Machine', href: '/trade-machine' },
     ],

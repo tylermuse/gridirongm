@@ -25,8 +25,10 @@ const FEATURES: [string, string][] = [
 ];
 
 const TOOLS: [string, string, string][] = [
+  ['/trade-machine', 'NBA trade machine', 'Build a trade with real 2026-27 contracts and picks. It checks salary matching and the aprons, then gives an AI verdict.'],
   ['/predictions', 'NBA playoff & title odds', 'Simulated play-in, playoff and championship odds for every team, updated through the season.'],
   ['/rosters/2026', '2026-27 NBA team rosters', 'Every team’s roster, payroll and ratings, with the deepest rotations, youngest rosters and most cap flexibility.'],
+  ['/rosters/2026/players', '2026-27 NBA player ratings', 'Every player ranked by position, with a page for each: full ratings, contract, injury status and trade options.'],
   ['/rosters', 'Roster files & import', 'Download a weekly-updated NBA roster file for Basketball GM, or start a league from one.'],
   ['/glossary/nba-salary-cap-aprons', 'NBA salary cap aprons explained', 'How the tax line and the first and second aprons limit trades and signings.'],
 ];
