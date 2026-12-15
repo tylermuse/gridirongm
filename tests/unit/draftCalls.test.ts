@@ -105,6 +105,7 @@ describe('generateDraftDayCalls', () => {
         expect(new Set(calls.map(c => c.fromTeamId)).size).toBe(calls.length);
         for (const c of calls) {
           seen++;
+          expect(c.pitch).not.toMatch(/our (\w+) \(#\d+\) and our \1 \(/);
           expect(c.take.pickIds[0]).toBe(state.draftPickOrder![made]);
           expect(c.give.playerIds).toEqual([]);
           const all = [...c.give.pickIds, ...c.take.pickIds];

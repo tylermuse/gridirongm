@@ -1029,6 +1029,9 @@ export interface LeagueState {
   hallOfFame?: import('@/lib/engine/hallOfFame').HofEntry[];
   /** The Hall of Fame class the user has not looked at yet, by its season. */
   pendingHofClass?: number | null;
+  /** Teams that tried to trade up into one of the user's picks in this draft, and who for.
+   *  A team that didn't get the deal still takes its man if he reaches its own pick. */
+  draftCallLog?: { id: string; teamId: string; playerId: string; draftYear: number; declined?: boolean }[];
   /** Free agency intel report pursuit state */
   pursuitState?: {
     pursuitPoints: number;

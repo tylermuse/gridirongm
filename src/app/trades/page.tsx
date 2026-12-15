@@ -14,6 +14,8 @@ import { SpectatorBanner } from '@/components/game/SpectatorBanner';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { TradeValueBar } from '@/components/trades/TradeValueBar';
+import { offerKey } from '@/lib/gmCall/session';
 import { useBusyAction } from '@/components/ui/useBusyAction';
 import { TeamRosterModal } from '@/components/game/TeamRosterModal';
 import { GmCallPanel, gmPersonaFor } from '@/components/game/GmCallPanel';
@@ -117,28 +119,6 @@ function ValueAssessmentBadge({ assessment }: { assessment: string }) {
   if (assessment === 'fair') return <Badge variant="green">Fair</Badge>;
   if (assessment === 'lopsided-you-win') return <Badge variant="blue">You Win</Badge>;
   return <Badge variant="red">They Win</Badge>;
-}
-
-function TradeValueBar({ userReceiveValue, userSendValue }: { userReceiveValue: number; userSendValue: number }) {
-  const total = Math.max(userReceiveValue + userSendValue, 1);
-  const yourPct = Math.max(2, Math.min(98, (userReceiveValue / total) * 100));
-  const favorsYou = yourPct >= 50;
-  const diff = yourPct - 50;
-  const label = diff > 5 ? 'Great Deal' : diff > -5 ? 'Fair Trade' : diff > -15 ? 'Slight Overpay' : 'Bad Deal';
-  const labelColor = diff > 5 ? 'text-green-600' : diff > -5 ? 'text-[var(--text-sec)]' : diff > -15 ? 'text-amber-600' : 'text-red-600';
-  return (
-    <div>
-      <div className="flex h-2.5 rounded-full overflow-hidden bg-[var(--surface-2)] mt-2">
-        <div className={`${favorsYou ? 'bg-green-500' : 'bg-red-400'}`} style={{ width: `${yourPct}%` }} />
-        <div className={`${favorsYou ? 'bg-green-200' : 'bg-red-200'}`} style={{ width: `${100 - yourPct}%` }} />
-      </div>
-      <div className="flex justify-between items-center text-xs mt-1">
-        <span className="text-[var(--text-sec)]">{Math.round(yourPct)}%</span>
-        <span className={`font-bold ${labelColor}`}>{label}</span>
-        <span className="text-[var(--text-sec)]">{Math.round(100 - yourPct)}%</span>
-      </div>
-    </div>
-  );
 }
 
 type TradeSortKey = 'ovr' | 'pos' | 'salary' | 'years' | 'value' | 'age';
@@ -1166,6 +1146,8 @@ function TradesPage() {
       offer.sendPlayerIds, offer.sendPickIds,
       offer.receivePlayerIds, offer.receivePickIds,
       offer.counterpartTeamId,
+      // Their own written offer, taken as is, stands even where it overpays, as it does on Accept.
+      !!gmCallProposalId && !!gmCallOpening && offerKey(offer) === offerKey(gmCallOpening),
     );
     if (result.success) {
       recordCompletedTrade('call', offer.counterpartTeamId, offer.sendPlayerIds, offer.sendPickIds, offer.receivePlayerIds, offer.receivePickIds);

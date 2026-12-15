@@ -27,6 +27,7 @@ import { FilmReviewContent } from '@/components/draft/FilmReviewContent';
 import { InPersonEvalContent } from '@/components/draft/InPersonEvalContent';
 import { FullEvalContent } from '@/components/draft/FullEvalContent';
 import { TradePickModal } from '@/components/draft/TradePickModal';
+import { DraftCallCards } from '@/components/draft/DraftCallCards';
 import { pricingHref } from '@bs/core/analytics/paywall';
 
 function ratingColor(val: number): string {
@@ -185,6 +186,7 @@ function OnTheClockSection({
   onPlayerClick,
   onTradePick,
   onStartSeason,
+  children,
 }: {
   currentTeam: Team | undefined;
   currentRound: number;
@@ -212,6 +214,8 @@ function OnTheClockSection({
   onPlayerClick?: (playerId: string) => void;
   onTradePick?: () => void;
   onStartSeason?: () => void;
+  /** Trade-up offers for this pick, shown right under the clock. */
+  children?: React.ReactNode;
 }) {
   const canSimulate = !draftComplete;
 
@@ -313,6 +317,8 @@ function OnTheClockSection({
           </div>
         )}
       </div>
+
+      {children}
 
       {/* Needs Row */}
       <div className={`${isUserPick ? '' : 'hidden sm:block'} border-x border-[var(--border)] px-5 py-3 bg-[var(--surface)]`} style={{ borderLeft: `4px solid ${teamColor}` }}>
@@ -1638,7 +1644,14 @@ export default function DraftPage() {
             try { await flushToStorage(); } catch (err) { console.error('[draft] flushToStorage failed', err); }
             router.push('/roster');
           } : undefined}
-        />
+        >
+          <DraftCallCards
+            boardRankOf={(playerId) => allProspects.findIndex(p => p.id === playerId) + 1}
+            onPlayerClick={(playerId) => setExpandedProspectId(playerId)}
+            onSimToMyPick={() => runSim('draft-to-mine', simToUserDraftPick)}
+            simBusy={!!simBusy}
+          />
+        </OnTheClockSection>
 
         {/* Mock Draft button + dropdown */}
         {nflMockDraft && nflMockDraft.length > 0 && (

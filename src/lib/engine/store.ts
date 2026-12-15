@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { useSyncExternalStore } from 'react';
 import { rankProspects, teamContextFromRoster, mockFollowChance } from './draftAI';
+import { draftCallOffer, withinCallersOffer, type DraftCall } from './draftCalls';
 import { hasDraftableProspect } from './draftStatus';
 import { lineupDepthChart } from './lineup';
 import { livePracticeSquad, returnInjuredReserveToRoster } from './roster';
@@ -54,7 +55,7 @@ import { repairSaveCareerStats } from './careerStatsRepair';
 import { isDraftPickSpent, resolvePickOnClock } from './draftPicks';
 import { makeRookieTest } from './rookies';
 import { settleRosterTiers, describeRosterSettle, activateHealedInjuredReserve, type SettleRosterResult } from './rosterTiers';
-import { evaluateTradeOffer, suggestCounter, playerTradeValue, pickTradeValue } from './tradeEvaluator';
+import { evaluateTradeOffer, suggestCounter, playerTradeValue, pickTradeValue, type TradeOffer } from './tradeEvaluator';
 import { buildTradeGradeReveal } from './tradeGrade';
 import { breakDetail, breakHeadline, recordBreaks } from './recordWatch';
 import { farewellsFor, playedForTeam } from './farewell';
@@ -330,6 +331,12 @@ interface GameStore extends LeagueState {
   dismissFarewell: (playerId: string) => void;
   /** The user has seen the Hall of Fame class screen. */
   dismissHofClass: () => void;
+  /** Remember who called about the pick on the clock, so they go after the same player at their own pick. */
+  logDraftCalls: (calls: DraftCall[]) => void;
+  declineDraftCall: (callId: string) => void;
+  /** Make the deal a draft-day caller offered, or `terms` agreed instead. When it
+   *  includes the pick on the clock, the caller uses it on the player they called about. */
+  acceptDraftCall: (call: DraftCall, terms?: TradeOffer) => { success: boolean; reason?: string };
   /** Edit a player's jersey number. Validates 0-99. Returns '' on success
    *  or a non-empty reason string on rejection. A same-team collision is
    *  reported as a non-empty warning prefix "warn:..." but the write still
@@ -536,6 +543,14 @@ function autoDraftPlayerId(state: LeagueState, pickingTeamId: string): string | 
   // A class the user queued from a mock comes first for their own picks. Gone? The next queued player, then the usual logic.
   const queued = queuedDraftPick(state, pickingTeamId);
   if (queued) return queued;
+  // A team that called the user to trade up for someone takes him if he's still there.
+  if (pickingTeamId !== state.userTeamId && state.draftCallLog?.length) {
+    const year = state.currentDraftYear ?? state.season;
+    const pursued = state.draftCallLog.find(c =>
+      c.teamId === pickingTeamId && c.draftYear === year && state.freeAgents.includes(c.playerId)
+      && state.players.some(p => p.id === c.playerId));
+    if (pursued) return pursued.playerId;
+  }
   const totalPicks = state.draftPickOrder?.length || state.teams.length * 7;
   // Clamp to >=1: historical-era saves can carry a draftOrder longer than draftPickOrder (stale totalPicks), which made this go <=0 and surface a phantom "pick #0". (football-draft-pick-zero)
   const overallPick = Math.max(1, totalPicks - state.draftOrder.length + 1);
@@ -7542,6 +7557,53 @@ export const useGameStore = create<GameStore>()(
           ),
         });
         return '';
+      },
+
+      logDraftCalls: (calls) => {
+        const { draftCallLog = [], currentDraftYear, season } = get();
+        const draftYear = currentDraftYear ?? season;
+        const fresh = calls.filter(c => !draftCallLog.some(e => e.id === c.id));
+        if (fresh.length === 0) return;
+        set({
+          draftCallLog: [
+            ...fresh.map(c => ({ id: c.id, teamId: c.fromTeamId, playerId: c.targetProspectId, draftYear })),
+            ...draftCallLog.filter(e => e.draftYear === draftYear),
+          ],
+        });
+      },
+
+      declineDraftCall: (callId) => {
+        set({ draftCallLog: (get().draftCallLog ?? []).map(e => (e.id === callId ? { ...e, declined: true } : e)) });
+      },
+
+      acceptDraftCall: (call, terms) => {
+        const before = get();
+        const slotPickId = call.take.pickIds[0];
+        const slot = (before.draftPickOrder?.length ?? 0) - before.draftOrder.length;
+        if (before.phase !== 'draft' || before.draftOrder[0] !== before.userTeamId || before.draftPickOrder?.[slot] !== slotPickId) {
+          return { success: false, reason: 'That pick is no longer on the clock' };
+        }
+        const offer = terms ?? draftCallOffer(call);
+        const result = before.executeTrade(
+          offer.sendPlayerIds, offer.sendPickIds, offer.receivePlayerIds, offer.receivePickIds,
+          offer.counterpartTeamId, withinCallersOffer(call, offer),
+        );
+        if (!result.success || !offer.sendPickIds.includes(slotPickId)) return result;
+        const after = get();
+        const caller = after.teams.find(t => t.id === offer.counterpartTeamId);
+        const user = after.teams.find(t => t.id === after.userTeamId);
+        set({
+          newsItems: [...after.newsItems, makeNews({
+            season: after.season, week: after.week, type: 'trade', teamId: offer.counterpartTeamId,
+            headline: `${caller?.city} ${caller?.name} trade up to #${slot + 1} with ${user?.city} ${user?.name}.`,
+            isUserTeam: true,
+          })],
+        });
+        // The caller is now on the clock, and this is who they came up for.
+        if (after.draftOrder[0] === offer.counterpartTeamId && after.freeAgents.includes(call.targetProspectId)) {
+          get().draftPlayer(call.targetProspectId);
+        }
+        return result;
       },
 
       dismissHofClass: () => {

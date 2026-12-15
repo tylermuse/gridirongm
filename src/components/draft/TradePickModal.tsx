@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useCallback, useState, useMemo } from 'react';
 import { useGameStore } from '@/lib/engine/store';
 import { pickTradeValue } from '@/lib/engine/store';
 import { isDraftPickSpent } from '@/lib/engine/draftPicks';
+import { withinCallersOffer, type DraftCall } from '@/lib/engine/draftCalls';
 import { Button } from '@/components/ui/Button';
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import type { DraftPick, Team } from '@/types';
@@ -11,23 +12,6 @@ import type { DraftPick, Team } from '@/types';
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/** Friendly label for a pick, e.g. "R1 #7 — SEA's pick" */
-function pickLabel(
-  pick: DraftPick,
-  teams: Team[],
-  draftOrder: string[],
-  currentOverallPick: number,
-): string {
-  const origTeam = teams.find(t => t.id === pick.originalTeamId);
-  const abbr = origTeam?.abbreviation ?? '???';
-
-  // Try to find overall position in remaining draftOrder
-  // For current-year picks that haven't been used yet, match by pick id in the
-  // allCurrentYearPicks list mapped through draftOrder.
-  const overallNum = estimatePickOverall(pick, teams);
-  return `R${pick.round} #${overallNum} — ${abbr}'s pick`;
-}
 
 function estimatePickOverall(pick: DraftPick, teams: Team[]): number {
   const numTeams = teams.length || 32;
@@ -51,6 +35,10 @@ interface TradePickModalProps {
   currentOverallPick: number;
   currentRound: number;
   currentPickInRound: number;
+  /** Countering a draft-day call: the builder starts with the caller's package. */
+  draftCall?: DraftCall;
+  /** A counter to `draftCall` went through. */
+  onCallTraded?: () => void;
 }
 
 export function TradePickModal({
@@ -59,6 +47,8 @@ export function TradePickModal({
   currentOverallPick,
   currentRound,
   currentPickInRound,
+  draftCall,
+  onCallTraded,
 }: TradePickModalProps) {
   const {
     teams,
@@ -66,12 +56,20 @@ export function TradePickModal({
     season,
     draftOrder,
     executeTrade,
+    acceptDraftCall,
     currentDraftYear,
     draftPickOrder,
     phase,
     champions,
   } = useGameStore();
   const draftYear = currentDraftYear ?? season;
+  // Callers can offer next year's picks, so a counter has to be able to show them.
+  const lastYear = draftCall ? draftYear + 1 : draftYear;
+  // The real slot when this draft's order is set; an estimate from records otherwise.
+  const overallOf = useCallback((pk: DraftPick) => {
+    const slot = draftPickOrder?.indexOf(pk.id) ?? -1;
+    return slot >= 0 ? slot + 1 : estimatePickOverall(pk, teams);
+  }, [draftPickOrder, teams]);
   // A pick whose slot has already gone by is spent even if it was never stamped
   // with a player (older saves), so it must not be offered for trade again.
   const pickContext = useMemo(
@@ -79,9 +77,9 @@ export function TradePickModal({
     [season, phase, currentDraftYear, draftPickOrder, draftOrder, champions],
   );
 
-  const [partnerTeamId, setPartnerTeamId] = useState<string>('');
-  const [selectedMyPicks, setSelectedMyPicks] = useState<Set<string>>(new Set());
-  const [selectedTheirPicks, setSelectedTheirPicks] = useState<Set<string>>(new Set());
+  const [partnerTeamId, setPartnerTeamId] = useState<string>(draftCall?.fromTeamId ?? '');
+  const [selectedMyPicks, setSelectedMyPicks] = useState<Set<string>>(() => new Set(draftCall?.take.pickIds));
+  const [selectedTheirPicks, setSelectedTheirPicks] = useState<Set<string>>(() => new Set(draftCall?.give.pickIds));
   const [result, setResult] = useState<{ success: boolean; reason?: string } | null>(null);
   const [submitted, setSubmitted] = useState(false);
 
@@ -92,17 +90,17 @@ export function TradePickModal({
   const myAvailablePicks = useMemo(() => {
     if (!userTeam) return [];
     return userTeam.draftPicks
-      .filter(pk => pk.year === draftYear && !isDraftPickSpent(pk, pickContext))
-      .sort((a, b) => a.round - b.round || estimatePickOverall(a, teams) - estimatePickOverall(b, teams));
-  }, [userTeam, draftYear, teams, pickContext]);
+      .filter(pk => pk.year >= draftYear && pk.year <= lastYear && !isDraftPickSpent(pk, pickContext))
+      .sort((a, b) => a.year - b.year || a.round - b.round || overallOf(a) - overallOf(b));
+  }, [userTeam, draftYear, overallOf, lastYear, pickContext]);
 
   // Current year picks owned by partner that haven't been used yet
   const theirAvailablePicks = useMemo(() => {
     if (!partnerTeam) return [];
     return partnerTeam.draftPicks
-      .filter(pk => pk.year === draftYear && !isDraftPickSpent(pk, pickContext))
-      .sort((a, b) => a.round - b.round || estimatePickOverall(a, teams) - estimatePickOverall(b, teams));
-  }, [partnerTeam, draftYear, teams, pickContext]);
+      .filter(pk => pk.year >= draftYear && pk.year <= lastYear && !isDraftPickSpent(pk, pickContext))
+      .sort((a, b) => a.year - b.year || a.round - b.round || overallOf(a) - overallOf(b));
+  }, [partnerTeam, draftYear, overallOf, lastYear, pickContext]);
 
   // Trade value calculations
   const myValue = useMemo(() => {
@@ -156,16 +154,20 @@ export function TradePickModal({
     if (selectedMyPicks.size === 0 && selectedTheirPicks.size === 0) return;
     if (!partnerTeamId) return;
 
-    const tradeResult = executeTrade(
-      [],                                        // no players offered
-      Array.from(selectedMyPicks),               // pick IDs offered
-      [],                                        // no players received
-      Array.from(selectedTheirPicks),            // pick IDs received
-      partnerTeamId,
-    );
+    const tradeResult = draftCall && partnerTeamId === draftCall.fromTeamId
+      ? acceptDraftCall(draftCall, terms)
+      : executeTrade(
+        [],                                        // no players offered
+        Array.from(selectedMyPicks),               // pick IDs offered
+        [],                                        // no players received
+        Array.from(selectedTheirPicks),            // pick IDs received
+        partnerTeamId,
+      );
 
     setResult(tradeResult);
-    setSubmitted(true);
+    // A rejected offer can be changed and sent again.
+    setSubmitted(tradeResult.success);
+    if (tradeResult.success && draftCall && partnerTeamId === draftCall.fromTeamId) onCallTraded?.();
 
     if (tradeResult.success) {
       // Auto-close after brief delay so user sees the success message
@@ -176,6 +178,13 @@ export function TradePickModal({
   const valueDiff = myValue > 0 || theirValue > 0
     ? Math.round(((myValue - theirValue) / Math.max(theirValue, 1)) * 100)
     : 0;
+
+  const terms = {
+    counterpartTeamId: partnerTeamId,
+    sendPlayerIds: [], sendPickIds: Array.from(selectedMyPicks),
+    receivePlayerIds: [], receivePickIds: Array.from(selectedTheirPicks),
+  };
+  const alreadyAgreed = !!draftCall && withinCallersOffer(draftCall, terms);
 
   const canPropose = partnerTeamId && (selectedMyPicks.size > 0 || selectedTheirPicks.size > 0);
 
@@ -257,7 +266,7 @@ export function TradePickModal({
                       ) : (
                         myAvailablePicks.map(pk => {
                           const checked = selectedMyPicks.has(pk.id);
-                          const overall = estimatePickOverall(pk, teams);
+                          const overall = overallOf(pk);
                           const origTeam = teams.find(t => t.id === pk.originalTeamId);
                           const value = pickTradeValue(pk, teams, draftPickOrder);
                           return (
@@ -275,7 +284,7 @@ export function TradePickModal({
                                 onChange={() => toggleMyPick(pk.id)}
                                 className="accent-indigo-600"
                               />
-                              <span className="font-semibold">R{pk.round} #{overall}</span>
+                              <span className="font-semibold">{pk.year === draftYear ? `R${pk.round} #${overall}` : `${pk.year} R${pk.round}`}</span>
                               <span className="text-[var(--text-sec)] text-xs">
                                 {origTeam?.abbreviation ?? '???'}&apos;s
                               </span>
@@ -304,7 +313,7 @@ export function TradePickModal({
                       ) : (
                         theirAvailablePicks.map(pk => {
                           const checked = selectedTheirPicks.has(pk.id);
-                          const overall = estimatePickOverall(pk, teams);
+                          const overall = overallOf(pk);
                           const origTeam = teams.find(t => t.id === pk.originalTeamId);
                           const value = pickTradeValue(pk, teams, draftPickOrder);
                           return (
@@ -322,7 +331,7 @@ export function TradePickModal({
                                 onChange={() => toggleTheirPick(pk.id)}
                                 className="accent-green-600"
                               />
-                              <span className="font-semibold">R{pk.round} #{overall}</span>
+                              <span className="font-semibold">{pk.year === draftYear ? `R${pk.round} #${overall}` : `${pk.year} R${pk.round}`}</span>
                               <span className="text-[var(--text-sec)] text-xs">
                                 {origTeam?.abbreviation ?? '???'}&apos;s
                               </span>
@@ -370,7 +379,7 @@ export function TradePickModal({
                         <div className="text-xs font-bold mt-0.5">{theirValue} pts</div>
                       </div>
                     </div>
-                    {myValue < theirValue * 0.95 && (
+                    {myValue < theirValue * 0.95 && !alreadyAgreed && (
                       <p className="text-xs text-red-600 mt-2 font-medium">
                         AI will likely reject - your offer is below 95% of their value.
                       </p>
