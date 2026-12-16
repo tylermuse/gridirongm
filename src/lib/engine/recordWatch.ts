@@ -32,6 +32,8 @@ export interface RecordChase {
   gamesLeft: number;
   needPerGame: number;
   status: 'in-reach' | 'next-game' | 'broken';
+  /** Finished seasons of stat history the record was measured against. */
+  historySeasons: number;
 }
 
 export type RecordWatchState = Pick<LeagueState, 'season' | 'userTeamId' | 'players' | 'schedule'> & {
@@ -56,6 +58,19 @@ export const MIN_RECORD_SEASONS = 1;
  * for this year's lead.
  */
 export const MIN_CAREER_RECORD_SEASONS = 3;
+/**
+ * Finished seasons of history a broken record needs before it interrupts the
+ * player with a full-screen moment. Record Watch and the news feed follow a
+ * record from the first season, but a save starts with no stat history, so
+ * for years a "record" is only the best of a handful of seasons and one falls
+ * most weeks. The moment waits until the mark has stood against real history.
+ */
+export const MOMENT_MIN_SEASONS = 5;
+/**
+ * A franchise single-season mark is the easiest record to pass (one team, one
+ * year, ten stats), so it needs the longest history before it earns a moment.
+ */
+export const MOMENT_MIN_FRANCHISE_SEASON_SEASONS = 10;
 /** Games a player needs this season before his pace means anything. */
 export const MIN_GAMES_FOR_PACE = 3;
 
@@ -223,7 +238,7 @@ export function recordChases(state: RecordWatchState): RecordChase[] {
         if (beatenAtStart) return;
         const done = toPass ? current > target : current >= target;
         if (done) {
-          chases.push({ playerId: p.id, playerName: fullName(p), category: cat.key, scope, current, target, holderName, needed: 0, gamesLeft, needPerGame: 0, status: 'broken' });
+          chases.push({ playerId: p.id, playerName: fullName(p), category: cat.key, scope, current, target, holderName, needed: 0, gamesLeft, needPerGame: 0, status: 'broken', historySeasons: finishedSeasons.size });
           return;
         }
         if (gamesLeft <= 0 || games < MIN_GAMES_FOR_PACE) return;
@@ -235,6 +250,7 @@ export function recordChases(state: RecordWatchState): RecordChase[] {
         chases.push({
           playerId: p.id, playerName: fullName(p), category: cat.key, scope, current, target, holderName,
           needed, gamesLeft, needPerGame, status: needed <= perGame ? 'next-game' : 'in-reach',
+          historySeasons: finishedSeasons.size,
         });
       };
 
@@ -291,15 +307,34 @@ export function topChases(chases: RecordChase[], limit = 3): RecordChase[] {
  * before. A record that stays broken for the rest of the season is in `next`
  * every week but only in this list once.
  */
-export function recordBreaks(prev: RecordWatchState, next: RecordWatchState): RecordChase[] {
+export function recordBreaks(
+  prev: RecordWatchState,
+  next: RecordWatchState,
+  only: (c: RecordChase) => boolean = () => true,
+): RecordChase[] {
   if (prev.season !== next.season || prev.userTeamId !== next.userTeamId) return [];
-  const nowBroken = recordChases(next).filter(c => c.status === 'broken');
+  const nowBroken = recordChases(next).filter(c => c.status === 'broken' && only(c));
   if (!nowBroken.length) return [];
   const before = new Set(recordChases(prev).filter(c => c.status === 'broken').map(chaseKey));
   const fresh = nowBroken.filter(c => !before.has(chaseKey(c)));
   // One break per player and stat: passing the franchise and league marks in the same game is one story, told at its biggest.
   return topChases(fresh, fresh.length);
 }
+
+/**
+ * Whether a broken mark is rare enough for a moment: a round career number
+ * always is (it shows as a banner), a record only once it has stood against
+ * enough seasons of history.
+ */
+export function isMomentWorthy(c: RecordChase): boolean {
+  if (c.scope === 'career-milestone') return true;
+  const min = c.scope === 'franchise-season' ? MOMENT_MIN_FRANCHISE_SEASON_SEASONS : MOMENT_MIN_SEASONS;
+  return c.historySeasons >= min;
+}
+
+/** The breaks between two states that earn a moment. The rest are still in the news and on Record Watch. */
+export const momentBreaks = (prev: RecordWatchState, next: RecordWatchState): RecordChase[] =>
+  recordBreaks(prev, next, isMomentWorthy);
 
 /* ─── Words ─── */
 

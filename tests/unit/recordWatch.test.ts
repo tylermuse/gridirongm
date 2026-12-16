@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  breakDetail, breakHeadline, chaseLine, recordBreaks, recordChases, topChases,
+  breakDetail, breakHeadline, chaseLine, isMomentWorthy, momentBreaks, recordBreaks, recordChases, topChases,
   type RecordWatchState,
 } from '@/lib/engine/recordWatch';
 import { detectMoments } from '@/lib/engine/moments';
@@ -209,14 +209,47 @@ describe('recordBreaks', () => {
 });
 
 describe('detectMoments: record', () => {
-  it('adds a big record moment when a record falls in the sim', () => {
-    const legend = player('Legend', null, {}, { retired: true, log: [{ season: 2019, teamId: 'U', stats: { gamesPlayed: 17, passYards: 4400 } }, { season: 2020, teamId: 'U', stats: { gamesPlayed: 17, passYards: 4500 } }, { season: 2021, teamId: 'U', stats: { gamesPlayed: 17, passYards: 4300 } }] });
-    const base = { teams: [{ id: 'U', name: 'Us', record: { wins: 0, losses: 0, ties: 0 } }], playoffBracket: null, playoffSeeds: null, champions: [] };
-    const prev = { ...league([legend, player('Ace', 'U', { gamesPlayed: 15, passYards: 4450 })], 2), ...base };
-    const next = { ...league([legend, player('Ace', 'U', { gamesPlayed: 15, passYards: 4700 })], 2), ...base };
-    const moments = detectMoments(prev as never, next as never).filter(m => m.kind === 'record');
+  const base = { teams: [{ id: 'U', name: 'Us', record: { wins: 0, losses: 0, ties: 0 } }], playoffBracket: null, playoffSeeds: null, champions: [] };
+  /** A retired great with `seasons` finished seasons for `teamId`, the best of them 4,500 yards. */
+  const great = (seasons: number, teamId = 'U') => player('Legend', null, {}, {
+    retired: true,
+    log: Array.from({ length: seasons }, (_, i) => ({ season: 2029 - i, teamId, stats: { gamesPlayed: 17, passYards: i === 0 ? 4500 : 4300 } })),
+  });
+  const sim = (legends: ReturnType<typeof player>[]) => {
+    const at = (yards: number) => ({ ...league([...legends, player('Ace', 'U', { gamesPlayed: 15, passYards: yards })], 2), ...base });
+    return { prev: at(4450), next: at(4700) };
+  };
+  const records = (prev: unknown, next: unknown) => detectMoments(prev as never, next as never).filter(m => m.kind === 'record');
+
+  it('adds a big record moment when a record with real history falls in the sim', () => {
+    const { prev, next } = sim([great(5)]);
+    const moments = records(prev, next);
     expect(moments).toHaveLength(1);
     expect(moments[0]).toMatchObject({ size: 'big', tone: 'win', playerId: 'Ace', headline: 'Ace Player sets the league single-season record for passing yards' });
-    expect(detectMoments(next as never, next as never).filter(m => m.kind === 'record')).toEqual([]);
+    expect(records(next, next)).toEqual([]);
+  });
+
+  it('keeps a record in a young league out of the moments, but still reports the break', () => {
+    const { prev, next } = sim([great(4)]);
+    expect(records(prev, next)).toEqual([]);
+    expect(recordBreaks(prev, next).map(c => c.scope)).toEqual(['league-season']);
+  });
+
+  it('holds a franchise single-season record to ten seasons of history', () => {
+    // The league mark (5,000) is out of reach, so only the franchise mark falls.
+    const rival = player('Rival', 'X', {}, { log: [{ season: 2028, teamId: 'X', stats: { gamesPlayed: 17, passYards: 5000 } }] });
+    const young = sim([great(9), rival]);
+    expect(recordBreaks(young.prev, young.next).map(c => c.scope)).toEqual(['franchise-season']);
+    expect(records(young.prev, young.next)).toEqual([]);
+    const old = sim([great(10), rival]);
+    expect(records(old.prev, old.next)).toHaveLength(1);
+  });
+
+  it('still shows a round career number when the record broken with it is too young for a moment', () => {
+    const vet = (yards: number) => player('Ace', 'U', { gamesPlayed: 15, passYards: yards }, { log: [{ season: 2029, teamId: 'U', stats: { gamesPlayed: 17, passYards: 5400 } }] });
+    const at = (yards: number) => ({ ...league([great(2), vet(yards)], 2), ...base });
+    const breaks = momentBreaks(at(4450), at(4700));
+    expect(breaks.map(c => c.scope)).toEqual(['career-milestone']);
+    expect(breaks.every(isMomentWorthy)).toBe(true);
   });
 });

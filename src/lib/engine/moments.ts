@@ -14,7 +14,7 @@
  * not to a game.
  */
 
-import { breakDetail, breakHeadline, chaseKey, recordBreaks } from './recordWatch';
+import { breakDetail, breakHeadline, chaseKey, momentBreaks } from './recordWatch';
 import type { GameResult, LeagueState, PlayoffMatchup, ScoringPlay, Team } from '@/types';
 
 export type MomentKind =
@@ -406,9 +406,10 @@ export function detectMoments(prev: MomentState, next: MomentState): Moment[] {
   }
 
   // Records and round career numbers that fell in this sim (Player Arcs).
-  // A record gets the full card; a round number is a banner.
+  // A record gets the full card; a round number is a banner. Only records
+  // that have stood against years of history get here (see isMomentWorthy).
   const lastNew = newGames[newGames.length - 1];
-  for (const c of recordBreaks(prev, next)) {
+  for (const c of momentBreaks(prev, next)) {
     moments.push({
       id: `record:${chaseKey(c)}`,
       kind: 'record',
