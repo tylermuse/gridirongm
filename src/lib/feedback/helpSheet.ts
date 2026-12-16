@@ -164,7 +164,7 @@ ACCOUNT AND PREMIUM
 
 OTHER PAGES
 - Past award winners and champions: "History" in the sidebar, "Seasons" tab. Pick a season to see its champion, award winners, stat leaders and retired players. The "Records" tab has career and single-season records.
-- "Rankings": "Power Rankings", "Award Race" and "GM Rankings" (an online leaderboard of signed-in players; set your name in Settings, "Display Name").
+- "Rankings": "Power Rankings", "Award Race", "GM Rankings" (an online leaderboard of signed-in players; set your name in Settings, "Display Name") and "Top 100" (the 100 highest-rated players in your league by overall, any position, free agents included; available before Week 1).
 - "Stats": league leaders and team stats. "Player Search" finds any player. "News" has league news and the weekly recap.
 - Team Spotlight is the show on the Dashboard where two hosts talk about your team. "The Booth" button at the bottom-right of in-game screens lets you ask them questions.
 - Not in the game: a changelog or "what's new" page. Updates are announced in the Discord: https://discord.gg/RMtusS2GKW

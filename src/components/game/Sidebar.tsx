@@ -493,7 +493,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
               {visibleItems.map(item => {
           // Some entries cover multiple URLs via shared tab bars — highlight
           // the parent nav entry whichever sibling URL the user is on.
-          const sharedRankings = item.href === '/gm-rankings' && (pathname === '/awards' || pathname === '/power-rankings');
+          const sharedRankings = item.href === '/gm-rankings' && (pathname === '/awards' || pathname === '/power-rankings' || pathname === '/top-100');
           const sharedNews = item.href === '/news' && pathname === '/recap';
           const active = pathname === item.href || sharedRankings || sharedNews;
           const badge = getBadge(item.href);
