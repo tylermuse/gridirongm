@@ -141,7 +141,8 @@ COACHES
 
 JOB SECURITY
 - The Dashboard shows "Fan Pulse", "Owner" approval and an "Owner objectives" card with your job status ("Safe", "On Notice", "Hot Seat", "Final Warning"). Approval changes once a year at the end of the season, from wins, playoff results and the objectives.
-- You can be fired after a second season in a row with very low owner approval, never in your first three seasons with a team. If that happens, a red banner offers "Pick a new GM job →" in the same league.
+- You can be fired after a second season in a row with very low owner approval, never in your first three seasons with a team, and low-approval seasons inside those three do not count toward it. If that happens, a red banner offers "Pick a new GM job →" in the same league.
+- Rebuilding with a young team: when the eight best players on your roster average 24.5 years old or younger and you miss the playoffs, the owner approval drop is cut and is never more than 10 for that season. An older team that misses the playoffs takes the full drop.
 
 SETTINGS
 - "Settings" in the sidebar. Sections: "Account", "Cloud Saves", "Appearance" (Light / Dark), "Sound" (Muted / On, off by default; no volume control), "God Mode", "Switch Team", "League Rules", "League Expansion" and "Start New Game".

@@ -1270,6 +1270,9 @@ function Dashboard() {
   // can't-miss banner to start the new season — the TopBar buttons are cramped
   // on small iPhones. Shares the disable+spinner pattern with the other CTAs.
   const [isStartingSeason, setIsStartingSeason] = useState(false);
+  // Achievement tile whose description is shown under the row (tap to toggle).
+  // Hover-only tooltips are invisible on touch screens and Chromebooks.
+  const [selectedAchievementId, setSelectedAchievementId] = useState<string | null>(null);
   const spotlightRef = useRef<HTMLDivElement>(null);
   const userTeam = teams.find(t => t.id === userTeamId)!;
   const roster = players.filter(p => p.teamId === userTeamId);
@@ -1590,20 +1593,30 @@ function Dashboard() {
             'Trade Master': '🤝', 'On Fire': '🔥', 'Lockdown': '🔒',
             'All-Star Factory': '⭐',
           };
+          const leagueState = useGameStore.getState() as never;
+          const selectedDef = ALL_ACHIEVEMENTS.find(d => d.id === selectedAchievementId);
+          const selectedUnlocked = selectedDef ? achievements.find(a => a.id === selectedDef.id) : undefined;
+          const selectedProg = selectedDef && !selectedUnlocked && selectedDef.progress ? selectedDef.progress(leagueState) : null;
           return (
-          <div className={`${achievements.length > 0 ? 'flex' : 'hidden sm:flex'} items-center gap-1.5 flex-wrap`}>
+          <div className={achievements.length > 0 ? 'block' : 'hidden sm:block'}>
+          <div className="flex items-center gap-1.5 flex-wrap">
             {ALL_ACHIEVEMENTS.map(def => {
               const unlocked = achievements.find(a => a.id === def.id);
-              const prog = !unlocked && def.progress ? def.progress(useGameStore.getState() as never) : null;
+              const prog = !unlocked && def.progress ? def.progress(leagueState) : null;
               const emoji = achievementEmojiMap[def.name] ?? def.icon;
+              const isSelected = selectedAchievementId === def.id;
               return (
-                <div
+                <button
+                  type="button"
                   key={def.id}
-                  className={`flex-col items-center gap-0.5 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl text-xs border transition-all ${
+                  onClick={() => setSelectedAchievementId(isSelected ? null : def.id)}
+                  aria-pressed={isSelected}
+                  aria-label={`${def.name} achievement`}
+                  className={`flex-col items-center gap-0.5 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl text-xs border transition-all cursor-pointer ${
                     unlocked
                       ? 'flex bg-amber-50 border-amber-200'
-                      : 'hidden sm:flex bg-gray-50 opacity-40'
-                  }`}
+                      : `hidden sm:flex bg-gray-50 ${isSelected ? 'opacity-80' : 'opacity-40'}`
+                  } ${isSelected ? 'ring-2 ring-amber-400' : ''}`}
                   title={`${def.name}: ${def.description}${unlocked ? ` (Unlocked S${unlocked.unlockedSeason})` : prog ? ` (${prog.current}/${prog.target} ${prog.label})` : ''}`}
                 >
                   <span className={`text-lg ${unlocked ? '' : 'grayscale'}`}>{emoji}</span>
@@ -1611,9 +1624,21 @@ function Dashboard() {
                   {prog && prog.target > 1 && (
                     <span className="text-[9px] text-[var(--text-sec)] hidden sm:inline">{prog.current}/{prog.target}</span>
                   )}
-                </div>
+                </button>
               );
             })}
+          </div>
+          {selectedDef && (
+            <p className="mt-1.5 text-xs text-[var(--text-sec)]" data-testid="achievement-detail" role="status">
+              <span className="font-semibold text-[var(--text)]">{selectedDef.name}:</span>{' '}
+              {selectedDef.description}{' '}
+              {selectedUnlocked
+                ? `Unlocked in Season ${selectedUnlocked.unlockedSeason}.`
+                : selectedProg
+                  ? `Not unlocked yet (${selectedProg.current}/${selectedProg.target} ${selectedProg.label}).`
+                  : 'Not unlocked yet.'}
+            </p>
+          )}
           </div>
           );
         })()}
