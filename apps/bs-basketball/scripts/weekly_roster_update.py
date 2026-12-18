@@ -41,8 +41,9 @@ ROSTER = os.path.join(APP, 'public', 'rosters', 'BBGM_NBA_Roster_2026_Updated.js
 PAGE = os.path.join(APP, 'src', 'app', 'rosters', 'page.tsx')
 LOG_DIR = os.path.join(APP, 'roster-updates')
 
-SEASON = 2027              # BBGM names a season by the year it ends: 2026-27
-START_YEAR = 2026
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import season_consistency, validate_roster
+from season_config import CURRENT_SEASON as SEASON, START_YEAR  # one config value; BBGM names a season by the year it ends
 MAX_ROSTER = 15
 MIN_CONTRACT = 1300        # $K — BBGM minContract in the file
 GAMES_PER_TEAM = 82
@@ -250,7 +251,7 @@ def new_player(d, ath, tid, template_pool):
         'tid': tid, 'name': ath['fullName'], 'pos': pos, 'hgt': hgt_in, 'weight': int(ath.get('weight') or 215),
         'born': {'year': born, 'loc': ', '.join(x for x in [(ath.get('birthPlace') or {}).get('city'), (ath.get('birthPlace') or {}).get('state') or (ath.get('birthPlace') or {}).get('country')] if x)},
         'ratings': [r], 'stats': [], 'contract': {'amount': MIN_CONTRACT, 'exp': SEASON},
-        'draft': {'round': 0, 'pick': 0, 'tid': -1, 'originalTid': -1, 'year': born + 22},
+        'draft': {'round': 0, 'pick': 0, 'tid': -1, 'originalTid': -1, 'year': min(born + 22, SEASON - 1)},  # never a future draft class
         'college': (ath.get('college') or {}).get('name') or '', 'injury': {'type': 'Healthy', 'gamesRemaining': 0},
         'transactions': [], 'awards': [],
     }
@@ -554,6 +555,8 @@ def main():
         print(json.dumps({'coaches': n, 'sample': dict(list((d.get('bsCoaches') or {}).items())[:5])}))
         return
     roll_to_regular_season(d, log)
+    # startingSeason, last season's real stat rows (BBGM's rookie test), draft years.
+    season_consistency.apply(d, log)
     tid_by_abbrev = {t['abbrev']: t['tid'] for t in d['teams'] if not t.get('disabled') and 0 <= t['tid'] < 30}
     assert len(tid_by_abbrev) == 30, tid_by_abbrev
 
@@ -581,6 +584,9 @@ def main():
     print(report if DRY else '\n'.join(lines[:12]))
     if DRY:
         return
+    errors, _ = validate_roster.validate(d)
+    if errors:
+        sys.exit('Roster failed season validation, nothing written: ' + '; '.join(f'{k}: {v[0]} ({len(v)})' for k, v in errors.items()))
     d.setdefault('meta', {})['lastRefresh'] = f'{today.isoformat()} — ESPN rosters, contracts, injuries, results through {through}'
     json.dump(d, open(ROSTER, 'w'), ensure_ascii=False, allow_nan=False)
     os.makedirs(LOG_DIR, exist_ok=True)

@@ -45,7 +45,8 @@ if OPENING_NIGHT:
     i = sys.argv.index('--opening-night')
     SRC, DST = sys.argv[i + 1], sys.argv[i + 2]
 
-SEASON = 2027
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from season_config import CURRENT_SEASON as SEASON
 SHRINK = 10            # games of regression: weight = n / (n + SHRINK)
 MARGIN_TO_RATING = 1.0 # rating points per (shrunk) point of margin
 MAX_NUDGE = 3
