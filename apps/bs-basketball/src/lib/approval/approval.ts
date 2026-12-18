@@ -17,7 +17,7 @@
  */
 
 import type { BaseLeagueState, TeamId } from '@bs/core/adapter';
-import type { BasketballRatings, BasketballStats } from '@bs/sport-basketball';
+import type { BasketballPlayer, BasketballRatings, BasketballStats } from '@bs/sport-basketball';
 import { userPlayoffResult, type PlayoffResult } from './playoffResult';
 import {
   gradeSeasonObjectives,
@@ -43,6 +43,12 @@ const FIRE_THRESHOLD = 20;
 const GRACE_SEASONS = 3;
 /** Consecutive sub-threshold seasons required to actually fire (one is a warning). */
 const STRIKES_TO_FIRE = 2;
+/** A rotation (top 8 by overall) averaging this age or younger is a rebuild:
+ *  ownership goes easier on a missed-playoffs season. */
+const YOUNG_CORE_MAX_AVG_AGE = 24.5;
+const YOUNG_CORE_SIZE = 8;
+/** Worst owner-approval swing a young rebuilding roster can take in one season. */
+const REBUILD_OWNER_FLOOR = -10;
 
 interface LeagueSportData {
   gmFired?: { season: number; teamId: TeamId; teamName: string };
@@ -105,8 +111,17 @@ export function applySeasonApproval(input: LeagueState, opts: GradeOptions = {})
   const playoffScore = PLAYOFF_SCORE[result];
 
   const resultsDelta = clamp(Math.round(winsDelta * 0.6 + playoffScore), -30, 30);
-  const ownerDelta = resultsDelta + objectiveDelta;
-  const fanDelta = clamp(Math.round(winsDelta * 0.5 + playoffScore * 1.3), -30, 35);
+  const rawOwnerDelta = resultsDelta + objectiveDelta;
+  const rawFanDelta = clamp(Math.round(winsDelta * 0.5 + playoffScore * 1.3), -30, 35);
+  // Rebuilding credit: a young core that misses the playoffs is doing what a
+  // rebuild looks like, so the results hit is halved and the season's total
+  // owner swing is floored. Veteran teams that miss still take the full hit.
+  const rebuilding = result === 'missed' && isYoungCore(league, teamId);
+  const ownerDelta = rebuilding && rawOwnerDelta < 0
+    ? Math.max(REBUILD_OWNER_FLOOR, Math.round(Math.min(resultsDelta, 0) / 2) + Math.max(resultsDelta, 0) + objectiveDelta)
+    : rawOwnerDelta;
+  const fanDelta = rebuilding && rawFanDelta < 0 ? Math.round(rawFanDelta / 2) : rawFanDelta;
+  const rebuildCredit = rebuilding && (ownerDelta !== rawOwnerDelta || fanDelta !== rawFanDelta);
 
   const ownerApproval = clamp(team.approval.ownerApproval + ownerDelta, 0, 100);
   const fanApproval = clamp(team.approval.fanApproval + fanDelta, 0, 100);
@@ -121,7 +136,9 @@ export function applySeasonApproval(input: LeagueState, opts: GradeOptions = {})
   const tenureSeasons = league.currentSeason - tenureStart + 1; // incl. season just played
   const inGracePeriod = tenureSeasons <= GRACE_SEASONS;
   const belowLine = ownerApproval < FIRE_THRESHOLD;
-  const consecutiveBad = belowLine ? (sd.gmConsecutiveBadSeasons ?? 0) + 1 : 0;
+  // Strikes only accrue once the grace window is over, so the first season
+  // after grace is a warning at worst, never an immediate firing.
+  const consecutiveBad = belowLine && !inGracePeriod ? (sd.gmConsecutiveBadSeasons ?? 0) + 1 : 0;
   const fired = belowLine && consecutiveBad >= STRIKES_TO_FIRE && !inGracePeriod;
   // On the hot seat (sub-threshold but spared) → final warning; otherwise tier.
   const jobSecurity: JobSecurity = belowLine ? 'final_warning' : jobSecurityFor(ownerApproval);
@@ -167,7 +184,8 @@ export function applySeasonApproval(input: LeagueState, opts: GradeOptions = {})
       : onFinalWarning
         ? `Owner approval ${ownerDelta >= 0 ? '+' : ''}${ownerDelta} — ownership has put you on notice. One more season like this and you're out.`
         : `Owner approval ${ownerDelta >= 0 ? '+' : ''}${ownerDelta}, fan approval ${fanDelta >= 0 ? '+' : ''}${fanDelta}.`) +
-    objectiveNote;
+    objectiveNote +
+    (rebuildCredit && !fired ? ` Ownership went easier on you because your core is young.` : '');
 
   return { league: updated, fired, summary, objectiveDelta, objectiveGrades };
 }
@@ -187,6 +205,21 @@ export function clearGmFired(league: LeagueState): LeagueState {
   delete sd.gmFired;
   delete sd.gmOpenings;
   return { ...league, sportData: sd };
+}
+
+/** True when the team's top rotation players (by overall) average young. */
+function isYoungCore(league: LeagueState, teamId: TeamId): boolean {
+  const team = league.teams.find(t => t.id === teamId);
+  if (!team) return false;
+  const players = league.players as Record<string, BasketballPlayer>;
+  const core = team.playerIds
+    .map(id => players[id])
+    .filter((p): p is BasketballPlayer => !!p)
+    .sort((a, b) => b.ratings.overall - a.ratings.overall)
+    .slice(0, YOUNG_CORE_SIZE);
+  if (core.length === 0) return false;
+  const avgAge = core.reduce((sum, p) => sum + p.age, 0) / core.length;
+  return avgAge <= YOUNG_CORE_MAX_AVG_AGE;
 }
 
 function clamp(n: number, min: number, max: number): number {

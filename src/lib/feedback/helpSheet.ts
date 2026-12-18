@@ -167,6 +167,7 @@ OTHER PAGES
 - "Rankings": "Power Rankings", "Award Race", "GM Rankings" (an online leaderboard of signed-in players; set your name in Settings, "Display Name") and "Top 100" (the 100 highest-rated players in your league by overall, any position, free agents included; available before Week 1).
 - "Stats": league leaders and team stats. "Player Search" finds any player. "News" has league news and the weekly recap.
 - Team Spotlight is the show on the Dashboard where two hosts talk about your team. "The Booth" button at the bottom-right of in-game screens lets you ask them questions.
+- Achievements are the row of badges near the top of the Dashboard. Click or tap a badge to see what it is and your progress under the row; tap it again to hide it. On a phone only badges you have unlocked are shown. The ten: Champion (win the Super Bowl), Dynasty Builder (win 3 or more championships), Perfect Season (go undefeated in the regular season), Cap Wizard (win a championship with $20M+ cap space remaining), Rebuilder (go from worst record to playoffs within 2 seasons), Stat Stacker (have the #1 ranked offense and defense), Trade Master (win 5 or more trades), On Fire (win 10 or more games in a row), Lockdown (hold opponents under 10 points per game for 5 or more games in a row), All-Star Factory (have 5 or more players rated 85+ OVR).
 - Not in the game: a changelog or "what's new" page. Updates are announced in the Discord: https://discord.gg/RMtusS2GKW
 `;
 

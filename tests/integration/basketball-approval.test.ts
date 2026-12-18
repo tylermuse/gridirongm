@@ -101,6 +101,17 @@ describe('firing rule — grace period + two strikes (BUG-22)', () => {
     expect((res.league.teams.find(t => t.id === loser.id) as BasketballTeam).approval.jobSecurity).toBe('final_warning');
   });
 
+  it('strikes do not accrue during the grace window', () => {
+    const { done, loser } = missedLeague('bug22-grace-strikes');
+    const res = applySeasonApproval(withState(done, loser.id, { ownerApproval: 30, tenureStart: done.currentSeason - 2, consecutiveBad: 0 }));
+    expect(res.fired).toBe(false);
+    expect(badCount(res.league)).toBe(0);
+    // First season after grace: a warning (strike one), not a firing.
+    const next = applySeasonApproval(withState(done, loser.id, { ownerApproval: 15, tenureStart: done.currentSeason - 3, consecutiveBad: badCount(res.league) ?? 0 }));
+    expect(next.fired).toBe(false);
+    expect(badCount(next.league)).toBe(1);
+  });
+
   it('an at/above-expectation season resets the bad-season counter', () => {
     const done = completeSeason('bug22-reset');
     const championId = getBracket(done)!.championTeamId as TeamId;
@@ -112,6 +123,63 @@ describe('firing rule — grace period + two strikes (BUG-22)', () => {
     const res = applySeasonApproval(league);
     expect(res.fired).toBe(false);
     expect(badCount(res.league)).toBe(0);
+  });
+});
+
+describe('rebuilding credit for a young core', () => {
+  // A completed season where the user team missed the playoffs, with every
+  // player on that team set to the same age.
+  function missedWithAge(seed: string, age: number, ownerApproval = 60) {
+    const done = completeSeason(seed);
+    const bracket = getBracket(done)!;
+    const playoff = new Set([...bracket.seeds.Eastern, ...bracket.seeds.Western]);
+    // Worst non-playoff team: the deepest tank, so the full penalty is large.
+    const loser = done.teams.filter(t => !playoff.has(t.id)).sort((a, b) => a.record.wins - b.record.wins)[0];
+    const ids = new Set<string>(loser.playerIds);
+    const players = Object.fromEntries(
+      Object.entries(done.players).map(([id, p]) => [id, ids.has(id) ? { ...p, age } : p]),
+    );
+    const league = {
+      ...done,
+      players,
+      userTeamId: loser.id,
+      sportData: { ...(done.sportData as object), gmTenureStartSeason: done.currentSeason - 5, gmConsecutiveBadSeasons: 0 },
+      teams: done.teams.map(t => t.id === loser.id ? { ...t, approval: { ...t.approval, ownerApproval, fanApproval: 60 } } : t),
+    } as typeof done;
+    return { league, loser };
+  }
+  const approvalOf = (l: { teams: unknown[] }, id: TeamId) => (l.teams as BasketballTeam[]).find(t => t.id === id)!.approval;
+
+  it('a young roster that misses the playoffs loses at most 10 owner approval', () => {
+    const { league, loser } = missedWithAge('rebuild-young', 21);
+    const res = applySeasonApproval(league);
+    const after = approvalOf(res.league, loser.id);
+    expect(after.ownerApproval).toBeLessThan(60);
+    expect(after.ownerApproval).toBeGreaterThanOrEqual(50);
+    expect(res.summary).toContain('your core is young');
+  });
+
+  it('a veteran roster that misses the playoffs still takes the full penalty', () => {
+    const young = missedWithAge('rebuild-young', 21);
+    const vet = missedWithAge('rebuild-young', 30);
+    const youngAfter = approvalOf(applySeasonApproval(young.league).league, young.loser.id);
+    const vetRes = applySeasonApproval(vet.league);
+    const vetAfter = approvalOf(vetRes.league, vet.loser.id);
+    // Same season, same record: only the roster age differs.
+    expect(vetAfter.ownerApproval).toBeLessThan(youngAfter.ownerApproval);
+    expect(vetAfter.ownerApproval).toBeLessThan(50);
+    expect(vetAfter.fanApproval).toBeLessThan(youngAfter.fanApproval);
+    expect(vetRes.summary).not.toContain('your core is young');
+  });
+
+  it('two sub-threshold seasons after grace still fire a young-roster GM', () => {
+    const { league, loser } = missedWithAge('rebuild-fire', 21, 25);
+    const first = applySeasonApproval(league);
+    expect(first.fired).toBe(false);
+    expect(approvalOf(first.league, loser.id).jobSecurity).toBe('final_warning');
+    const second = applySeasonApproval(first.league);
+    expect(second.fired).toBe(true);
+    expect(getGmFired(second.league)?.teamId).toBe(loser.id);
   });
 });
 
