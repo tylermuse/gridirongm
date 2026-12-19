@@ -1,10 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@bs/core/supabase/client';
 import { Button } from '@/components/ui/Button';
+import { trackEvent } from '@bs/core/analytics/track';
+import { noteSignupAttempt, signupErrorCode, signupSrcParam } from '@bs/core/analytics/signup';
 
 /**
  * /login — optional sign-in for the global GM leaderboard (parity 3.3) AND
@@ -37,7 +39,21 @@ function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const next = safeNextPath(searchParams.get('next'));
-  const [mode, setMode] = useState<'in' | 'up'>('in');
+  // ?mode=signup opens on "Create account" (the guest backup banner sends
+  // people here to make one); ?reason=backup says why they were sent.
+  const [mode, setMode] = useState<'in' | 'up'>(() => (searchParams.get('mode') === 'signup' ? 'up' : 'in'));
+  const forBackup = searchParams.get('reason') === 'backup';
+  // Funnel events for /admin/analytics "Sign-up sources" (same names as Football's /login).
+  const src = signupSrcParam(searchParams.get('src'));
+  const funnelMode = mode === 'up' ? 'signup' : 'signin';
+  const viewedRef = useRef(false);
+  useEffect(() => {
+    if (viewedRef.current) return;
+    viewedRef.current = true;
+    trackEvent('login_viewed', { src, mode: funnelMode, reason: searchParams.get('reason') ?? 'none' });
+    // Once per visit: the values are read from the URL the page opened with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
@@ -49,20 +65,31 @@ function LoginContent() {
   async function emailAuth() {
     if (!sb) return;
     setBusy(true); setMsg(null);
+    trackEvent('signup_method_clicked', { src, mode: funnelMode, method: 'email' });
+    trackEvent('signup_submitted', { src, mode: funnelMode, method: 'email' });
+    noteSignupAttempt({ src, method: 'email' });
     try {
       if (mode === 'up') {
         const { error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(next)}` } });
+        // Code only: the message is free text and the email must never be logged.
+        if (error) trackEvent('signup_error', { src, mode: funnelMode, method: 'email', code: signupErrorCode(error) });
+        else trackEvent('signup_confirmation_sent', { src, method: 'email' });
         setMsg(error ? error.message : 'Check your email to confirm, then sign in.');
       } else {
         const { error } = await sb.auth.signInWithPassword({ email, password });
-        if (error) setMsg(error.message);
-        else router.push(next);
+        if (error) {
+          trackEvent('signup_error', { src, mode: funnelMode, method: 'email', code: signupErrorCode(error) });
+          setMsg(error.message);
+        } else router.push(next);
       }
     } finally { setBusy(false); }
   }
 
   async function oauth(provider: 'google' | 'discord') {
     if (!sb) return;
+    trackEvent('signup_method_clicked', { src, mode: funnelMode, method: provider });
+    trackEvent('signup_submitted', { src, mode: funnelMode, method: provider });
+    noteSignupAttempt({ src, method: provider });
     await sb.auth.signInWithOAuth({
       provider,
       options: { redirectTo: `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(next)}` },
@@ -72,8 +99,12 @@ function LoginContent() {
   return (
     <main className="max-w-sm mx-auto p-3 sm:p-5 md:p-8">
       <Link href="/" className="text-sm font-semibold opacity-70 hover:opacity-100">← Home</Link>
-      <h1 className="text-3xl font-extrabold mt-2 mb-1" style={{ color: 'var(--accent)' }}>Sign in</h1>
-      <p className="text-sm text-[var(--text-sec)] mb-5">Optional — only to appear on the global GM leaderboard. The game works fully without it.</p>
+      <h1 className="text-3xl font-extrabold mt-2 mb-1" style={{ color: 'var(--accent)' }}>{mode === 'up' ? 'Create your account' : 'Sign in'}</h1>
+      <p className="text-sm text-[var(--text-sec)] mb-5">
+        {forBackup
+          ? 'Your league will be backed up to your account as soon as you\u2019re signed in. It stays in this browser too.'
+          : 'Optional — only to appear on the global GM leaderboard. The game works fully without it.'}
+      </p>
 
       {unconfigured ? (
         <div className="rounded-lg border px-4 py-3 text-sm text-[var(--text-sec)]" style={{ borderColor: 'var(--border)' }}>

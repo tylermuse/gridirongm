@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { loginHref } from '@bs/core/analytics/signup';
 import { useRouter } from 'next/navigation';
 import { useLeagueStore } from '@/lib/store/leagueStore';
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
@@ -59,7 +60,7 @@ function AccountWidget() {
   if (!user) {
     return (
       <Link
-        href="/login"
+        href={loginHref('sidebar')}
         className="flex items-center justify-center w-full text-xs py-1.5 rounded-lg font-semibold transition-colors hover:brightness-95"
         style={{ background: 'color-mix(in srgb, var(--accent) 12%, transparent)', color: 'var(--accent)' }}
       >

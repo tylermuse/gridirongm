@@ -8,6 +8,7 @@ import { useLeagueStore } from '@/lib/store/leagueStore';
 import { Button } from '@/components/ui/Button';
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import { Sidebar } from './Sidebar';
+import { GuestBackupPrompt } from './GuestBackupPrompt';
 import { LegalLinks } from '@/components/legal/LegalPage';
 import { SimToast } from '@/components/ui/Toast';
 import { WhatsNew } from '@/components/ui/WhatsNew';
@@ -183,6 +184,8 @@ function LeagueShell({ league, pathname, children }: { league: League; pathname:
           </div>
         )}
         <FiredBanner />
+        {/* Guests: a free account backs the league up. Never a wall. */}
+        <GuestBackupPrompt league={league} />
         <main key={pathname} className={`flex-1 ${transitionClass} ${showBottomBar ? 'pb-20 sm:pb-6' : 'pb-6'}`}>{children}</main>
       </div>
 

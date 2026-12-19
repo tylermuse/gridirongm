@@ -15,6 +15,7 @@
     "./analytics/attribution": "./src/analytics/attribution.ts",
     "./analytics/paywall": "./src/analytics/paywall.ts",
     "./analytics/signup": "./src/analytics/signup.ts",
+    "./guest-backup": "./src/guestBackup.ts",
     "./feedback/server": "./src/feedback/server.ts",
     "./feedback/answer": "./src/feedback/answer.ts",
     "./feedback/client": "./src/feedback/client.tsx",
