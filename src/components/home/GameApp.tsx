@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import HeroVideo from './HeroVideo';
 import Link from 'next/link';
+import { loginHref } from '@bs/core/analytics/signup';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
 import { SpotlightAudioPlayer } from '@/components/game/SpotlightAudioPlayer';
@@ -472,7 +473,7 @@ function TeamPicker({ realTeams = [] }: { realTeams?: PickerTeam[] }) {
             </span>
           </span>
         ) : (
-          <Link href="/login"><Button size="sm" variant="secondary">Sign In</Button></Link>
+          <Link href={loginHref('home')}><Button size="sm" variant="secondary">Sign In</Button></Link>
         )}
       </div>
       {/* First-visit hero — orients cold traffic (ChatGPT/Google) and drives

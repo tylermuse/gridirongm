@@ -16,6 +16,7 @@ import { loadNativeSaveIntoApp, looksLikeBsfNativeSave } from '@/lib/data/league
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { pricingHref } from '@bs/core/analytics/paywall';
+import { loginHref } from '@bs/core/analytics/signup';
 
 const THEME_STORAGE_KEY = 'bsfootball-theme';
 
@@ -451,7 +452,7 @@ function AccountCard() {
           <div className="text-sm text-[var(--text-sec)]">
             Sign in to access leaderboards and your GM profile.
           </div>
-          <Link href="/login"><Button size="sm">Sign In</Button></Link>
+          <Link href={loginHref('settings')}><Button size="sm">Sign In</Button></Link>
         </div>
       )}
     </Card>

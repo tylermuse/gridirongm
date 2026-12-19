@@ -160,7 +160,7 @@ export async function GET(request: NextRequest) {
     // Heavy reports go through the cache (see top of file); the three cheap
     // index-backed reads below do not, so the live feed and health line are
     // always current.
-    const [summaryRes, recentEventsRes, subscriptionCountRes, activeRes, hoopsActiveRes, dailyActiveRes, sim3dRes, sim3dFollowupRes, paywallRes, seasonSignupRes, healthRes, subscriberGrowthRes, revenueRes, accountsRes, acquisitionRes] = await Promise.all([
+    const [summaryRes, recentEventsRes, subscriptionCountRes, activeRes, hoopsActiveRes, dailyActiveRes, sim3dRes, sim3dFollowupRes, paywallRes, seasonSignupRes, signupSourcesRes, healthRes, subscriberGrowthRes, revenueRes, accountsRes, acquisitionRes] = await Promise.all([
       timed('summary', cachedReport(`summary:${period}`, () => service.rpc('admin_analytics_summary', { p_since: since }), cacheAge), timings),
 
       timed('recentEvents', service.from('analytics_events')
@@ -195,6 +195,9 @@ export async function GET(request: NextRequest) {
       // cards say so instead.
       timed('paywallSources', cachedReport(`paywallSources:${period}`, () => service.rpc('admin_paywall_sources', { p_since: since }), cacheAge), timings),
       timed('seasonSignupTest', cachedReport(`seasonSignupTest:${period}`, () => service.rpc('admin_season_signup_test', { p_since: since }), cacheAge), timings),
+      // Where players drop between reaching /login and having an account, by the link that sent
+      // them and by method (migration 20261219_signup_sources). Not in `warnings` either.
+      timed('signupSources', cachedReport(`signupSources:${period}`, () => service.rpc('admin_signup_sources', { p_since: since }), cacheAge), timings),
       // Is the rollup pipeline applied, backfilled, and still being fed? (migration 20261101_analytics_rollup_health)
       timed('health', service.rpc('admin_analytics_health'), timings),
       // Business reports (see ./business.ts). None depends on `period`: each returns its whole
@@ -271,6 +274,7 @@ export async function GET(request: NextRequest) {
       sim3dFollowup: sim3dFollowupRes.error ? null : (sim3dFollowupRes.data ?? null),
       paywallSources: paywallRes.error ? null : (paywallRes.data ?? null),
       seasonSignupTest: seasonSignupRes.error ? null : (seasonSignupRes.data ?? null),
+      signupSources: signupSourcesRes.error ? null : (signupSourcesRes.data ?? null),
       subscriberGrowth: subscriberGrowthRes.error ? null : (subscriberGrowthRes.data ?? null),
       revenue: revenueRes.error ? null : (revenueRes.data ?? null),
       accounts: accountsRes.error ? null : (accountsRes.data ?? null),

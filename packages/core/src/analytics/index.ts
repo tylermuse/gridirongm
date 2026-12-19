@@ -23,6 +23,7 @@ import { usePathname } from 'next/navigation';
 import { isNewDevice, trackEvent } from './track';
 import { sessionSourceProps } from './attribution';
 import { setInteractionPage, startInteractionTracking } from './interactions';
+import { takeSignupAttempt } from './signup';
 
 export { trackEvent, flushEvents } from './track';
 export { trackFeature } from './feature';
@@ -46,6 +47,7 @@ export function trackAuthEvent(user: {
   id: string;
   created_at: string;
   last_sign_in_at?: string | null;
+  app_metadata?: { provider?: string };
 }) {
   try {
     const raw = localStorage.getItem(AUTH_EVENT_KEY);
@@ -71,7 +73,19 @@ export function trackAuthEvent(user: {
     : createdAt;
   const isNewUser = Math.abs(lastSignIn - createdAt) < 10_000;
 
-  trackEvent(isNewUser ? 'signup' : 'login');
+  // Where this sign-in started (the ?src= on the /login link, or a prompt that
+  // went straight to Google), remembered across the OAuth / confirmation-link
+  // round trip. 'unknown' = no attempt on this device: a confirmation link
+  // opened in another browser, or a sign-in from before this shipped.
+  const attempt = takeSignupAttempt();
+  const provider = user.app_metadata?.provider;
+  const props = {
+    src: attempt?.src ?? 'unknown',
+    method: attempt?.method ?? (typeof provider === 'string' && /^[a-z0-9_]{1,20}$/.test(provider) ? provider : 'unknown'),
+  };
+  trackEvent(isNewUser ? 'signup' : 'login', props);
+  // The end of the /login funnel (login_viewed → … → signup_completed).
+  if (isNewUser) trackEvent('signup_completed', props);
 }
 
 /** Clear the auth dedupe marker so the next sign-in is counted. */

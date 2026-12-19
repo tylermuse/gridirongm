@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { pricingHref } from '@bs/core/analytics/paywall';
+import { loginHref } from '@bs/core/analytics/signup';
 
 /** A GM ringing about a trade offer. Everyone sees it; answering is Premium (see CallUpgradePrompt). */
 export function IncomingCallStrip({ gmName, teamAbbr, about, ringing, onAnswer }: {
@@ -49,7 +50,7 @@ export function CallUpgradePrompt({ title = 'Upgrade to take the call', from, si
       <div className="text-xs text-blue-800">
         <div className="text-sm font-bold">{title}</div>
         With Premium you talk to the GM out loud and haggle for a better deal.
-        {signedOut && <> Already have it? <Link href="/login" className="font-semibold underline">Sign in</Link></>}
+        {signedOut && <> Already have it? <Link href={loginHref('incoming_call')} className="font-semibold underline">Sign in</Link></>}
       </div>
       <Link
         href={pricingHref(from)}
