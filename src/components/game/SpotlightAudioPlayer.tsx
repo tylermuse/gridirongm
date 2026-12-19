@@ -7,6 +7,7 @@ import { useSubscription } from '@/components/providers/SubscriptionProvider';
 import { listenState, nextCreditReset, formatResetDate } from '@/lib/engine/spotlightAccess';
 import { trackFeature } from '@bs/core/analytics/feature';
 import { pricingHref } from '@bs/core/analytics/paywall';
+import { loginHref } from '@bs/core/analytics/signup';
 
 interface SpotlightAudioPlayerProps {
   topics: { headline: string; icon: string; exchanges: { speakerId: string; text: string }[] }[];
@@ -154,7 +155,7 @@ export function SpotlightAudioPlayer({ topics, teamName }: SpotlightAudioPlayerP
   if (view === 'signedOut') {
     return (
       <Link
-        href="/login"
+        href={loginHref('spotlight_audio')}
         className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-100 text-purple-700 hover:bg-purple-600 hover:text-white transition-colors"
       >
         <span>🎧</span> Sign in to listen

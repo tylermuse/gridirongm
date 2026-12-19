@@ -9,6 +9,7 @@ import { SHOW_CLIPS } from '@/lib/spotlight/showScript';
 import { TWO_SHOT_SRC } from './SpotlightShowGraphics';
 import { formatResetDate, nextCreditReset, type ListenState } from '@/lib/engine/spotlightAccess';
 import { pricingHref } from '@bs/core/analytics/paywall';
+import { loginHref } from '@bs/core/analytics/signup';
 
 /** Pre-recorded studio open — free to play, so it's the teaser. */
 const TEASER = [SHOW_CLIPS.marcus_intro.src, SHOW_CLIPS.tony_intro.src];
@@ -186,7 +187,7 @@ export function SpotlightShowPoster({
             <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
               {access === 'signedOut' ? (
                 <>
-                  <Link href="/login" className="rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-700">Sign in</Link>
+                  <Link href={loginHref('spotlight_poster')} className="rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-700">Sign in</Link>
                   <Link href={pricingHref('spotlight_poster')} className="rounded-lg bg-purple-100 px-4 py-2 text-sm font-semibold text-purple-700 hover:bg-purple-200">See Premium</Link>
                 </>
               ) : (

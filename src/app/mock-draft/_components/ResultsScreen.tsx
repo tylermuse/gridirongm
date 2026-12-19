@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { trackEvent } from '@bs/core/analytics/track';
+import { loginHref } from '@bs/core/analytics/signup';
 import { createClient } from '@bs/core/supabase/client';
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
 import { SavedMockToast } from '@/components/mock/SavedMockToast';
@@ -153,11 +154,11 @@ function useSaveMock(mock: SavedMockInput | null) {
 
 function SaveMockPrompt({ mock, teamName, shareQuery, onDismiss }: { mock: SavedMockInput; teamName: string; shareQuery: string; onDismiss: () => void }) {
   const router = useRouter();
-  const next = encodeURIComponent(`/mock-draft?${shareQuery}`);
+  const next = `/mock-draft?${shareQuery}`;
   function go(mode: 'signup' | 'signin') {
     stashPendingMock(mock);
     trackEvent('mock_save_prompt_clicked', { team: mock.team, mode });
-    router.push(`/login?${mode === 'signup' ? 'mode=signup&' : ''}reason=mock&next=${next}`);
+    router.push(loginHref('mock_results', { mode: mode === 'signup' ? 'signup' : undefined, reason: 'mock', next }));
   }
   return (
     <div

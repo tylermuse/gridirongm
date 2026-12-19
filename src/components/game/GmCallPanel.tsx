@@ -21,6 +21,7 @@ import {
 } from '@/lib/gmCall/session';
 import { hasSeenCallNotice, markCallNoticeSeen, markTeamHungUp } from '@/lib/gmCall/callLocal';
 import { pricingHref } from '@bs/core/analytics/paywall';
+import { loginHref } from '@bs/core/analytics/signup';
 
 /**
  * GM Trade Calls: the call panel (spec §5.4). Docked to the right edge like
@@ -618,7 +619,7 @@ export function GmCallPanel({ counterpartTeamId, openingOffer, direction = 'outg
                 See Premium
               </Link>
             ) : errorCode === 'sign_in' ? (
-              <Link href="/login" className="inline-block px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-bold hover:bg-blue-700">Sign in</Link>
+              <Link href={loginHref('gm_call')} className="inline-block px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-bold hover:bg-blue-700">Sign in</Link>
             ) : errorCode !== 'daily_limit' && errorCode !== 'phones_busy' ? (
               <button onClick={() => setStatus('ready')} className="min-h-11 px-4 rounded-lg border border-[var(--border)] text-sm font-semibold hover:bg-[var(--bg-hover)]">Try again</button>
             ) : null}

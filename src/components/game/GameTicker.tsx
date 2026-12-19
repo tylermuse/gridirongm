@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/Button';
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import type { GameResult } from '@/types';
 import { pricingHref } from '@bs/core/analytics/paywall';
+import { loginHref } from '@bs/core/analytics/signup';
 
 /**
  * Horizontal scrollable game results ticker showing all the user's team games
@@ -262,7 +263,7 @@ export function GameTicker({ onMenuToggle }: { onMenuToggle?: () => void } = {})
               </button>
             </>
           ) : (
-            <Link href="/login">
+            <Link href={loginHref('game_ticker')}>
               <Button size="sm" variant="secondary" className="text-[10px] px-2 py-1 h-auto">Sign In</Button>
             </Link>
           )}

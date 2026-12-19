@@ -8,7 +8,7 @@ import { RevenueSection } from './RevenueSection';
 import { GrowthSection } from './GrowthSection';
 import { EngagementSection, type ActiveUsersRolling } from './EngagementSection';
 import { Collapsible, SectionHeading } from './ui';
-import { PaywallSourcesSection, SeasonSignupTestBlock, type PaywallSources, type SeasonSignupTest } from './ConversionFunnel';
+import { PaywallSourcesSection, SeasonSignupTestBlock, SignupSourcesSection, type PaywallSources, type SeasonSignupTest, type SignupSources } from './ConversionFunnel';
 import { DEFAULT_PERIOD, PERIODS, parsePeriod, resolveRange, type ActiveDay, type Period } from './periods';
 import { periodDays } from './businessMetrics';
 import type { SubscriberGrowth } from './subscriberGrowth';
@@ -46,6 +46,7 @@ interface AnalyticsData {
   sim3dFollowup?: Sim3dFollowup | null;
   /** null until migration 20261213_conversion_funnel is applied (or the query failed) */
   paywallSources?: PaywallSources | null;
+  signupSources?: SignupSources | null;
   seasonSignupTest?: SeasonSignupTest | null;
   // The four business reports (api/admin/analytics/business.ts). Each is its whole
   // history, independent of `period`, and null when its own query failed.
@@ -284,6 +285,11 @@ export default function AdminAnalyticsPage() {
             {/* Which paywall sends people to /pricing, and which ones pay. */}
             <div className={stale}>
               <PaywallSourcesSection data={data.paywallSources} when={trafficRange.phrase} />
+            </div>
+
+            {/* Which link sends people to /login, and where they drop before having an account. */}
+            <div className={stale}>
+              <SignupSourcesSection data={data.signupSources} when={trafficRange.phrase} />
             </div>
 
             {/* 3. Top of the funnel and where it comes from. */}

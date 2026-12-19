@@ -1,9 +1,14 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@bs/core/supabase/client';
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
+import { trackEvent } from '@bs/core/analytics/track';
+import { noteSignupAttempt, signupErrorCode, signupSrcParam, type SignupMethod } from '@bs/core/analytics/signup';
+
+// What ?error= from /api/auth/callback means, for the funnel and the player.
+const CALLBACK_ERRORS = new Set(['missing_code', 'exchange_failed', 'callback_failed']);
 
 // Whitelist of relative paths the login flow may redirect to after a
 // successful sign-in. Prevents open-redirect attacks via ?next= URLs.
@@ -71,6 +76,34 @@ function LoginContent() {
   // Supabase allows one confirmation email a minute per address; count the
   // wait down on the button instead of letting the click fail.
   const [resendWait, setResendWait] = useState(0);
+
+  // Funnel events for /admin/analytics "Sign-up sources": which link sent the
+  // player here (?src=, 'none' without one) rides on every event, so the page
+  // can show where people drop between a prompt and an account.
+  const src = signupSrcParam(searchParams.get('src'));
+  const mode = isSignUp ? 'signup' : 'signin';
+  const callbackError = searchParams.get('error');
+  const callbackFailed = callbackError !== null && CALLBACK_ERRORS.has(callbackError);
+  const viewedRef = useRef(false);
+  useEffect(() => {
+    if (viewedRef.current) return;
+    viewedRef.current = true;
+    trackEvent('login_viewed', { src, mode, reason: searchParams.get('reason') ?? 'none' });
+    // The OAuth / confirmation-link round trip ended back here without a session.
+    if (callbackFailed) trackEvent('signup_error', { src, mode, method: 'callback', code: callbackError });
+    // Once per visit: the values are read from the URL the page opened with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // "Picked email" = first touch of the form; Google and Discord log it on click.
+  const emailTouchedRef = useRef(false);
+  const onEmailTouch = () => {
+    if (emailTouchedRef.current) return;
+    emailTouchedRef.current = true;
+    trackEvent('signup_method_clicked', { src, mode, method: 'email' });
+  };
+  const trackError = (method: SignupMethod, err: unknown) =>
+    // Code only: Supabase's messages are free text and the email must never be logged.
+    trackEvent('signup_error', { src, mode, method, code: signupErrorCode(err) });
   useEffect(() => {
     if (resendWait <= 0) return;
     const t = setTimeout(() => setResendWait(w => w - 1), 1000);
@@ -104,15 +137,24 @@ function LoginContent() {
     setMessage(null);
     setConfirmEmail(null);
     setLoading(true);
+    onEmailTouch();
+    trackEvent('signup_submitted', { src, mode, method: 'email' });
+    noteSignupAttempt({ src, method: 'email' });
 
     try {
       if (isSignUp) {
-        const { error: signUpError } = await supabase.auth.signUp({
+        const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
           email,
           password,
           options: { emailRedirectTo: `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(next)}` },
         });
         if (signUpError) throw signUpError;
+        // Signed in on the spot (email confirmation switched off in Supabase).
+        if (signUpData?.session) {
+          router.push(next);
+          return;
+        }
+        trackEvent('signup_confirmation_sent', { src, method: 'email' });
         setMessage('Check your email for a confirmation link.');
         setConfirmEmail(email);
         setResendWait(60);
@@ -132,6 +174,7 @@ function LoginContent() {
         router.push(next);
       }
     } catch (err: unknown) {
+      trackError('email', err);
       setError(err instanceof Error ? err.message : 'Something went wrong');
     } finally {
       setLoading(false);
@@ -149,9 +192,11 @@ function LoginContent() {
         options: { emailRedirectTo: `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(next)}` },
       });
       if (resendError) throw resendError;
+      trackEvent('signup_confirmation_sent', { src, method: 'email', resend: true });
       setMessage(`Confirmation email sent again to ${confirmEmail}. Check your spam folder too.`);
       setResendWait(60);
     } catch (err: unknown) {
+      trackError('email', err);
       setError(err instanceof Error ? err.message : 'Could not resend the email. Try again in a few minutes.');
     } finally {
       setResending(false);
@@ -162,6 +207,9 @@ function LoginContent() {
     if (oauthPending) return;
     setError(null);
     setOauthPending(provider);
+    trackEvent('signup_method_clicked', { src, mode, method: provider });
+    trackEvent('signup_submitted', { src, mode, method: provider });
+    noteSignupAttempt({ src, method: provider });
     // Pass `next` through to the OAuth callback so it can forward to the
     // correct landing page after the code exchange.
     const callback = `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(next)}`;
@@ -170,6 +218,7 @@ function LoginContent() {
       options: { redirectTo: callback },
     });
     if (oauthError) {
+      trackError(provider, oauthError);
       setError(oauthError.message);
       setOauthPending(null);
     }
@@ -200,6 +249,11 @@ function LoginContent() {
         <div className="bg-white rounded-2xl shadow-sm border border-[var(--border)] p-8">
           {error && (
             <div className="mb-4 p-3 rounded-lg bg-red-50 text-red-700 text-sm">{error}</div>
+          )}
+          {callbackFailed && !error && !message && (
+            <div className="mb-4 p-3 rounded-lg bg-red-50 text-red-700 text-sm">
+              That sign-in didn&apos;t finish. Please try again.
+            </div>
           )}
           {message && (
             <div className="mb-4 p-3 rounded-lg bg-green-50 text-green-700 text-sm">{message}</div>
@@ -257,6 +311,7 @@ function LoginContent() {
                 type="email"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
+                onFocus={onEmailTouch}
                 required
                 className="w-full px-3 py-2 rounded-lg border border-[var(--border)] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 placeholder="you@example.com"
@@ -268,6 +323,7 @@ function LoginContent() {
                 type="password"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
+                onFocus={onEmailTouch}
                 required
                 minLength={6}
                 className="w-full px-3 py-2 rounded-lg border border-[var(--border)] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"

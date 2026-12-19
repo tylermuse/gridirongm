@@ -10,6 +10,7 @@ import { useSubscription } from '@/components/providers/SubscriptionProvider';
 import { useBoothStore, boothEpisodeKey, EMPTY_BOOTH_LOG, type BoothEpisodeTopic, type BoothHost, type BoothMsg, type BoothLog } from '@/lib/engine/boothStore';
 import { trackFeature } from '@bs/core/analytics/feature';
 import { pricingHref } from '@bs/core/analytics/paywall';
+import { loginHref } from '@bs/core/analytics/signup';
 
 /**
  * "Call In to the Show" — the Booth. Ask Marcus Cole & Tony Blaze a question
@@ -472,7 +473,7 @@ export function BoothPanel({ fetchOpts, episode, weekKey, open, onClose, onAir, 
 
             {!signedIn ? (
               <p className="text-xs text-[var(--text-sec)] text-center py-1">
-                <Link href="/login" className="text-blue-600 font-semibold hover:underline">Sign in</Link> to ask the hosts your own question: 3 a week free.
+                <Link href={loginHref('spotlight_callin')} className="text-blue-600 font-semibold hover:underline">Sign in</Link> to ask the hosts your own question: 3 a week free.
               </p>
             ) : typedCapped ? (
               <div className="text-center py-1">

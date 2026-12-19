@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { loginHref } from '@bs/core/analytics/signup';
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
 import { listMocks, type SavedMock } from '@/lib/savedMocks';
 import { GradePill } from './GradePill';
@@ -32,7 +33,7 @@ export function MyMocks() {
     return (
       <div className={box}>
         <p className="mb-3">Sign in to see the mocks you&apos;ve saved.</p>
-        <Link href="/login?next=%2Fmock-draft%2Fmine" className="inline-flex rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-500">
+        <Link href={loginHref('my_mocks', { next: '/mock-draft/mine' })} className="inline-flex rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-500">
           Sign in
         </Link>
       </div>

@@ -11,6 +11,7 @@ import { uploadPendingSlots } from '@/lib/saves/cloudSlots';
 import { getCloudSyncPreference, isCloudSyncEnabled, peekCloudSaves, setCloudSyncEnabled } from '@bs/core/supabase/cloud-saves';
 import { getItem as idbGetItem, flushPendingWrites } from '@bs/core/storage';
 import { trackEvent } from '@bs/core/analytics/track';
+import { loginHref, noteSignupAttempt } from '@bs/core/analytics/signup';
 import {
   backupSourceFor,
   dismissGuestBackupPrompt,
@@ -201,6 +202,10 @@ export function GuestBackupPrompt() {
         facts={seasonFacts(summary, players)}
         onGoogle={async () => {
           trackEvent('season_signup_clicked', { arm: 'modal', method: 'google' });
+          // This button skips /login, so it logs that page's funnel events itself.
+          trackEvent('signup_method_clicked', { src: 'season_modal', mode: 'signup', method: 'google' });
+          trackEvent('signup_submitted', { src: 'season_modal', mode: 'signup', method: 'google' });
+          noteSignupAttempt({ src: 'season_modal', method: 'google' });
           setGuestBackupIntent();
           flushPendingSave();
           const supabase = createClient();
@@ -208,13 +213,13 @@ export function GuestBackupPrompt() {
           const callback = `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(next)}`;
           const res = await supabase?.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: callback } });
           // No client or an OAuth error: fall back to the login page.
-          if (!supabase || res?.error) router.push(`/login?mode=signup&reason=backup&next=${encodeURIComponent(next)}`);
+          if (!supabase || res?.error) router.push(loginHref('season_modal', { mode: 'signup', reason: 'backup', next }));
         }}
         onEmail={() => {
           trackEvent('season_signup_clicked', { arm: 'modal', method: 'email' });
           setGuestBackupIntent();
           flushPendingSave();
-          router.push(`/login?mode=signup&reason=backup&next=${encodeURIComponent(pathname || '/')}`);
+          router.push(loginHref('season_modal', { mode: 'signup', reason: 'backup', next: pathname || '/' }));
         }}
         onNotNow={() => {
           dismissGuestBackupPrompt();
@@ -243,7 +248,7 @@ export function GuestBackupPrompt() {
               trackEvent('guest_backup_prompt_clicked', { moment, seasons: seasonsCompleted, ...armProps(moment) });
               setGuestBackupIntent();
               flushPendingSave();
-              router.push(`/login?mode=signup&reason=backup&next=${encodeURIComponent(pathname || '/')}`);
+              router.push(loginHref(`backup_${moment.replace('-', '_')}`, { mode: 'signup', reason: 'backup', next: pathname || '/' }));
             }}
             className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700 transition-colors"
           >
