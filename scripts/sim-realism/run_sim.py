@@ -31,7 +31,7 @@ window.__H = {
     G.formation = cfg.formation || 'shotgun'; G.look = cfg.look || null; G.busy=false; G.pat=false;
     const kind = (res.kind==='fg'||res.kind==='punt'||res.kind==='kickoff')? res.kind : null;
     PLAY_OVR = [];
-    setupFormation(kind);
+    G.forPlay = true; setupFormation(kind); G.forPlay = false;   /* a play's line-up, not the idle one (no pre-snap walk-up: see BLITZ_SHOW) */
     const roles = new Map(); const tag=(a,n)=>roles.set(a,n);
     O.ol.forEach((a,i)=>tag(a,'ol'+i)); tag(O.te,'te'); tag(O.wrL,'wrL'); tag(O.slot,'slot'); tag(O.wrR,'wrR'); tag(O.qb,'qb'); tag(O.rb,'rb');
     D.dl.forEach((a,i)=>tag(a,'dl'+i)); D.lb.forEach((a,i)=>tag(a,'lb'+i)); tag(D.cbL,'cbL'); tag(D.cbR,'cbR'); tag(D.sL,'sL'); tag(D.sR,'sR');

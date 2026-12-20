@@ -201,7 +201,7 @@ selA.value = 0; selB.value = 1;
 const BASE_SPEED = Math.min(3, Math.max(.5, +new URLSearchParams(location.search).get('speed') || 1));
 const RUN_RATE = Math.min(2, Math.max(.5, +new URLSearchParams(location.search).get('run') || 1));
 const G = { fieldPos:25, down:1, toGo:10, quarter:1, clock:900, score:[0,0], off:0, busy:false, speed:BASE_SPEED };
-const SIM_BUILD='b23c'; window.__SIM_BUILD=SIM_BUILD;
+const SIM_BUILD='b23d'; window.__SIM_BUILD=SIM_BUILD;
 const EMBED = new URLSearchParams(location.search).get('embed')==='1'; if(EMBED) document.body.classList.add('embed');
 const EMB_TEAMS = [null,null];
 let PLAY_OVR = [];   /* in-game: put the man the play-by-play names on the body that makes the play (set per play, cleared after) */
@@ -1033,7 +1033,7 @@ function placeChain(z0){ if(!sideline.chainRods) return; const zs=[z0, z0+Math.m
 /* Defensive looks from the game's Live Coach: where the back seven line up before the snap, as [x, yards off the ball] for
    lb left/middle/right, cb left/right, s left/right. Same table as LOOK_ALIGNMENT in src/lib/engine/defensiveLooks.ts (a test
    compares the two; the next line must stay one line of valid JSON). Their paths start from wherever they stand, so the play runs as before. */
-const LOOKS = {"blitz":{"lb":[[-4.3,2.2],[0,2.4],[4.3,2.2]],"cb":[[-20,6.5],[19.5,6.5]],"s":[[-3,11.5],[8,7.5]]},"stacked_box":{"lb":[[-5,3.3],[0,3.3],[5,3.3]],"cb":[[-20,6.5],[19.5,6.5]],"s":[[0,14],[8.5,4.2]]},"two_high":{"lb":[[-5,5.2],[0,5.2],[5,5.2]],"cb":[[-20,6.5],[19.5,6.5]],"s":[[-12,15],[12,15]]},"man_press":{"lb":[[-5,4.8],[0,4.8],[5,4.8]],"cb":[[-20,1.6],[19.5,1.6]],"s":[[-11.5,4.5],[1,13]]},"soft_zone":{"lb":[[-7,6.3],[0,6.3],[7,6.3]],"cb":[[-20,9.5],[19.5,9.5]],"s":[[-10,16],[10,16]]}};
+const LOOKS = {"blitz":{"lb":[[-1.3,1.9],[0,2.4],[1.3,1.9]],"cb":[[-20,6.5],[19.5,6.5]],"s":[[-3,11.5],[8,7.5]]},"stacked_box":{"lb":[[-5,3.3],[0,3.3],[5,3.3]],"cb":[[-20,6.5],[19.5,6.5]],"s":[[0,14],[8.5,4.2]]},"two_high":{"lb":[[-5,5.2],[0,5.2],[5,5.2]],"cb":[[-20,6.5],[19.5,6.5]],"s":[[-12,15],[12,15]]},"man_press":{"lb":[[-5,4.8],[0,4.8],[5,4.8]],"cb":[[-20,1.6],[19.5,1.6]],"s":[[-11.5,4.5],[1,13]]},"soft_zone":{"lb":[[-7,6.3],[0,6.3],[7,6.3]],"cb":[[-20,9.5],[19.5,9.5]],"s":[[-10,16],[10,16]]}};
 function applyLook(z0){ const L = LOOKS[G.look]; if(!L) return; const put=(a,p)=>{ a.x=p[0]; a.z=Math.min(z0+p[1], 57); };
   D.lb.forEach((a,i)=>put(a, [lx(L.lb[i][0]), L.lb[i][1]])); put(D.cbL, L.cb[0]); put(D.cbR, L.cb[1]); put(D.sL, L.s[0]); put(D.sR, L.s[1]); }
 /* Offensive formations (Tyler 11/20: "players aren't always lined up in the shotgun — sometimes there's I formation or others"). The page
@@ -1113,7 +1113,22 @@ function setupFormation(kind){
     [D.cbL,D.cbR,D.sL,D.sR,...D.lb].forEach(a=>{ if(a.stance==='db' || a.stance==='two') a.mocapAct = {clip:'mx_stance', t0:-.15, start:2.0, end:2.45}; }); }
   ballPlan = [{t0:-1, t1:1e9, held:O.ol[2], off:[0,.25,.45]}];
   losLine.position.z = z0; ltgLine.position.z = Math.min(z0+G.toGo, 50); ltgLine.visible = z0+G.toGo < 50;
-  updateBall(0); cameraTarget = {x:0, z:z0}; snapCamera(); preSnap = true; preT = 0;
+  const idleKey = !kind && !G.forPlay? [G.look, G.fieldPos, G.off, G.formation].join('|') : null;
+  const sameIdle = idleKey!=null && preSnap && lastIdle===idleKey;   /* the page re-sent the same situation: carry on where the walk-up was */
+  updateBall(0); cameraTarget = {x:0, z:z0}; snapCamera(); preSnap = true; if(!sameIdle) preT = 0; lastIdle = idleKey;
+  if(idleKey!=null && BLITZ_SHOW && G.look==='blitz') blitzShow(z0);
+}
+/* BLITZ_SHOW: the backers walk up into the A gaps while the sim waits for the snap, then rock in and out of them. Paths are in pre-snap time
+   (preT): the pre-snap step drives them like any path, so they walk with real strides. They never face away from the ball. */
+function blitzShow(z0){
+  const at = (a, from, t0, t1, rock, ph) => { const M=[a.x, a.z], k=[[0,...from],[t0,...from],[t1,...M]];
+    if(rock) for(let i=0;i<9;i++){ const tk = t1+1.6+ph+i*4.2, sd = Math.sign(a.x)||1, B = [M[0]+sd*rock[0], M[1]+rock[1]];
+      k.push([tk,...M],[tk+.55,...B],[tk+1.5,...B],[tk+2.1,...M]); }
+    a.behav = P(...k); a.preWalk = true; a.mocapAct = null; a.faceLock = {angle:Math.PI, until:1e9}; a.x = from[0]; a.z = from[1]; place(a); };
+  at(D.lb[0], [lx(-4.6), z0+4.6], .6, 2.4, [.5, .9], 0);
+  at(D.lb[2], [lx(4.6), z0+4.6], .8, 2.6, [.5, .9], 2.1);
+  at(D.lb[1], [0, z0+4.8], 1.0, 2.8, null, 0);
+  at(D.sR, [D.sR.x, Math.min(z0+11.5, 57)], 1.4, 3.8, null, 0);
 }
 /* A tackle starts its captured pair from a set spot: a stride behind the runner, or a yard in front of him. The tackler used to be moved there in one frame, a jump of
    1.3 yd on average on 6 plays in 10 (400 plays measured). easeFrom() remembers where he was standing and place() carries him across over a fifth of a second. */
@@ -1196,6 +1211,31 @@ const RUN_WEAVE = new URLSearchParams(location.search).get('runweave') !== '0';
    random sample: skinIndex is interleaved in this model) and clears it, the bill is a real bill flush with the band (7.5 cm, some thickness,
    pitched down over the eyes), there is short hair painted on below the cap, and his palms face in, thumbs along the hand. (?refkit=0: as before) */
 const REF_KIT = new URLSearchParams(location.search).get('refkit') !== '0';
+/* b23d: the outside run (Tyler 12/20, reference: LAR on CBS, an outside zone to the right). The sim's run to the edge kept every block where it
+   started, five pairs standing in a row, while the back drifted across behind them. On the real play the whole line rolls to the play side
+   together, the end man is sealed inside, the backside tackle cuts his man to the ground, and the back presses the edge two or three yards
+   deep and makes one cut up. Now on a run outside the tackle (the hole at 5 yards or wider):
+   - the blocks slide toward the play side, up to 2.3 yards, nearest the hole first, each staying 1.7 yards off the next and the last 1.9
+     yards inside the hole (the end man on that side is pinned where he is);
+   - the back takes a flatter path: from the mesh he presses at the edge 2.3 yards deep, then plants and goes up through the hole;
+   - on a gain, six times in ten, the backside tackle dives at his man's legs a beat after the snap and both go to the turf.
+   Where the run ends, and when, are unchanged. (?outzone=0: as before) */
+const OUT_ZONE = new URLSearchParams(location.search).get('outzone') !== '0';
+/* b23d: the blitz look (Tyler 12/20, reference: DAL @ LAR on CBS, pressure on 1st and 10). The look stood the three backers two yards off the
+   ball, spread over the guards and tackles, and nobody moved until the snap. On the real snap the backers walk up into the A gaps either side
+   of the center and stand there, rocking in and out, while a safety creeps down; at the snap they come. Now:
+   - the two outside backers line up in the A gaps (LOOKS: the same table as the game's 2D field), the middle backer stacked behind them;
+   - while the sim waits for the snap with the look up (Live Coach) they walk up from the base depth into the gaps, then step out and back
+     in every few seconds, out of step with each other; the middle backer walks up behind them and the down safety creeps in from 11 yards.
+     When the play comes they ease from wherever they are into their spots by the snap, rather than jumping there;
+   - on a pass the left mugger comes straight through his A gap (the center turns to the tackle on his right, so the left one is the open
+     gap); the right one loops out to the B gap as before;
+   - on a run that gains, the backside mugger shoots his gap at the snap, gets into the backfield a step after the handoff, chases the QB's
+     fake for a stride and turns to pursue from behind: the run beats the blitz.
+   (?blitzshow=0: as before, with the backers at the old spots) */
+const BLITZ_SHOW = new URLSearchParams(location.search).get('blitzshow') !== '0';
+if(!BLITZ_SHOW) LOOKS.blitz.lb = [[-4.3,2.2],[0,2.4],[4.3,2.2]];
+let PRE_CARRY = null, lastIdle = null;   /* BLITZ_SHOW: where the defenders stood when the play came (eased into their spots by the snap), and the idle the walk-up belongs to */
 /* how far into a bite (b.bite, PA_BITE) a defender is at time t: 0 before t0, eased up to 1 by t1, held to t2, eased back to 0 by t3 */
 const biteAt = (bt, t) => { if(!bt || t<=bt.t0 || t>=bt.t3) return 0; const ss = u => u*u*(3-2*u);
   return t<bt.t1? ss((t-bt.t0)/(bt.t1-bt.t0)) : t<=bt.t2? 1 : 1-ss((t-bt.t2)/(bt.t3-bt.t2)); };
@@ -1393,12 +1433,13 @@ function choreograph(res){
     const pickSide = o.pickSide ?? 1, rbIn = !o.rbBusy, fbIn = !!FM.fb && !o.fbBusy, tRel = o.tRel ?? tArr+.4;
     const len = p => { let L=0; for(let i=1;i<p.length;i++) L += Math.hypot(p[i][0]-p[i-1][0], p[i][1]-p[i-1][1]); return L; };
     [D.lb[0], D.lb[2]].forEach(lb=>{ if(lb===o.skip) return;
-      const sd = Math.sign(lb.x)||1, gx = sd*lx(3.9);   /* the B gap: between the guard's man and the tackle's, where the look lines him up */
+      const sd = Math.sign(lb.x)||1, mug = BLITZ_SHOW && Math.abs(lb.x) < lx(2), aGap = mug && sd<0, gx = aGap? lb.x : sd*lx(3.9);   /* the B gap: between the guard's man and the tackle's, where the look lines him up */
+      const via = mug && !aGap? [sd*lx(3.0), z0+1.35] : null;   /* BLITZ_SHOW: the right-hand mugger steps round the center's double team to get to the B gap */
       const blk = sd===pickSide? (rbIn? O.rb : fbIn? O.slot : null) : (rbIn && fbIn? O.slot : null);
       lb.blitzing = true; lb.faceLock = null; lb.engage = null;
       if(blk){ /* picked up: the back meets him in the hole and they lock up until the ball is gone */
         const mx = sd*lx(2.7), mz = z0-3.3, tMeet = snap+1.15;
-        lb.behav = P([snap,lb.x,lb.z],[snap+.6,gx,z0+.1],[tMeet,mx,mz+.5]);
+        lb.behav = via? P([snap,lb.x,lb.z],[snap+.3,...via],[snap+.6,gx,z0+.1],[tMeet,mx,mz+.5]) : P([snap,lb.x,lb.z],[snap+.6,gx,z0+.1],[tMeet,mx,mz+.5]);
         blk.behav = P([snap,blk.x,blk.z],[snap+.3,blk.x,blk.z],[tMeet,mx,mz-.45]); blk.faceLock = {angle:0, until:99};
         ev(tMeet, ()=>{ const pr={bx:mx, bz:mz, dv:-.9, dur:1.5, seed:R(0,3), start:playT};
           blk.behav={type:'line', pr, side:-1, x0:blk.x, z0:blk.z, dx:0}; lb.behav={type:'line', pr, side:1, x0:lb.x, z0:lb.z, dx:0};
@@ -1408,8 +1449,8 @@ function choreograph(res){
         return; }
       /* the free man: the route and the head start whose running speed is closest to a real rush (about 6.4 yd/s) for the time there is */
       const off = o.off? o.off(sd) : [sd*1.15, .75], E = [at[0]+off[0], at[1]+off[1]], T = tArr-snap; let best = null;
-      for(const w of [0, 7.6, 8.4, 9.2].map(lx)) for(const d of [0, .25, .5, .75, 1.0]){   /* no wider than 9.2: the slot (or a split tight end) releases at 10 to 11 */
-        const pts = w? [[lb.x,lb.z],[sd*w,z0+.4],[sd*(w+.3),z0-1.7],E] : [[lb.x,lb.z],[gx,z0+.1],E];
+      for(const w of (mug? [0] : [0, 7.6, 8.4, 9.2]).map(lx)) for(const d of [0, .25, .5, .75, 1.0]){   /* no wider than 9.2: the slot (or a split tight end) releases at 10 to 11 */   /* a mugger in the A gap is already at the line: he comes inside, never loops wide */
+        const pts = w? [[lb.x,lb.z],[sd*w,z0+.4],[sd*(w+.3),z0-1.7],E] : via? [[lb.x,lb.z],via,[gx,z0+.1],E] : [[lb.x,lb.z],[gx,z0+.1],E];
         const v = len(pts)/Math.max(.4, T-d-.3), cost = Math.abs(v-6.4)*(v>6.4? 2 : 1) + d*.9 + (w? .1 : 0);
         if(!best || cost<best.cost) best = {cost, pts, d}; }
       const pts = best.pts, tGo = snap+best.d, k = [[snap,lb.x,lb.z]];
@@ -1638,6 +1679,13 @@ function choreograph(res){
       [...O.ol, ...D.dl].forEach(a=>{ const b=a.behav; if(b?.type!=='line') return; const x = b.pr.bx + (b.dx||0), d = gapX - x;
         const m = Math.min(Math.abs(d) - keep, Math.abs(d)*.35, 1.3); if(m > .05) b.slide = {dx: Math.sign(d)*m, t0, dur}; });
     }
+    /* OUT_ZONE: on a run outside the tackle the blocks roll to the play side together (see the note at OUT_ZONE) */
+    const outZone = OUT_ZONE && !scr && Math.abs(gapX) >= lx(5), ozSg = Math.sign(gapX) || 1;
+    if(outZone){ const prs = [...new Set([...O.ol, ...D.dl].map(a=>a.behav?.type==='line'? a.behav.pr : null).filter(Boolean))].sort((p,q)=>ozSg*(q.bx-p.bx));
+      let lim = ozSg*gapX - 1.9; const slid = new Map();   /* nearest the hole first; each pair stays 1.7 yd off the one outside it */
+      prs.forEach(p=>{ const x = ozSg*p.bx, nx = Math.min(x+2.3, lim); slid.set(p, ozSg*Math.max(0, nx-x)); lim = Math.max(x, nx) - 1.7; });
+      const t0 = snap+.05, dur = 1.5+dRun*.6;
+      [...O.ol, ...D.dl].forEach(a=>{ const b=a.behav; if(b?.type!=='line') return; const m = slid.get(b.pr) || 0; if(Math.abs(m) > .05) b.slide = {dx:m, t0, dur}; }); }
     /* under center the back takes it about three yards deep on the play side (the QB opens to him) instead of beside a shotgun QB */
     const tHand = snap+HAND, meshAt = UC? [(Math.sign(gapX)||1)*.55, z0-3.1] : [.7, z0-4.4];
     tHole = scr? snap+(UC? 1.35 : 2.0) : tHand + Math.max(UC? .6 : .7, Math.hypot(gapX-meshAt[0], (z0-.6)-meshAt[1])/4.2);   /* real backs reach the line about 2.5 s after the snap, at about 5 yd/s */   // mesh -> hole at a real speed (was a 12-20 yd/s burst); scramble: snap and go, at the line by ~1.45 s (a keeper from under center: ~1.05 s)
@@ -1656,7 +1704,8 @@ function choreograph(res){
         : (SCRAMBLE_GO? [[qbRecv,0,z0-4.7],[snap+1.15,gapX*.06,z0-5.0],[tHole,gapX,z0-.6]]   // b22w: he sets and looks for most of a second, then goes (see SCRAMBLE_GO)
           : [[qbRecv,0,z0-4.7],[snap+1.3,gapX*.3,z0-2.3],[tHole,gapX,z0-.6]]))               // straight downhill from the snap, a slide to the gap at the line, then upfield
       : [[0,rbX0,rbZ0],[snap,rbX0,rbZ0],[tHand,...meshAt],[tHole,gapX,z0-.6]];
-    if(oob){ /* gets the edge, squares his shoulders and runs UP the field in the alley a few yards inside the sideline, then bends out over the
+    if(outZone && Y>0) keys.splice(3, 0, [tHand+(tHole-tHand)*.62, gapX-ozSg*.9, z0-2.3]);   /* OUT_ZONE: presses the edge 2.3 yd deep, then plants and goes up */
+    const holeIdx = keys.length-1;    if(oob){ /* gets the edge, squares his shoulders and runs UP the field in the alley a few yards inside the sideline, then bends out over the
          last few yards as the DB closes - not a diagonal at the boundary. b21d: the old waypoints (x 9 -> 15 -> 24.3 -> out) had him heading at the
          sideline for the whole back half of a 10-20 yd gain, with the nearest defender ~7 yds away when he stepped out (Tyler 11/23) */
       const s = oobSide, g = Math.abs(gapX);
@@ -1708,7 +1757,7 @@ function choreograph(res){
         ev(tEnd-.2, ()=>{ C.behav = {type:'coast', vx:(C.vx||0)*.8, vz:(C.vz||0)*.8, t0:playT}; });
         tackler = null; tackleT = null; play_oob = true;
       } else if(Y>0){
-        const plan = planTackle(keys, 3, pool.map(a=>({a, t:snap+.3, x:a.x, z:a.z})), (GAIN_LOCK && res.lock)? 2 : 0, z0+toGoal-.8);   /* depth 2: never extend the run (see GAIN_LOCK) */
+        const plan = planTackle(keys, holeIdx, pool.map(a=>({a, t:snap+.3, x:a.x, z:a.z})), (GAIN_LOCK && res.lock)? 2 : 0, z0+toGoal-.8);   /* depth 2: never extend the run (see GAIN_LOCK) */
         tackler = plan.a; tEnd = tackleT = plan.tEnd; C.behav = P(...keys); endPos=[endX,zEnd];
         tackler.behav = P(...plan.path);
         if(plan.chase) ev(plan.lt, ()=>{ tackler.behav = chaseB(C, playT, tEnd-.42, tackler); });
@@ -1740,6 +1789,19 @@ function choreograph(res){
         ev(tHole+.55, ()=>{ if(!carrier || carrier.down!=null) return; lb.engage=null; bl.engage=null; lb.faceLock=null;   /* sheds once the back is by, chases from behind */
           lb.behav = F(carrier, playT+.05, 6.4, [0,0], 1.1); });
       });
+    }
+    /* OUT_ZONE: the backside tackle cuts his man: he dives at his legs a beat after the snap and they both go down */
+    if(outZone && Y>0 && Math.random() < .6){ const oc = ozSg>0? O.ol[0] : O.ol[4], dc = ozSg>0? D.dl[0] : D.dl[3], tCut = snap+.5+dRun*.35;
+      ev(tCut, ()=>{ if(oc.engage!==dc || dc.engage!==oc || oc.down!=null || dc.down!=null) return;
+        oc.engage=null; dc.engage=null; oc.faceLock=null; dc.faceLock={angle:dc.face, until:99};
+        oc.face = Math.atan2(dc.x-oc.x, dc.z-oc.z); oc.behav={type:'coast', vx:0, vz:0, t0:playT}; oc.down=playT; oc.fallDir=1;
+        oc.mocapFall={clip:'football_tackle', t0:playT, start:(window.__tackStart??.58), side:ozSg}; sndThump(.4,.3); });
+      ev(tCut+.22, ()=>{ if(dc.down!=null || dc.engage) return; dc.behav={type:'coast', vx:0, vz:0, t0:playT}; dc.down=playT; dc.fallDir=1; dc.knock={vx:ozSg*.9, vz:-1.3, t0:playT}; }); }
+    /* BLITZ_SHOW: the backside mugger shoots his gap at the snap and gets into the backfield a step after the handoff (the run beats the blitz) */
+    if(BLITZ_SHOW && G.look==='blitz' && !scr && Y>0){ const sg = Math.sign(gapX) || 1, bs = D.lb[sg>0? 0 : 2];
+      if(bs!==tackler && !climbed.has(bs) && Math.abs(bs.x) < lx(2)){ const miss = [bs.x*.6 - sg*.8, z0-3.6], boot = UC? [-sg*2.4, z0-4.6] : [-sg*2.6, z0-6.2];
+        bs.shoot = true; bs.faceLock = null; bs.behav = P([snap,bs.x,bs.z],[snap+.5,bs.x,z0+.1],[tHand+.15,...miss],[tHand+.75,...boot]);
+        ev(tHand+.75, ()=>{ if(bs.down==null && carrier) bs.behav = F(carrier, playT, 6.2, [0,0], 1.1); }); }
     }
     if(FM.fb && !scr){ /* the fullback leads through the hole a step ahead of the back, then takes the first man there nobody has */
       const fb = O.slot, sg = Math.sign(gapX) || 1;
@@ -2423,7 +2485,7 @@ function choreograph(res){
   // Broken tackle: on a run of any length, the first defender the carrier meets squares up and gets trucked —
   // knocked onto his back and slid a yard — while the carrier lowers a shoulder and keeps going.
   if(isRun && carrier && tackler && res.yards > 4 && !td){
-    const pool = [...D.lb, D.sL, D.sR, D.cbL, D.cbR].filter(a=>a!==tackler); let tr=null;
+    const pool = [...D.lb, D.sL, D.sR, D.cbL, D.cbR].filter(a=>a!==tackler && !a.shoot); let tr=null;
     for(const d of pool){ for(let tt=tHole+.2; tt<tackleT-.75; tt+=.05){ const [cx,cz]=pathAt(carrier.behav.k, tt);
       if(cz >= d.z-.4){ const dist=Math.hypot(cx-d.x, cz-d.z); if(dist < 7.5 && dist/MAX_SPRINT < (tt-(snap+.35))*.9 && (!tr || tt<tr.t)) tr={d, t:tt, cx, cz}; break; } } }
     // A long run is a hole and a bad angle, not a man getting run over: on a breakaway the second-level defender usually dives and grabs grass (whiff)
@@ -2437,7 +2499,7 @@ function choreograph(res){
     }
   }
   // everyone else pursues after the ball carrier changes hands (runs)
-  if(isRun && carrier){ ev(snap+.9+dRun, ()=>{ D.all.forEach((d,i)=>{ if(d!==tackler && d!==oobChaser && !d.truck && !d.whiff && d.behav?.type!=='lunge' && !D.dl.includes(d) && !climbed.has(d)) d.behav = F(carrier, playT+.1+(i%3)*.1, 6.6+(i%3)*.35, [0,0], 1.1); }); }); }
+  if(isRun && carrier){ ev(snap+.9+dRun, ()=>{ D.all.forEach((d,i)=>{ if(d!==tackler && d!==oobChaser && !d.truck && !d.whiff && !d.shoot && d.behav?.type!=='lunge' && !D.dl.includes(d) && !climbed.has(d)) d.behav = F(carrier, playT+.1+(i%3)*.1, 6.6+(i%3)*.35, [0,0], 1.1); }); }); }
   /* Off coverage holds its cushion: the corner (and the safety over the slot) gives ground at a backpedal until the receiver has closed to him, then
      turns and runs with him. He used to sprint up to meet the receiver at the snap; real corners are moving 2 yd/s a second after it (2023 tracking). */
   [[D.cbL,O.wrL],[D.cbR,O.wrR],[D.sL,O.slot],[D.lb[1],O.te]].forEach(([c,w])=>{ const b=c.behav;
@@ -3196,7 +3258,7 @@ function frame(now){
     separate(dt);
     updateBall(playT);
     if(playT > play.tEnd + (play.td ? (play.tdHold ?? 3.4) : EMBED? 1.0 : 1.3)){ running=false; finishPlay(); } }
-  } else if(preSnap){ preT += dtReal; actors.forEach(a=>stepActor(a, 0, dtReal)); if(QUALITY.cur().bench) sideline.players.forEach(a=>{ a.mixer.update(dtReal); });
+  } else if(preSnap){ preT += dtReal; actors.forEach(a=>stepActor(a, a.preWalk? preT : 0, dtReal)); if(QUALITY.cur().bench) sideline.players.forEach(a=>{ a.mixer.update(dtReal); });
     if(O.qb){ const B=O.qb.bones; B.Head.rotation.y += .55*Math.sin(preT*1.7); B.Spine1.rotation.y += .12*Math.sin(preT*1.7); O.qb.model.updateMatrixWorld(true); }
     D.dl?.forEach((d,i)=>{ d.body.position.x = .05*Math.sin(preT*2.3+i); });
     [O.wrL,O.wrR].forEach((w,i)=>{ if(w) w.y = Math.max(0, Math.sin(preT*6+i*2))*.03; place(w); }); }
@@ -3601,8 +3663,12 @@ function blowWhistle(){ playDead(); // ball over the plane when the play is dead
 function runPlay(res){
   if(G.busy) return; setBusy(true); $('banner').hidden=true; sndInit(); sndCrowd(.26, .8);
   const wantKind = (res.kind==='fg' || res.kind==='punt' || res.kind==='kickoff') ? res.kind : null;
-  if((G.formKind||null) !== wantKind) setupFormation(wantKind);
+  if((G.formKind||null) !== wantKind){ G.forPlay = true; setupFormation(wantKind); G.forPlay = false; }
   D.dl.forEach(d=>{ d.body.position.x = 0; }); preSnap=false; choreograph(res); playT=0; running=true;
+  /* BLITZ_SHOW: a defender who was somewhere else when the play came (mid-walk, stepped out of his gap) eases into his spot, at a walk, by about the snap */
+  if(PRE_CARRY && !wantKind) D.all.forEach((a,i)=>{ const c=PRE_CARRY[i]; if(!c) return; const dx=c[0]-a.x, dz=c[1]-a.z, d=Math.hypot(dx,dz);
+    if(d > .05) a.ease = {dx, dz, df:Math.atan2(Math.sin(c[2]-a.face), Math.cos(c[2]-a.face)), t0:0, T:Math.max(.35, d/4.5)}; });
+  PRE_CARRY = null;
 }
 function finishPlay(){
   const r = play.res, t=team(G.off); let text, cls='', newDrive=false;
@@ -3733,9 +3799,11 @@ function embedStart(){
   const applyPre = m => { G.off = m.possession==='away'? 1 : 0; const pr=m.pre||{}; G.fieldPos = clamp(Math.round(pr.fieldPos ?? 25),1,99); G.down = pr.down ?? 1; G.toGo = pr.toGo ?? 10; G.quarter = pr.quarter ?? 1; G.clock = pr.clock ?? 900; G.score = [pr.homeScore ?? 0, pr.awayScore ?? 0]; G.look = (m.look in LOOKS)? m.look : null; };   /* look: the defense's look for this snap (LOOKS), if one was called */
   const runNext = ()=>{ if(G.busy || !pending) return; const m=pending; pending=null; current=m.id; window.__curPlayId=m.id; G.pat = !!(m.res && m.res.xp);
     G.formation = (m.formation in FORMS)? m.formation : 'shotgun';   /* before planWho: it needs to know which bodies are receivers */
+    const was = preSnap && !G.busy && !G.formKind && D.all? {spot:G.fieldPos, look:G.look, off:G.off, at:D.all.map(a=>[a.x, a.z, a.face])} : null;
     applyPre(m);
+    PRE_CARRY = was && was.spot===G.fieldPos && was.look===G.look && was.off===G.off && G.look? was.at : null;   /* BLITZ_SHOW: eased into their spots in runPlay */
     if(G.fieldPos >= 99 && (m.res.kind==='run' || m.res.kind==='complete') && m.res.yards >= 1) m.res.yards = 99;   /* at the 1: any gain is a score */
-    m.res.lock = true; renderBug(); PLAY_OVR = planWho(m); setupFormation((m.res.kind==='fg' || m.res.kind==='punt' || m.res.kind==='kickoff')? m.res.kind : null); runPlay(m.res); PLAY_OVR = []; G.look = null; };   /* the look is this snap's only: the re-form after the play is the base defense */
+    m.res.lock = true; renderBug(); PLAY_OVR = planWho(m); G.forPlay = true; setupFormation((m.res.kind==='fg' || m.res.kind==='punt' || m.res.kind==='kickoff')? m.res.kind : null); G.forPlay = false; runPlay(m.res); PLAY_OVR = []; G.look = null; };   /* the look is this snap's only: the re-form after the play is the base defense */
   window.addEventListener('message', ev=>{ const m=ev.data; if(!m || typeof m!=='object') return;
     if(m.type==='bsgm:setup'){ EMB_TEAMS[0]=m.home||null; EMB_TEAMS[1]=m.away||null; if(fieldMat.map) fieldMat.map.dispose(); fieldMat.map = fieldTexture(team(0)); fieldMat.needsUpdate=true; if(!G.busy) setupFormation(); paintBoards(); renderBug(); }
     else if(m.type==='bsgm:play'){ pending=m; sndInit(); runNext(); }
