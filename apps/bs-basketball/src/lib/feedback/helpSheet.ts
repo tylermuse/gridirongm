@@ -75,7 +75,7 @@ PLAYER CARD, EXTENSIONS, MOOD
 - Click a player's name to open his "Player Card". For your own players it has "Add to Trading Block", "Extend Contract" and "Release Player"; for other teams' players, "Trade for this player". "Open full player page →" goes to his full page.
 - Extensions: "Extend Contract" (also in the roster's "Actions ▾" menu) opens a negotiation. You can extend any of your players at any time, for 1 to 5 years, starting after his current deal. "Make offer" or "Offer what he wants ($X)". He counters a few times; a lowball can end talks, after which only "Pay his price" keeps him.
 - "Mood" on the roster runs from Thrilled to Angry; click it for the reasons. Stars who are not starting and good players in their last contract year get unhappy.
-- A "📣 Trade request" badge means the player has been unhappy for several days. There is no button to answer it: it clears once his mood improves (start him or extend him) or when you trade him.
+- A "📣 Trade request" badge means the player has been unhappy for a while: at least a week if he is Angry, at least ten days otherwise, and each player waits up to two weeks longer than that. No more than two players in the whole league file on the same day, so requests arrive a few at a time. There is no button to answer it: it clears once his mood improves (start him or extend him) or when you trade him.
 - "Ovr" is current overall; "Pot" is his projected ceiling, with a word under it (Elite, High, Average, Low). The small ▲/▼ number next to Ovr is the change since last season. The coloured dot before a name is scheme fit with your head coach.
 - Ratings change in the offseason: young players grow toward their potential, older players decline. Your "Player Development Coach" affects growth for players under 25.
 `;
@@ -177,7 +177,7 @@ ACCOUNT AND PREMIUM
 
 OTHER PAGES
 - "Rankings": "Power Rankings", "Award Race", "Awards" and "GM Rankings". "GM Rankings" has the "🌍 Global GM Board" (an online board of signed-in players; your season is sent when you press "Enter Offseason"; leagues started from an imported roster and spectator leagues are not included) and a ranking of every GM in your league.
-- "Stats": league leaders and team stats. "Player Search" finds any player and has "⚖️ Compare". "News" has league news and the season recap. "History": past champions, awards, stat leaders and retired players. "Transactions": every trade, signing and release.
+- "Stats": league leaders and team stats. "Player Search" finds any player and has "⚖️ Compare". "News" has league news and the season recap. Each game gets at most one headline there: "Upset" (a team beat a top-3 team in its conference that sits above it), "Statement" (a win by 20 or more), "Rivalry" (a division game that went to overtime or ended within 4) or "Shootout" (both teams scored 130 or more and it ended within single digits). "History": past champions, awards, stat leaders and retired players. "Transactions": every trade, signing and release.
 - "The Show" is the weekly two-host show about your league, and "The Booth" button at the bottom-right of in-game screens lets you ask the hosts questions. "Buzz" is a social-media-style feed.
 - Seeing what changed in an update: updates are announced in the Discord (https://discord.gg/RMtusS2GKW, "Join the Community" in the sidebar). A "What's new in BS Hoops" window also pops up once when you open your league after an update. Not in the game: a changelog page you can reopen.
 `;

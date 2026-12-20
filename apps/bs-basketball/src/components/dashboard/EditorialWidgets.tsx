@@ -34,7 +34,10 @@ export function EditorialWidgets({ league, team }: { league: LeagueState; team: 
             {numbers.map((n, i) => (
               <div key={i} className="flex items-baseline gap-3">
                 <span className="text-2xl font-black tabular-nums shrink-0 w-16 text-right" style={{ color: 'var(--accent)' }}>{n.value}</span>
-                <span className="text-sm text-[var(--text-sec)] leading-tight">{n.label}</span>
+                <span className="text-sm text-[var(--text-sec)] leading-tight">
+                  {n.label}
+                  {n.note && <span className="opacity-70"> · {n.note}</span>}
+                </span>
               </div>
             ))}
           </div>

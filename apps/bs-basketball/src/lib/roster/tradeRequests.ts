@@ -16,6 +16,13 @@
  * given save always advances identically — mirroring the deterministic rumor
  * mill. Advanced once per simmed day from `runSimDay`, never on render.
  *
+ * Filing is staggered. Every discontent clock in a league can start on the same
+ * day (a mid-season import, a season rollover), and with one fixed threshold
+ * they would all file on the same day too. So each player waits a few extra
+ * days of his own, derived from his id (nothing stored), and at most
+ * `MAX_NEW_REQUESTS_PER_DAY` requests are filed league-wide per day; the rest
+ * queue, longest-overdue first.
+ *
  * No save-version bump: `tradeRequest` is additive/optional and defaulted absent
  * on read (see persistence/migrations.ts, CURRENT_SAVE_VERSION stays 1).
  */
@@ -40,11 +47,64 @@ type LeagueState = BaseLeagueState<BasketballRatings, BasketballStats>;
 export const ANGRY_FILE_DAYS = 7;
 /** Days of sustained Unhappy/Restless before a formal request is filed. */
 export const DISCONTENT_FILE_DAYS = 10;
+/** Each player adds 0..this many days of his own to the threshold above. */
+export const MAX_FILE_STAGGER_DAYS = 14;
+/** League-wide ceiling on requests filed in one day. */
+export const MAX_NEW_REQUESTS_PER_DAY = 2;
 /** How long a request-seeded rumor stays active before going stale. */
 const REQUEST_RUMOR_TTL = 30;
 
 /** Mood labels that count as "discontent" for the escalation clock. */
 const DISCONTENT_LABELS = new Set(['Angry', 'Unhappy', 'Restless']);
+
+/**
+ * A player's own extra wait before filing, 0..MAX_FILE_STAGGER_DAYS. A hash of
+ * his id (FNV-1a), so it never changes for a player and needs no saved state.
+ */
+export function fileStaggerDays(playerId: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < playerId.length; i++) {
+    h ^= playerId.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  // Finish with a full bit mix. Ids mostly differ in a trailing digit
+  // ("player-41", "player-42"), and FNV alone leaves the offsets lumpy.
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return (h >>> 0) % (MAX_FILE_STAGGER_DAYS + 1);
+}
+
+/** Days of sustained discontent before this player files, stagger included. */
+export function fileThresholdDays(playerId: string, moodLabel: string): number {
+  return (moodLabel === 'Angry' ? ANGRY_FILE_DAYS : DISCONTENT_FILE_DAYS) + fileStaggerDays(playerId);
+}
+
+/** A player whose clock has run out today and who files if the day's cap allows. */
+interface DueToFile {
+  player: BasketballPlayer;
+  team: BasketballTeam;
+  request: BasketballTradeRequest;
+  reason: string;
+  /** Days past his own threshold. */
+  overdue: number;
+  angry: boolean;
+}
+
+/**
+ * Who files first when more are due than the day allows: longest overdue, then
+ * Angry before Unhappy/Restless, then player id. While his mood holds, a
+ * player who was due on an earlier day is further overdue than one who became
+ * due later, so the queue is first come, first served: a waiting player moves
+ * up every day and nobody is passed over forever.
+ */
+function byFilingPriority(a: DueToFile, b: DueToFile): number {
+  if (a.overdue !== b.overdue) return b.overdue - a.overdue;
+  if (a.angry !== b.angry) return a.angry ? -1 : 1;
+  return a.player.id < b.player.id ? -1 : a.player.id > b.player.id ? 1 : 0;
+}
 
 interface RumorLikeData {
   tradeRumors?: TradeRumor[];
@@ -90,6 +150,21 @@ export function refreshTradeRequests(league: LeagueState): LeagueState {
   let changed = false;
   const nextPlayers: Record<string, BasketballPlayer> = { ...players };
   const newlyFiled: { player: BasketballPlayer; team: BasketballTeam }[] = [];
+  const due: DueToFile[] = [];
+  // Requests already dated today (a second pass over the same day, a God Mode
+  // edit) count against the day's cap.
+  let filedToday = 0;
+
+  const store = (p: BasketballPlayer, nextReq: BasketballTradeRequest | undefined) => {
+    if (sameRequest(p.sportData.tradeRequest, nextReq)) return;
+    nextPlayers[p.id] = {
+      ...p,
+      sportData: nextReq
+        ? { ...p.sportData, tradeRequest: nextReq }
+        : stripTradeRequest(p.sportData),
+    };
+    changed = true;
+  };
 
   for (const baseTeam of league.teams) {
     const team = baseTeam as BasketballTeam;
@@ -116,6 +191,7 @@ export function refreshTradeRequests(league: LeagueState): LeagueState {
       const existing = p.sportData.tradeRequest;
       // Ignore a request left over from a previous season (rollover clears it).
       const current = existing && existing.season === season ? existing : undefined;
+      if (isFiled(current) && current?.requestedOn === today) filedToday++;
 
       let nextReq: BasketballTradeRequest | undefined;
       if (!discontent) {
@@ -126,27 +202,33 @@ export function refreshTradeRequests(league: LeagueState): LeagueState {
         // First day discontent — start the clock at the `unhappy` stage.
         nextReq = { stage: 'unhappy', since: today, reason: mood.reason, season };
       } else if (current.stage === 'unhappy') {
-        const threshold = mood.label === 'Angry' ? ANGRY_FILE_DAYS : DISCONTENT_FILE_DAYS;
-        nextReq =
-          today - current.since >= threshold
-            ? { ...current, stage: 'requested', requestedOn: today, reason: mood.reason }
-            : { ...current, reason: mood.reason };
+        const overdue = today - current.since - fileThresholdDays(p.id, mood.label);
+        if (overdue >= 0) {
+          // Clock has run out. Whether he files today is settled below, once
+          // everyone who is due is known.
+          due.push({ player: p, team, request: current, reason: mood.reason, overdue, angry: mood.label === 'Angry' });
+          continue;
+        }
+        nextReq = { ...current, reason: mood.reason };
       } else {
         // Already filed (`requested`/`holdout`) — keep it, refresh the reason.
         nextReq = { ...current, reason: mood.reason };
       }
 
-      if (isFiled(nextReq) && !isFiled(current)) newlyFiled.push({ player: p, team });
+      store(p, nextReq);
+    }
+  }
 
-      if (!sameRequest(p.sportData.tradeRequest, nextReq)) {
-        nextPlayers[p.id] = {
-          ...p,
-          sportData: nextReq
-            ? { ...p.sportData, tradeRequest: nextReq }
-            : stripTradeRequest(p.sportData),
-        };
-        changed = true;
-      }
+  // The day's filings: the longest-overdue few. Everyone else keeps his clock
+  // (so he is further overdue tomorrow) and files on a later day.
+  let openSlots = Math.max(0, MAX_NEW_REQUESTS_PER_DAY - filedToday);
+  for (const d of due.sort(byFilingPriority)) {
+    if (openSlots > 0) {
+      openSlots--;
+      store(d.player, { ...d.request, stage: 'requested', requestedOn: today, reason: d.reason });
+      newlyFiled.push({ player: d.player, team: d.team });
+    } else {
+      store(d.player, { ...d.request, reason: d.reason });
     }
   }
 
