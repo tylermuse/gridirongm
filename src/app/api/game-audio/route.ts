@@ -24,6 +24,7 @@ import { createClient as createSupabaseAdmin } from '@supabase/supabase-js';
 import { createClient as createSupabaseServer } from '@bs/core/supabase/server';
 import { readCredits, getServiceClient } from '@bs/core/podcast';
 import { ELEVENLABS_API_KEY, VOICES, generateDialogue } from '@/lib/spotlight/tts';
+import { speakRateDecimals } from '@bs/core/speech';
 
 /** Part of the cache key. Bump when the voicing changes, so clips rendered the old way aren't reused. */
 const VOICE_VERSION = 'call-v4t-1';
@@ -46,7 +47,8 @@ function contentHash(data: unknown): string {
 // voices say "touchdown" not "T D", "3rd and 8" cleanly, etc. (Subset of the
 // spotlight normalizer — kept local so the podcast route stays untouched.)
 function normalizeTtsText(text: string): string {
-  let t = text;
+  // ".500" → "five hundred" (win percentages, shooting splits)
+  let t = speakRateDecimals(text);
   t = t.replace(/\b(\d+)\s*TDs\b/gi, '$1 touchdowns');
   t = t.replace(/\b(\d+)\s*TD\b/gi, '$1 touchdowns');
   t = t.replace(/\bTD\b/gi, 'touchdown');
