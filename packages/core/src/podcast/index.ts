@@ -133,24 +133,58 @@ export async function readCredits(
   return { tier, isAdmin, isFounder, remaining, limit, bonus, resetAt };
 }
 
+/** How many times a credit write retries after losing a race to another
+ *  write on the same profile before giving up. */
+const MAX_CAS_ATTEMPTS = 4;
+
+async function readProfile(service: SupabaseClient, userId: string): Promise<ProfileRow | null> {
+  const { data } = await service
+    .from('profiles')
+    .select(PROFILE_COLS)
+    .eq('id', userId)
+    .maybeSingle();
+  return (data ?? null) as ProfileRow | null;
+}
+
+/**
+ * Write `patch` to the profile only if the credit columns still hold the
+ * values we read (compare-and-swap). Two requests that read the same counts
+ * can't both land, so concurrent charges and refunds never overwrite each
+ * other. Same single UPDATE as a blind write; returning the matched id is
+ * how we learn whether it applied. Resolves true when the row was written.
+ */
+async function casUpdateProfile(
+  service: SupabaseClient,
+  userId: string,
+  seen: Partial<Pick<ProfileRow, 'podcast_credits_used' | 'podcast_bonus_credits' | 'podcast_credits_reset_at'>>,
+  patch: Record<string, unknown>,
+): Promise<{ applied: boolean; error: { message: string } | null }> {
+  let q = service.from('profiles').update(patch).eq('id', userId);
+  for (const [col, value] of Object.entries(seen)) {
+    q = value == null ? q.is(col, null) : q.eq(col, value);
+  }
+  const { data, error } = await q.select('id');
+  if (error) return { applied: false, error };
+  return { applied: Array.isArray(data) && data.length > 0, error: null };
+}
+
 /**
  * Atomically consume one podcast credit for the user. Returns ok:false with
  * a status code when the user is ineligible (free tier) or out of credits.
  *
  * Admins bypass the cap entirely. Founders are charged credits but at the
  * Premium limit (5/month).
+ *
+ * The write is a compare-and-swap on the credit columns, retried on a lost
+ * race, so two concurrent charges both count (no free episodes by racing)
+ * and the last credit can only be spent once.
  */
 export async function consumePodcastCredit(
   service: SupabaseClient,
   userId: string,
   createdAt: string | null | undefined,
 ): Promise<ConsumeResult> {
-  const { data } = await service
-    .from('profiles')
-    .select(PROFILE_COLS)
-    .eq('id', userId)
-    .maybeSingle();
-  const profile = (data ?? null) as ProfileRow | null;
+  let profile = await readProfile(service, userId);
 
   const { tier, isAdmin, isFounder } = await resolveTier(service, userId, createdAt, profile);
 
@@ -180,67 +214,83 @@ export async function consumePodcastCredit(
   }
 
   const limit = PODCAST_CREDITS_PER_MONTH.premium;
-  const now = new Date();
-  const currentResetAt = profile?.podcast_credits_reset_at
-    ? new Date(profile.podcast_credits_reset_at)
-    : null;
-  const expired = !currentResetAt || currentResetAt.getTime() <= now.getTime();
-  const used = expired ? 0 : (profile?.podcast_credits_used ?? 0);
-  const bonus = Math.max(0, profile?.podcast_bonus_credits ?? 0);
 
-  if (used >= limit && bonus <= 0) {
-    return {
-      ok: false,
-      status: 402,
-      error: 'Monthly podcast credits exhausted',
-      state: {
-        tier,
-        isAdmin,
-        isFounder,
-        remaining: 0,
-        limit,
-        bonus: 0,
-        resetAt: currentResetAt?.toISOString() ?? null,
-      },
-    };
-  }
+  for (let attempt = 1; ; attempt++) {
+    const now = new Date();
+    const currentResetAt = profile?.podcast_credits_reset_at
+      ? new Date(profile.podcast_credits_reset_at)
+      : null;
+    const expired = !currentResetAt || currentResetAt.getTime() <= now.getTime();
+    const used = expired ? 0 : (profile?.podcast_credits_used ?? 0);
+    const bonus = Math.max(0, profile?.podcast_bonus_credits ?? 0);
 
-  // The month's included episodes first; bought ones once those are gone.
-  const fromBonus = used >= limit;
-  const newUsed = fromBonus ? used : used + 1;
-  const newBonus = fromBonus ? bonus - 1 : bonus;
-  const newResetAt = expired ? nextMonthStartUtc(now) : currentResetAt!;
+    if (used >= limit && bonus <= 0) {
+      return {
+        ok: false,
+        status: 402,
+        error: 'Monthly podcast credits exhausted',
+        state: {
+          tier,
+          isAdmin,
+          isFounder,
+          remaining: 0,
+          limit,
+          bonus: 0,
+          resetAt: currentResetAt?.toISOString() ?? null,
+        },
+      };
+    }
 
-  const { error: updateErr } = await service
-    .from('profiles')
-    .update({
+    // The month's included episodes first; bought ones once those are gone.
+    const fromBonus = used >= limit;
+    const newUsed = fromBonus ? used : used + 1;
+    const newBonus = fromBonus ? bonus - 1 : bonus;
+    const newResetAt = expired ? nextMonthStartUtc(now) : currentResetAt!;
+    const patch = {
       podcast_credits_used: newUsed,
       podcast_credits_reset_at: newResetAt.toISOString(),
       podcast_bonus_credits: newBonus,
-    })
-    .eq('id', userId);
-
-  if (updateErr) {
-    return {
-      ok: false,
-      status: 500,
-      error: 'Failed to record credit consumption',
     };
-  }
 
-  return {
-    ok: true,
-    charged: fromBonus ? 'bonus' : 'month',
-    state: {
-      tier,
-      isAdmin,
-      isFounder,
-      remaining: Math.max(0, limit - newUsed) + newBonus,
-      limit,
-      bonus: newBonus,
-      resetAt: newResetAt.toISOString(),
-    },
-  };
+    let applied: boolean;
+    if (!profile) {
+      // No profile row to guard (unchanged legacy behaviour: a blind write).
+      const { error } = await service.from('profiles').update(patch).eq('id', userId);
+      if (error) return { ok: false, status: 500, error: 'Failed to record credit consumption' };
+      applied = true;
+    } else {
+      const res = await casUpdateProfile(service, userId, {
+        podcast_credits_used: profile.podcast_credits_used,
+        podcast_bonus_credits: profile.podcast_bonus_credits,
+        podcast_credits_reset_at: profile.podcast_credits_reset_at,
+      }, patch);
+      if (res.error) return { ok: false, status: 500, error: 'Failed to record credit consumption' };
+      applied = res.applied;
+    }
+
+    if (applied) {
+      return {
+        ok: true,
+        charged: fromBonus ? 'bonus' : 'month',
+        state: {
+          tier,
+          isAdmin,
+          isFounder,
+          remaining: Math.max(0, limit - newUsed) + newBonus,
+          limit,
+          bonus: newBonus,
+          resetAt: newResetAt.toISOString(),
+        },
+      };
+    }
+
+    // Another charge or refund changed the row since we read it: re-read
+    // and try again against the new counts.
+    if (attempt >= MAX_CAS_ATTEMPTS) {
+      return { ok: false, status: 503, error: 'Podcast credits are busy, try again' };
+    }
+    profile = await readProfile(service, userId);
+  }
 }
 
 /**
@@ -275,9 +325,12 @@ export async function grantEpisodePack(
 }
 
 /**
- * Give back an episode credit that was charged for a show that couldn't be
- * made (the script writer was down). `charged` is what consumePodcastCredit
- * reported. Best effort: a failure is logged, never thrown.
+ * Give back an episode credit that was charged for a show or audio that
+ * couldn't be made (script writer down, TTS failed, cache write failed, or a
+ * concurrent request already stored the same episode). `charged` is what
+ * consumePodcastCredit reported; undefined (admins, previews) is a no-op.
+ * Compare-and-swap like the charge, so it can't overwrite a concurrent
+ * charge. Best effort: a failure is logged, never thrown.
  */
 export async function refundPodcastCredit(
   service: SupabaseClient,
@@ -286,17 +339,28 @@ export async function refundPodcastCredit(
 ): Promise<void> {
   if (!charged) return;
   try {
-    const { data } = await service
-      .from('profiles')
-      .select('podcast_credits_used, podcast_bonus_credits')
-      .eq('id', userId)
-      .maybeSingle();
-    const row = (data ?? {}) as { podcast_credits_used?: number | null; podcast_bonus_credits?: number | null };
-    const patch = charged === 'bonus'
-      ? { podcast_bonus_credits: Math.max(0, row.podcast_bonus_credits ?? 0) + 1 }
-      : { podcast_credits_used: Math.max(0, (row.podcast_credits_used ?? 0) - 1) };
-    const { error } = await service.from('profiles').update(patch).eq('id', userId);
-    if (error) console.error('[podcast] refund failed:', error.message);
+    for (let attempt = 1; attempt <= MAX_CAS_ATTEMPTS; attempt++) {
+      const { data } = await service
+        .from('profiles')
+        .select('podcast_credits_used, podcast_bonus_credits')
+        .eq('id', userId)
+        .maybeSingle();
+      if (!data) return;
+      const row = data as { podcast_credits_used?: number | null; podcast_bonus_credits?: number | null };
+      const { applied, error } = charged === 'bonus'
+        ? await casUpdateProfile(service, userId,
+          { podcast_bonus_credits: row.podcast_bonus_credits ?? null },
+          { podcast_bonus_credits: Math.max(0, row.podcast_bonus_credits ?? 0) + 1 })
+        : await casUpdateProfile(service, userId,
+          { podcast_credits_used: row.podcast_credits_used ?? null },
+          { podcast_credits_used: Math.max(0, (row.podcast_credits_used ?? 0) - 1) });
+      if (error) {
+        console.error('[podcast] refund failed:', error.message);
+        return;
+      }
+      if (applied) return;
+    }
+    console.error('[podcast] refund failed: profile kept changing underneath it');
   } catch (err) {
     console.error('[podcast] refund failed:', err);
   }
