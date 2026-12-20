@@ -17,11 +17,11 @@ import { evaluateTrade, isExecutable, type TradeSideInput } from '@/lib/trade';
 import { findDealsForPlayer, findDealsForPick, incomingOffers, type DealSuggestion } from '@/lib/trade/finder';
 import { teamStrategy, getTeamPicks, pickFromId, pickShort, pickValue, protectionShort, type ProtectionTerms } from '@/lib/trade';
 import { getActiveRumors, rumorAccuracy, rumorPlayerMeta, type TradeRumor } from '@/lib/trade';
-import { computeTradeGrade, getProposalHistory, type TradeGrade, type ProposalRecord } from '@/lib/trade';
+import { computeTradeGrade, getProposalHistory, gradeTradeForUser, tradeAssetsValue, tradeGradeHex, type TradeGrade, type ProposalRecord } from '@/lib/trade';
 import { getPendingProposals, getTradeProposals, getTradeBlock, pendingProposalCount, proposalToDeal, type TradeProposal } from '@/lib/trade/proposals';
 import { tradeWindowClosed } from '@/lib/sim/simRange';
 import { getTradeDeadlineDay } from '@/lib/rules/leagueRules';
-import { basketballTradeValue, type BasketballPlayer, type BasketballPosition, type BasketballStats, type BasketballTeam, type TeamTradeOutcome, type TeamCapStatus } from '@bs/sport-basketball';
+import { type BasketballPlayer, type BasketballPosition, type BasketballStats, type BasketballTeam, type TeamTradeOutcome, type TeamCapStatus } from '@bs/sport-basketball';
 import { regularSeasonStatsByPlayer } from '@/lib/stats/seasonStats';
 
 type League = NonNullable<ReturnType<typeof useLeagueOrHydrate>['league']>;
@@ -188,12 +188,8 @@ function TradePage() {
   const canSend = !window.closed && hasAssets && !!evaluation && evaluation.legal;
 
   // Running side totals (PTS), computed from the live selection.
-  const sendValue =
-    [...mine].reduce((s, id) => s + (playerById[id] ? basketballTradeValue(playerById[id], { season }) : 0), 0) +
-    [...myPicks].reduce((s, id) => s + pickValueById(league, id), 0);
-  const receiveValue =
-    [...theirs].reduce((s, id) => s + (playerById[id] ? basketballTradeValue(playerById[id], { season }) : 0), 0) +
-    [...theirPicks].reduce((s, id) => s + pickValueById(league, id), 0);
+  const sendValue = tradeAssetsValue(league, [...mine], [...myPicks]);
+  const receiveValue = tradeAssetsValue(league, [...theirs], [...theirPicks]);
 
   function toggle(set: Set<string>, setter: (s: Set<string>) => void, id: string) {
     const next = new Set(set);
@@ -326,10 +322,10 @@ function TradePage() {
       </div>
 
       {activeTab === 'finder' && (
-        <TradeFinderPanel league={league} userTeam={userTeam} teamById={teamById} playerById={playerById} season={season} finderId={finderId} setFinderId={setFinderId} onPropose={proposeDeal} onLoad={loadDeal} loading={store.loading} />
+        <TradeFinderPanel league={league} userTeam={userTeam} teamById={teamById} playerById={playerById} finderId={finderId} setFinderId={setFinderId} onPropose={proposeDeal} onLoad={loadDeal} loading={store.loading} />
       )}
       {activeTab === 'offers' && (
-        <OffersPanel league={league} teamById={teamById} playerById={playerById} season={season} onPropose={proposeDeal} onLoad={loadDeal} onCounter={counterOffer} closed={window.closed} loading={store.loading} />
+        <OffersPanel league={league} teamById={teamById} playerById={playerById} onPropose={proposeDeal} onLoad={loadDeal} onCounter={counterOffer} closed={window.closed} loading={store.loading} />
       )}
       {activeTab === 'block' && (
         <TradingBlockTab league={league} userTeam={userTeam} teamById={teamById} playerById={playerById} season={season} onPropose={proposeDeal} onLoad={loadDeal} loading={store.loading} initialBlock={initBlockPlayer ?? undefined} />
@@ -660,13 +656,8 @@ function DeadlineLine({ league, window }: { league: League; window: { closed: bo
 // Grade + balance bar (P1.3)
 // ===========================================================================
 
-function gradeColor(g: TradeGrade): string {
-  if (g === 'A+' || g === 'A') return '#10b981';
-  if (g === 'B+' || g === 'B') return '#22c55e';
-  if (g === 'C') return '#f59e0b';
-  if (g === 'D') return '#f97316';
-  return '#dc2626';
-}
+// The grade-letter colour is shared with the reveal that plays after a trade.
+const gradeColor = tradeGradeHex;
 
 // Grade badge palette mirrors football's trade summary (src/app/trades/page.tsx):
 // A → green, B → blue, C → yellow, D/F → red. Inline hex keeps it consistent
@@ -765,13 +756,12 @@ function CapImpactLine({ outcome }: { outcome: TeamTradeOutcome }) {
 // ===========================================================================
 
 function TradeFinderPanel({
-  league, userTeam, teamById, playerById, season, finderId, setFinderId, onPropose, onLoad, loading,
+  league, userTeam, teamById, playerById, finderId, setFinderId, onPropose, onLoad, loading,
 }: {
   league: League;
   userTeam: BasketballTeam;
   teamById: Map<string, BasketballTeam>;
   playerById: Record<string, BasketballPlayer>;
-  season: number;
   finderId: string;
   setFinderId: (id: string) => void;
   onPropose: (d: DealSuggestion) => void;
@@ -823,18 +813,17 @@ function TradeFinderPanel({
       </div>
       {finderId && (deals.length === 0
         ? <p className="text-sm text-[var(--text-sec)]">No team is biting on that player right now — try a different player, throw in a pick, or build a custom offer.</p>
-        : <div className="space-y-2">{deals.map((d, i) => <DealCard key={i} league={league} d={d} teamById={teamById} playerById={playerById} season={season} primaryLabel="Propose" secondaryLabel="Load & tweak" onPropose={onPropose} onLoad={onLoad} loading={loading} />)}</div>)}
+        : <div className="space-y-2">{deals.map((d, i) => <DealCard key={i} league={league} d={d} teamById={teamById} playerById={playerById} primaryLabel="Propose" secondaryLabel="Load & tweak" onPropose={onPropose} onLoad={onLoad} loading={loading} />)}</div>)}
     </div>
   );
 }
 
 function OffersPanel({
-  league, teamById, playerById, season, onPropose, onLoad, onCounter, closed, loading,
+  league, teamById, playerById, onPropose, onLoad, onCounter, closed, loading,
 }: {
   league: League;
   teamById: Map<string, BasketballTeam>;
   playerById: Record<string, BasketballPlayer>;
-  season: number;
   onPropose: (d: DealSuggestion) => void;
   onLoad: (d: DealSuggestion) => void;
   onCounter: (p: TradeProposal) => void;
@@ -912,7 +901,6 @@ function OffersPanel({
                 p={p}
                 teamById={teamById}
                 playerById={playerById}
-                season={season}
                 disabled={loading || closed}
                 onAccept={() => void respond(p, 'accept')}
                 onDecline={() => void respond(p, 'decline')}
@@ -958,7 +946,7 @@ function OffersPanel({
           <div className="space-y-2 mt-2">
             {interest.length === 0
               ? <p className="text-sm text-[var(--text-sec)]">No one else is calling about your roster right now.</p>
-              : interest.map((d, i) => <DealCard key={i} league={league} d={d} teamById={teamById} playerById={playerById} season={season} primaryLabel="Propose" secondaryLabel="Load & tweak" onPropose={onPropose} onLoad={onLoad} loading={loading} />)}
+              : interest.map((d, i) => <DealCard key={i} league={league} d={d} teamById={teamById} playerById={playerById} primaryLabel="Propose" secondaryLabel="Load & tweak" onPropose={onPropose} onLoad={onLoad} loading={loading} />)}
           </div>
         )}
       </section>
@@ -975,13 +963,12 @@ const STATUS_COLOR: Record<TradeProposal['status'], string> = {
 };
 
 function ProposalCard({
-  league, p, teamById, playerById, season, disabled, onAccept, onDecline, onCounter,
+  league, p, teamById, playerById, disabled, onAccept, onDecline, onCounter,
 }: {
   league: League;
   p: TradeProposal;
   teamById: Map<string, BasketballTeam>;
   playerById: Record<string, BasketballPlayer>;
-  season: number;
   disabled: boolean;
   onAccept: () => void;
   onDecline: () => void;
@@ -997,12 +984,7 @@ function ProposalCard({
     const picks = (pickIds ?? []).map(id => { const pk = pickFromId(league, id); return pk ? `🎟️ ${pickShort(league, pk)}` : '🎟️'; });
     return [...names, ...picks].join(', ') || '—';
   };
-  const valOf = (ids: string[], pickIds?: string[]) =>
-    ids.reduce((s, id) => s + (playerById[id] ? basketballTradeValue(playerById[id], { season }) : 0), 0) +
-    (pickIds ?? []).reduce((s, id) => s + pickValueById(league, id), 0);
-  const getVal = valOf(d.getIds, d.getPickIds);
-  const giveVal = valOf(d.giveIds, d.givePickIds);
-  const grade = computeTradeGrade(getVal, giveVal);
+  const { grade, receiveValue: getVal, sendValue: giveVal } = gradeTradeForUser(league, d);
   const daysLeft = Math.max(0, p.expiresDay - league.currentTick);
   return (
     <div className="rounded-xl border bg-[var(--surface)] p-3" style={{ borderColor: p.counterOf ? '#d97706' : 'var(--border)' }}>
@@ -1222,7 +1204,7 @@ function TradingBlockTab({
         ) : proposals.length === 0 ? (
           <p className="text-sm text-[var(--text-sec)] px-1">No rival bit on those assets{seekingCount ? ' for that return' : ''} — try different names or loosen what you&apos;re seeking.</p>
         ) : (
-          proposals.map((d, i) => <DealCard key={i} league={league} d={d} teamById={teamById} playerById={playerById} season={season} primaryLabel="Propose" secondaryLabel="Load & tweak" onPropose={onPropose} onLoad={onLoad} loading={loading} />)
+          proposals.map((d, i) => <DealCard key={i} league={league} d={d} teamById={teamById} playerById={playerById} primaryLabel="Propose" secondaryLabel="Load & tweak" onPropose={onPropose} onLoad={onLoad} loading={loading} />)
         )}
       </section>
     </div>
@@ -1230,13 +1212,12 @@ function TradingBlockTab({
 }
 
 function DealCard({
-  league, d, teamById, playerById, season, primaryLabel, secondaryLabel, onPropose, onLoad, loading,
+  league, d, teamById, playerById, primaryLabel, secondaryLabel, onPropose, onLoad, loading,
 }: {
   league: League;
   d: DealSuggestion;
   teamById: Map<string, BasketballTeam>;
   playerById: Record<string, BasketballPlayer>;
-  season: number;
   primaryLabel: string;
   secondaryLabel: string;
   onPropose: (d: DealSuggestion) => void;
@@ -1251,12 +1232,7 @@ function DealCard({
     const all = [...playerNames, ...pickLabels(pickIds)];
     return all.length ? all.join(', ') : '—';
   };
-  const valOf = (ids: string[], pickIds?: string[]) =>
-    ids.reduce((s, id) => s + (playerById[id] ? basketballTradeValue(playerById[id], { season }) : 0), 0) +
-    (pickIds ?? []).reduce((s, id) => s + pickValueById(league, id), 0);
-  const getVal = valOf(d.getIds, d.getPickIds);
-  const giveVal = valOf(d.giveIds, d.givePickIds);
-  const grade = computeTradeGrade(getVal, giveVal);
+  const { grade, receiveValue: getVal, sendValue: giveVal } = gradeTradeForUser(league, d);
   const verdict = verdictTag(getVal, giveVal);
   const total = getVal + giveVal;
   return (
@@ -1570,11 +1546,6 @@ function CapLine({ post }: { post: TeamCapStatus }) {
 // ===========================================================================
 // Helpers
 // ===========================================================================
-
-function pickValueById(league: League, id: string): number {
-  const pk = pickFromId(league, id);
-  return pk ? pickValue(league, pk) : 0;
-}
 
 function fmtPts(n: number): string {
   const r = Math.round(n);

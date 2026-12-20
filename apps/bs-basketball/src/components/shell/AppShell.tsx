@@ -11,6 +11,7 @@ import { Sidebar } from './Sidebar';
 import { GuestBackupPrompt } from './GuestBackupPrompt';
 import { LegalLinks } from '@/components/legal/LegalPage';
 import { SimToast } from '@/components/ui/Toast';
+import { TradeGradeReveal } from '@/components/trade/TradeGradeReveal';
 import { WhatsNew } from '@/components/ui/WhatsNew';
 import { Booth } from '@/components/show/Booth';
 import { GameSounds } from '@/components/ui/GameSounds';
@@ -192,6 +193,7 @@ function LeagueShell({ league, pathname, children }: { league: League; pathname:
       {showBottomBar && <MobileActionBar actions={actions} />}
 
       <SimToast />
+      <TradeGradeReveal />
       <WhatsNew />
       {/* Marcus & Tony call-in on every in-game screen; replaces the feedback bubble. */}
       <Booth />

@@ -13,7 +13,8 @@
  * - This is the Hoops sheet. BS Football has its own (src/lib/feedback at the
  *   repo root) and the two games differ, so never copy a line across unchecked.
  *
- * Last checked against the code: 2026-11-15 (guest backup banner line added 2026-12-19).
+ * Last checked against the code: 2026-11-15 (guest backup banner line added 2026-12-19;
+ * trade grade reveal and arrival note line added 2026-12-20).
  */
 
 const IN_SEASON = `
@@ -88,6 +89,7 @@ TRADES
 - Salaries must match: a team over the cap can only take back a limited amount of salary for what it sends (less when it is over the first or second apron). If not, the button reads "Salary doesn't match" and a hint says how much salary to trim or add. A team under the cap can absorb salary up to its cap room.
 - Trading block: "Trading Block" tab, click players under "Players on the Block" (and picks if you like), choose what you want under "Seeking in return", then "Ask for Proposals". Or "Add to Trade Block" in the roster's "Actions ▾" menu, or "Add to Trading Block" on a player's card.
 - AI teams send offers during the regular season up to the deadline (a red count appears on "Trade"). Answer with "Accept", "Counter" or "Decline"; offers expire after 6 days. A counter gets an instant answer: a deal, one "Final offer", or a walk-away.
+- When a trade goes through (your proposal, a Trade Finder deal, an accepted or countered offer, or a draft-day swap), a "Trade complete" card shows your letter grade for the deal. For Trade Center deals it is the grade the "Evaluation" panel or the offer card showed. It closes by itself after a few seconds, or tap anywhere. The next time you open the Dashboard, a "New arrivals" note lists the players you got, once; a trade that brought back only picks shows no note.
 - Draft picks: both rounds of the next 3 drafts can be traded, plus picks not yet made while the draft is running.
 - Pick protections (first-round picks only): add the pick to the deal, then use the "protection:" dropdown that appears under it ("Unprotected", "Top-1 protected" to "Top-5 protected", "Top-10 protected", "Lottery protected"), how many extra years it rolls over, and whether it then "becomes a 2nd" or "expires". If the pick lands inside the protection, the original team keeps it and it rolls to the next year.
 - Trade deadline: Day 115 by default. Change it in Settings, "League Rules", "Calendar", "Trade deadline", then "Save rules". After the deadline (the status line under the top bar then reads "Trade window closed") and during the playoffs you can browse the Trade page but not make trades. Trading opens again in the offseason, including during the draft, re-signing and free agency.
