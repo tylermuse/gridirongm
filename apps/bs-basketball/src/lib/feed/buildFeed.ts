@@ -7,11 +7,16 @@
  * player modal.
  *
  * Heuristics:
- *   - big_game       winner scored 130+ or won by 25+
+ *   - upset          winner beat a current top-3 conference team it trails
+ *   - big_game       a blowout: won by 20+
+ *   - rivalry        a division game that went to overtime or ended within 4
+ *   - shootout       a close game (single digits) where both teams scored 130+
  *   - career_night   a box score with 35+ pts, or a triple-double
  *   - streak         a team on a 5+ game win or loss streak
- *   - upset          winner beat a current top-3 conference team it trails
  *   - schedule_notice "{N} games today" — scheduled games on the next day
+ *
+ * A game gets at most one of the first four (see pickGameStory): the same
+ * night used to show up as both a Statement and an Upset.
  */
 
 import type { BasketballLeagueState } from '../persistence/db';
@@ -34,6 +39,7 @@ export type FeedKind =
   | 'career_night'
   | 'streak'
   | 'upset'
+  | 'shootout'
   | 'injury'
   | 'suspension'
   | 'fine'
@@ -64,6 +70,7 @@ const ICONS: Record<FeedKind, string> = {
   career_night: '🎯',
   streak: '📈',
   upset: '🚨',
+  shootout: '🎆',
   injury: '🏥',
   suspension: '🚫',
   fine: '💸',
@@ -84,6 +91,50 @@ function trailingRun(streak: string[]): { char: string; len: number } {
   let len = 0;
   for (let i = streak.length - 1; i >= 0 && streak[i] === char; i--) len++;
   return { char, len };
+}
+
+/** A win by this many is a blowout. Nothing closer is ever worded as one. */
+export const BLOWOUT_MARGIN = 20;
+/** A shootout: the LOSER reached this, in a game decided by single digits. */
+export const SHOOTOUT_MIN_SCORE = 130;
+export const SHOOTOUT_MAX_MARGIN = 9;
+
+export type GameStoryKind = 'upset' | 'big_game' | 'rivalry' | 'shootout';
+
+/**
+ * The one story a finished game gets, strongest first: an upset, then a
+ * blowout, then a division thriller or overtime game, then a shootout. Null
+ * for an ordinary night. A high score alone is not a story: 130 points is a
+ * normal winning total here.
+ */
+export function pickGameStory(g: {
+  winnerScore: number;
+  loserScore: number;
+  /** The winner beat a top-3 conference team that sits above it. */
+  upset?: boolean;
+  /** The game is a division thriller or overtime beat (see rivalries.ts). */
+  rivalryBeat?: boolean;
+}): GameStoryKind | null {
+  const margin = g.winnerScore - g.loserScore;
+  if (g.upset) return 'upset';
+  if (margin >= BLOWOUT_MARGIN) return 'big_game';
+  if (g.rivalryBeat) return 'rivalry';
+  if (g.loserScore >= SHOOTOUT_MIN_SCORE && margin <= SHOOTOUT_MAX_MARGIN) return 'shootout';
+  return null;
+}
+
+/** Headline for a blowout or a shootout. The verb follows the margin. */
+export function gameStoryHeadline(
+  kind: 'big_game' | 'shootout',
+  winner: string,
+  loser: string,
+  winnerScore: number,
+  loserScore: number,
+): string {
+  const score = `${winnerScore}–${loserScore}`;
+  if (kind === 'big_game') return `${winner} blew past ${loser}, ${score}`;
+  const verb = winnerScore - loserScore <= 3 ? 'edged' : 'outlasted';
+  return `${winner} ${verb} ${loser} in a shootout, ${score}`;
 }
 
 export function buildFeed(league: BasketballLeagueState | null): FeedItem[] {
@@ -131,6 +182,11 @@ export function buildFeed(league: BasketballLeagueState | null): FeedItem[] {
   }
 
   // ── per-game moments ──
+  // Division thrillers and overtime games. A lopsided division game is a
+  // blowout like any other, so the 'statement' beats are left to big_game.
+  const rivalryByGame = new Map(
+    buildRivalryEvents(league).filter(r => r.kind !== 'statement').map(r => [r.gameId, r] as const),
+  );
   const played = games.filter(g => g.status === 'played' && g.finalScore);
   for (const g of played) {
     const home = teamById.get(g.homeTeamId);
@@ -144,34 +200,52 @@ export function buildFeed(league: BasketballLeagueState | null): FeedItem[] {
     const lScore = homeWon ? as : hs;
     const day = gameDay(g);
 
-    // big game
-    if (wScore >= 130 || wScore - lScore >= 25) {
-      items.push({
-        id: `big-${g.id}`,
-        kind: 'big_game',
-        icon: ICONS.big_game,
-        headline: `${winner.city} ${winner.name} blew past ${loser.city} ${loser.name}, ${wScore}–${lScore}`,
-        day,
-        gameId: g.id,
-        teamId: winner.id,
-      });
-    }
-
-    // upset: winner trails loser in conference standings AND loser is top-3
+    // One story per game: upset, blowout, division beat or shootout.
     const wRank = confRank.get(winner.id);
     const lRank = confRank.get(loser.id);
     const sameConf =
       (winner.sportData as { conference: string }).conference ===
       (loser.sportData as { conference: string }).conference;
-    if (sameConf && wRank && lRank && lRank <= 3 && wRank > lRank) {
+    const story = pickGameStory({
+      winnerScore: wScore,
+      loserScore: lScore,
+      // upset: winner trails loser in conference standings AND loser is top-3
+      upset: !!(sameConf && wRank && lRank && lRank <= 3 && wRank > lRank),
+      rivalryBeat: rivalryByGame.has(g.id),
+    });
+    const winnerName = `${winner.city} ${winner.name}`;
+    const loserName = `${loser.city} ${loser.name}`;
+    if (story === 'upset') {
       items.push({
         id: `upset-${g.id}`,
         kind: 'upset',
         icon: ICONS.upset,
-        headline: `${winner.city} ${winner.name} stunned #${lRank} ${loser.city} ${loser.name}, ${wScore}–${lScore}`,
+        headline: `${winnerName} stunned #${lRank} ${loserName}, ${wScore}–${lScore}`,
         day,
         gameId: g.id,
         teamId: winner.id,
+      });
+    } else if (story === 'big_game' || story === 'shootout') {
+      items.push({
+        // Both keep the `big-` id this game's headline has always had.
+        id: `big-${g.id}`,
+        kind: story,
+        icon: ICONS[story],
+        headline: gameStoryHeadline(story, winnerName, loserName, wScore, lScore),
+        day,
+        gameId: g.id,
+        teamId: winner.id,
+      });
+    } else if (story === 'rivalry') {
+      const r = rivalryByGame.get(g.id)!;
+      items.push({
+        id: r.id,
+        kind: 'rivalry',
+        icon: ICONS.rivalry,
+        headline: r.headline,
+        day: r.day,
+        gameId: r.gameId,
+        teamId: r.homeTeamId,
       });
     }
 
@@ -271,20 +345,6 @@ export function buildFeed(league: BasketballLeagueState | null): FeedItem[] {
       teamId: subjectId,
     });
   });
-
-  // ── rivalry beats (close / OT division games — not covered by big_game) ──
-  for (const r of buildRivalryEvents(league)) {
-    if (r.kind === 'statement') continue; // blowouts already surface as big_game
-    items.push({
-      id: r.id,
-      kind: 'rivalry',
-      icon: ICONS.rivalry,
-      headline: r.headline,
-      day: r.day,
-      gameId: r.gameId,
-      teamId: r.homeTeamId,
-    });
-  }
 
   // ── All-Star break: the rosters + the game (exhibition, kept off league.games) ──
   const asg = getAllStarGame(league);

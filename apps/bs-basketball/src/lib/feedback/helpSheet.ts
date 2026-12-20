@@ -13,7 +13,8 @@
  * - This is the Hoops sheet. BS Football has its own (src/lib/feedback at the
  *   repo root) and the two games differ, so never copy a line across unchecked.
  *
- * Last checked against the code: 2026-11-15 (guest backup banner line added 2026-12-19).
+ * Last checked against the code: 2026-11-15 (guest backup banner line added 2026-12-19;
+ * celebration cards, trade grade reveal and arrival note lines added 2026-12-20).
  */
 
 const IN_SEASON = `
@@ -55,7 +56,8 @@ DURING A LIVE GAME
 - Subbing players in, calling timeouts or calling plays during a live game: not in the game. Players rotate automatically from your saved lineup and bench order, and strategy and minutes cannot be changed mid-game. To change who plays, edit the "Lineup" tab (and the "📋 Game Plan") before the next game.
 - Why: games are simulated before you watch them. "Watch Live" sims the league up to your game and then replays it play by play, so the result is already decided.
 - To watch your game: the red "Watch Live" button in the top bar, or "▶ Watch Live" on the Dashboard's next-game card (the one that works on phones). The Playoffs page has its own "▶ Watch Live". Your games open with a pregame show: press "🏀 Tip Off".
-- Live controls: "⏸ Pause" / "▶ Play", speeds "1×", "2×", "5×" and "Max", "Next quarter ⏭", "Skip to final →" and "Exit". At halftime press "Start the 2nd half ▶". At the end, "Box Score →".
+- Live controls: "⏸ Pause" / "▶ Play", speeds "1×", "2×", "5×" and "Max", "Next quarter ⏭", "Skip to final →" and "Exit". At halftime press "Start the 2nd half ▶".
+- When the game ends (or after "Skip to final →") a game-over card shows the result: "Victory" or "Defeat" for your team's game, with overtime noted, or "Final" for a game your team is not in. It lists the final score, the top performer and one key stat. "Continue" closes the game, "Box Score" keeps it open on the box score. The ✕ on the card puts it away; after that "Box Score →" opens the full box score page and "Close" leaves the game.
 - "🎥 Court Cam" in the live game controls shows every possession in live 3D. It is a Premium feature, but some free players get 3 free Court Cam games a week; for them the button shows how many are left. A game counts once a quarter ends while Court Cam is playing it, and the count resets every Monday. Once they are used up, games play without Court Cam. Premium has unlimited Court Cam.
 - A finished game's box score page has a "▶ Replay" button (with "Watch" in front of it on wider screens) that replays the game.
 
@@ -65,6 +67,7 @@ SIMMING AND ADVANCING
 - Once the regular season is over, press "Start Playoffs". The top 6 in each conference are in and seeds 7 to 10 play a play-in; every round after that is best-of-7. Playoff buttons: "Sim Day", "Sim Round" and "Sim All Playoffs".
 - After the Finals, "Enter Offseason" (top bar, or "Enter Offseason →" on the Dashboard) starts the offseason.
 - Injuries can leave you with fewer than five healthy players; the game then plays short-handed instead of stopping.
+- Celebration cards: after a sim, a card can appear when your team clinches a play-in spot, a playoff spot or the top seed, wins 7 in a row (then every 3 more), wins a play-in game or a playoff series, or wins the title. "Continue" (or Enter or Escape) closes it; "Skip all" closes every card still waiting. A long sim shows one summary card. Not in the game: a setting to turn the cards off.
 
 INJURIES
 - Injury report: "Roster & Lineup", "Injuries" tab ("GTD" or "OUT" and days left). The Dashboard shows a "🏥 Availability Report" card when someone is hurt or suspended.
@@ -75,7 +78,7 @@ PLAYER CARD, EXTENSIONS, MOOD
 - Click a player's name to open his "Player Card". For your own players it has "Add to Trading Block", "Extend Contract" and "Release Player"; for other teams' players, "Trade for this player". "Open full player page →" goes to his full page.
 - Extensions: "Extend Contract" (also in the roster's "Actions ▾" menu) opens a negotiation. You can extend any of your players at any time, for 1 to 5 years, starting after his current deal. "Make offer" or "Offer what he wants ($X)". He counters a few times; a lowball can end talks, after which only "Pay his price" keeps him.
 - "Mood" on the roster runs from Thrilled to Angry; click it for the reasons. Stars who are not starting and good players in their last contract year get unhappy.
-- A "📣 Trade request" badge means the player has been unhappy for several days. There is no button to answer it: it clears once his mood improves (start him or extend him) or when you trade him.
+- A "📣 Trade request" badge means the player has been unhappy for a while: at least a week if he is Angry, at least ten days otherwise, and each player waits up to two weeks longer than that. No more than two players in the whole league file on the same day, so requests arrive a few at a time. There is no button to answer it: it clears once his mood improves (start him or extend him) or when you trade him.
 - "Ovr" is current overall; "Pot" is his projected ceiling, with a word under it (Elite, High, Average, Low). The small ▲/▼ number next to Ovr is the change since last season. The coloured dot before a name is scheme fit with your head coach.
 - Ratings change in the offseason: young players grow toward their potential, older players decline. Your "Player Development Coach" affects growth for players under 25.
 `;
@@ -88,6 +91,7 @@ TRADES
 - Salaries must match: a team over the cap can only take back a limited amount of salary for what it sends (less when it is over the first or second apron). If not, the button reads "Salary doesn't match" and a hint says how much salary to trim or add. A team under the cap can absorb salary up to its cap room.
 - Trading block: "Trading Block" tab, click players under "Players on the Block" (and picks if you like), choose what you want under "Seeking in return", then "Ask for Proposals". Or "Add to Trade Block" in the roster's "Actions ▾" menu, or "Add to Trading Block" on a player's card.
 - AI teams send offers during the regular season up to the deadline (a red count appears on "Trade"). Answer with "Accept", "Counter" or "Decline"; offers expire after 6 days. A counter gets an instant answer: a deal, one "Final offer", or a walk-away.
+- When a trade goes through (your proposal, a Trade Finder deal, an accepted or countered offer, or a draft-day swap), a "Trade complete" card shows your letter grade for the deal. For Trade Center deals it is the grade the "Evaluation" panel or the offer card showed. It closes by itself after a few seconds, or tap anywhere. The next time you open the Dashboard, a "New arrivals" note lists the players you got, once; a trade that brought back only picks shows no note.
 - Draft picks: both rounds of the next 3 drafts can be traded, plus picks not yet made while the draft is running.
 - Pick protections (first-round picks only): add the pick to the deal, then use the "protection:" dropdown that appears under it ("Unprotected", "Top-1 protected" to "Top-5 protected", "Top-10 protected", "Lottery protected"), how many extra years it rolls over, and whether it then "becomes a 2nd" or "expires". If the pick lands inside the protection, the original team keeps it and it rolls to the next year.
 - Trade deadline: Day 115 by default. Change it in Settings, "League Rules", "Calendar", "Trade deadline", then "Save rules". After the deadline (the status line under the top bar then reads "Trade window closed") and during the playoffs you can browse the Trade page but not make trades. Trading opens again in the offseason, including during the draft, re-signing and free agency.
@@ -177,7 +181,7 @@ ACCOUNT AND PREMIUM
 
 OTHER PAGES
 - "Rankings": "Power Rankings", "Award Race", "Awards" and "GM Rankings". "GM Rankings" has the "🌍 Global GM Board" (an online board of signed-in players; your season is sent when you press "Enter Offseason"; leagues started from an imported roster and spectator leagues are not included) and a ranking of every GM in your league.
-- "Stats": league leaders and team stats. "Player Search" finds any player and has "⚖️ Compare". "News" has league news and the season recap. "History": past champions, awards, stat leaders and retired players. "Transactions": every trade, signing and release.
+- "Stats": league leaders and team stats. "Player Search" finds any player and has "⚖️ Compare". "News" has league news and the season recap. Each game gets at most one headline there: "Upset" (a team beat a top-3 team in its conference that sits above it), "Statement" (a win by 20 or more), "Rivalry" (a division game that went to overtime or ended within 4) or "Shootout" (both teams scored 130 or more and it ended within single digits). "History": past champions, awards, stat leaders and retired players. "Transactions": every trade, signing and release.
 - Real-season league stats: the real results so far come in as final scores only. The record and points per game cover the whole season; player stats and team rebounds, assists, steals, blocks and shooting start with the first game you sim. Until then the Dashboard says "Stats start with your first game.", then shows a "Since day N" note.
 - "The Show" is the weekly two-host show about your league, and "The Booth" button at the bottom-right of in-game screens lets you ask the hosts questions. "Buzz" is a social-media-style feed.
 - Listening to "The Show": the written episode is free for everyone, and hearing the two hosts (studio audio) is Premium. If the player says "Studio audio unavailable", the episode cannot be played right now: read the transcript under the note, and press "Retry" if the note offers it. Not in the game: a browser or device voice that reads the show aloud.

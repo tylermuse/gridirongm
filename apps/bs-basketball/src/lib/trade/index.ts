@@ -12,6 +12,29 @@ export {
   type ProposalRecord,
   type TradeGrade,
 } from './history';
+export {
+  tradeAssetsValue,
+  gradeTradeForUser,
+  tradeGradeLine,
+  tradeGradeHex,
+  formatTradePts,
+  buildTradeGradeReveal,
+  tradeGradeRevealFromValues,
+  type TradeGradeReveal,
+  type UserDealAssets,
+  type UserTradeGrade,
+} from './gradeReveal';
+export {
+  getPendingArrivals,
+  addPendingArrivals,
+  clearPendingArrivals,
+  arrivalsFromTrade,
+  describeArrivals,
+  arrivalLine,
+  MAX_PENDING_ARRIVALS,
+  type PendingArrival,
+  type ArrivalView,
+} from './arrivals';
 export { teamStrategy, type TeamStrategy } from './strategy';
 export {
   getTeamPicks,

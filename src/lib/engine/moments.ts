@@ -14,6 +14,7 @@
  * not to a game.
  */
 
+import { capMoments as capShared } from '@bs/core/moments';
 import { breakDetail, breakHeadline, chaseKey, recordBreaks } from './recordWatch';
 import type { GameResult, LeagueState, PlayoffMatchup, ScoringPlay, Team } from '@/types';
 
@@ -432,6 +433,5 @@ export function detectMoments(prev: MomentState, next: MomentState): Moment[] {
  * "Also this week" card.
  */
 export function capMoments(moments: Moment[], max = MAX_MOMENT_CARDS): { cards: Moment[]; also: Moment[] } {
-  if (moments.length <= max) return { cards: moments, also: [] };
-  return { cards: moments.slice(0, max - 1), also: moments.slice(max - 1) };
+  return capShared(moments, max);
 }
