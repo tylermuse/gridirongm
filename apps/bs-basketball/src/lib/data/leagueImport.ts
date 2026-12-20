@@ -246,11 +246,46 @@ function splitName(p: BbgmPlayer): { firstName: string; lastName: string } {
 // Position mapping (BBGM combo → BS Hoops PG/SG/SF/PF/C)
 // ===========================================================================
 
+/** 6'11" — the height at which an unrostered "FC" reads as a center. */
+const FC_CENTER_MIN_HEIGHT = 83;
+
+/** BBGM three-point rating at which a listed "C" is a floor-spacing big who can
+ *  also play power forward (Holmgren, Porzingis, Towns, Turner, Lopez…). */
+const STRETCH_BIG_MIN_TP = 45;
+
+/**
+ * Where a BBGM "FC" (a power forward who can also play center) lines up.
+ *
+ * On a team, the deciding signal is the real team's other bigs (`asCenter`,
+ * resolved per roster in convertBbgmLeague): if the file already lists a true
+ * "C" on that roster, the FC is the team's power forward (C as his secondary);
+ * only on a roster with no listed C does its most center-like FC play C.
+ * Mapping every FC with `ins >= tp` to C used to turn 26 of the file's 37 FCs
+ * (Mobley, Siakam, Jaren Jackson Jr., Portis…) into centers stuck behind their
+ * team's real starting C: one starting C slot per team, so 80+ "centers" rode
+ * the bench, read as Angry at import and filed the first wave of trade requests.
+ *
+ * Without a team (free agents, draft prospects; `asCenter` undefined) the
+ * profile decides: a 6'11"+ big whose interior game outweighs his perimeter
+ * game is a center, everyone else a power forward.
+ */
+function mapFcPosition(
+  r: BbgmRatingSeason,
+  heightInches: number,
+  asCenter: boolean | undefined,
+): { primary: BasketballPosition; secondary: BasketballPosition } {
+  const center = asCenter ?? (heightInches >= FC_CENTER_MIN_HEIGHT && r.ins + r.reb >= r.tp + r.drb);
+  return center ? { primary: 'C', secondary: 'PF' } : { primary: 'PF', secondary: 'C' };
+}
+
 /** Deterministic combo → position with a ratings tiebreak, plus the runner-up
- *  as a secondary position when the combo implies two. */
+ *  as a secondary position when the combo implies two. `fcAsCenter` says
+ *  whether an "FC" plays center on his team (undefined when he has no team). */
 function mapPosition(
   pos: string | undefined,
   r: BbgmRatingSeason,
+  heightInches = 78,
+  fcAsCenter?: boolean,
 ): { primary: BasketballPosition; secondary?: BasketballPosition } {
   const p = (pos ?? '').toUpperCase();
   switch (p) {
@@ -258,7 +293,10 @@ function mapPosition(
     case 'SG': return { primary: 'SG' };
     case 'SF': return { primary: 'SF' };
     case 'PF': return { primary: 'PF' };
-    case 'C': return { primary: 'C' };
+    case 'C':
+      // A stretch big also plays PF, which lets the lineup start him beside his
+      // team's center instead of benching him behind it (lineupModel).
+      return r.tp >= STRETCH_BIG_MIN_TP ? { primary: 'C', secondary: 'PF' } : { primary: 'C' };
     case 'G':
       // Playmaking lean → PG, scoring lean → SG.
       return r.pss >= r.drb && r.pss >= r.tp
@@ -272,7 +310,7 @@ function mapPosition(
         ? { primary: 'PF', secondary: 'SF' }
         : { primary: 'SF', secondary: 'PF' };
     case 'FC':
-      return r.ins >= r.tp ? { primary: 'C', secondary: 'PF' } : { primary: 'PF', secondary: 'C' };
+      return mapFcPosition(r, heightInches, fcAsCenter);
     default:
       return { primary: 'SF' };
   }
@@ -467,12 +505,13 @@ function convertPlayer(
   teamId: TeamId | null,
   rosterIndex: number,
   isProspect = false,
+  fcAsCenter?: boolean,
 ): BasketballPlayer | null {
   const r = latestRatings(bbgm);
   if (!r) return null;
 
   const heightInches = bbgm.hgt && bbgm.hgt > 30 ? bbgm.hgt : 78; // sane default 6'6"
-  const { primary, secondary } = mapPosition(bbgm.pos, r);
+  const { primary, secondary } = mapPosition(bbgm.pos, r, heightInches, fcAsCenter);
   // Prospects stay raw (no NBA calibration) so they read like real draftees —
   // a low current overall with the upside carried in potential, not inflated
   // into 80-OVR veterans.
@@ -629,6 +668,24 @@ export function convertBbgmLeague(file: BbgmLeagueFile): ImportedHoopsLeague {
     throw new Error(`Expected 30 active teams in the BBGM file; mapped ${teamMeta.size}.`);
   }
 
+  // Team context for "FC" players (see mapFcPosition): an FC plays PF on any
+  // roster that already lists a true "C". On a roster that lists none, its most
+  // center-like FC (tallest, then best interior + rebounding) is the center.
+  const tidsListingCenter = new Set<number>();
+  const centerFcByTid = new Map<number, number>(); // tid → file index of that FC
+  const fcScore = (bp: BbgmPlayer): number => {
+    const r = latestRatings(bp);
+    return (bp.hgt ?? 0) * 1000 + (r ? r.ins + r.reb : 0);
+  };
+  file.players.forEach((bp, index) => {
+    if (typeof bp.tid !== 'number') return;
+    const pos = (bp.pos ?? '').toUpperCase();
+    if (pos === 'C') tidsListingCenter.add(bp.tid);
+    if (pos !== 'FC') return;
+    const best = centerFcByTid.get(bp.tid);
+    if (best === undefined || fcScore(bp) > fcScore(file.players[best])) centerFcByTid.set(bp.tid, index);
+  });
+
   // --- Convert players, routing by tid ---
   const players: Record<PlayerId, BasketballPlayer> = {};
   const freeAgentIds: PlayerId[] = [];
@@ -676,7 +733,10 @@ export function convertBbgmLeague(file: BbgmLeagueFile): ImportedHoopsLeague {
     const meta = teamMeta.get(tid);
     if (!meta) return; // player on a disabled/unmapped team — drop.
     const rosterIndex = meta.players.length;
-    const p = convertPlayer(bp, index, season, meta.team.id, rosterIndex);
+    const p = convertPlayer(
+      bp, index, season, meta.team.id, rosterIndex, false,
+      !tidsListingCenter.has(tid) && centerFcByTid.get(tid) === index,
+    );
     if (!p) return;
     meta.players.push(p);
     players[p.id] = p;

@@ -135,6 +135,27 @@ export function buildDefaultBasketballLineup(
     }
   }
 
+  // Two-big lineup: a center who also plays power forward (listed with PF as
+  // his secondary position) starts at PF when he is better than the forward who
+  // would otherwise start there — rather than riding the bench behind his team's
+  // starting center while a weaker forward starts. At most one big moves up, so
+  // a lineup never fields three centers. Only players with a PF secondary are
+  // eligible (imported "FC"/stretch bigs); generated players carry none.
+  let bigAtForward: PlayerId | null = null;
+  if (picked.F.length === 2) {
+    const flexBig = byOvr.find(
+      p => !used.has(p.id) && p.sportData.position === 'C' && p.sportData.secondaryPosition === 'PF',
+    );
+    const ovrOf = (id: PlayerId) => roster.find(p => p.id === id)?.ratings.overall ?? 0;
+    const weakest = ovrOf(picked.F[0]) <= ovrOf(picked.F[1]) ? 0 : 1;
+    if (flexBig && flexBig.ratings.overall > ovrOf(picked.F[weakest])) {
+      used.delete(picked.F[weakest]);
+      picked.F[weakest] = flexBig.id;
+      used.add(flexBig.id);
+      bigAtForward = flexBig.id;
+    }
+  }
+
   // Place the picks into the five named slots in group order [G, G, F, F, C].
   // Within a group, prefer each player's NATURAL slot when a clean assignment
   // exists — so two guards land as PG+SG rather than a needlessly cross-assigned
@@ -148,7 +169,10 @@ export function buildDefaultBasketballLineup(
     return [a, b];
   };
   const [pg, sg] = order2(picked.G, 'PG', 'SG');
-  const [sf, pf] = order2(picked.F, 'SF', 'PF');
+  // A big starting at forward always takes the PF slot.
+  const [sf, pf] = bigAtForward
+    ? [picked.F.find(id => id !== bigAtForward) ?? ('' as PlayerId), bigAtForward]
+    : order2(picked.F, 'SF', 'PF');
   const starterIds: PlayerId[] = [pg, sg, sf, pf, picked.C[0] ?? ('' as PlayerId)];
 
   // Bench = everyone else, by rotation priority. Backups are vestigial now that
@@ -234,7 +258,9 @@ export function validateBasketballLineup(
     // FEAT-21: only flag a start that's OUTSIDE the slot's position group (e.g. a
     // center at guard) — a within-group flex (an SG at the PG slot, a PF at SF)
     // is legitimate and no longer warned.
-    if (!isInPositionAtSlot(player.sportData.position, i)) {
+    // A player's secondary position counts too (a C/PF big at the PF slot).
+    const secondary = player.sportData.secondaryPosition;
+    if (!isInPositionAtSlot(player.sportData.position, i) && !(secondary && isInPositionAtSlot(secondary, i))) {
       warnings.push({
         code: 'LINEUP_POSITION_MISMATCH',
         message: `${id} listed as ${player.sportData.position} starting at ${expectedPos}.`,
