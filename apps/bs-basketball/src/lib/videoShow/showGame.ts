@@ -7,14 +7,17 @@
  * Port of BS Football's showGame. Football also draws a scoring timeline
  * (every touchdown/field goal); Hoops box scores have no play log, so the
  * `gameFlow` graphic isn't produced here (the types stay for the shared UI).
+ * The user's recent games do keep a possession log: the key plays picked from
+ * it (`gameClips`, see showClip.ts) are what the show replays in 3D.
  * Hoops draws the line score instead (`gameQuarters`): the quarter-by-quarter
  * board that comes up when the hosts talk about how the game swung.
  */
-import type { BasketballStats } from '@bs/sport-basketball';
+import type { BasketballStats, PlayLog } from '@bs/sport-basketball';
 import type { BasketballLeagueState } from '../persistence/db';
 import { dayOf } from '../standings/extendedStandings';
 import type { TileStat } from './playerStats';
 import type { ShowPlayer, ShowTeam } from './types';
+import { keyPlayNote, keyPlaysOf, type GameClips } from './showClip';
 
 export interface GameTopic {
   headline: string;
@@ -36,6 +39,8 @@ export interface GameTopic {
   gameFlow?: GameFlow;
   /** The line score: points per quarter, for the quarter-by-quarter board. */
   gameQuarters?: GameQuarters;
+  /** The game's key plays, for the 3D replays (only when the game kept its play log). */
+  gameClips?: GameClips;
 }
 
 /** A game's line score from the team's side: Q1–Q4, then any overtimes. */
@@ -142,16 +147,20 @@ function totals(box: Record<string, S>, ids: Set<string>) {
  * The postgame topics for the team's most recent game (none before its
  * first game). Goes first in the episode.
  */
+/** The team's most recent game this season: the one the show breaks down. */
+export function lastGameOf(league: BasketballLeagueState, teamId: string) {
+  return league.games
+    .filter(g => g.season === league.currentSeason && g.status === 'played' && (g.homeTeamId === teamId || g.awayTeamId === teamId))
+    .sort((a, b) => dayOf(b) - dayOf(a))[0];
+}
+
 export function buildGameTopics(league: BasketballLeagueState, team: ShowTeam, teams: ShowTeam[], players: ShowPlayer[]): GameTopic[] {
-  const mine = league.games
-    .filter(g => g.season === league.currentSeason && g.status === 'played' && (g.homeTeamId === team.id || g.awayTeamId === team.id))
-    .sort((a, b) => dayOf(b) - dayOf(a));
-  const g = mine[0];
+  const g = lastGameOf(league, team.id);
   if (!g?.finalScore) return [];
   const home = g.homeTeamId === team.id;
   const opp = teams.find(t => t.id === (home ? g.awayTeamId : g.homeTeamId));
   if (!opp) return [];
-  const sd = (g.sportData ?? {}) as { isPlayoff?: boolean; wentToOvertime?: boolean; quarterScores?: { home: number; away: number }[] };
+  const sd = (g.sportData ?? {}) as { isPlayoff?: boolean; wentToOvertime?: boolean; quarterScores?: { home: number; away: number }[]; playLog?: PlayLog };
   const us = home ? g.finalScore.home : g.finalScore.away;
   const them = home ? g.finalScore.away : g.finalScore.home;
   const won = us > them;
@@ -207,12 +216,16 @@ export function buildGameTopics(league: BasketballLeagueState, team: ShowTeam, t
   let run = 0, low = 0;
   for (const [m, t] of qs) { run += m - t; low = Math.min(low, run); }
 
+  // The baskets worth a replay (the game's possession log, when it was kept).
+  const keyPlays = keyPlaysOf(sd.playLog, home, id => byId.get(id)?.lastName);
+
   const where = home ? `at home against the ${opp.city} ${opp.name}` : `on the road at the ${opp.city} ${opp.name}`;
   const facts = [
     `${label}: ${won ? 'won' : 'lost'} ${us}-${them} ${where}${sd.wentToOvertime ? ' in overtime' : ''}.`,
     flow && `Scoring by quarter — ${flow}.`,
     swing && Math.abs(swing.d) >= 6 && `The ${qName(swing.i)} decided it: ${won ? 'they won it' : 'they lost it'} by ${Math.abs(swing.d)}.`,
     won && low <= -8 && `They were down by ${-low} after a quarter break and came back.`,
+    keyPlays.length > 0 && `Key plays, in order (the show has a replay of each: mark a line about one of these with its number) — ${keyPlays.map(p => keyPlayNote(p, ab, opp.abbreviation)).join(' | ')}.`,
     `Team numbers — ${ab}: ${fgA}% from the field, ${a.tpm} of ${a.tpa} from three, ${a.reb} rebounds, ${a.ast} assists, ${a.tov} turnovers. ${opp.abbreviation}: ${fgB}% from the field, ${b.tpm} of ${b.tpa} from three, ${b.reb} rebounds, ${b.ast} assists, ${b.tov} turnovers.`,
   ].filter((x): x is string => !!x);
 
@@ -225,6 +238,7 @@ export function buildGameTopics(league: BasketballLeagueState, team: ShowTeam, t
     gameCompare,
     gameLabel: `${label} · ${ab} vs ${opp.abbreviation}`,
     ...(gameQuarters ? { gameQuarters } : {}),
+    ...(keyPlays.length ? { gameClips: { gameId: g.id, usHome: home, plays: keyPlays } } : {}),
   };
   const topics: GameTopic[] = [{
     headline: `${label}: ${ab} ${us}, ${opp.abbreviation} ${them}`,
@@ -255,10 +269,11 @@ export function buildGameTopics(league: BasketballLeagueState, team: ShowTeam, t
 export function gameTopicsForMoment(topics: GameTopic[], narrative?: string): GameTopic[] {
   if (narrative !== 'tradeDeadline' || topics.length === 0) return topics;
   const [g] = topics;
-  const keep = g.exchanges.filter(e => !/^Scoring by quarter/.test(e.text));
+  const keep = g.exchanges.filter(e => !/^(Scoring by quarter|Key plays)/.test(e.text));
   return [{
     ...g,
     depth: undefined,
+    gameClips: undefined,
     exchanges: [
       ...keep,
       { speakerId: 'hottake', text: 'Trade deadline week: two or three lines on this result — what it says about what they need — then on to the deadline.' },
