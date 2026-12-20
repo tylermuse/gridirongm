@@ -88,7 +88,7 @@ import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { loadClipLibrary, pathAt } from './clips.js';
 window.THREE = THREE;
 (() => {
-const SIM_BUILD = 'h2l'; window.__SIM_BUILD = SIM_BUILD;
+const SIM_BUILD = 'h2m'; window.__SIM_BUILD = SIM_BUILD;
 const HOLD_FIX = new URLSearchParams(location.search).get('holdfix') !== '0', TURN_CAP = new URLSearchParams(location.search).get('turncap') !== '0';
 const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -1418,7 +1418,7 @@ window.__onIdle = (how) => { if (EMBED || Q.get('qa')) return; setTimeout(demoNe
 
 // ---------- Embed protocol ----------
 // in:  {type:'bsh:setup', home:{id,name,abbr,jersey,num,shorts,trim,floorKey,players:[{id,name,num,skin,heightFt,pos,ratings}]}, away:{...}}
-//      {type:'bsh:poss', id, p:{...possession as runPossession takes...}}   {type:'bsh:clock', clock, quarter}   {type:'bsh:hello'}   {type:'bsh:skip'}   {type:'bsh:view', cam, auto}  {type:'bsh:speed', rate}
+//      {type:'bsh:poss', id, p:{...possession as runPossession takes...}}   {type:'bsh:clock', clock, quarter, final}   {type:'bsh:score', home, away}   {type:'bsh:hello'}   {type:'bsh:skip'}   {type:'bsh:view', cam, auto}  {type:'bsh:speed', rate}
 // out: {type:'bsh:ready'}  {type:'bsh:done', id, how}  {type:'bsh:error', message}  {type:'bsh:beat', id} (once a second while a possession runs)  {type:'bsh:needsetup'}
 function embedStart() {
   const post = m => { try { window.parent.postMessage(m, '*'); } catch (e) { } };
@@ -1438,8 +1438,10 @@ function embedStart() {
       SIDES = setupTeams(m.home, m.away); GS.q = m.quarter || 1; GS.clock = m.clock ?? 720; GS.score = [m.homeScore || 0, m.awayScore || 0]; GS.lastEnd = 'tip'; setOffense(m.possession === 'away' ? 1 : 0); idleFormation(); renderBug('TIP-OFF'); camSnap = true; runNext(); }
     else if (m.type === 'bsh:skins') { for (const [id, hex] of Object.entries(m.skins || {})) { const a = actors.find(x => x.id === id); if (a) setSkin(a, hex); } }
     else if (m.type === 'bsh:poss') { if (m.id === current || m.id === lastDone) return; sndInit(); sndBed(true); pending = m; runNext(); }   // a re-sent possession (viewer re-sync) never runs twice
-    else if (m.type === 'bsh:clock') { if (m.clock != null && !GS.busy) GS.clock = m.clock; if (m.quarter) GS.q = m.quarter; renderBug(); }
-    else if (m.type === 'bsh:score') { GS.score = [m.home, m.away]; renderBug(); }
+    /* h2m: the viewer sends the score with the clock between possessions (bsh:score, below), so a skip to the final or to the next quarter no longer leaves the bug on the last
+       possession the sim pictured (0-0 when none had run). `final` puts FINAL under the period, like the viewer header; the next possession's "XXX BALL" replaces it. */
+    else if (m.type === 'bsh:clock') { if (m.clock != null && !GS.busy) GS.clock = m.clock; if (m.quarter) GS.q = m.quarter; renderBug(m.final ? 'FINAL' : undefined); }
+    else if (m.type === 'bsh:score') { if (Number.isFinite(m.home) && Number.isFinite(m.away)) { GS.score = [m.home, m.away]; renderBug(); } }
     else if (m.type === 'bsh:hello') { post({ type: 'bsh:ready' }); }
     else if (m.type === 'bsh:skip') { pending = null; if (GS.busy) GS.speed = 14; }
     else if (m.type === 'bsh:view') { if (m.cam) { CAM.mode = m.cam; CAM.cut = null; camSnap = true; } if (m.auto != null) CAM.auto = !!m.auto; }
