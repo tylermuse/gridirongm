@@ -37,6 +37,7 @@ const CAT: Record<FeedKind, { label: string; tone: ChipTone }> = {
   career_night: { label: 'Breakout', tone: 'green' },
   streak: { label: 'Streak', tone: 'amber' },
   upset: { label: 'Upset', tone: 'red' },
+  shootout: { label: 'Shootout', tone: 'amber' },
   injury: { label: 'Injury', tone: 'red' },
   suspension: { label: 'Discipline', tone: 'violet' },
   fine: { label: 'Fine', tone: 'violet' },
