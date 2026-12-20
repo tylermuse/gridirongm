@@ -13,6 +13,10 @@ export interface ShowTeam {
   conference: string;
   division: string;
   record: { wins: number; losses: number; ties?: number; pointsFor: number; pointsAgainst: number };
+  /** Regular-season games that have box scores: the divisor for any team
+   *  per-game number built from player totals. Fewer than the record's games
+   *  in a real season imported as scores only. Absent = use the record. */
+  statGames?: number;
   primaryColor?: string;
   secondaryColor?: string;
   logoUrl?: string;
