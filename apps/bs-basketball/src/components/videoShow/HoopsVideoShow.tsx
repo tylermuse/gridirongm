@@ -7,10 +7,12 @@ import { boothFetchOptions, spotlightWeek } from '@/lib/show/booth';
 import { nextAction } from '@/lib/ui/nextAction';
 import { fromLeague } from '@/lib/videoShow/adapters';
 import { computeShowStatLine } from '@/lib/videoShow/teamStats';
-import { buildGameTopics, gameTopicsForMoment } from '@/lib/videoShow/showGame';
+import type { BasketballPlayer, BasketballTeam, PlayLog } from '@bs/sport-basketball';
+import { buildGameTopics, gameTopicsForMoment, lastGameOf } from '@/lib/videoShow/showGame';
 import { buildFrontOfficeTopics, orderStories, storyNotes } from '@/lib/videoShow/showFrontOffice';
 import type { EpisodeMoment } from '@/lib/videoShow/showMoment';
 import { SpotlightShowPlayer } from './SpotlightShowPlayer';
+import type { ShowClipSource } from './SpotlightShowClip';
 
 /**
  * The Team Spotlight *video* show for a Hoops league (BS Football parity):
@@ -82,12 +84,22 @@ export function HoopsVideoShow({ league }: { league: BasketballLeagueState }) {
         ...(s.playerId ? { playerIds: [s.playerId] } : {}),
       })),
     ];
-    return { view, topics, game, moment, stats: computeShowStatLine(view.team, view.teams, view.players) };
+    // What the 3D replays of the game's key plays are cut from.
+    let clipSource: ShowClipSource | null = null;
+    const clips = game.find(t => t.gameClips)?.gameClips;
+    const last = clips ? lastGameOf(league, view.team.id) : undefined;
+    const playLog = (last?.sportData as { playLog?: PlayLog } | undefined)?.playLog;
+    if (clips && last && last.id === clips.gameId && playLog) {
+      const teams = league.teams as BasketballTeam[];
+      const home = teams.find(t => t.id === last.homeTeamId), away = teams.find(t => t.id === last.awayTeamId);
+      if (home && away) clipSource = { playLog, players: league.players as Record<string, BasketballPlayer>, home, away };
+    }
+    return { view, topics, game, moment, clipSource, stats: computeShowStatLine(view.team, view.teams, view.players) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stamp]);
 
   if (!data || data.topics.length + data.game.length === 0) return null;
-  const { view, topics, game, moment, stats } = data;
+  const { view, topics, game, moment, stats, clipSource } = data;
   return (
     <SpotlightShowPlayer
       topics={topics}
@@ -101,6 +113,7 @@ export function HoopsVideoShow({ league }: { league: BasketballLeagueState }) {
       season={view.season}
       poster={{ episodeLabel: episodeLabel(moment, week), ready: true }}
       moment={moment}
+      clipSource={clipSource}
     />
   );
 }

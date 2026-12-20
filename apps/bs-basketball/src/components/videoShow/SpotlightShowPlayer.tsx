@@ -26,6 +26,9 @@ import { conferenceRace, divisionTable, upcomingSchedule } from '@/lib/videoShow
 import type { ShowPlayer as Player, ShowScheduleGame as GameResult, ShowTeam as Team } from '@/lib/videoShow/types';
 import { ShowPlayerAvatar, ShowTeamLogo } from './ShowArt';
 import { ShowCaption, ShowGraphic, ThemeCard, TWO_SHOT_SRC, avatarSrc } from './SpotlightShowGraphics';
+import { SpotlightShowClip, type ShowClipSource } from './SpotlightShowClip';
+import { assignKeyPlays } from '@/lib/videoShow/showClip';
+import { readSim3DPref } from '@/components/live/LiveSim3D';
 import { wideLineAt, type Calls, type ShowThemeId, type Verdict } from '@/lib/videoShow/showThemes';
 import { ALL_SFX, MUSIC_LEVEL, SFX_GAIN, graphicCues, sfxSrc, type MusicId, type SfxId } from '@/lib/videoShow/showSfx';
 import { trackFeature } from '@bs/core/analytics/feature';
@@ -53,7 +56,7 @@ type ShowTopic = {
   exchanges: { speakerId: string; text: string }[];
   teamIds?: string[];
   playerIds?: string[];
-} & Partial<Pick<GameTopic, 'depth' | 'gameLines' | 'gameTeam' | 'gameCompare' | 'gameLabel' | 'gameFlow' | 'gameQuarters'>>;
+} & Partial<Pick<GameTopic, 'depth' | 'gameLines' | 'gameTeam' | 'gameCompare' | 'gameLabel' | 'gameFlow' | 'gameQuarters' | 'gameClips'>>;
 
 interface SpotlightShowPlayerProps {
   topics: ShowTopic[];
@@ -73,6 +76,8 @@ interface SpotlightShowPlayerProps {
   poster?: { episodeLabel: string; ready: boolean };
   /** Where the season is ({phase, narrative}); validated server-side. */
   moment?: { phase: string; narrative: string };
+  /** The last game's play log and rosters, for the 3D replays of its key plays (absent when the log wasn't kept). */
+  clipSource?: ShowClipSource | null;
 }
 
 const logoOf = (t: Team) => <ShowTeamLogo team={t} />;
@@ -137,7 +142,7 @@ function toneClass(st: ShowStat) {
   return t === 'good' ? 'text-emerald-600' : t === 'bad' ? 'text-red-600' : 'text-slate-500';
 }
 
-export function SpotlightShowPlayer({ topics: storyTopics, game, teamName, stats, team, teams = [], players = [], schedule = [], season, poster, moment }: SpotlightShowPlayerProps) {
+export function SpotlightShowPlayer({ topics: storyTopics, game, teamName, stats, team, teams = [], players = [], schedule = [], season, poster, moment, clipSource }: SpotlightShowPlayerProps) {
   const sub = useSubscription();
   const access = listenState({
     loading: sub.loading,
@@ -235,6 +240,25 @@ export function SpotlightShowPlayer({ topics: storyTopics, game, teamName, stats
   const firedSfx = useRef<Set<string>>(new Set());
   /** When each verdict card went up (`topicIdx:host` → clock). */
   const revealAt = useRef<Map<string, number>>(new Map());
+
+  // Replays: the game's key plays, which line cuts to which (showClip.ts),
+  // and the last line of the breakdown (the 3D sim is only up until then).
+  const gameClips = useMemo(() => topics.map(t => t.gameClips).find(c => c?.plays.length) ?? null, [topics]);
+  const clipPlays = useMemo(() => {
+    if (!gameClips) return [];
+    const lastName = (id: string) => players.find(p => p.id === id)?.lastName;
+    return assignKeyPlays(segments.map(sg => (sg.kind === 'tts' && topics[sg.topicIdx]?.gameClips ? { text: sg.text, play: sg.play } : null)), gameClips.plays, lastName);
+  }, [segments, topics, gameClips, players]);
+  const lastGameSeg = useMemo(() => {
+    let last = -1;
+    segments.forEach((sg, i) => {
+      const t = sg.kind === 'tts' ? sg.topicIdx : sg.kind === 'clip' && sg.voiceover ? sg.voiceover.topicIdx : -1;
+      if (t >= 0 && topics[t]?.gameClips) last = i;
+    });
+    return last;
+  }, [segments, topics]);
+  // A browser that turned Court Cam off in live games keeps the graphics here too.
+  const [noClips] = useState(() => !readSim3DPref());
 
   // Only mount <video> elements for clips this episode actually uses.
   const videoSegs = useMemo(() => {
@@ -1157,6 +1181,10 @@ export function SpotlightShowPlayer({ topics: storyTopics, game, teamName, stats
       scorer: scorer ? { key: scorer.id, name: `${scorer.firstName} ${scorer.lastName}`, pos: scorer.position, art: <ShowPlayerAvatar player={scorer} teamColor={scorer.teamId ? t(scorer.teamId)?.primaryColor : undefined} /> } : null,
     };
   })() : null;
+  // A line on a key play cuts to that basket, replayed in 3D (SpotlightShowClip).
+  // The sim loads when the show opens and goes once the game has been covered.
+  const clipOn = !!gameClips && !!clipSource && !noClips && segments.length > 0 && gfxIdx <= lastGameSeg && !over;
+  const clipPlay = clipOn && tts ? clipPlays[segIdx] ?? null : null;
   // How the game swung: the line score, the quarters being discussed lit.
   const qData = focus?.kind === 'quarters' ? gfxTopic?.gameQuarters ?? null : null;
   const quarters = qData && focus?.kind === 'quarters' ? (() => {
@@ -1308,6 +1336,11 @@ export function SpotlightShowPlayer({ topics: storyTopics, game, teamName, stats
               style={{ opacity: otsSrc === src ? 1 : 0 }}
             />
           ))}
+
+          {/* The replay: over the graphic (or the listening shot) while a line is on a key play. */}
+          {clipOn && gameClips && clipSource && (
+            <SpotlightShowClip source={clipSource} clips={gameClips} play={clipPlay} canShow={!!tts && !lipsOn && phase === 'playing'} />
+          )}
 
           {/* Lip-synced two-shot for generated lines (showLips): the studio
               facing camera, each host's silent loop, and the speaking host's
