@@ -156,6 +156,10 @@ export interface Player {
   stats: PlayerStats;
   /** Running career total of the same games; never below the seasons. */
   careerStats: PlayerStats;
+  /** The part of this season's `stats` he put up for another club before joining his current one. Set when a league
+   *  picks up the real season for a player whose real games were with a different team; cleared with `stats` at the
+   *  new season. Team totals leave these yards out (teamOffense.ts). */
+  priorTeamYards?: { passYards: number; rushYards: number };
   contract: Contract;
   teamId: string | null;
   draftYear: number | null;

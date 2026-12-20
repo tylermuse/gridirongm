@@ -1,4 +1,5 @@
 import type { Player, Team } from '@/types';
+import { teamOffenseYards } from './teamOffense';
 
 /**
  * Pre-matchup team-rank metrics shown on the Game Preview card before kickoff
@@ -25,18 +26,12 @@ export interface MatchupMetric {
 export function buildMatchupMetrics(players: Player[]): MatchupMetric[] {
   const gp = (t: Team) => Math.max(1, t.record.wins + t.record.losses + t.record.ties);
 
-  const passYards = new Map<string, number>();
-  const rushYards = new Map<string, number>();
-  for (const p of players) {
-    if (!p.teamId) continue;
-    passYards.set(p.teamId, (passYards.get(p.teamId) ?? 0) + (p.stats.passYards ?? 0));
-    rushYards.set(p.teamId, (rushYards.get(p.teamId) ?? 0) + (p.stats.rushYards ?? 0));
-  }
+  const offense = teamOffenseYards(players);
 
   return [
     { key: 'ppg', label: 'PPG', value: t => t.record.pointsFor / gp(t), fmt: v => v.toFixed(1) },
-    { key: 'passypg', label: 'Pass Y/G', value: t => (passYards.get(t.id) ?? 0) / gp(t), fmt: v => v.toFixed(0) },
-    { key: 'rushypg', label: 'Rush Y/G', value: t => (rushYards.get(t.id) ?? 0) / gp(t), fmt: v => v.toFixed(0) },
+    { key: 'passypg', label: 'Pass Y/G', value: t => (offense.get(t.id)?.passYards ?? 0) / gp(t), fmt: v => v.toFixed(0) },
+    { key: 'rushypg', label: 'Rush Y/G', value: t => (offense.get(t.id)?.rushYards ?? 0) / gp(t), fmt: v => v.toFixed(0) },
     { key: 'pa', label: 'Pts Allowed', lowerIsBetter: true, value: t => t.record.pointsAgainst / gp(t), fmt: v => v.toFixed(1) },
   ];
 }

@@ -10,6 +10,7 @@ import { TeamRosterModal } from '@/components/game/TeamRosterModal';
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import { TeamQuickNav } from '@/components/game/TeamQuickNav';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { teamOffenseYards } from '@/lib/engine/teamOffense';
 
 type StatCategory = 'passYards' | 'rushYards' | 'receivingYards' | 'passTDs' | 'rushTDs' | 'interceptions' | 'sacks' | 'defensiveINTs' | 'tackles' | 'tacklesForLoss' | 'passDeflections' | 'receptions' | 'forcedFumbles';
 type Tab = 'leaders' | 'teams' | 'power';
@@ -54,14 +55,8 @@ export default function StatsPage() {
   // Compute opponent pass/rush yards allowed per game
   // For each played game, sum each team's per-game player stats from the schedule
   // (playerStats may be stripped for non-user games after reload, so fall back to player aggregate stats)
-  const teamOffYards = new Map<string, { passYards: number; rushYards: number }>();
-  for (const p of players) {
-    if (!p.teamId || p.retired) continue;
-    const entry = teamOffYards.get(p.teamId) ?? { passYards: 0, rushYards: 0 };
-    entry.passYards += p.stats.passYards ?? 0;
-    entry.rushYards += p.stats.rushYards ?? 0;
-    teamOffYards.set(p.teamId, entry);
-  }
+  // Yards a player put up for a previous club this season don't count toward his new team (teamOffenseYards).
+  const teamOffYards = teamOffenseYards(players.filter(p => !p.retired));
 
   // Build opponent yards map: for each team, sum the offensive yards of all opponents they faced
   const oppYardsMap = new Map<string, { oppPassYards: number; oppRushYards: number; games: number }>();
