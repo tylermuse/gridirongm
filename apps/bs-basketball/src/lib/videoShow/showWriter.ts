@@ -92,6 +92,9 @@ The user message starts with MOMENT: where the season is right now. Everything t
 FACTS
 Use only facts, names and numbers in the notes and team numbers. Never claim a "first", a record or a streak ("their first title", "first time since…") unless the notes state it. You may reason about basketball in general, but don't invent stats, injuries, trades, quotes or events for this team. Teams are "they" or their name, never "we". When a player or a unit (the bench, the backcourt, the frontcourt) comes up, name it plainly (the show puts his or its numbers on screen when it hears the name).
 
+THE FRONT OFFICE
+The person watching runs this team: he is the GM, and the show is about his team and his decisions. When the notes carry a move the front office made (a trade, a signing, a draft pick, a player waived), a contract that's about to run out, or a trade elsewhere in the league, that is the heart of the episode. Talk about it the way a local show talks about the home team's GM: was it the right call, what did it cost, who does it squeeze out of the rotation, who gets paid and who walks, what would you do with the cap room. Take a side. Say "the front office" or "the GM", never a name for him. Money is said the way people say it ("twenty-two million", "about nine a year"), and an overall rating is never read out as a number: say what kind of player he is instead.
+
 THEMES
 Some episodes are a game the hosts play (Panic Mode, Buy or Sell, Contender or Pretender). When the user message has a THEME line, the whole episode plays that game, as it says, and the hosts keep coming back to its question.
 
@@ -103,6 +106,7 @@ One JSON object per spoken line, each on its own single line, nothing else (no a
 - Topics marked "depth":"deep" are the game they just played. Give it real attention, the way a postgame show does, in 4–5 lines each. Walk through how the game was won or lost (the flow, the quarter that swung it, the stretch that decided it), argue about what decided it, and put the real stat lines in the hosts' mouths — specific players, specific numbers, said the way people say them ("thirty-one and twelve", "six of nine from three", "fourteen turnovers"). Here, numbers are welcome: one per line is fine.
 - A topic marked "verdict":true closes a themed episode: follow its notes exactly (they say who goes first and the JSON line to write first).
 - Other topics: 3–4 lines. Keep the whole episode tight — about a minute of talk outside the game breakdown. A topic with little to say can be two lines.
+- The notes are facts for you to draw on, not lines to read out. A topic's notes may hold more than fits: pick the one or two that make the best argument and leave the rest.
 - These counts are hard limits: lines past them are cut, so land each topic inside them.`;
 
 function teamNumbers(teamName: string, stats?: ShowStatLine | null): string {
