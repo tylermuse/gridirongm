@@ -11,10 +11,15 @@ export const SITE_URL = 'https://bs-football.com';
 export const FOOTER_COMPANY = 'BS Sports GM LLC';
 export const FOOTER_ADDRESS = '5473 Blair Rd Ste 100, PMB 244784, Dallas, TX 75231-4227';
 
-/** Most emails one cron run may send. Keeps a new sending domain's volume low. */
+/**
+ * Most marketing emails one cron run may send, across ALL campaigns together.
+ * Resend's free plan allows 100 emails a day for the whole account, and
+ * Supabase Auth sign-up/reset emails share that allowance, so 60 leaves
+ * about 40 a day for them.
+ */
 export function dailyCap(): number {
   const n = Number(process.env.EMAIL_DAILY_CAP);
-  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 80;
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 60;
 }
 
 /**
