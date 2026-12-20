@@ -14,6 +14,8 @@ import { SimToast } from '@/components/ui/Toast';
 import { WhatsNew } from '@/components/ui/WhatsNew';
 import { Booth } from '@/components/show/Booth';
 import { GameSounds } from '@/components/ui/GameSounds';
+import { MomentQueue } from '@/components/moments/MomentQueue';
+import { momentsEnabled } from '@/lib/moments/flag';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
 import { PlayerModalProvider } from '@/components/modals/PlayerModalProvider';
 import { WatchLiveProvider, useWatchLive } from '@/components/live/WatchLiveProvider';
@@ -192,6 +194,8 @@ function LeagueShell({ league, pathname, children }: { league: League; pathname:
       {showBottomBar && <MobileActionBar actions={actions} />}
 
       <SimToast />
+      {/* Celebration cards after a sim (NEXT_PUBLIC_HOOPS_MOMENTS). */}
+      {momentsEnabled() && <MomentQueue />}
       <WhatsNew />
       {/* Marcus & Tony call-in on every in-game screen; replaces the feedback bubble. */}
       <Booth />

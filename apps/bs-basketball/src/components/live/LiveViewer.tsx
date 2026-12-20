@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLeagueStore } from '@/lib/store/leagueStore';
+import { useMomentQueue } from '@/lib/moments/queue';
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
 import { useGameBroadcast } from '@/lib/broadcast/useGameBroadcast';
@@ -92,6 +93,12 @@ export function LiveViewer({
   const [tab, setTab] = useState<Tab>('pbp');
   const [halftimeOpen, setHalftimeOpen] = useState(false);
   const halftimeShownRef = useRef(false);
+
+  // Celebration cards wait while a game is on screen, so one can't give the result away.
+  useEffect(() => {
+    useMomentQueue.getState().liveOpened();
+    return () => useMomentQueue.getState().liveClosed();
+  }, []);
 
   const teamById = useMemo(() => {
     const m = new Map<string, BasketballTeam>();
