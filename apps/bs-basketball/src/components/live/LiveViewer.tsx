@@ -17,6 +17,10 @@ import { computeEventBeats } from '@/lib/live/beats';
 import { computeMoments, type MomentTone } from '@/lib/live/moments';
 import { winProbability, secondsLeftInGame } from '@/lib/live/winProbability';
 import { LiveSim3D, SIM_RATE, useSim3DMode } from '@/components/live/LiveSim3D';
+import { GameOverCard } from '@/components/live/GameOverCard';
+import { buildGameOverSummary } from '@/lib/live/gameOver';
+import { scorebugAt } from '@/lib/live/scorebugSync';
+import { dropConfetti } from '@/lib/ui/confetti';
 import { isRealPhoto, lineupsAt, sampleSkinFromPhoto, toSimPlayers, toSimPossession, toSimTeam, type SimPossession } from '@/lib/live/liveSim3d';
 import { useLiveGameTelemetry } from '@/lib/telemetry/useLiveGameTelemetry';
 import { trackFeature } from '@bs/core/analytics/feature';
@@ -154,6 +158,8 @@ export function LiveViewer({
   const sim3dEnabled = real && canSim3d && sim3dPref;
   const [sim3dActive, setSim3dActive] = useState(false);
   const onSim3dActive = useCallback((v: boolean) => setSim3dActive(v), []);
+  // Bumped on "Next quarter" / "Skip to final": Court Cam fast-forwards a possession the viewer has moved past.
+  const [simJump, setSimJump] = useState(0);
   const playLog = real && game ? (game.sportData as { playLog: PlayLog }).playLog : null;
   // The possession whose first event the cursor just revealed — that's the one to animate.
   const lastEv = cursor > 0 ? events[cursor - 1] : null;
@@ -426,6 +432,35 @@ export function LiveViewer({
     return { lines, onFloor };
   }, [events, cursor]);
 
+  // ── Game-over card ───────────────────────────────────────────────────
+  // What it says comes from the pure lib/live/gameOver.ts: the score the replay ended on (the header's), the box
+  // score, and for real-log games the running score (a reconstructed game's flow is invented, so it gets a team stat).
+  const userTeamId = league?.userTeamId ?? null;
+  const gameOverSummary = useMemo(() => {
+    if (!atEnd || !game || !home || !away || events.length === 0) return null;
+    const fin = events[events.length - 1];
+    return buildGameOverSummary({
+      home, away, userTeamId,
+      finalScore: { home: fin.home, away: fin.away },
+      lastPeriod: fin.quarter,
+      boxScores: game.boxScores,
+      players,
+      flow: real ? events : undefined,
+    });
+  }, [atEnd, game, home, away, events, userTeamId, players, real]);
+  // Up once the last play has been shown: Court Cam finishes the possession it is on first (no spoiled final shot).
+  const gameOver = !!gameOverSummary && !(sim3dEnabled && sim3dActive) && !halftimeOpen && !pregameOpen;
+  const [gameOverClosedFor, setGameOverClosedFor] = useState<string | null>(null);
+  const showGameOver = gameOver && gameOverClosedFor !== userGameId;
+  // Confetti for a win in the user's own live game, once (the box score page has its own for replays). The helper
+  // is a no-op under prefers-reduced-motion.
+  const celebratedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!showGameOver || !pregame || gameOverSummary?.kind !== 'win' || celebratedRef.current === userGameId) return;
+    celebratedRef.current = userGameId;
+    dropConfetti(40);
+  }, [showGameOver, pregame, gameOverSummary?.kind, userGameId]);
+
   // While the Court Cam is animating a possession, the score, feed and banner hold at the previous event (no spoilers).
   const shown = sim3dEnabled && sim3dActive && cursor > 0 ? cursor - 1 : cursor;
   const lastShown = shown > 0 ? events[shown - 1] : null;
@@ -450,12 +485,39 @@ export function LiveViewer({
   function jumpTo(target: number) {
     if (target >= events.length) liveTelemetry.markSkipped();
     setCursor(target);
+    setSimJump(j => j + 1);
     setHalftimeOpen(false);
     halftimeAudio.stop();
     // A running broadcast picks up from the new spot; skipping to the end stops it.
     if (broadcastDriving) { if (target < events.length) startBroadcast(target, false); else broadcast.stop(); }
   }
   const halftimeNotes = () => generateHalftimeNotes({ home, away, score, lines, players, seasonPpg });
+
+  // Court Cam Premium strip (weekly-cap test arm). Floats above the controls as before; with the game-over card up it
+  // sits under the card instead, so the two never overlap.
+  const camUpsellStrip = (placement: string) => (camUpsell && camQuota ? (
+    <div className={`${placement} rounded-xl border border-[#7c3aed]/40 bg-[var(--surface)] px-4 py-3 text-xs shadow-lg flex items-center gap-3`}>
+      <div className="flex-1">
+        <div className="font-bold text-sm">
+          {camUpsell === 'cap_out'
+            ? `You've watched your ${COURT_CAM_WEEKLY_FREE_GAMES} free Court Cam games this week.`
+            : camQuota.left > 0
+              ? `${camQuota.left} free Court Cam game${camQuota.left === 1 ? '' : 's'} left this week.`
+              : 'That was your last free Court Cam game this week.'}
+        </div>
+        <div className="text-[var(--text-sec)] mt-0.5">
+          {camUpsell === 'cap_out'
+            ? 'Premium is unlimited Court Cam for every game, with Marcus & Tony on the call. Your free games reset Monday, and this game keeps playing without it.'
+            : 'Premium is unlimited Court Cam for every game, with Marcus & Tony on the call. Free games reset Monday.'}
+        </div>
+      </div>
+      <Link href={pricingHref(`court_cam_${camUpsell}`)} onClick={() => trackEvent('court_cam_upsell_clicked', { game_id: userGameId, reason: camUpsell, cap_arm: 'cap' })}
+        className="shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold text-white" style={{ background: '#7c3aed' }}>
+        ✨ Go Premium
+      </Link>
+      <button onClick={() => setCamUpsell(null)} className="font-bold text-[var(--text-sec)]" aria-label="Dismiss">✕</button>
+    </div>
+  ) : null);
 
   return (
     <div className="fixed inset-0 z-[100] flex flex-col bg-[var(--bg)] text-[var(--foreground)]">
@@ -482,7 +544,7 @@ export function LiveViewer({
         {sim3dEnabled && (
           <div className="max-w-3xl mx-auto mt-3 relative">
             <LiveSim3D enabled={sim3dEnabled} possession={simPossession} disabled={speed === 'max' || paused || halftimeOpen || pregameOpen} homeTeam={simHome} awayTeam={simAway} setup={simSetup}
-              clock={!sim3dActive && last ? { secs: clockSecs(last.clock), quarter: last.quarter } : null} rate={SIM_RATE[String(speed)] ?? 1.3} onActiveChange={onSim3dActive} />
+              scorebug={!sim3dActive ? scorebugAt(events, cursor) : null} jump={simJump} rate={SIM_RATE[String(speed)] ?? 1.3} onActiveChange={onSim3dActive} />
           </div>
         )}
         <div className={`${sim3dEnabled ? 'hidden' : 'hidden md:block'} max-w-lg mx-auto mt-3 relative`}>
@@ -644,29 +706,7 @@ export function LiveViewer({
         </div>
       </div>
 
-      {camUpsell && camQuota && (
-        <div className="absolute left-1/2 -translate-x-1/2 bottom-20 z-20 max-w-md w-[calc(100%-2rem)] rounded-xl border border-[#7c3aed]/40 bg-[var(--surface)] px-4 py-3 text-xs shadow-lg flex items-center gap-3">
-          <div className="flex-1">
-            <div className="font-bold text-sm">
-              {camUpsell === 'cap_out'
-                ? `You've watched your ${COURT_CAM_WEEKLY_FREE_GAMES} free Court Cam games this week.`
-                : camQuota.left > 0
-                  ? `${camQuota.left} free Court Cam game${camQuota.left === 1 ? '' : 's'} left this week.`
-                  : 'That was your last free Court Cam game this week.'}
-            </div>
-            <div className="text-[var(--text-sec)] mt-0.5">
-              {camUpsell === 'cap_out'
-                ? 'Premium is unlimited Court Cam for every game, with Marcus & Tony on the call. Your free games reset Monday, and this game keeps playing without it.'
-                : 'Premium is unlimited Court Cam for every game, with Marcus & Tony on the call. Free games reset Monday.'}
-            </div>
-          </div>
-          <Link href={pricingHref(`court_cam_${camUpsell}`)} onClick={() => trackEvent('court_cam_upsell_clicked', { game_id: userGameId, reason: camUpsell, cap_arm: 'cap' })}
-            className="shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold text-white" style={{ background: '#7c3aed' }}>
-            ✨ Go Premium
-          </Link>
-          <button onClick={() => setCamUpsell(null)} className="font-bold text-[var(--text-sec)]" aria-label="Dismiss">✕</button>
-        </div>
-      )}
+      {!showGameOver && camUpsellStrip('absolute left-1/2 -translate-x-1/2 bottom-20 z-20 max-w-md w-[calc(100%-2rem)]')}
       {broadcast.status === 'blocked' && !held && (
         <button onClick={broadcast.resume} className="absolute left-1/2 -translate-x-1/2 bottom-20 z-20 rounded-full px-5 py-2.5 text-sm font-bold text-white shadow-lg" style={{ background: '#059669' }}>
           ▶ Tap to start the audio broadcast
@@ -693,6 +733,16 @@ export function LiveViewer({
           game={game} otherGames={otherGames} teamById={teamById} notes={halftimeNotes()}
           isPremium={canListen} audio={halftimeAudio} onListen={() => halftimeAudio.toggle(halftimeNotes())}
           onResume={() => { halftimeAudio.stop(); setHalftimeOpen(false); }}
+        />
+      )}
+
+      {showGameOver && gameOverSummary && (
+        <GameOverCard
+          summary={gameOverSummary} home={home} away={away}
+          onContinue={onClose}
+          onBoxScore={() => { setTab('box'); setGameOverClosedFor(userGameId); }}
+          onDismiss={() => setGameOverClosedFor(userGameId)}
+          footer={camUpsellStrip('w-full')}
         />
       )}
 
