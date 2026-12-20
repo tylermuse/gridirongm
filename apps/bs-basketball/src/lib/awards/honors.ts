@@ -19,12 +19,11 @@ import {
 import type { BaseLeagueState, PlayerId, TeamId } from '@bs/core/adapter';
 import type { BasketballRatings } from '@bs/sport-basketball';
 import { getLeagueRules } from '../rules/leagueRules';
+import { awardMinGames } from './minGames';
 
 type LeagueState = BaseLeagueState<BasketballRatings, BasketballStats>;
 
 const POSITIONS: BasketballPosition[] = ['PG', 'SG', 'SF', 'PF', 'C'];
-const MIN_GAMES = 50;
-const MIN_ROOKIE_GAMES = 20;
 
 export interface HonorPlayer {
   playerId: string;
@@ -75,7 +74,10 @@ export function computeHonors(league: LeagueState): SeasonHonors | null {
     p,
     s: stats.get(p.id) ?? emptyBasketballStats(),
   }));
-  const eligible = players.filter(x => x.s.gamesPlayed >= MIN_GAMES);
+  // Same bar as the season awards: 50 of 82 games (20 for rookies), scaled to
+  // the games that have box scores this season.
+  const { minGames, minRookieGames } = awardMinGames(league);
+  const eligible = players.filter(x => x.s.gamesPlayed >= minGames);
 
   const name = (p: BasketballPlayer) => `${p.firstName} ${p.lastName}`;
   const teamOf = (p: BasketballPlayer) => p.rosterSlot?.teamId ?? null;
@@ -142,7 +144,7 @@ export function computeHonors(league: LeagueState): SeasonHonors | null {
 
   // All-Rookie: top scorers among first-year players, top-5 / next-5.
   const rookies = players
-    .filter(x => x.s.gamesPlayed >= MIN_ROOKIE_GAMES && (x.p.sportData as { yearsInLeague?: number }).yearsInLeague === 0)
+    .filter(x => x.s.gamesPlayed >= minRookieGames && (x.p.sportData as { yearsInLeague?: number }).yearsInLeague === 0)
     .sort((a, b) => offense(b.p, b.s) - offense(a.p, a.s));
   const toHonor = (x: { p: BasketballPlayer; s: BasketballStats }): HonorPlayer => ({
     playerId: x.p.id, name: name(x.p), teamId: teamOf(x.p), position: x.p.sportData.position, statline: offLine(x.s),
