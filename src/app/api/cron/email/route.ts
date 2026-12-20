@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { isAuthorizedCron } from '@/lib/cronAuth';
-import { runOnboardingCampaigns, runWeeklyCampaign, runWinbackCampaign } from '@/lib/server/email/campaigns';
+import { newSendBudget, runOnboardingCampaigns, runWeeklyCampaign, runWinbackCampaign } from '@/lib/server/email/campaigns';
 
 /**
  * Daily marketing-email run (Vercel Cron, see vercel.json).
@@ -18,8 +18,14 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   if (!isAuthorizedCron(req)) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
 
-  // New accounts first, so a full day elsewhere never delays a welcome.
-  const campaigns = [...(await runOnboardingCampaigns()), await runWinbackCampaign(), await runWeeklyCampaign()];
+  // One shared cap for the whole run (EMAIL_DAILY_CAP, default 60), drawn in
+  // this order: new accounts first, so a full day never delays a welcome.
+  const budget = newSendBudget();
+  const campaigns = [
+    ...(await runOnboardingCampaigns(budget)),
+    await runWinbackCampaign(budget),
+    await runWeeklyCampaign(budget),
+  ];
   console.log('[email] run complete', JSON.stringify(campaigns));
   return NextResponse.json({ campaigns });
 }
