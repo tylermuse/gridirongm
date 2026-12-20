@@ -72,6 +72,9 @@ import { negotiateExtension, acceptExtensionAsk, getTalk, openTalk, currentAsk, 
 import { executeTrade, proposeTrade as proposeTradeLib, type TradeSideInput, type ProposeResult } from '../trade';
 import { acceptTradeProposal, declineTradeProposal, counterTradeProposal, setTradeBlock as setTradeBlockLib, newProposalNote, type ProposalResponse, type CounterResult } from '../trade/proposals';
 import type { DealSuggestion } from '../trade/finder';
+import { tradeGradeRevealFromValues } from '../trade/gradeReveal';
+import { addPendingArrivals, clearPendingArrivals as clearPendingArrivalsLib } from '../trade/arrivals';
+import { useTradeReveal } from './tradeReveal';
 import { setTeamLineup } from '../lineup';
 import { installCoach, fireCoach as fireCoachLib, extendCoach as extendCoachLib, type ExtensionResult } from '../coaching/contracts';
 import { userExpiringCoaches } from '../coaching/carousel';
@@ -282,6 +285,8 @@ interface LeagueStore {
   counterProposal: (id: string, deal: DealSuggestion) => Promise<CounterResult | null>;
   /** Persist the user's trading block (AI offers target these players). */
   setTradeBlock: (playerIds: string[]) => Promise<void>;
+  /** The dashboard has shown the players who arrived by trade: drop the queue. */
+  clearPendingArrivals: () => Promise<void>;
 
   /** Persist a team's lineup (the sim uses it when valid). Returns true on success. */
   saveLineup: (teamId: string, lineup: BasketballLineup) => Promise<boolean>;
@@ -1150,9 +1155,13 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
       };
       const trades = [...(draft.trades ?? []), tradeRecord];
 
-      const league = { ...current, teams, players, sportData: { ...(current.sportData as object), draft: { ...draft, picks, trades }, pickOwnership } };
+      const swapped = { ...current, teams, players, sportData: { ...(current.sportData as object), draft: { ...draft, picks, trades }, pickOwnership } };
+      // Players coming in get the dashboard's arrival note, like any other trade.
+      const league = addPendingArrivals(swapped, getPlayerIds.map(playerId => ({ playerId, fromTeamId: partnerId, day: current.currentTick })));
       await saveLeague(league);
       set({ league, loading: false });
+      // Graded on the values this swap was just judged by (picks by slot, players by trade value).
+      useTradeReveal.getState().show(tradeGradeRevealFromValues(current, partnerId, getVal, sendVal));
       return { accepted: true, reason: 'Trade accepted! Assets swapped.' };
     } catch (err) {
       console.error('[bs-hoops] tradeDraftPicks failed:', err);
@@ -1521,6 +1530,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
       const result = proposeTradeLib(current, sides);
       await saveLeague(result.league);
       set({ league: result.league, loading: false });
+      if (result.reveal) useTradeReveal.getState().show(result.reveal);
       return result;
     } catch (err) {
       console.error('[bs-hoops] proposeTrade failed:', err);
@@ -1534,6 +1544,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     if (!current) return null;
     const result = action === 'accept' ? acceptTradeProposal(current, id) : declineTradeProposal(current, id);
     set({ league: result.league });
+    if (result.reveal) useTradeReveal.getState().show(result.reveal);
     try { await saveLeague(result.league); } catch (err) { console.error('[bs-hoops] respondToProposal save failed:', err); }
     return result;
   },
@@ -1543,6 +1554,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     if (!current) return null;
     const result = counterTradeProposal(current, id, deal);
     set({ league: result.league });
+    if (result.reveal) useTradeReveal.getState().show(result.reveal);
     try { await saveLeague(result.league); } catch (err) { console.error('[bs-hoops] counterProposal save failed:', err); }
     return result;
   },
@@ -1553,6 +1565,15 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     const league = setTradeBlockLib(current, playerIds);
     set({ league });
     try { await saveLeague(league); } catch (err) { console.error('[bs-hoops] setTradeBlock save failed:', err); }
+  },
+
+  async clearPendingArrivals() {
+    const current = get().league;
+    if (!current) return;
+    const league = clearPendingArrivalsLib(current);
+    if (league === current) return;
+    set({ league });
+    try { await saveLeague(league); } catch (err) { console.error('[bs-hoops] clearPendingArrivals save failed:', err); }
   },
 
   async saveLineup(teamId, lineup) {

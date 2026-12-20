@@ -11,6 +11,7 @@ import { Sidebar } from './Sidebar';
 import { GuestBackupPrompt } from './GuestBackupPrompt';
 import { LegalLinks } from '@/components/legal/LegalPage';
 import { SimToast } from '@/components/ui/Toast';
+import { TradeGradeReveal } from '@/components/trade/TradeGradeReveal';
 import { WhatsNew } from '@/components/ui/WhatsNew';
 import { Booth } from '@/components/show/Booth';
 import { GameSounds } from '@/components/ui/GameSounds';
@@ -194,6 +195,7 @@ function LeagueShell({ league, pathname, children }: { league: League; pathname:
       {showBottomBar && <MobileActionBar actions={actions} />}
 
       <SimToast />
+      <TradeGradeReveal />
       {/* Celebration cards after a sim (NEXT_PUBLIC_HOOPS_MOMENTS). */}
       {momentsEnabled() && <MomentQueue />}
       <WhatsNew />
