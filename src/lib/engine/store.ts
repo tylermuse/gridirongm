@@ -51,6 +51,7 @@ import { getCurrentSubscriptionAllocations } from '@bs/core/billing';
 import { trackEvent } from '@bs/core/analytics/track';
 import { trackFeature } from '@bs/core/analytics/feature';
 import { parseSave, serializeSave } from './saveStatCompaction';
+import { priorTeamYardsFromGames } from './teamOffense';
 import { repairSaveCareerStats } from './careerStatsRepair';
 import { isDraftPickSpent, resolvePickOnClock } from './draftPicks';
 import { makeRookieTest } from './rookies';
@@ -450,7 +451,9 @@ interface GameStore extends LeagueState {
   getTeamRoster: (teamId: string) => Player[];
   getWeekGames: (week: number) => GameResult[];
   switchTeam: (newTeamId: string) => void;
-  importDraftClass: (prospects: import('@/types').ImportedProspect[], targetYear?: number) => { count: number; skipped: number };
+  /** 'add' (default) adds the prospects to the class; 'replace' first removes the class's un-drafted prospects, once the
+   *  file has produced at least one valid prospect, and is refused (`blocked`) after the draft's first pick. */
+  importDraftClass: (prospects: import('@/types').ImportedProspect[], targetYear?: number, mode?: 'add' | 'replace') => { count: number; skipped: number; removed?: number; blocked?: boolean };
 }
 
 // ---------------------------------------------------------------------------
@@ -532,6 +535,27 @@ function gameLineup(team: Team | undefined, roster: Player[]): { roster: Player[
 // ---------------------------------------------------------------------------
 
 /** The user's queued prospect (from a mock) for this draft: the first in pick order still on the board. */
+/** True once the open draft has a pick in it. Replacing the draft class is only allowed before that. */
+export function draftHasStarted(state: Pick<LeagueState, 'phase' | 'draftResults'>): boolean {
+  return state.phase === 'draft' && state.draftResults.length > 0;
+}
+
+/**
+ * The un-drafted prospects a Replace import of the `year` draft class removes. While the draft is open that is the whole
+ * board (free agents with no pro experience). Before it opens, it is the prospects already waiting for that year: an
+ * earlier import or the roster file's rookie pool; a class the game has not generated yet has nothing to remove.
+ */
+export function replaceableProspectIds(state: Pick<LeagueState, 'phase' | 'players' | 'freeAgents'>, year: number): string[] {
+  if (state.phase === 'draft') {
+    const pool = new Set(state.freeAgents);
+    return state.players.filter(p => pool.has(p.id) && p.teamId === null && p.experience === 0).map(p => p.id);
+  }
+  // Same test advanceToDraft uses to find a class that is already waiting.
+  return state.players
+    .filter(p => p.teamId === null && p.experience === 0 && p.draftYear === year && p.contract.yearsLeft === 0)
+    .map(p => p.id);
+}
+
 export function queuedDraftPick(state: Pick<LeagueState, 'queuedDraftClass' | 'currentDraftYear' | 'freeAgents' | 'players' | 'userTeamId'>, pickingTeamId: string): string | undefined {
   const queue = state.queuedDraftClass;
   if (!queue || pickingTeamId !== state.userTeamId || queue.draftYear !== state.currentDraftYear) return undefined;
@@ -3114,9 +3138,17 @@ export const useGameStore = create<GameStore>()(
             }
           }
           // Career totals only accrue from here on, so they start at the season line.
+          // A player who changed clubs during the real season keeps his whole season line, but the yards from
+          // before the move are marked so they don't count toward his new team's totals.
+          const priorTeamYards = priorTeamYardsFromGames(
+            playedRealGames,
+            new Map([...cleanedPlayers, ...fbgmFAs].map(p => [p.id, p.teamId])),
+          );
           const allImportedPlayers = [...cleanedPlayers, ...fbgmFAs].map(p => {
             const stats = realSeasonStats.get(p.id);
-            return stats ? { ...p, stats, careerStats: { ...stats } } : p;
+            if (!stats) return p;
+            const prior = priorTeamYards.get(p.id);
+            return prior ? { ...p, stats, careerStats: { ...stats }, priorTeamYards: prior } : { ...p, stats, careerStats: { ...stats } };
           });
 
           // For regular season start, reset all records to 0-0, then replay any
@@ -9714,7 +9746,7 @@ export const useGameStore = create<GameStore>()(
           // Clear teamId on previously retired players so they don't re-appear in lists
           if (p.retired) {
             return p.teamId || p.seasonTeamId
-              ? { ...p, teamId: null, stats: emptyStats(), seasonLog, seasonTeamId: undefined }
+              ? { ...p, teamId: null, stats: emptyStats(), priorTeamYards: undefined, seasonLog, seasonTeamId: undefined }
               : p;
           }
 
@@ -9728,7 +9760,7 @@ export const useGameStore = create<GameStore>()(
             // tier) need to stay in the pool so the user can always find
             // cheap options at every position.
             if (!isFutureProspect && !isRecentDraft && p.age >= 33) {
-              return { ...p, retired: true, stats: emptyStats(), seasonLog, seasonTeamId: undefined };
+              return { ...p, retired: true, stats: emptyStats(), priorTeamYards: undefined, seasonLog, seasonTeamId: undefined };
             }
           }
 
@@ -9799,6 +9831,7 @@ export const useGameStore = create<GameStore>()(
             age: p.age + 1,
             experience: isUnsignedFutureProspect ? 0 : p.experience + 1,
             stats: emptyStats(),
+            priorTeamYards: undefined,
             seasonLog,
             seasonTeamId: undefined,
             injury: null,
@@ -11140,9 +11173,14 @@ export const useGameStore = create<GameStore>()(
       getTeamRoster: (teamId: string) => get().players.filter(p => p.teamId === teamId),
       getWeekGames: (week: number) => get().schedule.filter(g => g.week === week),
 
-      importDraftClass: (prospects, targetYear) => {
+      importDraftClass: (prospects, targetYear, mode = 'add') => {
         const state = get();
-        const year = targetYear ?? state.season;
+        const replacing = mode === 'replace';
+        if (replacing && draftHasStarted(state)) return { count: 0, skipped: 0, blocked: true };
+        // Replacing the class of a draft that is open: the new prospects belong to that draft's year.
+        const year = replacing && state.phase === 'draft'
+          ? state.currentDraftYear ?? targetYear ?? state.season
+          : targetYear ?? state.season;
         const validPositions = new Set(POSITIONS as readonly string[]);
 
         let count = 0;
@@ -11233,14 +11271,32 @@ export const useGameStore = create<GameStore>()(
           sorted[i].projectedRank = i + 1;
         }
 
-        // Merge into state
-        const updatedPlayers = [...state.players, ...newPlayers];
-        const updatedFreeAgents = state.phase === 'draft'
-          ? [...state.freeAgents, ...newPlayers.map(p => p.id)]
-          : state.freeAgents;
+        // Replace: the file is good (count > 0), so clear the class it replaces, and what pointed at those prospects.
+        const removedIds = replacing ? new Set(replaceableProspectIds(state, year)) : new Set<string>();
+        const keptPlayers = removedIds.size > 0 ? state.players.filter(p => !removedIds.has(p.id)) : state.players;
+        const keptFreeAgents = removedIds.size > 0 ? state.freeAgents.filter(id => !removedIds.has(id)) : state.freeAgents;
 
-        set({ players: updatedPlayers, freeAgents: updatedFreeAgents });
-        return { count, skipped };
+        // Merge into state
+        const updatedPlayers = [...keptPlayers, ...newPlayers];
+        const updatedFreeAgents = state.phase === 'draft'
+          ? [...keptFreeAgents, ...newPlayers.map(p => p.id)]
+          : keptFreeAgents;
+
+        if (removedIds.size === 0) {
+          set({ players: updatedPlayers, freeAgents: updatedFreeAgents });
+          return replacing ? { count, skipped, removed: 0 } : { count, skipped };
+        }
+        // The mock first round would otherwise put a removed prospect back when its pick came up.
+        const mock = state.nflMockDraft?.filter(m => !removedIds.has(m.playerId));
+        const queue = state.queuedDraftClass;
+        set({
+          players: updatedPlayers,
+          freeAgents: updatedFreeAgents,
+          nflMockDraft: mock && mock.length > 0 ? mock : undefined,
+          draftScoutingData: Object.fromEntries(Object.entries(state.draftScoutingData).filter(([id]) => !removedIds.has(id))),
+          queuedDraftClass: queue ? { ...queue, playerIds: queue.playerIds.filter(id => !removedIds.has(id)) } : queue,
+        });
+        return { count, skipped, removed: removedIds.size };
       },
 
       switchTeam: (newTeamId: string) => {

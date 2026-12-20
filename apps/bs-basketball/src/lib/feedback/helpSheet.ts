@@ -13,7 +13,7 @@
  * - This is the Hoops sheet. BS Football has its own (src/lib/feedback at the
  *   repo root) and the two games differ, so never copy a line across unchecked.
  *
- * Last checked against the code: 2026-11-15.
+ * Last checked against the code: 2026-11-15 (guest backup banner line added 2026-12-19).
  */
 
 const IN_SEASON = `
@@ -159,6 +159,7 @@ SAVES
 - Backing up a league: there is no export or import of a save file (not in the game). The only backup is Cloud Saves, below. "Upload file" on the Rosters page starts a new league from a Basketball GM file; it does not restore a BS Hoops save.
 - Playing on another device (or moving a league to your phone): sign in, then turn on the switch in Settings, "Cloud Saves" (off by default, and set per browser). It uploads all your leagues and keeps them synced. On the other device, sign in and press "Restore" on the league in Settings, "Cloud Saves" (the start screen also offers "Restore").
 - Clearing your browser data deletes your local leagues. Only a cloud save can bring one back.
+- Signed out, a banner under the top bar may offer a free account once you have played a game, come back on another day or finished a season: "Back up my league" (or "Keep my dynasty") opens the sign-in page, and "Not now" hides it for a week (after three it stops for good). You never need an account to keep playing. If you create the account from that banner, Cloud Saves is switched on in that browser and the open league is uploaded.
 
 STARTING A LEAGUE
 - To start a new league: press "↔ Switch / New League" at the bottom of the sidebar to get back to the start screen (your current league stays saved), then choose how to start. Settings, "Start New Game" does the same thing.

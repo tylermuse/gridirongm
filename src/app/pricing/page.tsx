@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
 import { trackEvent } from '@bs/core/analytics/track';
 import { paywallFromParam } from '@bs/core/analytics/paywall';
+import { loginHref } from '@bs/core/analytics/signup';
 import { PREMIUM_PRICE_ID, PODCAST_CREDITS_PER_MONTH, EPISODE_PACK } from '@bs/core/billing';
 
 const PREMIUM_FEATURES = [
@@ -62,8 +63,7 @@ export default function PricingPage() {
       // user lands back here with ?intent=checkout, and the auto-fire effect
       // below picks up the action without losing their place in the game.
       trackEvent('pricing_signup_required', { from });
-      const next = encodeURIComponent(`/pricing?intent=checkout&from=${from}`);
-      router.push(`/login?next=${next}`);
+      router.push(loginHref('pricing', { next: `/pricing?intent=checkout&from=${from}` }));
       return;
     }
     if (!PREMIUM_PRICE_ID) {

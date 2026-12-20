@@ -32,7 +32,35 @@ export interface SeasonSignupTest {
   arms: Partial<Record<'modal' | 'banner', SeasonSignupArm>>;
 }
 
+/** admin_signup_sources (migration 20261219_signup_sources). Counts are distinct devices. */
+export interface SignupSources {
+  since: string;
+  rows: {
+    app: string;
+    src: string;
+    viewed: number;
+    clicked: number;
+    submitted: number;
+    errored: number;
+    completed: number;
+    signedIn: number;
+    pctCompleted: number | null;
+  }[];
+  methods: {
+    app: string;
+    method: string;
+    clicked: number;
+    submitted: number;
+    confirmationSent: number;
+    errored: number;
+    completed: number;
+    signedIn: number;
+    pctCompleted: number | null;
+  }[];
+}
+
 const MIGRATION = 'supabase/migrations/20261213_conversion_funnel.sql';
+const SIGNUP_MIGRATION = 'supabase/migrations/20261219_signup_sources.sql';
 const APP_LABEL: Record<string, string> = { 'bs-football': 'Football', 'bs-hoops': 'Hoops' };
 
 /**
@@ -80,6 +108,97 @@ export function PaywallSourcesSection({ data, when }: { data: PaywallSources | n
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+/**
+ * Where players drop between reaching /login and having an account. Every
+ * in-app /login link carries ?src=<placement>, and the attempt is remembered
+ * on the device so the first signed-in load can say where it started.
+ */
+export function SignupSourcesSection({ data, when }: { data: SignupSources | null | undefined; when: string }) {
+  const th = 'text-right font-medium pb-2 pr-3';
+  const td = 'py-1.5 pr-3 text-right tabular-nums';
+  const n = (v: number) => v.toLocaleString();
+  return (
+    <div>
+      <SectionHeading
+        title="Sign-up sources"
+        note={<>Which link sent players to /login, {when}, counted by device. &ldquo;none&rdquo; is a link with no source (typed URL); &ldquo;unknown&rdquo; is a new account with no attempt on its device, such as a confirmation link opened in another browser. Sources with no views skip /login (the season modal&rsquo;s Google button). Tracking started Dec 19.</>}
+      />
+      <Card>
+        {!data ? (
+          <p className="text-xs text-gray-400">Needs {SIGNUP_MIGRATION}. Run it in the Supabase SQL editor.</p>
+        ) : data.rows.length === 0 ? (
+          <p className="text-sm text-gray-500">No /login views in this window yet.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-xs text-gray-500 border-b border-gray-100">
+                  <th className="text-left font-medium pb-2 pr-3">Source</th>
+                  <th className="text-left font-medium pb-2 pr-3">App</th>
+                  <th className={th} title="Devices that opened /login">Viewed</th>
+                  <th className={th} title="Picked Google or Discord, or touched the email form">Method clicked</th>
+                  <th className={th} title="Handed off to Google / Discord, or submitted the email form">Submitted</th>
+                  <th className={th} title="Devices with a failed attempt">Errors</th>
+                  <th className={th} title="Existing accounts that signed in">Signed in</th>
+                  <th className={th} title="New accounts: first signed-in load">Completed</th>
+                  <th className="text-right font-medium pb-2" title="New accounts ÷ viewed">Completed / viewed</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.rows.map(r => (
+                  <tr key={`${r.app}:${r.src}`} className="border-t border-gray-50">
+                    <td className="py-1.5 pr-3 font-mono text-xs">{r.src}</td>
+                    <td className="py-1.5 pr-3 text-xs text-gray-500">{APP_LABEL[r.app] ?? r.app}</td>
+                    <td className={td}>{n(r.viewed)}</td>
+                    <td className={td}>{n(r.clicked)}</td>
+                    <td className={td}>{n(r.submitted)}</td>
+                    <td className={td}>{n(r.errored)}</td>
+                    <td className={td}>{n(r.signedIn)}</td>
+                    <td className={`${td} ${r.completed > 0 ? 'font-bold text-emerald-700' : ''}`}>{n(r.completed)}</td>
+                    <td className="py-1.5 text-right tabular-nums">{r.pctCompleted === null ? '—' : `${r.pctCompleted}%`}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {data.methods.length > 0 && (
+              <table className="w-full text-sm mt-5">
+                <thead>
+                  <tr className="text-xs text-gray-500 border-b border-gray-100">
+                    <th className="text-left font-medium pb-2 pr-3">Method</th>
+                    <th className="text-left font-medium pb-2 pr-3">App</th>
+                    <th className={th}>Method clicked</th>
+                    <th className={th}>Submitted</th>
+                    <th className={th} title="Email only: sign-up accepted, confirmation link sent">Confirmation sent</th>
+                    <th className={th}>Errors</th>
+                    <th className={th}>Signed in</th>
+                    <th className={th}>Completed</th>
+                    <th className="text-right font-medium pb-2" title="New accounts ÷ submitted. Submitted includes existing accounts signing in.">Completed / submitted</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.methods.map(r => (
+                    <tr key={`${r.app}:${r.method}`} className="border-t border-gray-50">
+                      <td className="py-1.5 pr-3 font-mono text-xs">{r.method}</td>
+                      <td className="py-1.5 pr-3 text-xs text-gray-500">{APP_LABEL[r.app] ?? r.app}</td>
+                      <td className={td}>{n(r.clicked)}</td>
+                      <td className={td}>{n(r.submitted)}</td>
+                      <td className={td}>{r.method === 'email' ? n(r.confirmationSent) : '—'}</td>
+                      <td className={td}>{n(r.errored)}</td>
+                      <td className={td}>{n(r.signedIn)}</td>
+                      <td className={`${td} ${r.completed > 0 ? 'font-bold text-emerald-700' : ''}`}>{n(r.completed)}</td>
+                      <td className="py-1.5 text-right tabular-nums">{r.pctCompleted === null ? '—' : `${r.pctCompleted}%`}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </div>
         )}
       </Card>

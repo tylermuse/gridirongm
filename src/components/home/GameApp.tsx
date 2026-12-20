@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import HeroVideo from './HeroVideo';
 import Link from 'next/link';
+import { loginHref } from '@bs/core/analytics/signup';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
 import { SpotlightAudioPlayer } from '@/components/game/SpotlightAudioPlayer';
@@ -30,6 +31,7 @@ import { afterPaint } from '@/components/ui/useBusyAction';
 import { LEAGUE_TEAMS, type TeamTemplate } from '@/lib/data/teams';
 import type { PickerTeam } from '@/lib/data/leagueImport';
 import { takeStashedUpload } from '@/lib/engine/exhibition';
+import { teamOffenseYards } from '@/lib/engine/teamOffense';
 import { backupLeagueToFreeSlot } from '@/lib/saves/backupToFreeSlot';
 import { type ImportedLeagueData, loadLeagueFromUrl, loadNativeSaveIntoApp, BsfNativeSaveImportError, readUploadedLeagueFile, LeagueFileUploadError } from '@/lib/data/leagueImport';
 import { TeamLogo } from '@/components/ui/TeamLogo';
@@ -472,7 +474,7 @@ function TeamPicker({ realTeams = [] }: { realTeams?: PickerTeam[] }) {
             </span>
           </span>
         ) : (
-          <Link href="/login"><Button size="sm" variant="secondary">Sign In</Button></Link>
+          <Link href={loginHref('home')}><Button size="sm" variant="secondary">Sign In</Button></Link>
         )}
       </div>
       {/* First-visit hero — orients cold traffic (ChatGPT/Google) and drives
@@ -1808,17 +1810,18 @@ function Dashboard() {
               const gp = Math.max(1, gamesPlayed);
               const ppg = userTeam.record.pointsFor / gp;
               const pag = userTeam.record.pointsAgainst / gp;
-              const totalPassYds = roster.reduce((s, p) => s + p.stats.passYards, 0);
-              const totalRushYds = roster.reduce((s, p) => s + p.stats.rushYards, 0);
+              // Yards a player put up for a previous club this season don't count toward his new team.
+              const offenseByTeam = teamOffenseYards(players);
+              const totalPassYds = offenseByTeam.get(userTeam.id)?.passYards ?? 0;
+              const totalRushYds = offenseByTeam.get(userTeam.id)?.rushYards ?? 0;
               const passPerGame = totalPassYds / gp;
               const rushPerGame = totalRushYds / gp;
               const totalYds = totalPassYds + totalRushYds;
 
               const teamStatsList = teams.map(t => {
                 const tgp = Math.max(1, t.record.wins + t.record.losses);
-                const tRoster = players.filter(p => p.teamId === t.id);
-                const tPass = tRoster.reduce((s, p) => s + p.stats.passYards, 0);
-                const tRush = tRoster.reduce((s, p) => s + p.stats.rushYards, 0);
+                const tPass = offenseByTeam.get(t.id)?.passYards ?? 0;
+                const tRush = offenseByTeam.get(t.id)?.rushYards ?? 0;
                 return {
                   id: t.id,
                   ppg: t.record.pointsFor / tgp,

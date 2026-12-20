@@ -25,6 +25,7 @@ import {
 import { formatRecord } from '@/types';
 import { openFeedback } from '@bs/core/feedback/client';
 import { pricingHref } from '@bs/core/analytics/paywall';
+import { loginHref } from '@bs/core/analytics/signup';
 
 const NAV_SECTIONS = [
   {
@@ -336,7 +337,7 @@ function AccountSection() {
     return (
       <div className="p-3 border-t border-[var(--border)]">
         <Link
-          href="/login"
+          href={loginHref('sidebar')}
           className="flex items-center justify-center gap-1 w-full text-xs py-1.5 rounded-lg bg-blue-600/10 text-blue-600 hover:bg-blue-600/20 transition-colors font-medium"
         >
           Sign In
@@ -384,7 +385,7 @@ function AccountSection() {
         <button
           onClick={async () => {
             try { await signOut(); } catch { /* ignore sign out errors */ }
-            window.location.href = '/login';
+            window.location.href = loginHref('sidebar_signout');
           }}
           className="flex-1 text-[10px] text-center py-1 rounded bg-[var(--surface-2)] text-[var(--text-sec)] hover:text-[var(--text)] transition-colors"
         >

@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import { vi } from 'vitest';
 import { convertFbgmLeague } from '@/lib/data/leagueImport';
 import { useGameStore } from '@/lib/engine/store';
+import { teamOffenseYards } from '@/lib/engine/teamOffense';
 
 const ROSTER_URL = '/rosters/FBGM_NFL_Roster_2026_Updated.json';
 const raw = JSON.parse(readFileSync(`public${ROSTER_URL}`, 'utf8'));
@@ -66,6 +67,26 @@ describe('NFL 2026 real-season start', () => {
         sum + (g.homeTeamId === team.id ? g.homeScore : g.awayTeamId === team.id ? g.awayScore : 0), 0);
       expect(team.record.pointsFor).toBe(pf);
     }
+
+    // Team passing/rushing totals count only what each player did in that team's own games: a player who changed
+    // clubs keeps his whole season line, but his old club's yards don't move to the new one (in-game report 12/19,
+    // MIN's totals carrying their new quarterback's yards from his previous team).
+    const offense = teamOffenseYards(s.players);
+    let movedWithYards = 0;
+    for (const team of s.teams) {
+      const mine = new Set(s.players.filter(p => p.teamId === team.id).map(p => p.id));
+      let pass = 0, rush = 0;
+      for (const g of s.schedule.filter(x => x.played && (x.homeTeamId === team.id || x.awayTeamId === team.id))) {
+        for (const [pid, line] of Object.entries(g.playerStats)) {
+          if (!mine.has(pid)) continue;
+          pass += line.passYards ?? 0;
+          rush += line.rushYards ?? 0;
+        }
+      }
+      expect(offense.get(team.id), team.abbreviation).toEqual({ passYards: pass, rushYards: rush });
+      movedWithYards += s.players.filter(p => p.teamId === team.id && p.priorTeamYards).length;
+    }
+    expect(movedWithYards).toBeGreaterThan(0);
 
     // Season stats equal the real 2026 totals in the file's FBGM stats rows.
     const leaders = (raw.players as Array<{ pid: number; stats: FbgmStatRow[] }>)
