@@ -106,6 +106,9 @@ export interface FreeAgentInfo {
   player: BasketballPlayer;
   /** Asking salary, $/year (deterministic per player+season). */
   marketSalary: number;
+  /** His max starting salary, $/year (25/30/35% of cap by service). No demand —
+   *  ask, acceptance bar or counter — may exceed it. */
+  maxSalary?: number;
   desiredYears: number;
   lastTeamId: TeamId | null;
   birdRights: 'full' | 'early' | 'none';
@@ -182,6 +185,7 @@ export function freeAgentInfo(league: LeagueState, playerId: PlayerId): FreeAgen
   return {
     player,
     marketSalary: Math.min(maxSalary, Math.max(minSalary, computed)),
+    maxSalary,
     desiredYears: basketballMarketContractYears(player),
     lastTeamId: lastTeamMap(league)[playerId] ?? null,
     birdRights: (player.sportData as { birdRights: 'full' | 'early' | 'none' }).birdRights,
@@ -285,7 +289,14 @@ export function acceptanceThreshold(
   frac += (0.5 - appeal) * 0.18; // appeal 1.0 → −0.09, appeal 0 → +0.09
   if (isOwnBirdTeam && info.birdRights !== 'none') frac -= 0.04;
   frac = clamp(frac, 0.72, 1.2);
-  return Math.max(competingTotal, Math.round(marketTotal * frac));
+  const bar = Math.max(competingTotal, Math.round(marketTotal * frac));
+  // A max-salary player can't hold out for more than the max: the star / weak-team
+  // premium would otherwise push the bar past what the max-salary rule lets anyone
+  // offer, so the agent countered at a number that was then rejected as illegal.
+  // Floored to the $100K offer grid so a max typed into the offer box clears it.
+  if (info.maxSalary == null) return bar;
+  const maxOnGrid = Math.floor(info.maxSalary / 100_000) * 100_000;
+  return Math.min(bar, maxOnGrid * info.desiredYears);
 }
 
 /** Projected chance the offer is accepted (for the UI), honest to the gate:
@@ -693,7 +704,9 @@ export function negotiateOffer(
   // counter total is at least `targetTotal`, so an exact-match offer closes.
   const targetTotal = Math.max(winBar, marketTotal);
   const years = info.desiredYears;
-  const perYear = Math.max(LEAGUE_MINIMUM_SALARY, Math.ceil(targetTotal / years / 100_000) * 100_000);
+  let perYear = Math.max(LEAGUE_MINIMUM_SALARY, Math.ceil(targetTotal / years / 100_000) * 100_000);
+  // Never counter above his max salary (the $100K ceiling can overshoot it).
+  if (info.maxSalary != null) perYear = Math.min(perYear, Math.max(LEAGUE_MINIMUM_SALARY, info.maxSalary));
   const compNote = competingTotal > 0
     ? ` ${teamLabel(league, competing!.teamId)} is in at ~${faMoney(competingTotal)}.`
     : '';
