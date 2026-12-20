@@ -51,6 +51,15 @@ function lastLine(f: FreeAgentInfo): { ppg: number; text: string } {
   return { ppg: 0, text: '—' };
 }
 
+type FaRec = 'Priority Target' | 'Solid Add' | 'Depth Option' | 'Stretch';
+const REC_EMOJI: Record<FaRec, string> = { 'Priority Target': '🎯', 'Solid Add': '✅', 'Depth Option': '📋', 'Stretch': '🤔' };
+/** Front-office read on a free agent — the Fit column and the intel panel's
+ *  badge share this, so they always agree. */
+function faRec(info: FreeAgentInfo, budget: number): FaRec {
+  const ovr = info.player.ratings.overall;
+  return ovr >= 78 ? 'Priority Target' : ovr >= 70 ? 'Solid Add' : info.marketSalary <= budget ? 'Depth Option' : 'Stretch';
+}
+
 export function FreeAgentTable({
   league, pool, room, budget, appeal, selectedId, onSelect, showActions = true, priceDecay = 1,
 }: {
@@ -75,7 +84,7 @@ export function FreeAgentTable({
   const openPlayer = usePlayerModal();
   const teamById = new Map((league.teams as BasketballTeam[]).map(t => [t.id as string, t]));
   const decayed = priceDecay < 1;
-  const colCount = showActions ? 8 : 7;
+  const colCount = showActions ? 9 : 7;
 
   const rows = [...pool].sort((a, b) => {
     let cmp = 0;
@@ -112,7 +121,7 @@ export function FreeAgentTable({
   );
 
   return (
-    <div className="overflow-auto max-h-[36rem]">
+    <div className="overflow-auto max-h-[70vh]">
       <table className={`w-full text-sm sticky-col ${showActions ? 'sticky-action' : ''}`}>
         <thead className="sticky top-0 z-[2] bg-[var(--surface)] text-[var(--text-sec)] text-[10px] uppercase tracking-wider shadow-[0_1px_0_var(--border)]">
           <tr>
@@ -125,8 +134,11 @@ export function FreeAgentTable({
             {th('age', 'Age', 'text-center hidden sm:table-cell')}
             {th('ovr', 'OVR', 'text-center')}
             {th('pot', 'POT', 'text-center hidden sm:table-cell')}
-            {th('ppg', 'Last', 'text-center hidden sm:table-cell')}
-            {th('ask', 'Ask', `text-right ${showActions ? '' : 'pr-3'}`)}
+            {th('ppg', 'Last Season', 'text-left hidden md:table-cell')}
+            {showActions && (
+              <th className="text-center hidden sm:table-cell" title="Your front office's read: 🎯 Priority Target, ✅ Solid Add, 📋 Depth Option, 🤔 Stretch (over your signing budget). Expand a row for the full intel.">Fit <span className="inline-block w-3 h-3 text-[10px] rounded-full bg-[var(--surface-2)] text-[var(--text-sec)]">?</span></th>
+            )}
+            {th('ask', 'Market', `text-right ${showActions ? '' : 'pr-3'}`)}
             {showActions && <th className="text-right pr-3">Action</th>}
           </tr>
         </thead>
@@ -169,9 +181,14 @@ export function FreeAgentTable({
                     <span className={`font-black text-sm px-1.5 py-0.5 rounded tabular-nums ${ratingChipClass(p.ratings.overall)}`}>{p.ratings.overall}</span>
                   </td>
                   <td className="text-center tabular-nums text-[var(--text-sec)] hidden sm:table-cell">{p.development.potential}</td>
-                  <td className="text-center tabular-nums text-[var(--text-sec)] hidden sm:table-cell whitespace-nowrap">{ll.text}</td>
+                  <td className="text-left text-xs tabular-nums text-[var(--text-sec)] hidden md:table-cell whitespace-nowrap">{ll.text}</td>
+                  {showActions && (
+                    <td className="text-center hidden sm:table-cell">
+                      <span role="img" className="cursor-help" aria-label={`Fit: ${faRec(f, budget)}`} title={faRec(f, budget)}>{REC_EMOJI[faRec(f, budget)]}</span>
+                    </td>
+                  )}
                   <td className={`text-right tabular-nums whitespace-nowrap ${showActions ? '' : 'pr-3'}`}>
-                    {money(f.marketSalary)}
+                    {money(f.marketSalary)}<span className="hidden sm:inline">/yr</span>
                     {decayed && (
                       <span className="text-[10px] text-amber-600 ml-1" title={`Prices at ${Math.round(priceDecay * 100)}% of market`}>↓</span>
                     )}
@@ -183,7 +200,7 @@ export function FreeAgentTable({
                           MOBILE-5: bs-touch-target bumps to 44px on touch. */}
                       <span className="inline-flex" onClick={e => e.stopPropagation()}>
                         <Button size="sm" className="bs-touch-target" onClick={() => onSelect(f)}>
-                          {isSel ? 'Negotiate' : 'Offer'}
+                          Negotiate
                         </Button>
                       </span>
                     </td>
@@ -219,14 +236,14 @@ function FaIntel({ league, info, room, budget, appeal, teamById }: { league: Bas
   const openSpot = league.userTeamId ? rosterCount(league, league.userTeamId) < getMaxRoster(league) : false;
   const minDeal = room <= 0 && openSpot && !competing;
   const compTeam = competing ? teamById.get(competing.teamId) : null;
-  const rec = info.player.ratings.overall >= 78 ? 'Priority Target' : info.player.ratings.overall >= 70 ? 'Solid Add' : affordable ? 'Depth Option' : 'Stretch';
+  const rec = faRec(info, budget);
   const recColor = rec === 'Priority Target' ? '#10b981' : rec === 'Stretch' ? '#d97706' : 'var(--accent-alt)';
   const openPlayer = usePlayerModal();
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-black px-2 py-0.5 rounded" style={{ background: `color-mix(in srgb, ${recColor} 16%, transparent)`, color: recColor }}>{rec}</span>
+        <span className="text-xs font-black px-2 py-0.5 rounded" style={{ background: `color-mix(in srgb, ${recColor} 16%, transparent)`, color: recColor }}>{REC_EMOJI[rec]} {rec}</span>
         {minDeal && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded" style={{ background: 'color-mix(in srgb, #10b981 16%, transparent)', color: '#059669' }} title="Over the cap, but a roster spot is open — you can still sign him to a minimum deal.">available at vet minimum</span>}
         <span className="text-xs text-[var(--text-sec)]">{info.player.sportData.position} · {info.player.ratings.overall} OVR · {info.player.development.potential} POT · age {info.player.age}</span>
       </div>
