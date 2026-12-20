@@ -34,6 +34,7 @@ import type { BasketballRatings } from '@bs/sport-basketball';
 import { getBracket } from '../playoffs';
 import { getHeadCoach } from '../coaching/coaches';
 import { awardOverridesFor, type AwardOverrideKey } from '../godMode/godMode';
+import { awardMinGames, type AwardMinGames } from './minGames';
 
 type LeagueState = BaseLeagueState<BasketballRatings, BasketballStats>;
 type GameResult = BaseGameResult<BasketballStats>;
@@ -48,6 +49,8 @@ export interface SeasonAwards {
   championTeamId: TeamId | null;
   /** Awards whose winner is a commissioner (God Mode) pick, not the vote. */
   overridden: AwardOverrideKey[];
+  /** The games-played bar this season's awards used (see ./minGames). */
+  eligibility: AwardMinGames;
 }
 
 function isPlayoffGame(g: GameResult): boolean {
@@ -104,6 +107,9 @@ export function computeSeasonAwards(league: LeagueState): SeasonAwards | null {
   if (!playedRegular) return null;
 
   const seasonStats = aggregateStats(league.games, g => !isPlayoffGame(g));
+  // Scaled to the games that have box scores this season (an imported real
+  // season starts its player stats mid-year), not a flat 50.
+  const eligibility = awardMinGames(league);
 
   // Hand the engine player copies with their aggregated season totals.
   const players = Object.values(league.players) as BasketballPlayer[];
@@ -151,7 +157,7 @@ export function computeSeasonAwards(league: LeagueState): SeasonAwards | null {
     championshipTeamId: championTeamId ?? undefined,
     finalsStats: finalsStats ? Object.fromEntries(finalsStats) as Record<PlayerId, BasketballStats> : undefined,
     priorSeasonPlayers,
-    minGamesPlayed: 50,
+    minGamesPlayed: eligibility.minGames,
   });
 
   // Commissioner (God Mode) picks replace the voted winner. Applied here so the
@@ -177,5 +183,5 @@ export function computeSeasonAwards(league: LeagueState): SeasonAwards | null {
     overridden.push(key);
   }
 
-  return { season: league.currentSeason, winners, seasonStats, finalsStats, championTeamId, overridden };
+  return { season: league.currentSeason, winners, seasonStats, finalsStats, championTeamId, overridden, eligibility };
 }
