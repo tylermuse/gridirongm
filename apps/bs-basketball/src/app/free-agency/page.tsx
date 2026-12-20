@@ -37,12 +37,16 @@ import { OffseasonStepper } from '@/components/shell/OffseasonStepper';
 import { positionNeeds } from '@/lib/draft/needs';
 import type { BasketballPlayer, BasketballPosition, BasketballTeam } from '@bs/sport-basketball';
 import { getDraft } from '@/lib/draft';
+import { upcomingSeason } from '@/lib/draft/draft';
+import { basketballSalaryCap } from '@bs/sport-basketball';
+import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 
 /**
  * /free-agency — sign players from the free-agent pool (Phase 2D-5).
  *
- * Pool list (last team, OVR, pos, age, Bird rights, market ask) on the left;
- * an offer panel on the right with years + salary, a projected acceptance
+ * Same layout as football's Free Agency: a left rail (roster by position + cap
+ * info), then filters, the negotiation card, and the full-width pool table.
+ * The negotiation card carries years + salary, a projected acceptance
  * estimate, competing-interest note, and a release selector when the roster is
  * full. Offers resolve against simplified multi-team bidding.
  *
@@ -118,11 +122,11 @@ export default function FreeAgencyPage() {
     if (!pulseNonce) return;
     const el = panelRef.current;
     if (!el) return;
-    // Desktop: a sticky side column — scroll only if it's out of view. Phones:
-    // it's a fixed bottom sheet, already on screen.
-    if (window.matchMedia('(min-width: 1024px)').matches) {
+    // Desktop: the card sits above the table — scroll up to it if it's out of
+    // view. Phones: it's a fixed bottom sheet, already on screen.
+    if (window.matchMedia('(min-width: 640px)').matches) {
       const r = el.getBoundingClientRect();
-      if (r.top < 0 || r.top > window.innerHeight * 0.6) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (r.top < 120 || r.top > window.innerHeight * 0.6) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     el.classList.add(...PULSE);
     const t = setTimeout(() => el.classList.remove(...PULSE), 900);
@@ -296,10 +300,12 @@ export default function FreeAgencyPage() {
   }
 
   const capColor = room > 10_000_000 ? '#10b981' : room > 0 ? '#d97706' : '#dc2626';
+  const salaryCap = basketballSalaryCap(upcomingSeason(league));
+  const payroll = salaryCap - room;
   const playerLabel = panelInfo ? `${panelInfo.player.firstName} ${panelInfo.player.lastName}` : '';
 
   return (
-    <main className="max-w-6xl mx-auto p-3 sm:p-5 md:p-8">
+    <main className="max-w-7xl mx-auto p-3 sm:p-5 md:p-8">
       {!inSeason && <OffseasonStepper active="fa" />}
       <PageHeader
         title={inSeason ? 'Sign Free Agents' : 'Free Agency'}
@@ -316,23 +322,6 @@ export default function FreeAgencyPage() {
         }
         right={
           <>
-            {userTeam && (
-              <div className="text-right mr-1">
-                {/* Over-the-cap teams have negative "cap space" — that's normal
-                    (most rosters are over the cap). Frame it as such and surface
-                    what they CAN still spend via exceptions, instead of a bare
-                    red minus that reads like an error. */}
-                <div className="text-2xl font-black tabular-nums leading-tight" style={{ color: capColor }}>{money(Math.abs(room))}</div>
-                {room < 0 ? (
-                  <>
-                    <div className="text-[10px] uppercase tracking-wide opacity-60">Over the cap</div>
-                    <div className="text-[10px] text-[var(--text-sec)]">~{money(budget)}/yr to spend via exceptions</div>
-                  </>
-                ) : (
-                  <div className="text-[10px] uppercase tracking-wide opacity-60">Cap Space</div>
-                )}
-              </div>
-            )}
             {!inSeason && (
               <>
                 <Button size="sm" variant="secondary" disabled={store.loading || faClosed} onClick={() => { void store.advanceFreeAgency(1); }}>Skip Day →</Button>
@@ -356,34 +345,50 @@ export default function FreeAgencyPage() {
                 Start the Season →
               </Button>
             )}
+            {userTeam && (
+              <div className="text-right ml-1">
+                {/* Over-the-cap teams have negative "cap space" — that's normal
+                    (most rosters are over the cap). Frame it as such and surface
+                    what they CAN still spend via exceptions, instead of a bare
+                    red minus that reads like an error. */}
+                <div className="text-2xl font-black tabular-nums leading-tight" style={{ color: capColor }}>{money(Math.abs(room))}</div>
+                {room < 0 ? (
+                  <>
+                    <div className="text-[10px] uppercase tracking-wide opacity-60">Over the cap</div>
+                    <div className="text-[10px] text-[var(--text-sec)]">~{money(budget)}/yr to spend via exceptions</div>
+                  </>
+                ) : (
+                  <div className="text-[10px] uppercase tracking-wide opacity-60">Cap Space</div>
+                )}
+              </div>
+            )}
           </>
         }
       />
 
-      {/* Roster needs — count gaps + quality (upgrade) gaps, so you don't have to
-          flip back to Roster & Lineup to see where you're thin. Each tile filters
-          the pool to that position. */}
-      {userTeam && (
-        <RosterNeeds
-          players={league.players as Record<string, BasketballPlayer>}
-          team={userTeam}
-          active={posFilter}
-          onPick={pickPosition}
-        />
-      )}
-
       {/* FA day clock + price-decay phase — offseason window only. */}
       {!inSeason && (
-        <div className="mb-5">
-          <div className="flex items-center justify-between text-xs mb-1">
-            <span className="font-bold tabular-nums" style={{ color: 'var(--accent)' }}>Day {faDay} of {FA_DAYS}</span>
-            <span className="font-bold" style={{ color: phase.color }}>
-              {phase.label} · prices at {decayPct}%{faClosed ? ' · window closed' : ''}
-            </span>
-          </div>
+        <div className="mb-4">
           <div className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--surface-2)' }}>
             <div className="h-full rounded-full transition-all" style={{ width: `${(faDay / FA_DAYS) * 100}%`, background: phase.color }} />
           </div>
+          <div className="flex justify-between text-[10px] text-[var(--text-sec)] mt-1">
+            <span>Day 1</span>
+            <span className="font-bold" style={{ color: phase.color }}>{phase.label}{faClosed ? ' · window closed' : ''}</span>
+            <span>Day {FA_DAYS}</span>
+          </div>
+        </div>
+      )}
+
+      {/* Phones: the roster-needs strip up top (the left rail is desktop-only). */}
+      {userTeam && (
+        <div className="md:hidden">
+          <RosterNeeds
+            players={league.players as Record<string, BasketballPlayer>}
+            team={userTeam}
+            active={posFilter}
+            onPick={pickPosition}
+          />
         </div>
       )}
 
@@ -396,10 +401,53 @@ export default function FreeAgencyPage() {
           />
         </div>
       ) : (
-        <>
+        <div className={userTeam ? 'grid grid-cols-1 md:grid-cols-[240px_1fr] gap-6' : undefined}>
+          {/* ── Left rail: roster by position + cap info (desktop) ── */}
+          {userTeam && (
+            <div className="hidden md:block space-y-4">
+              <RosterNeeds
+                variant="rail"
+                players={league.players as Record<string, BasketballPlayer>}
+                team={userTeam}
+                active={posFilter}
+                onPick={pickPosition}
+                maxRoster={maxRoster}
+              />
+              <Card>
+                <CardHeader><CardTitle>Cap Info</CardTitle></CardHeader>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-[var(--text-sec)]">Payroll</span>
+                    <span className="font-mono">{money(payroll)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[var(--text-sec)]">Cap</span>
+                    <span className="font-mono">{money(salaryCap)}</span>
+                  </div>
+                  <div className="border-t border-[var(--border)] pt-2 flex justify-between">
+                    <span className="text-[var(--text-sec)]">Space</span>
+                    <span className="font-mono font-bold" style={{ color: room > 0 ? '#10b981' : '#dc2626' }}>{money(room)}</span>
+                  </div>
+                  <div className="flex justify-between" title="The most you can offer one free agent per year: cap room, or your best remaining exception when over the cap.">
+                    <span className="text-[var(--text-sec)]">Can offer</span>
+                    <span className="font-mono">{money(budget)}/yr</span>
+                  </div>
+                  {remainingChannels.map(c => (
+                    <div key={c.id} className="flex justify-between text-xs text-[var(--text-sec)]">
+                      <span>{c.label}</span>
+                      <span className="font-mono">{money(c.max)}</span>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            </div>
+          )}
+
+          {/* ── Right: filters, negotiation card, pool table ── */}
+          <div className="space-y-4 min-w-0">
           {/* Position filter + affordable toggle. Clicking the active position
               returns to ALL. */}
-          <div className="flex flex-wrap items-center gap-2 mb-4">
+          <div className="flex flex-wrap items-center gap-2">
             <SegmentedControl
               size="sm"
               options={POS_OPTIONS}
@@ -422,57 +470,17 @@ export default function FreeAgencyPage() {
             )}
           </div>
 
-          <div className="grid lg:grid-cols-[1.3fr_1fr] gap-6">
-            {/* Pool */}
-            <section className="rounded-xl border bg-[var(--surface)] overflow-hidden self-start min-w-0" style={{ borderColor: 'var(--border)' }}>
-              <h2 className="px-3 py-2 font-bold border-b text-sm" style={{ borderColor: 'var(--border)', background: 'var(--surface-2)' }}>
-                Available ({pool.length}{pool.length !== allPool.length ? ` of ${allPool.length}` : ''})
-              </h2>
-              {pool.length === 0 ? (
-                <div className="px-4 py-10 text-center text-sm text-[var(--text-sec)] space-y-2">
-                  <div>No free agents match your filters.</div>
-                  {affordableOnly && (
-                    <div className="text-xs">Nobody left fits your {money(budget)}/yr signing budget{posFilter !== 'ALL' ? ` at ${posFilter}` : ''}.</div>
-                  )}
-                  <button type="button" onClick={resetFilters} className="text-xs font-bold text-[var(--accent)] hover:underline">
-                    Show all free agents
-                  </button>
-                </div>
-              ) : (
-                <FreeAgentTable
-                  league={league}
-                  pool={pool}
-                  room={room}
-                  budget={budget}
-                  appeal={appeal}
-                  selectedId={selectedId}
-                  onSelect={selectFa}
-                  showActions={!!userTeamId}
-                  priceDecay={decay}
-                />
-              )}
-            </section>
-
-            {/* Offer panel — a bottom sheet on phones/tablets (so tapping Offer
-                brings it up in place, results included), a sticky side column
-                on desktop. */}
-            {panelOpen && <div className="lg:hidden fixed inset-0 z-40 bg-black/40" onClick={closePanel} />}
+            {/* Negotiation card — above the table on desktop (football's
+                layout), a bottom sheet on phones so tapping Negotiate brings
+                it up in place, results included. */}
+            {panelOpen && <div className="sm:hidden fixed inset-0 z-40 bg-black/40" onClick={closePanel} />}
+            {panelOpen && (
             <section
-              className={panelOpen
-                ? 'max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-50 max-lg:max-h-[85vh] max-lg:overflow-y-auto max-lg:rounded-t-2xl max-lg:border-t max-lg:shadow-2xl max-lg:p-3 max-lg:bg-[var(--surface)] lg:sticky lg:top-32 lg:self-start'
-                : 'lg:sticky lg:top-32 lg:self-start'}
-              style={panelOpen ? { borderColor: 'var(--border)' } : undefined}
+              className="max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-50 max-sm:max-h-[85vh] max-sm:overflow-y-auto max-sm:rounded-t-2xl max-sm:border-t max-sm:shadow-2xl max-sm:p-3 max-sm:bg-[var(--surface)]"
+              style={{ borderColor: 'var(--border)' }}
             >
               <div ref={panelRef} className="rounded-xl transition-shadow scroll-mt-32">
-                {!userTeamId ? (
-                  <div className="rounded-xl border bg-[var(--surface)] p-8 text-center text-sm text-[var(--text-sec)]" style={{ borderColor: 'var(--border)' }}>
-                    You&apos;re spectating — pick a team to sign free agents.
-                  </div>
-                ) : !panelInfo ? (
-                  <div className="rounded-xl border bg-[var(--surface)] p-8 text-center text-sm text-[var(--text-sec)]" style={{ borderColor: 'var(--border)' }}>
-                    Select a free agent to make an offer.
-                  </div>
-                ) : (
+                {panelInfo && (
                   <div className="rounded-xl border bg-[var(--surface)] p-4" style={{ borderColor: 'var(--border)' }}>
                     <div className="flex items-start gap-3 mb-3">
                       <PlayerAvatar firstName={panelInfo.player.firstName} lastName={panelInfo.player.lastName} primaryColor="#444" secondaryColor="#fff" photoUrl={panelInfo.player.sportData.photoUrl} size="lg" />
@@ -633,7 +641,7 @@ export default function FreeAgencyPage() {
 
                         <Button
                           variant="primary"
-                          className="w-full"
+                          className="w-full sm:w-auto"
                           busy={submitting}
                           disabled={store.loading || (rosterFull && !releaseId) || overBudget}
                           onClick={() => void makeOffer()}
@@ -646,8 +654,39 @@ export default function FreeAgencyPage() {
                 )}
               </div>
             </section>
+            )}
+            {/* Pool */}
+            <section className="rounded-xl border bg-[var(--surface)] overflow-hidden self-start min-w-0" style={{ borderColor: 'var(--border)' }}>
+              <h2 className="px-3 py-2 font-bold border-b text-sm" style={{ borderColor: 'var(--border)', background: 'var(--surface-2)' }}>
+                Available ({pool.length}{pool.length !== allPool.length ? ` of ${allPool.length}` : ''})
+              </h2>
+              {pool.length === 0 ? (
+                <div className="px-4 py-10 text-center text-sm text-[var(--text-sec)] space-y-2">
+                  <div>No free agents match your filters.</div>
+                  {affordableOnly && (
+                    <div className="text-xs">Nobody left fits your {money(budget)}/yr signing budget{posFilter !== 'ALL' ? ` at ${posFilter}` : ''}.</div>
+                  )}
+                  <button type="button" onClick={resetFilters} className="text-xs font-bold text-[var(--accent)] hover:underline">
+                    Show all free agents
+                  </button>
+                </div>
+              ) : (
+                <FreeAgentTable
+                  league={league}
+                  pool={pool}
+                  room={room}
+                  budget={budget}
+                  appeal={appeal}
+                  selectedId={selectedId}
+                  onSelect={selectFa}
+                  showActions={!!userTeamId}
+                  priceDecay={decay}
+                />
+              )}
+            </section>
+
           </div>
-        </>
+        </div>
       )}
     </main>
   );
@@ -664,11 +703,14 @@ export default function FreeAgencyPage() {
  * is a button that filters the pool to that position (again → back to ALL).
  */
 const STARTER_OVR = 75;
-function RosterNeeds({ players, team, active, onPick }: {
+function RosterNeeds({ players, team, active, onPick, variant = 'tiles', maxRoster }: {
   players: Record<string, BasketballPlayer>;
   team: BasketballTeam;
   active: PosFilter;
   onPick: (pos: BasketballPosition) => void;
+  /** 'rail' = football's left-rail list (desktop); 'tiles' = the phone strip. */
+  variant?: 'tiles' | 'rail';
+  maxRoster?: number;
 }) {
   const POS: BasketballPosition[] = ['PG', 'SG', 'SF', 'PF', 'C'];
   const needs = positionNeeds(team, players);
@@ -694,8 +736,45 @@ function RosterNeeds({ players, team, active, onPick }: {
   });
   const gaps = items.filter(i => i.kind !== 'ok');
 
+  if (variant === 'rail') {
+    return (
+      <Card>
+        <CardHeader><CardTitle>Roster ({team.playerIds.length}{maxRoster ? `/${maxRoster}` : ''})</CardTitle></CardHeader>
+        <div className="space-y-1.5">
+          {items.map(i => {
+            const on = active === i.pos;
+            return (
+              <button
+                key={i.pos}
+                type="button"
+                onClick={() => onPick(i.pos)}
+                aria-pressed={on}
+                title={`${i.count} on the roster · best ${i.best || '—'} OVR · ${on ? 'show all positions' : `show ${i.pos} free agents`}`}
+                className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left border transition-colors ${on ? '' : 'border-transparent hover:bg-[var(--surface-2)]'}`}
+                style={on
+                  ? { background: 'color-mix(in srgb, var(--accent) 16%, transparent)', borderColor: 'color-mix(in srgb, var(--accent) 45%, transparent)' }
+                  : undefined}
+              >
+                <span className="w-7 text-xs font-bold shrink-0">{i.pos}</span>
+                <div className="flex-1">
+                  <div className="h-1.5 rounded-full bg-[var(--surface-2)] overflow-hidden">
+                    <div className="h-full rounded-full transition-all" style={{ width: `${Math.min(100, (i.count / 4) * 100)}%`, background: i.color }} />
+                  </div>
+                </div>
+                <span className="text-xs tabular-nums text-[var(--text-sec)] w-4 text-right">{i.count}</span>
+                <span className="text-[10px] font-bold uppercase w-14 text-right" style={{ color: i.kind === 'ok' ? 'var(--text-sec)' : i.color }}>
+                  {i.kind === 'ok' ? `${i.best} ovr` : i.note}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </Card>
+    );
+  }
+
   return (
-    <div className="rounded-xl border bg-[var(--surface)] px-4 py-3 mb-5" style={{ borderColor: 'var(--border)' }}>
+    <div className="rounded-xl border bg-[var(--surface)] px-4 py-3 mb-4" style={{ borderColor: 'var(--border)' }}>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mb-2">
         <span className="text-[10px] uppercase tracking-widest text-[var(--text-sec)]">Roster needs</span>
         <span className="text-xs text-[var(--text-sec)]">
