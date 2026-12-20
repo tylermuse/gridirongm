@@ -165,7 +165,7 @@ function CardView({ card, position, total }: { card: MomentCard; position: numbe
           role="dialog"
           aria-modal="true"
           aria-label={moment.headline}
-          className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-white/75 backdrop-blur-sm"
+          className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-[var(--bg)]/75 backdrop-blur-sm"
           onClick={next}
         >
           <BigCard moment={moment} reduced={reduced} onContinue={next} footer={<>{counter}{skipAllButton}</>} />
@@ -178,7 +178,7 @@ function CardView({ card, position, total }: { card: MomentCard; position: numbe
     <div className="fixed inset-x-0 top-28 z-[9990] flex justify-center px-3 pointer-events-none" role="status" aria-live="polite">
       <div
         onClick={next}
-        className={`moment-banner pointer-events-auto w-full max-w-md cursor-pointer rounded-xl border bg-white shadow-lg overflow-hidden ${
+        className={`moment-banner pointer-events-auto w-full max-w-md cursor-pointer rounded-xl border bg-[var(--surface)] shadow-lg overflow-hidden ${
           moment?.tone === 'sombre' ? 'border-slate-300' : 'border-[var(--border)]'
         }`}
       >
@@ -215,9 +215,9 @@ function BannerBody({ moment }: { moment: Moment }) {
   return (
     <>
       <div className="flex items-start justify-between gap-3">
-        <div className={`font-display text-base leading-tight ${sombre ? 'text-slate-600' : 'text-[var(--text)]'}`}>{moment.headline}</div>
+        <div className={`font-display text-base leading-tight ${sombre ? 'text-[var(--text-sec)]' : 'text-[var(--text)]'}`}>{moment.headline}</div>
         {moment.userScore != null && moment.oppScore != null && (
-          <div className={`shrink-0 text-base font-black tabular-nums ${sombre ? 'text-slate-500' : 'text-[var(--text)]'}`}>
+          <div className={`shrink-0 text-base font-black tabular-nums ${sombre ? 'text-[var(--text-sec)]' : 'text-[var(--text)]'}`}>
             {moment.userScore}-{moment.oppScore}
           </div>
         )}
@@ -235,7 +235,7 @@ function AlsoBody({ moments }: { moments: Moment[] }) {
       <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-sec)]">{oneWeek ? 'Also this week' : 'Also in this stretch'}</div>
       <ul className="mt-1 space-y-0.5">
         {moments.map(m => (
-          <li key={m.id} className={`text-sm font-semibold leading-snug ${m.tone === 'sombre' ? 'text-slate-500' : 'text-[var(--text)]'}`}>
+          <li key={m.id} className={`text-sm font-semibold leading-snug ${m.tone === 'sombre' ? 'text-[var(--text-sec)]' : 'text-[var(--text)]'}`}>
             {m.headline}
           </li>
         ))}
@@ -255,7 +255,7 @@ function BigCard({ moment, reduced, onContinue, footer }: { moment: Moment; redu
 
   return (
     <div
-      className="moment-pop w-full max-w-sm overflow-hidden rounded-2xl border border-[var(--border)] bg-white shadow-2xl"
+      className="moment-pop w-full max-w-sm overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl"
       onClick={(e) => e.stopPropagation()}
     >
       <div
@@ -269,7 +269,7 @@ function BigCard({ moment, reduced, onContinue, footer }: { moment: Moment; redu
         {hasScore && (
           <div className="mt-4 flex items-end justify-center gap-5">
             <div>
-              <div className="text-5xl font-black tabular-nums leading-none" style={{ color: 'var(--team-primary, #111827)' }}>{userScore}</div>
+              <div className="team-color-text text-5xl font-black tabular-nums leading-none" style={{ color: 'var(--team-primary, #111827)' }}>{userScore}</div>
               <div className="mt-1 text-xs font-bold text-[var(--text-sec)]">{user?.abbreviation ?? 'YOU'}</div>
             </div>
             <div className="pb-5 text-xl text-[var(--text-sec)]">-</div>

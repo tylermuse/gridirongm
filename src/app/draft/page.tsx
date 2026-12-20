@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { AdSlot } from '@/components/AdSlot';
 import { useRouter } from 'next/navigation';
-import { useGameStore, flushToStorage } from '@/lib/engine/store';
+import { useGameStore, flushToStorage, draftHasStarted, replaceableProspectIds } from '@/lib/engine/store';
 import { isDraftOver } from '@/lib/engine/draftStatus';
 import { GameShell } from '@/components/game/GameShell';
 import { SpectatorBanner } from '@/components/game/SpectatorBanner';
@@ -754,20 +754,69 @@ function ScoutEvaluationPanel({
 
 const VALID_POSITIONS = new Set(['QB','RB','WR','TE','OL','DL','LB','CB','S','K','P']);
 
+type ImportMode = 'add' | 'replace';
+type ImportResult = { count: number; skipped: number; removed?: number; blocked?: boolean };
+
+/** Add to the class or replace it. Replace is offered until the draft's first pick. */
+function ImportModeToggle({ mode, onChange, year }: { mode: ImportMode; onChange: (mode: ImportMode) => void; year: number }) {
+  const started = useGameStore(s => draftHasStarted(s));
+  const removing = useGameStore(s => replaceableProspectIds(s, year).length);
+  const active = started ? 'add' : mode;
+  const pill = (value: ImportMode, label: string, disabled = false) => (
+    <button
+      type="button"
+      disabled={disabled}
+      aria-pressed={active === value}
+      onClick={() => onChange(value)}
+      className={`px-3 py-1 text-xs font-bold rounded-md transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+        active === value ? 'bg-blue-600 text-white' : 'text-[var(--text-sec)] hover:text-[var(--text)]'
+      }`}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div>
+      <div className="block text-xs font-bold text-[var(--text-sec)] mb-1">Import Mode</div>
+      <div className="inline-flex gap-1 p-1 rounded-lg border border-[var(--border)] bg-[var(--bg)]">
+        {pill('add', 'Add to class')}
+        {pill('replace', 'Replace class', started)}
+      </div>
+      <div className="mt-1 text-xs text-[var(--text-sec)]">
+        {started
+          ? 'Replace is only available before the first pick of the draft.'
+          : active === 'add'
+            ? 'Adds these prospects to the class that is already there.'
+            : removing > 0
+              ? `Removes the ${removing} un-drafted prospect${removing !== 1 ? 's' : ''} in the ${year} class, then imports yours. Nothing is removed if the file has no valid prospects.`
+              : `No ${year} prospects are in the league yet, so there is nothing to remove. Your file becomes the ${year} class.`}
+      </div>
+    </div>
+  );
+}
+
+function importResultLine(result: ImportResult): string {
+  if (result.blocked) return 'The draft has already started, so the class can no longer be replaced. Nothing was changed.';
+  if (result.count === 0) return 'No valid prospects in that file. Nothing was changed.';
+  const replaced = result.removed ? ` and removed the ${result.removed} they replaced` : '';
+  return `Imported ${result.count} prospect${result.count !== 1 ? 's' : ''}${replaced}.`;
+}
+
 function ImportDraftClassModal({
   season,
   onImport,
   onClose,
 }: {
   season: number;
-  onImport: (prospects: ImportedProspect[], targetYear: number) => { count: number; skipped: number };
+  onImport: (prospects: ImportedProspect[], targetYear: number, mode: ImportMode) => ImportResult;
   onClose: () => void;
 }) {
   const [jsonText, setJsonText] = useState('');
   const [targetYear, setTargetYear] = useState(season);
+  const [mode, setMode] = useState<ImportMode>('add');
   const [parsed, setParsed] = useState<ImportedProspect[] | null>(null);
   const [parseError, setParseError] = useState<string | null>(null);
-  const [result, setResult] = useState<{ count: number; skipped: number } | null>(null);
+  const [result, setResult] = useState<ImportResult | null>(null);
 
   function tryParse(text: string) {
     setJsonText(text);
@@ -822,7 +871,7 @@ function ImportDraftClassModal({
 
   function handleImport() {
     if (!parsed || parsed.length === 0) return;
-    const res = onImport(parsed, targetYear);
+    const res = onImport(parsed, targetYear, mode);
     setResult(res);
   }
 
@@ -842,8 +891,8 @@ function ImportDraftClassModal({
         <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
           {result ? (
             <div className="text-center py-8 space-y-3">
-              <div className="text-4xl">&#9989;</div>
-              <div className="text-lg font-bold">Imported {result.count} prospect{result.count !== 1 ? 's' : ''}</div>
+              <div className="text-4xl">{result.count > 0 ? '\u2705' : '\u26A0\uFE0F'}</div>
+              <div className="text-lg font-bold">{importResultLine(result)}</div>
               {result.skipped > 0 && (
                 <div className="text-sm text-amber-600">{result.skipped} invalid entries skipped.</div>
               )}
@@ -861,6 +910,8 @@ function ImportDraftClassModal({
                   className="w-24 px-2 py-1 text-sm border border-[var(--border)] rounded-lg bg-[var(--bg)]"
                 />
               </div>
+
+              <ImportModeToggle mode={mode} onChange={setMode} year={targetYear} />
 
               {/* File upload */}
               <div>
@@ -941,7 +992,7 @@ function ImportDraftClassModal({
               disabled={!parsed || parsed.length === 0}
               onClick={handleImport}
             >
-              Import {parsed ? `${parsed.length} Prospect${parsed.length !== 1 ? 's' : ''}` : ''}
+              {mode === 'replace' ? 'Replace with' : 'Import'} {parsed ? `${parsed.length} Prospect${parsed.length !== 1 ? 's' : ''}` : ''}
             </Button>
           </div>
         )}
@@ -962,9 +1013,12 @@ function ImportDraftClassPanel({ season }: { season: number }) {
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState<ImportedProspect[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<{ count: number; skipped: number } | null>(null);
+  const [result, setResult] = useState<ImportResult | null>(null);
+  const [mode, setMode] = useState<ImportMode>('add');
   const fileRef = useRef<HTMLInputElement>(null);
   const { importDraftClass, players, freeAgents } = useGameStore();
+  // The class on the board belongs to the open draft's year, which is next season's once this one is played.
+  const classYear = useGameStore(s => s.currentDraftYear ?? s.season);
 
   function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -1010,7 +1064,7 @@ function ImportDraftClassPanel({ season }: { season: number }) {
 
   function handleImport() {
     if (!preview) return;
-    const res = importDraftClass(preview, season);
+    const res = importDraftClass(preview, season, mode);
     setResult(res);
     setPreview(null);
     if (fileRef.current) fileRef.current.value = '';
@@ -1075,6 +1129,8 @@ function ImportDraftClassPanel({ season }: { season: number }) {
           className="text-xs file:mr-3 file:px-3 file:py-1.5 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-blue-600 file:text-white file:cursor-pointer"
         />
 
+        <ImportModeToggle mode={mode} onChange={setMode} year={classYear} />
+
         {error && <div className="text-xs text-red-600 bg-red-50 p-2 rounded">{error}</div>}
 
         {preview && (
@@ -1106,15 +1162,15 @@ function ImportDraftClassPanel({ season }: { season: number }) {
               </table>
             </div>
             <div className="flex gap-2">
-              <Button size="sm" onClick={handleImport}>Import {preview.length} Prospects</Button>
+              <Button size="sm" onClick={handleImport}>{mode === 'replace' ? 'Replace with' : 'Import'} {preview.length} Prospects</Button>
               <Button size="sm" variant="ghost" onClick={() => { setPreview(null); if (fileRef.current) fileRef.current.value = ''; }}>Cancel</Button>
             </div>
           </div>
         )}
 
         {result && (
-          <div className="text-xs bg-green-50 border border-green-200 rounded-lg p-2">
-            ✅ Imported {result.count} prospects.{result.skipped > 0 && ` (${result.skipped} skipped due to invalid data)`}
+          <div className={`text-xs rounded-lg p-2 border ${result.count > 0 ? 'bg-green-50 border-green-200 text-green-900' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
+            {result.count > 0 ? '✅ ' : '⚠️ '}{importResultLine(result)}{result.skipped > 0 && ` (${result.skipped} skipped due to invalid data)`}
           </div>
         )}
 
@@ -1256,7 +1312,7 @@ export default function DraftPage() {
         {showImportModal && (
           <ImportDraftClassModal
             season={season}
-            onImport={(prospects, targetYear) => importDraftClass(prospects, targetYear)}
+            onImport={(prospects, targetYear, mode) => importDraftClass(prospects, targetYear, mode)}
             onClose={() => setShowImportModal(false)}
           />
         )}
@@ -1516,7 +1572,7 @@ export default function DraftPage() {
         {showImportModal && (
           <ImportDraftClassModal
             season={season}
-            onImport={(prospects, targetYear) => importDraftClass(prospects, targetYear)}
+            onImport={(prospects, targetYear, mode) => importDraftClass(prospects, targetYear, mode)}
             onClose={() => setShowImportModal(false)}
           />
         )}

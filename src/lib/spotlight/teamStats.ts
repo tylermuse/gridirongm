@@ -6,6 +6,7 @@
  * keyword matcher so the stat a host is talking about gets highlighted.
  */
 import type { Player, Team } from '@/types';
+import { teamOffenseYards } from '@/lib/engine/teamOffense';
 
 export type ShowStatKey = 'ppg' | 'pag' | 'pass' | 'rush' | 'yds';
 
@@ -27,15 +28,11 @@ export function computeShowStatLine(team: Team, allTeams: Team[], allPlayers: Pl
   const gp = team.record.wins + team.record.losses;
   if (gp === 0) return null;
 
+  const offense = teamOffenseYards(allPlayers);
   const rows = allTeams.map(t => {
     const tgp = Math.max(1, t.record.wins + t.record.losses);
-    let pass = 0;
-    let rush = 0;
-    for (const p of allPlayers) {
-      if (p.teamId !== t.id) continue;
-      pass += p.stats.passYards;
-      rush += p.stats.rushYards;
-    }
+    const pass = offense.get(t.id)?.passYards ?? 0;
+    const rush = offense.get(t.id)?.rushYards ?? 0;
     return {
       id: t.id,
       ppg: t.record.pointsFor / tgp,

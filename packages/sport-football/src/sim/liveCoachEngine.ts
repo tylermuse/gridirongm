@@ -1348,7 +1348,11 @@ export function createLiveCoachEngine(
     // Consume the runoff owed by the previous play before running this one.
     // A timeout would have zeroed this out.
     if ((state.pendingRunoff ?? 0) > 0) {
-      advanceClock(state.pendingRunoff!);
+      // A play the user called while the clock still showed time always snaps: the offense hurries to the line and
+      // gets it off with a second left, instead of the runoff ending the quarter with the call never run. With no
+      // call (auto-sim, the CPU's snaps) the full runoff comes off and the clock can expire.
+      const owed = state.pendingRunoff!;
+      advanceClock(userCall && state.timeSecs > 0 ? Math.min(owed, state.timeSecs - 1) : owed);
       state.pendingRunoff = 0;
       checkTwoMinWarning(events);
       if (state.timeSecs <= 0) {
