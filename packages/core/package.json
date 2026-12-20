@@ -25,6 +25,7 @@
     "./billing": "./src/billing/index.ts",
     "./billing/checkout-events": "./src/billing/checkoutEvents.ts",
     "./podcast": "./src/podcast/index.ts",
+    "./speech": "./src/speech/spokenDecimals.ts",
     "./supabase/cloud-saves": "./src/supabase/cloudSaves.ts"
   },
   "scripts": {

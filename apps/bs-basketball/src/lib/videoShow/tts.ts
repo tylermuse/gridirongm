@@ -5,6 +5,8 @@
  * Server-only.
  */
 
+import { speakRateDecimals } from '@bs/core/speech';
+
 // ── Voice Config ──────────────────────────────────────────────────────
 export const ELEVENLABS_API_KEY = process.env.ELEVENLABS_API_KEY;
 const ELEVENLABS_BASE = 'https://api.elevenlabs.io/v1';
@@ -20,7 +22,8 @@ export const MODEL_ID = 'eleven_multilingual_v2';
 // TTS engines read text literally — expand abbreviations and symbols
 // so the voices say "points a game" instead of "P P G", "$55 million" instead of "$55M", etc.
 export function normalizeTtsText(text: string): string {
-  let t = text;
+  // ".500" → "five hundred" (win percentages, shooting splits)
+  let t = speakRateDecimals(text);
 
   // Money: "$55M" → "55 million dollars", "$4.2M" → "4.2 million dollars"
   t = t.replace(/\$(\d+(?:\.\d+)?)\s*[Mm]/g, '$1 million dollars');
