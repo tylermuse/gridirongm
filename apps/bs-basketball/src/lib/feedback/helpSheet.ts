@@ -13,7 +13,7 @@
  * - This is the Hoops sheet. BS Football has its own (src/lib/feedback at the
  *   repo root) and the two games differ, so never copy a line across unchecked.
  *
- * Last checked against the code: 2026-11-15 (guest backup banner line added 2026-12-19).
+ * Last checked against the code: 2026-11-15 (guest backup banner line added 2026-12-19; celebration cards added 2026-12-20).
  */
 
 const IN_SEASON = `
@@ -66,6 +66,7 @@ SIMMING AND ADVANCING
 - Once the regular season is over, press "Start Playoffs". The top 6 in each conference are in and seeds 7 to 10 play a play-in; every round after that is best-of-7. Playoff buttons: "Sim Day", "Sim Round" and "Sim All Playoffs".
 - After the Finals, "Enter Offseason" (top bar, or "Enter Offseason →" on the Dashboard) starts the offseason.
 - Injuries can leave you with fewer than five healthy players; the game then plays short-handed instead of stopping.
+- Celebration cards: after a sim, a card can appear when your team clinches a play-in spot, a playoff spot or the top seed, wins 7 in a row (then every 3 more), wins a play-in game or a playoff series, or wins the title. "Continue" (or Enter or Escape) closes it; "Skip all" closes every card still waiting. A long sim shows one summary card. Not in the game: a setting to turn the cards off.
 
 INJURIES
 - Injury report: "Roster & Lineup", "Injuries" tab ("GTD" or "OUT" and days left). The Dashboard shows a "🏥 Availability Report" card when someone is hurt or suspended.
