@@ -10,6 +10,8 @@
  * so it must use relative imports only.
  */
 
+import { speakRateDecimals } from '@bs/core/speech';
+
 export type PodcastSpeakerId = 'stats' | 'hottake' | 'fans' | 'player';
 
 export interface PodcastExchange {
@@ -75,7 +77,8 @@ export function buildPodcastScript(topics: PodcastTopic[], teamName: string): Po
 // the voices say "rebounds" instead of "R E B", "$55 million" instead of
 // "$55M", etc. Also used by the browser-voice fallback.
 export function normalizeTtsText(text: string): string {
-  let t = text;
+  // ".500" → "five hundred" (win percentages, shooting splits)
+  let t = speakRateDecimals(text);
 
   // Money: "$55M" → "55 million dollars", "$4.2M" → "4.2 million dollars"
   t = t.replace(/\$(\d+(?:\.\d+)?)\s*[Mm]/g, '$1 million dollars');
