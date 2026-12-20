@@ -55,7 +55,8 @@ DURING A LIVE GAME
 - Subbing players in, calling timeouts or calling plays during a live game: not in the game. Players rotate automatically from your saved lineup and bench order, and strategy and minutes cannot be changed mid-game. To change who plays, edit the "Lineup" tab (and the "📋 Game Plan") before the next game.
 - Why: games are simulated before you watch them. "Watch Live" sims the league up to your game and then replays it play by play, so the result is already decided.
 - To watch your game: the red "Watch Live" button in the top bar, or "▶ Watch Live" on the Dashboard's next-game card (the one that works on phones). The Playoffs page has its own "▶ Watch Live". Your games open with a pregame show: press "🏀 Tip Off".
-- Live controls: "⏸ Pause" / "▶ Play", speeds "1×", "2×", "5×" and "Max", "Next quarter ⏭", "Skip to final →" and "Exit". At halftime press "Start the 2nd half ▶". At the end, "Box Score →".
+- Live controls: "⏸ Pause" / "▶ Play", speeds "1×", "2×", "5×" and "Max", "Next quarter ⏭", "Skip to final →" and "Exit". At halftime press "Start the 2nd half ▶".
+- When the game ends (or after "Skip to final →") a game-over card shows the result: "Victory" or "Defeat" for your team's game, with overtime noted, or "Final" for a game your team is not in. It lists the final score, the top performer and one key stat. "Continue" closes the game, "Box Score" keeps it open on the box score. The ✕ on the card puts it away; after that "Box Score →" opens the full box score page and "Close" leaves the game.
 - "🎥 Court Cam" in the live game controls shows every possession in live 3D. It is a Premium feature, but some free players get 3 free Court Cam games a week; for them the button shows how many are left. A game counts once a quarter ends while Court Cam is playing it, and the count resets every Monday. Once they are used up, games play without Court Cam. Premium has unlimited Court Cam.
 - A finished game's box score page has a "▶ Replay" button (with "Watch" in front of it on wider screens) that replays the game.
 
@@ -179,7 +180,9 @@ ACCOUNT AND PREMIUM
 OTHER PAGES
 - "Rankings": "Power Rankings", "Award Race", "Awards" and "GM Rankings". "GM Rankings" has the "🌍 Global GM Board" (an online board of signed-in players; your season is sent when you press "Enter Offseason"; leagues started from an imported roster and spectator leagues are not included) and a ranking of every GM in your league.
 - "Stats": league leaders and team stats. "Player Search" finds any player and has "⚖️ Compare". "News" has league news and the season recap. "History": past champions, awards, stat leaders and retired players. "Transactions": every trade, signing and release.
+- Real-season league stats: the real results so far come in as final scores only. The record and points per game cover the whole season; player stats and team rebounds, assists, steals, blocks and shooting start with the first game you sim. Until then the Dashboard says "Stats start with your first game.", then shows a "Since day N" note.
 - "The Show" is the weekly two-host show about your league, and "The Booth" button at the bottom-right of in-game screens lets you ask the hosts questions. "Buzz" is a social-media-style feed.
+- Listening to "The Show": the written episode is free for everyone, and hearing the two hosts (studio audio) is Premium. If the player says "Studio audio unavailable", the episode cannot be played right now: read the transcript under the note, and press "Retry" if the note offers it. Not in the game: a browser or device voice that reads the show aloud.
 - Seeing what changed in an update: updates are announced in the Discord (https://discord.gg/RMtusS2GKW, "Join the Community" in the sidebar). A "What's new in BS Hoops" window also pops up once when you open your league after an update. Not in the game: a changelog page you can reopen.
 `;
 

@@ -85,7 +85,8 @@ function audioResponse(buffer: Buffer, lineBytes: number[] | null): NextResponse
 export async function POST(request: Request) {
   try {
     if (!ELEVENLABS_API_KEY) {
-      // 503 + code so the client can fall back to the browser voice quietly.
+      // 503 + code so the client can show its "not set up" note and the
+      // transcript, without retrying.
       return NextResponse.json(
         { error: 'ELEVENLABS_API_KEY not configured', code: 'not_configured' },
         { status: 503 }

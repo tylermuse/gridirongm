@@ -5,24 +5,22 @@ import Link from 'next/link';
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
 import { EPISODE_PACK } from '@bs/core/billing';
 import { SPOTLIGHT_HOSTS, type SpotlightEpisode } from '@/lib/show/spotlight';
-import { normalizeTtsText, type PodcastSpeaker } from '@/lib/show/podcastScript';
+import type { PodcastSpeaker } from '@/lib/show/podcastScript';
 import {
   buildChapters, buildShowAudioRequest, cachedShowAudio, chapterIndexForLine, chapterStarts, computeLineTimings,
-  estimatedGenProgress, fallbackNote, formatClock, lineIndexAt, objectUrlFor, requestShowAudio, scriptFor, showAudioKey,
+  estimatedGenProgress, fallbackNote, forgetShowAudio, formatClock, lineIndexAt, objectUrlFor, requestShowAudio, scriptFor, showAudioKey,
   type FallbackReason, type LineTiming, type ShowAudioRequestBody,
 } from '@/lib/show/showAudio';
-import { isSpeechSupported, speakLine, stopSpeech } from '@/lib/ui/speech';
 import { trackFeature } from '@bs/core/analytics/feature';
 import { pricingHref } from '@bs/core/analytics/paywall';
 
 const trackedEpisodes = new Set<string>();
 
-type Phase = 'idle' | 'generating' | 'ready' | 'playing' | 'paused' | 'ended';
-type Mode = 'studio' | 'browser';
+/** `unavailable`: the studio audio could not be played. The player is silent
+ *  and shows a note, a Retry where one can help, and the transcript. */
+type Phase = 'idle' | 'generating' | 'ready' | 'playing' | 'paused' | 'ended' | 'unavailable';
 
 const SPEEDS = [1, 1.25, 1.5] as const;
-/** Browser-voice clock: ~15 spoken characters per second at 1x. */
-const BROWSER_CHARS_PER_SEC = 15;
 
 const HOST: Record<PodcastSpeaker, { name: string; avatar: string; voice: 'analyst' | 'take'; color: string; tint: string }> = {
   marcus: { name: SPOTLIGHT_HOSTS.analyst.name, avatar: SPOTLIGHT_HOSTS.analyst.avatar, voice: 'analyst', color: '#2563eb', tint: '#dbeafe' },
@@ -38,9 +36,11 @@ function formatReset(iso: string | null): string | null {
 
 /**
  * The Show audio player — studio two-voice audio from /api/spotlight-audio,
- * with chapters, scrub, speed and a synced transcript. Any refusal (not
- * configured / signed out / not Premium / out of credits / error / timeout)
- * falls back to the browser's SpeechSynthesis voice with an honest note.
+ * with chapters, scrub, speed and a synced transcript. Studio audio is the
+ * only voice: when it can't be played (not configured / signed out / not
+ * Premium / out of credits / error / timeout) the player stays silent, says
+ * why, offers Retry where one can help, and leaves the transcript to read.
+ * There is no browser text-to-speech fallback.
  *
  * `compact` is the dashboard flavour (shorter transcript); `autoStart` begins
  * as soon as it mounts (the dashboard "Listen" pill mounts it on click).
@@ -57,10 +57,8 @@ export function ShowAudioPlayer(props: PlayerProps) {
   const body = useMemo(() => buildShowAudioRequest(props.episode, props.teamName), [props.episode, props.teamName]);
   const key = useMemo(() => showAudioKey(body), [body]);
   const { user, hasFeature, loading } = useSubscription();
-  // Listening is Premium. Free and signed-out users used to get the browser's
-  // SpeechSynthesis voice, which was robotic enough to hurt the product — now
-  // they get the upsell and the written episode below. (The browser voice
-  // survives only as a fallback for Premium users when the studio fails.)
+  // Listening is Premium. Free and signed-out users get the upsell and the
+  // written episode below. Nobody gets a browser voice, Premium included.
   if (!loading && (!user || !hasFeature('podcast_credits'))) {
     return <PremiumUpsell signedIn={!!user} onClose={props.onClose} />;
   }
@@ -114,7 +112,6 @@ function PlayerInner({ episode, compact = false, autoStart = false, onClose, bod
   const chapters = useMemo(() => buildChapters(lines, body.topics), [lines, body]);
 
   const [phase, setPhase] = useState<Phase>('idle');
-  const [mode, setMode] = useState<Mode | null>(null);
   const [reason, setReason] = useState<FallbackReason | null>(null);
   const [rate, setRate] = useState<number>(1);
   const [time, setTime] = useState(0);
@@ -125,72 +122,24 @@ function PlayerInner({ episode, compact = false, autoStart = false, onClose, bod
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
-  const loadedKey = useRef<string | null>(null);
-  const failures = useRef<Map<string, FallbackReason>>(new Map());
   const rateRef = useRef(rate);
-  // Browser-voice engine state (it sequences lines itself).
-  const bv = useRef<{ line: number; startedAt: number; done: boolean; cancel: () => void; timer: number | null }>({ line: 0, startedAt: 0, done: false, cancel: () => {}, timer: null });
   const transcriptRef = useRef<HTMLOListElement | null>(null);
 
   const currentLine = timings.length ? lineIndexAt(timings, time) : -1;
   const currentChapter = currentLine >= 0 ? chapterIndexForLine(chapters, currentLine) : 0;
   const starts = useMemo(() => chapterStarts(chapters, timings), [chapters, timings]);
 
-  // ── Browser-voice engine ─────────────────────────────────────────────
-  const stopBrowser = useCallback(() => {
-    const s = bv.current;
-    s.cancel();
-    s.cancel = () => {};
-    if (s.timer != null) { window.clearInterval(s.timer); s.timer = null; }
-  }, []);
-
-  const browserTimings = useMemo(() => {
-    // ESTIMATE: no real audio to measure, so each line's slot is proportional
-    // to its character count (see computeLineTimings).
-    const total = lines.reduce((a, l) => a + l.text.length + 12, 0) / BROWSER_CHARS_PER_SEC;
-    return { total, timings: computeLineTimings(lines, total) };
-  }, [lines]);
-
-  // Self-scheduling (line N's timer starts line N+1) goes through a ref so the
-  // callback never references itself before declaration.
-  const speakFromRef = useRef<(lineIdx: number) => void>(() => {});
-  const speakFrom = useCallback((lineIdx: number) => {
-    stopBrowser();
-    const s = bv.current;
-    const { timings: tm, total } = browserTimings;
-    if (lineIdx >= lines.length) { setTime(total); setPhase('ended'); return; }
-    s.line = lineIdx;
-    s.startedAt = performance.now();
-    s.done = false;
-    setTime(tm[lineIdx].start);
-    const line = lines[lineIdx];
-    if (isSpeechSupported()) {
-      s.cancel = speakLine({ text: normalizeTtsText(line.text), voice: HOST[line.speaker].voice }, { rate: rateRef.current, onDone: () => { s.done = true; } });
-    } else {
-      s.done = true; // read-along only: the clock alone drives the transcript
-    }
-    s.timer = window.setInterval(() => {
-      const t = tm[s.line];
-      const len = t.end - t.start;
-      const elapsed = ((performance.now() - s.startedAt) / 1000) * rateRef.current;
-      setTime(t.start + Math.min(elapsed, len));
-      // Advance when the utterance finished (but not absurdly early — a voice
-      // that errors instantly shouldn't skip lines) or when it overstays.
-      if ((s.done && elapsed >= len * 0.35) || elapsed >= len * 2.5) speakFromRef.current(s.line + 1);
-    }, 200);
-  }, [browserTimings, lines, stopBrowser]);
-  useEffect(() => { speakFromRef.current = speakFrom; }, [speakFrom]);
-
-  const startBrowser = useCallback((why: FallbackReason, autoplay: boolean) => {
+  // Studio audio can't be played: go quiet and hand over to the transcript.
+  // (No other voice takes over. See fallbackNote for the note and Retry.)
+  const failStudio = useCallback((why: FallbackReason) => {
     audioRef.current?.pause();
     audioRef.current = null;
-    setMode('browser');
     setReason(why);
-    setDuration(browserTimings.total);
-    setTimings(browserTimings.timings);
+    setTimings([]);
+    setDuration(0);
     setTime(0);
-    if (autoplay) { setPhase('playing'); speakFrom(0); } else setPhase('ready');
-  }, [browserTimings, speakFrom]);
+    setPhase('unavailable');
+  }, []);
 
   // ── Studio engine ────────────────────────────────────────────────────
   const attachStudio = useCallback((url: string, lineBytes: number[] | null, autoplay: boolean) => {
@@ -215,22 +164,20 @@ function PlayerInner({ episode, compact = false, autoStart = false, onClose, bod
     a.addEventListener('pause', () => { if (live()) setPhase(p => (p === 'ended' ? p : 'paused')); });
     a.addEventListener('ended', () => { if (live()) setPhase('ended'); });
     a.addEventListener('error', () => {
-      // Decoding failed — degrade rather than break.
+      // Decoding failed. Drop the cached bytes so Retry fetches them again.
       if (audioRef.current !== a) return;
-      failures.current.set(key, 'error');
-      startBrowser('error', false);
+      forgetShowAudio(key);
+      failStudio('error');
     });
-    setMode('studio');
     setReason(null);
     setPhase('ready');
     if (autoplay) a.play().catch(() => setPhase('ready')); // autoplay blocked → wait for a tap
-  }, [key, lines, startBrowser]);
+  }, [failStudio, key, lines]);
 
   const load = useCallback(async () => {
-    const prior = failures.current.get(key);
-    if (prior) { startBrowser(prior, true); return; }
     const hit = cachedShowAudio(key);
-    if (hit) { loadedKey.current = key; attachStudio(objectUrlFor(hit), hit.lineBytes, true); return; }
+    if (hit) { attachStudio(objectUrlFor(hit), hit.lineBytes, true); return; }
+    setReason(null);
     setPhase('generating');
     setGenProgress(0);
     abortRef.current?.abort();
@@ -240,51 +187,38 @@ function PlayerInner({ episode, compact = false, autoStart = false, onClose, bod
     const tick = window.setInterval(() => setGenProgress(estimatedGenProgress(performance.now() - t0, lines.length)), 250);
     const res = await requestShowAudio(body, { signal: ctrl.signal });
     window.clearInterval(tick);
-    if (ctrl.signal.aborted) return; // superseded or user chose the browser voice
-    loadedKey.current = key;
+    if (ctrl.signal.aborted) return; // superseded or unmounted
     if (res.ok) {
       void refreshPodcastCredits(); // a cache miss spent a credit
       attachStudio(objectUrlFor(res), res.lineBytes, true);
     } else {
-      failures.current.set(key, res.reason);
       if (res.reason === 'out_of_credits') void refreshPodcastCredits();
-      startBrowser(res.reason, true);
+      failStudio(res.reason);
     }
-  }, [attachStudio, body, key, lines.length, refreshPodcastCredits, startBrowser]);
+  }, [attachStudio, body, failStudio, key, lines.length, refreshPodcastCredits]);
 
   // ── Controls ─────────────────────────────────────────────────────────
+  // Play doubles as "ask the studio" (first tap) and as Retry (after a
+  // failure): with no audio attached there is nothing else it could start.
   function play() {
     if (phase === 'generating') return;
-    if (!mode || loadedKey.current !== key) { void load(); return; }
-    if (mode === 'studio' && audioRef.current) {
-      if (phase === 'ended') audioRef.current.currentTime = 0;
-      audioRef.current.play().catch(() => {});
-      return;
-    }
-    setPhase('playing');
-    speakFrom(phase === 'ended' ? 0 : Math.max(0, currentLine));
+    const a = audioRef.current;
+    if (!a) { void load(); return; }
+    if (phase === 'ended') a.currentTime = 0;
+    a.play().catch(() => {});
   }
 
   function pause() {
-    if (mode === 'studio') { audioRef.current?.pause(); return; }
-    stopBrowser();
-    stopSpeech();
-    setPhase('paused');
+    audioRef.current?.pause();
   }
 
   function seekTo(t: number) {
-    if (!timings.length) return;
+    const a = audioRef.current;
+    if (!a || !timings.length) return;
     const clamped = Math.max(0, Math.min(t, duration));
-    if (mode === 'studio' && audioRef.current) {
-      audioRef.current.currentTime = clamped;
-      setTime(clamped);
-      if (phase === 'ended') setPhase('paused');
-      return;
-    }
-    // Browser voice can only start at a line boundary.
-    const idx = lineIndexAt(timings, clamped);
-    if (phase === 'playing') speakFrom(idx);
-    else { setTime(timings[idx].start); if (phase === 'ended') setPhase('paused'); }
+    a.currentTime = clamped;
+    setTime(clamped);
+    if (phase === 'ended') setPhase('paused');
   }
 
   const seekLine = (i: number) => timings[i] && seekTo(timings[i].start + 0.01);
@@ -298,13 +232,6 @@ function PlayerInner({ episode, compact = false, autoStart = false, onClose, bod
     setRate(next);
     rateRef.current = next;
     if (audioRef.current) audioRef.current.playbackRate = next;
-    if (mode === 'browser' && phase === 'playing') speakFrom(bv.current.line); // re-speak the line at the new rate
-  }
-
-  function switchToBrowser() {
-    abortRef.current?.abort();
-    loadedKey.current = key;
-    startBrowser('error', true);
   }
 
   // Auto-start once (dashboard "Listen").
@@ -326,9 +253,7 @@ function PlayerInner({ episode, compact = false, autoStart = false, onClose, bod
     abortRef.current?.abort();
     audioRef.current?.pause();
     audioRef.current = null;
-    stopBrowser();
-    stopSpeech();
-  }, [stopBrowser]);
+  }, []);
 
   // Keep the active transcript line in view (inside the transcript box only).
   useEffect(() => {
@@ -339,45 +264,43 @@ function PlayerInner({ episode, compact = false, autoStart = false, onClose, bod
   }, [currentLine, phase]);
 
   // ── Render ───────────────────────────────────────────────────────────
-  const note = mode === 'browser' && reason
-    ? (isSpeechSupported() ? fallbackNote(reason, formatReset(podcastCredits.resetAt)) : { text: 'Studio audio is unavailable and this browser has no built-in voice — follow along with the transcript.', cta: undefined })
-    : null;
+  const unavailable = phase === 'unavailable';
+  const hasAudio = phase === 'ready' || phase === 'playing' || phase === 'paused' || phase === 'ended';
+  const note = unavailable && reason ? fallbackNote(reason, formatReset(podcastCredits.resetAt)) : null;
+  const canRetry = !!note?.retry;
   const isPlaying = phase === 'playing';
   const pct = duration > 0 ? (time / duration) * 100 : 0;
   const chapter = chapters[currentChapter];
   const transcriptMax = compact ? 'max-h-48' : 'max-h-[26rem]';
 
   return (
-    <div className="rounded-xl border" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} data-testid="show-audio-player" data-mode={mode ?? 'none'} data-phase={phase}>
+    <div className="rounded-xl border" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }} data-testid="show-audio-player" data-mode={hasAudio ? 'studio' : 'none'} data-phase={phase}>
       {/* Header row: big play button + episode / chapter info */}
       <div className="flex items-center gap-3 p-3">
         <button
           onClick={isPlaying ? pause : play}
-          disabled={phase === 'generating'}
-          aria-label={isPlaying ? 'Pause' : 'Play'}
+          disabled={phase === 'generating' || (unavailable && !canRetry)}
+          aria-label={isPlaying ? 'Pause' : unavailable ? (canRetry ? 'Retry studio audio' : 'Studio audio unavailable') : 'Play'}
           className="shrink-0 h-11 w-11 rounded-full grid place-items-center text-lg text-white shadow-sm transition-opacity disabled:opacity-60 hover:opacity-90"
           style={{ background: 'var(--accent)' }}
         >
-          {phase === 'generating' ? <span className="h-4 w-4 rounded-full border-2 border-white/60 border-t-transparent animate-spin" aria-hidden /> : isPlaying ? '❚❚' : phase === 'ended' ? '↺' : '▶'}
+          {phase === 'generating' ? <span className="h-4 w-4 rounded-full border-2 border-white/60 border-t-transparent animate-spin" aria-hidden /> : isPlaying ? '❚❚' : phase === 'ended' || (unavailable && canRetry) ? '↺' : '▶'}
         </button>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-[var(--text-sec)]">
             <span>{episode.title}</span>
-            {mode && (
+            {hasAudio && (
               <span className="rounded-full px-1.5 py-px normal-case tracking-normal font-semibold" style={{ background: 'var(--muted)', color: 'var(--text-sec)' }}>
-                {mode === 'studio' ? '🎙️ Studio audio' : '🗣️ Browser voice'}
+                🎙️ Studio audio
               </span>
             )}
           </div>
           <div className="text-sm font-semibold leading-snug truncate" title={chapter?.title}>
-            {phase === 'idle' ? 'Listen to this week’s episode' : phase === 'generating' ? 'Recording the studio episode…' : chapter?.title}
+            {phase === 'idle' ? 'Listen to this week’s episode' : phase === 'generating' ? 'Recording the studio episode…' : unavailable ? 'Studio audio unavailable' : chapter?.title}
           </div>
           {phase === 'generating' && (
-            <div className="mt-1.5 flex items-center gap-2">
-              <div className="h-1.5 flex-1 rounded-full overflow-hidden" style={{ background: 'var(--surface-2)' }}>
-                <div className="h-full rounded-full transition-[width] duration-200" style={{ width: `${Math.round(genProgress * 100)}%`, background: 'var(--accent)' }} />
-              </div>
-              <button onClick={switchToBrowser} className="text-[11px] font-semibold hover:underline shrink-0" style={{ color: 'var(--accent)' }}>Use browser voice</button>
+            <div className="mt-1.5 h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--surface-2)' }}>
+              <div className="h-full rounded-full transition-[width] duration-200" style={{ width: `${Math.round(genProgress * 100)}%`, background: 'var(--accent)' }} />
             </div>
           )}
         </div>
@@ -389,6 +312,9 @@ function PlayerInner({ episode, compact = false, autoStart = false, onClose, bod
       {note && (
         <div className="mx-3 mb-2 rounded-lg px-3 py-1.5 text-xs flex flex-wrap items-center gap-x-2 gap-y-1" style={{ background: 'var(--muted)', color: 'var(--text-sec)' }} role="status" data-testid="show-audio-note">
           <span>{note.text}</span>
+          {canRetry && (
+            <button onClick={() => void load()} className="font-bold hover:underline" style={{ color: 'var(--accent)' }} data-testid="show-audio-retry">Retry</button>
+          )}
           {note.cta && <Link href={note.cta.href} className="font-bold hover:underline" style={{ color: 'var(--accent)' }}>{note.cta.label} →</Link>}
           {reason === 'out_of_credits' && canBuyPack && (
             <button
@@ -404,7 +330,7 @@ function PlayerInner({ episode, compact = false, autoStart = false, onClose, bod
         </div>
       )}
 
-      {mode && phase !== 'generating' && (
+      {hasAudio && (
         <>
           {/* Scrub bar with chapter ticks */}
           <div className="px-3">
@@ -425,7 +351,6 @@ function PlayerInner({ episode, compact = false, autoStart = false, onClose, bod
             <div className="flex items-center gap-2 text-[11px] tabular-nums text-[var(--text-sec)]">
               <span>{formatClock(time)}</span>
               <span className="flex-1" />
-              {mode === 'browser' && <span title="Browser voice timings are estimated">≈</span>}
               <span>{formatClock(duration)}</span>
             </div>
           </div>
@@ -457,35 +382,45 @@ function PlayerInner({ episode, compact = false, autoStart = false, onClose, bod
               </button>
             ))}
           </div>
-
-          {/* Synced transcript */}
-          {showTranscript && (
-            <ol ref={transcriptRef} className={`relative ${transcriptMax} overflow-y-auto border-t px-3 py-2 space-y-1`} style={{ borderColor: 'var(--border)' }} data-testid="show-transcript">
-              {lines.map((l, i) => {
-                const h = HOST[l.speaker];
-                const active = i === currentLine && phase !== 'ready';
-                const chapterHead = chapters.find(c => c.startLine === i);
-                return (
-                  <li key={i} data-line={i}>
-                    {chapterHead && i > 0 && <div className="pt-2 pb-1 text-[10px] font-bold uppercase tracking-wide text-[var(--text-sec)] truncate">{chapterHead.title}</div>}
-                    <button
-                      onClick={() => seekLine(i)}
-                      aria-current={active ? 'true' : undefined}
-                      className="w-full flex items-start gap-2 rounded-lg px-2 py-1.5 text-left transition-colors"
-                      style={active ? { background: 'color-mix(in srgb, var(--accent) 10%, var(--surface))', boxShadow: 'inset 3px 0 0 var(--accent)' } : undefined}
-                    >
-                      <span className="shrink-0 h-7 w-7 rounded-full grid place-items-center text-sm" style={{ background: h.tint }} aria-hidden>{h.avatar}</span>
-                      <span className="min-w-0">
-                        <span className="block text-[10px] font-bold uppercase tracking-wide" style={{ color: h.color }}>{h.name}</span>
-                        <span className={`block text-sm leading-snug ${active ? 'text-[var(--foreground)]' : 'text-[var(--text-sec)]'}`}>{l.text}</span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
         </>
+      )}
+
+      {/* Transcript: synced and tappable while studio audio is loaded; a
+          plain read-along (always open) when the studio is unavailable. */}
+      {((hasAudio && showTranscript) || unavailable) && (
+        <ol ref={transcriptRef} className={`relative ${transcriptMax} overflow-y-auto border-t px-3 py-2 space-y-1`} style={{ borderColor: 'var(--border)' }} data-testid="show-transcript">
+          {lines.map((l, i) => {
+            const h = HOST[l.speaker];
+            const active = hasAudio && i === currentLine && phase !== 'ready';
+            const chapterHead = chapters.find(c => c.startLine === i);
+            const bubble = (
+              <>
+                <span className="shrink-0 h-7 w-7 rounded-full grid place-items-center text-sm" style={{ background: h.tint }} aria-hidden>{h.avatar}</span>
+                <span className="min-w-0">
+                  <span className="block text-[10px] font-bold uppercase tracking-wide" style={{ color: h.color }}>{h.name}</span>
+                  <span className={`block text-sm leading-snug ${active || unavailable ? 'text-[var(--foreground)]' : 'text-[var(--text-sec)]'}`}>{l.text}</span>
+                </span>
+              </>
+            );
+            return (
+              <li key={i} data-line={i}>
+                {chapterHead && i > 0 && <div className="pt-2 pb-1 text-[10px] font-bold uppercase tracking-wide text-[var(--text-sec)] truncate">{chapterHead.title}</div>}
+                {hasAudio ? (
+                  <button
+                    onClick={() => seekLine(i)}
+                    aria-current={active ? 'true' : undefined}
+                    className="w-full flex items-start gap-2 rounded-lg px-2 py-1.5 text-left transition-colors"
+                    style={active ? { background: 'color-mix(in srgb, var(--accent) 10%, var(--surface))', boxShadow: 'inset 3px 0 0 var(--accent)' } : undefined}
+                  >
+                    {bubble}
+                  </button>
+                ) : (
+                  <div className="flex items-start gap-2 px-2 py-1.5">{bubble}</div>
+                )}
+              </li>
+            );
+          })}
+        </ol>
       )}
     </div>
   );

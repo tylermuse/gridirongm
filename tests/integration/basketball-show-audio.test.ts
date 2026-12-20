@@ -175,10 +175,10 @@ describe('hoops show audio — fallback reasons', () => {
   });
 
   it('notes name the real reason and the right next step', () => {
-    expect(fallbackNote('signed_out').text).toMatch(/^Playing with your browser's voice — sign in/);
+    expect(fallbackNote('signed_out').text).toMatch(/^Sign in to hear the studio episode\./);
     expect(fallbackNote('signed_out').cta?.href).toContain('/login');
-    expect(fallbackNote('not_premium').text).toMatch(/go Premium for studio audio/);
-    expect(fallbackNote('not_premium').cta?.href).toBe('/pricing');
+    expect(fallbackNote('not_premium').text).toMatch(/Studio audio is a Premium feature/);
+    expect(fallbackNote('not_premium').cta?.href).toBe('/pricing?from=show_audio');
     expect(fallbackNote('out_of_credits', 'Nov 1').text).toContain('Nov 1');
     expect(fallbackNote('out_of_credits').cta).toBeUndefined();
     expect(fallbackNote('not_configured').text).toMatch(/isn't set up/);

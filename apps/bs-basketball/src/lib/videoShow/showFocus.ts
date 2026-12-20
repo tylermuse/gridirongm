@@ -79,7 +79,11 @@ function unitRows(unit: Unit, teams: ShowTeam[], players: ShowPlayer[]): UnitRow
     const byMinutes = [...roster].sort((a, b) => (showSeasonStats(b)!.minutes) - (showSeasonStats(a)!.minutes));
     const members = unit === 'bench' ? byMinutes.slice(5)
       : roster.filter(p => (unit === 'backcourt' ? ['PG', 'SG'] : ['PF', 'C']).includes(p.position));
-    const gp = Math.max(1, t.record.wins + t.record.losses, ...roster.map(p => showSeasonStats(p)!.gamesPlayed));
+    // Unit totals are sums of player lines, so divide by the games that have
+    // box scores when the show knows them (a real season's imported results
+    // carry scores only). The roster term covers last-season lines.
+    const teamGames = t.statGames ?? t.record.wins + t.record.losses;
+    const gp = Math.max(1, teamGames, ...roster.map(p => showSeasonStats(p)!.gamesPlayed));
     const sum = { pts: 0, reb: 0, ast: 0, blk: 0, stl: 0, fgm: 0, fga: 0, tpm: 0, tpa: 0 };
     for (const p of members) {
       const s = showSeasonStats(p)!;

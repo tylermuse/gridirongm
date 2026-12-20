@@ -5,6 +5,7 @@ import { TeamLogo } from '@/components/ui/TeamLogo';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { standingsSlice, teamCap, teamStatLine, fmtMoney } from '@/lib/dashboard/summary';
 import { teamStatRanks, type RankedStat } from '@/lib/dashboard/leaders';
+import { STATS_START_COPY, sinceDayNote } from '@/lib/stats/statBasis';
 import { getMaxRoster } from '@/lib/rules/leagueRules';
 import type { BasketballTeam } from '@bs/sport-basketball';
 import type { BaseLeagueState } from '@bs/core/adapter';
@@ -101,13 +102,21 @@ function TeamStatsCard({ league, team }: { league: LeagueState; team: Basketball
   const s = teamStatLine(league, team);
   const ranks = teamStatRanks(league, team);
   const pct = (v: number | null) => (v == null ? '—' : `${Math.round(v)}%`);
+  // A real-season league opens with real results that carry a score but no
+  // player lines. The scoring tiles are real for every game; the rest covers
+  // only the games played since, so say so while that is the case.
+  const since = sinceDayNote(s.basis);
+  const sinceNote = since
+    ? `${since} (${s.statGames} game${s.statGames === 1 ? '' : 's'}). PPG, Opp PPG and Diff are full season.`
+    : null;
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className={sinceNote ? '!mb-1' : ''}>
         <CardTitle>Team Stats</CardTitle>
       </CardHeader>
+      {sinceNote && <p className="text-[11px] text-[var(--text-sec)] mb-3">{sinceNote}</p>}
       {s.gamesPlayed === 0 ? (
-        <div className="text-sm text-[var(--text-sec)] text-center py-4">Season hasn&apos;t started — sim some games!</div>
+        <div className="text-sm text-[var(--text-sec)] text-center py-4">{STATS_START_COPY}</div>
       ) : (
         <>
           <div className="grid grid-cols-3 gap-2 mb-2">
@@ -115,23 +124,31 @@ function TeamStatsCard({ league, team }: { league: LeagueState; team: Basketball
             <StatTile label="Opp PPG" value={s.oppPpg.toFixed(1)} rank={ranks.oppPpg} />
             <StatTile label="Diff" value={`${s.diff >= 0 ? '+' : ''}${s.diff.toFixed(1)}`} color={s.diff >= 0 ? '#10b981' : '#dc2626'} rank={ranks.diff} />
           </div>
-          <div className="grid grid-cols-4 gap-2 mb-3">
-            <StatTile label="RPG" value={ranks.rpg.value.toFixed(1)} rank={ranks.rpg} />
-            <StatTile label="APG" value={ranks.apg.value.toFixed(1)} rank={ranks.apg} />
-            <StatTile label="SPG" value={ranks.spg.value.toFixed(1)} rank={ranks.spg} />
-            <StatTile label="BPG" value={ranks.bpg.value.toFixed(1)} rank={ranks.bpg} />
-          </div>
-          <div className="flex gap-3 text-xs text-[var(--text-sec)] mb-2">
-            <span>FG {pct(s.fgPct)}</span>
-            <span>3P {pct(s.tpPct)}</span>
-            <span>FT {pct(s.ftPct)}</span>
-          </div>
-          {s.leader && (
-            <div className="text-xs">
-              <span className="text-[var(--text-sec)]">Leading scorer: </span>
-              <span className="font-semibold">{s.leader.name}</span>
-              <span className="tabular-nums"> · {s.leader.ppg.toFixed(1)} PPG</span>
+          {s.statGames === 0 ? (
+            <div className="text-xs text-[var(--text-sec)] text-center py-3">
+              Rebounds, assists and shooting start with your first game.
             </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-4 gap-2 mb-3">
+                <StatTile label="RPG" value={ranks.rpg.value.toFixed(1)} rank={ranks.rpg} />
+                <StatTile label="APG" value={ranks.apg.value.toFixed(1)} rank={ranks.apg} />
+                <StatTile label="SPG" value={ranks.spg.value.toFixed(1)} rank={ranks.spg} />
+                <StatTile label="BPG" value={ranks.bpg.value.toFixed(1)} rank={ranks.bpg} />
+              </div>
+              <div className="flex gap-3 text-xs text-[var(--text-sec)] mb-2">
+                <span>FG {pct(s.fgPct)}</span>
+                <span>3P {pct(s.tpPct)}</span>
+                <span>FT {pct(s.ftPct)}</span>
+              </div>
+              {s.leader && (
+                <div className="text-xs">
+                  <span className="text-[var(--text-sec)]">Leading scorer: </span>
+                  <span className="font-semibold">{s.leader.name}</span>
+                  <span className="tabular-nums"> · {s.leader.ppg.toFixed(1)} PPG</span>
+                </div>
+              )}
+            </>
           )}
         </>
       )}
@@ -150,7 +167,7 @@ function StatTile({ label, value, color, rank }: { label: string; value: string;
     <div className="p-2.5 rounded-lg" style={{ background: 'var(--surface-2)' }}>
       <div className="text-lg font-black tabular-nums" style={{ color: color ?? 'var(--accent)' }}>{value}</div>
       <div className="text-[10px] uppercase tracking-wide opacity-70">{label}</div>
-      {rank && <div className="text-[10px] font-bold tabular-nums" style={{ color: rankColor }}>{ordinal(rank.rank)}</div>}
+      {rank && rank.rank > 0 && <div className="text-[10px] font-bold tabular-nums" style={{ color: rankColor }}>{ordinal(rank.rank)}</div>}
     </div>
   );
 }

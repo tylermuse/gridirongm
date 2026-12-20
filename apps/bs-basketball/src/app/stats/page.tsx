@@ -12,6 +12,7 @@ import { PlayerName, usePlayerModal } from '@/components/modals/PlayerModalProvi
 import { TeamRosterModal } from '@/components/modals/TeamRosterModal';
 import { regularSeasonStatsByPlayer } from '@/lib/stats/seasonStats';
 import { regularSeasonStatsByTeam, type TeamSeasonAggregate } from '@/lib/stats/teamSeasonStats';
+import { leagueStatBasis } from '@/lib/stats/statBasis';
 import { powerScore } from '@/lib/stats/powerScore';
 import { buildAdvancedContext, type AdvancedLine } from '@/lib/stats/advancedLeague';
 import { SkeletonList } from '@/components/ui/Skeleton';
@@ -120,8 +121,12 @@ export default function StatsPage() {
   // Team Stats — offense + defense shooting splits, sorted by per-game point diff.
   const teamRows = (league.teams as BasketballTeam[]).map(t => {
     const agg = teamStatsMap.get(t.id) ?? { off: null, def: null, gp: 0 };
+    // Points come from the record and cover every game. Everything else comes
+    // from box scores, so it is per game that HAS one (agg.gp): real results
+    // imported as scores only would otherwise drag every average down.
     const recordGp = t.record.wins + t.record.losses + (t.record.otherResults ?? 0);
     const gp = recordGp || agg.gp;
+    const boxGp = agg.gp;
     const ppg = gp ? t.record.pointsFor / gp : 0;
     const oppPpg = gp ? t.record.pointsAgainst / gp : 0;
     const diff = ppg - oppPpg;
@@ -131,14 +136,21 @@ export default function StatsPage() {
     const tpPct = off && off.threePointsAttempted ? off.threePointsMade / off.threePointsAttempted : 0;
     const oppFgPct = def && def.fieldGoalsAttempted ? def.fieldGoalsMade / def.fieldGoalsAttempted : 0;
     const oppTpPct = def && def.threePointsAttempted ? def.threePointsMade / def.threePointsAttempted : 0;
-    const astPg = off && gp ? off.assists / gp : 0;
-    const tovPg = off && gp ? off.turnovers / gp : 0;
-    const stlPg = off && gp ? off.steals / gp : 0;
-    const blkPg = off && gp ? off.blocks / gp : 0;
+    const astPg = off && boxGp ? off.assists / boxGp : 0;
+    const tovPg = off && boxGp ? off.turnovers / boxGp : 0;
+    const stlPg = off && boxGp ? off.steals / boxGp : 0;
+    const blkPg = off && boxGp ? off.blocks / boxGp : 0;
     const rt = adv?.teamRatings.get(t.id);
-    return { team: t, gp, ppg, oppPpg, diff, fgPct, tpPct, oppFgPct, oppTpPct, astPg, tovPg, stlPg, blkPg,
+    return { team: t, gp, boxGp, ppg, oppPpg, diff, fgPct, tpPct, oppFgPct, oppTpPct, astPg, tovPg, stlPg, blkPg,
       ortg: rt?.ortg ?? 0, drtg: rt?.drtg ?? 0, net: rt?.net ?? 0, pace: rt?.pace ?? 0 };
   }).sort((a, b) => b.diff - a.diff);
+  // While some played games carry a score only (a real season's results so
+  // far), say what the box-score columns cover.
+  const statBasis = leagueStatBasis(league);
+  const teamStatsNote = statBasis.scoreOnlyGames.size === 0 ? null
+    : statBasis.firstStatDay != null
+      ? `PPG, Opp and Diff are full season. Every other column is since day ${statBasis.firstStatDay}.`
+      : 'PPG, Opp and Diff are full season. The other columns start with the first simmed game.';
 
   // Power Rankings — shared `powerScore` helper so this compact tab and the
   // standalone /power-rankings card view always agree on numbers.
@@ -305,6 +317,7 @@ export default function StatsPage() {
                 <CardTitle>Team Statistics</CardTitle>
                 <span className="text-xs text-[var(--text-sec)]">Per game · sorted by point differential</span>
               </CardHeader>
+              {teamStatsNote && <p className="text-xs text-[var(--text-sec)] mb-3">{teamStatsNote}</p>}
               <div className="overflow-x-auto">
                 <table className="w-full text-sm min-w-[1040px] sticky-col">
                   <thead>
@@ -330,6 +343,8 @@ export default function StatsPage() {
                   <tbody>
                     {teamRows.map((r, i) => {
                       const isUser = r.team.id === userTeamId;
+                      // No box-score games yet: a dash, not a 0.0 that reads as a stat.
+                      const box = (v: string) => (r.boxGp > 0 ? v : '—');
                       return (
                         <tr key={r.team.id} className={`border-t border-[var(--border)] transition-colors hover:bg-[var(--surface-2)] ${isUser ? 'bg-[var(--accent)]/5' : ''}`}>
                           {/* Pinned cell is opaque (sticky-col), so it carries the user tint itself. */}
@@ -342,18 +357,18 @@ export default function StatsPage() {
                           <td className="px-2 py-2 text-right tabular-nums">{r.ppg.toFixed(1)}</td>
                           <td className="px-2 py-2 text-right tabular-nums">{r.oppPpg.toFixed(1)}</td>
                           <td className="px-2 py-2 text-right tabular-nums font-semibold" style={{ color: r.diff >= 0 ? WIN_C : LOSS_C }}>{r.diff >= 0 ? '+' : ''}{r.diff.toFixed(1)}</td>
-                          <td className="px-2 py-2 text-right tabular-nums">{r.ortg.toFixed(1)}</td>
-                          <td className="px-2 py-2 text-right tabular-nums">{r.drtg.toFixed(1)}</td>
-                          <td className="px-2 py-2 text-right tabular-nums font-semibold" style={{ color: r.net >= 0 ? WIN_C : LOSS_C }}>{r.net >= 0 ? '+' : ''}{r.net.toFixed(1)}</td>
-                          <td className="px-2 py-2 text-right tabular-nums text-[var(--text-sec)]">{r.pace.toFixed(1)}</td>
-                          <td className="px-2 py-2 text-right tabular-nums">{(r.fgPct * 100).toFixed(1)}</td>
-                          <td className="px-2 py-2 text-right tabular-nums">{(r.tpPct * 100).toFixed(1)}</td>
-                          <td className="px-2 py-2 text-right tabular-nums">{r.astPg.toFixed(1)}</td>
-                          <td className="px-2 py-2 text-right tabular-nums">{r.tovPg.toFixed(1)}</td>
-                          <td className="px-2 py-2 text-right tabular-nums">{(r.oppFgPct * 100).toFixed(1)}</td>
-                          <td className="px-2 py-2 text-right tabular-nums">{(r.oppTpPct * 100).toFixed(1)}</td>
-                          <td className="px-2 py-2 text-right tabular-nums">{r.stlPg.toFixed(1)}</td>
-                          <td className="px-2 py-2 text-right tabular-nums">{r.blkPg.toFixed(1)}</td>
+                          <td className="px-2 py-2 text-right tabular-nums">{box(r.ortg.toFixed(1))}</td>
+                          <td className="px-2 py-2 text-right tabular-nums">{box(r.drtg.toFixed(1))}</td>
+                          <td className="px-2 py-2 text-right tabular-nums font-semibold" style={r.boxGp > 0 ? { color: r.net >= 0 ? WIN_C : LOSS_C } : undefined}>{box(`${r.net >= 0 ? '+' : ''}${r.net.toFixed(1)}`)}</td>
+                          <td className="px-2 py-2 text-right tabular-nums text-[var(--text-sec)]">{box(r.pace.toFixed(1))}</td>
+                          <td className="px-2 py-2 text-right tabular-nums">{box((r.fgPct * 100).toFixed(1))}</td>
+                          <td className="px-2 py-2 text-right tabular-nums">{box((r.tpPct * 100).toFixed(1))}</td>
+                          <td className="px-2 py-2 text-right tabular-nums">{box(r.astPg.toFixed(1))}</td>
+                          <td className="px-2 py-2 text-right tabular-nums">{box(r.tovPg.toFixed(1))}</td>
+                          <td className="px-2 py-2 text-right tabular-nums">{box((r.oppFgPct * 100).toFixed(1))}</td>
+                          <td className="px-2 py-2 text-right tabular-nums">{box((r.oppTpPct * 100).toFixed(1))}</td>
+                          <td className="px-2 py-2 text-right tabular-nums">{box(r.stlPg.toFixed(1))}</td>
+                          <td className="px-2 py-2 text-right tabular-nums">{box(r.blkPg.toFixed(1))}</td>
                         </tr>
                       );
                     })}
