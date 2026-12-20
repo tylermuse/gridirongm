@@ -9,6 +9,7 @@ import { fromLeague } from '@/lib/videoShow/adapters';
 import { computeShowStatLine } from '@/lib/videoShow/teamStats';
 import type { BasketballPlayer, BasketballTeam, PlayLog } from '@bs/sport-basketball';
 import { buildGameTopics, gameTopicsForMoment, lastGameOf } from '@/lib/videoShow/showGame';
+import { buildFrontOfficeTopics, orderStories, storyNotes } from '@/lib/videoShow/showFrontOffice';
 import type { EpisodeMoment } from '@/lib/videoShow/showMoment';
 import { SpotlightShowPlayer } from './SpotlightShowPlayer';
 import type { ShowClipSource } from './SpotlightShowClip';
@@ -16,7 +17,8 @@ import type { ShowClipSource } from './SpotlightShowClip';
 /**
  * The Team Spotlight *video* show for a Hoops league (BS Football parity):
  * the broadcast poster that plays this week's episode — Marcus & Tony on the
- * studio set, the last game broken down first, then the week's storylines,
+ * studio set, the last game broken down first, then the front office (the
+ * GM's moves, contracts coming up, league trades) and the week's storylines,
  * with the team's real numbers on screen. Premium; one studio episode credit
  * per fresh episode (cached episodes replay free).
  */
@@ -64,15 +66,24 @@ export function HoopsVideoShow({ league }: { league: BasketballLeagueState }) {
     const narrative = (opts?.narrative ?? 'weekly') as EpisodeMoment['narrative'];
     const moment = momentFor(league, narrative);
     const episode = buildSpotlight(league);
-    const topics = (episode?.stories ?? []).map(s => ({
-      headline: s.headline,
-      icon: STORY_ICON[s.category] ?? '🎙️',
-      exchanges: s.exchanges
-        .filter(e => e.voice === 'analyst' || e.voice === 'take')
-        .map(e => ({ speakerId: e.voice === 'analyst' ? 'stats' : 'hottake', text: e.line })),
-      ...(s.playerId ? { playerIds: [s.playerId] } : {}),
-    })).filter(t => t.exchanges.length > 0);
     const game = gameTopicsForMoment(buildGameTopics(league, view.team, view.teams, view.players), moment.narrative);
+    // The viewer is the GM: his moves, the contracts coming up and the
+    // league's trades lead the episode. The week's other storylines fill
+    // whatever room is left, most specific first.
+    const frontOffice = buildFrontOfficeTopics(opts);
+    const stories = orderStories(episode?.stories ?? [], {
+      hasGame: game.length > 0,
+      hasContracts: frontOffice.some(t => t.kind === 'contracts'),
+    });
+    const topics = [
+      ...frontOffice,
+      ...stories.map(s => ({
+        headline: s.headline,
+        icon: STORY_ICON[s.category] ?? '🎙️',
+        exchanges: storyNotes(s),
+        ...(s.playerId ? { playerIds: [s.playerId] } : {}),
+      })),
+    ];
     // What the 3D replays of the game's key plays are cut from.
     let clipSource: ShowClipSource | null = null;
     const clips = game.find(t => t.gameClips)?.gameClips;
