@@ -2,11 +2,17 @@ import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { createClient as createSupabaseAdmin } from '@supabase/supabase-js';
 import { createClient as createSupabaseServer } from '@bs/core/supabase/server';
-import { consumePodcastCredit, getServiceClient } from '@bs/core/podcast';
-import { buildPodcastScript, normalizeTtsText, type PodcastTopic } from '@/lib/show/podcastScript';
+import { consumePodcastCredit, getServiceClient, refundPodcastCredit } from '@bs/core/podcast';
+// Relative (not `@/`) so the root vitest suite can load this route: there
+// `@/` is BS Football's src/. See tests/integration/show-audio-credit.test.ts.
+import { buildPodcastScript, normalizeTtsText, type PodcastTopic } from '../../../lib/show/podcastScript';
 
 // ~20 sequential TTS calls on a cache miss — give generation headroom.
 export const maxDuration = 120;
+// Generation must finish (or fail) inside this budget, leaving time to
+// store the audio and to refund the credit if it failed. A function killed
+// at maxDuration never reaches the refund.
+const GENERATION_BUDGET_MS = (maxDuration - 15) * 1000;
 
 // ── Voice Config ──────────────────────────────────────────────────────
 const ELEVENLABS_API_KEY = process.env.ELEVENLABS_API_KEY;
@@ -39,9 +45,10 @@ function contentHash(data: unknown): string {
 }
 
 // ── TTS Helper ────────────────────────────────────────────────────────
-async function generateSpeech(text: string, voiceId: string): Promise<Buffer> {
+async function generateSpeech(text: string, voiceId: string, signal?: AbortSignal): Promise<Buffer> {
   const res = await fetch(`${ELEVENLABS_BASE}/text-to-speech/${voiceId}`, {
     method: 'POST',
+    signal,
     headers: {
       'xi-api-key': ELEVENLABS_API_KEY!,
       'Content-Type': 'application/json',
@@ -66,6 +73,12 @@ async function generateSpeech(text: string, voiceId: string): Promise<Buffer> {
   }
 
   return Buffer.from(await res.arrayBuffer());
+}
+
+/** Storage refused the upload because the object exists: with `upsert:
+ *  false` that means a concurrent request already stored this episode. */
+function isAlreadyStored(err: { message?: string; status?: number; statusCode?: string }): boolean {
+  return err.statusCode === '409' || err.status === 409 || /already exists|duplicate/i.test(err.message ?? '');
 }
 
 function audioResponse(buffer: Buffer, lineBytes: number[] | null): NextResponse {
@@ -132,8 +145,11 @@ export async function POST(request: Request) {
       }
     }
 
-    // Cache miss → fresh generation. Consume one podcast credit.
-    // Returns 402 when exhausted, 403 for Free tier.
+    // Cache miss → fresh generation. Reserve one podcast credit up front, so
+    // users without one are refused (402 exhausted, 403 Free tier) before
+    // any ElevenLabs spend, and parallel requests can't generate more
+    // episodes than they have credits. The charge is given back below if no
+    // episode gets stored; admins aren't charged at all.
     const service = getServiceClient();
     const consumeResult = await consumePodcastCredit(service, user.id, user.created_at);
     if (!consumeResult.ok) {
@@ -143,41 +159,60 @@ export async function POST(request: Request) {
       );
     }
 
-    // Build script
-    const script = buildPodcastScript(topics, teamName);
+    let keepCharge = false;
+    try {
+      // Build script
+      const script = buildPodcastScript(topics, teamName);
 
-    // Generate all TTS clips (normalize text for natural speech)
-    const audioBuffers: Buffer[] = [];
-    for (const line of script) {
-      const voiceId = VOICES[line.speaker];
-      const normalizedText = normalizeTtsText(line.text);
-      const clip = await generateSpeech(normalizedText, voiceId);
-      audioBuffers.push(clip);
+      // Generate all TTS clips (normalize text for natural speech)
+      const deadline = Date.now() + GENERATION_BUDGET_MS;
+      const audioBuffers: Buffer[] = [];
+      for (const line of script) {
+        const voiceId = VOICES[line.speaker];
+        const normalizedText = normalizeTtsText(line.text);
+        const signal = AbortSignal.timeout(Math.max(1, deadline - Date.now()));
+        const clip = await generateSpeech(normalizedText, voiceId, signal);
+        audioBuffers.push(clip);
+      }
+
+      // Concatenate MP3 buffers (MP3 is frame-based — direct concat works).
+      // CBR 128kbps, so each clip's byte length is proportional to its duration
+      // — the client uses these to sync the transcript line by line.
+      const finalBuffer = Buffer.concat(audioBuffers);
+      const lineBytes = audioBuffers.map(b => b.length);
+
+      // Cache to Supabase Storage (mp3 + per-line sidecar). `upsert: false`
+      // makes the first request to store an episode the one that pays for
+      // it: a concurrent request for the same episode finds it already
+      // stored and is refunded. Either way the listener gets the audio.
+      if (sb) {
+        const { error: uploadErr } = await sb.storage
+          .from(STORAGE_BUCKET)
+          .upload(`${hash}.mp3`, finalBuffer, {
+            contentType: 'audio/mpeg',
+            upsert: false,
+          });
+        if (!uploadErr) {
+          keepCharge = true;
+          await sb.storage
+            .from(STORAGE_BUCKET)
+            .upload(`${hash}.json`, JSON.stringify({ lineBytes }), {
+              contentType: 'application/json',
+              upsert: true,
+            });
+        } else if (!isAlreadyStored(uploadErr)) {
+          // Not stored, so a retry would generate it again: don't charge
+          // for this one.
+          console.error('Spotlight Audio cache write failed:', uploadErr.message);
+        }
+      } else {
+        keepCharge = true; // no cache configured; the episode was delivered
+      }
+
+      return audioResponse(finalBuffer, lineBytes);
+    } finally {
+      if (!keepCharge) await refundPodcastCredit(service, user.id, consumeResult.charged);
     }
-
-    // Concatenate MP3 buffers (MP3 is frame-based — direct concat works).
-    // CBR 128kbps, so each clip's byte length is proportional to its duration
-    // — the client uses these to sync the transcript line by line.
-    const finalBuffer = Buffer.concat(audioBuffers);
-    const lineBytes = audioBuffers.map(b => b.length);
-
-    // Cache to Supabase Storage (mp3 + per-line sidecar)
-    if (sb) {
-      await sb.storage
-        .from(STORAGE_BUCKET)
-        .upload(`${hash}.mp3`, finalBuffer, {
-          contentType: 'audio/mpeg',
-          upsert: true,
-        });
-      await sb.storage
-        .from(STORAGE_BUCKET)
-        .upload(`${hash}.json`, JSON.stringify({ lineBytes }), {
-          contentType: 'application/json',
-          upsert: true,
-        });
-    }
-
-    return audioResponse(finalBuffer, lineBytes);
   } catch (err) {
     console.error('Spotlight Audio API error:', err);
     const status = (err as Error & { status?: number }).status ?? 500;

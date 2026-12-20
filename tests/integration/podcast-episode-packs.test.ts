@@ -21,7 +21,23 @@ function fakeDb(profile: Record<string, unknown>) {
         order() { return this; },
         limit() { return this; },
         maybeSingle: async () => ({ data: table === 'profiles' ? { ...self.profile } : table === 'subscriptions' ? { tier: 'premium', status: 'active' } : null }),
-        update: (patch: Record<string, unknown>) => ({ eq: async () => { Object.assign(self.profile, patch); return { error: null }; } }),
+        // Chainable like PostgREST: `.eq()/.is()` guards, then either awaited
+        // directly or finished with `.select()` (returns the rows it wrote).
+        update: (patch: Record<string, unknown>) => {
+          const guards: [string, unknown][] = [];
+          const apply = () => {
+            const ok = guards.every(([col, v]) => col === 'id' || (self.profile[col] ?? null) === (v ?? null));
+            if (ok) Object.assign(self.profile, patch);
+            return ok;
+          };
+          const b = {
+            eq(col: string, v: unknown) { guards.push([col, v]); return b; },
+            is(col: string, v: unknown) { guards.push([col, v]); return b; },
+            select: async () => ({ data: apply() ? [{ id: 'u1' }] : [], error: null }),
+            then<T>(resolve: (v: { error: null }) => T) { apply(); return Promise.resolve({ error: null as null }).then(resolve); },
+          };
+          return b;
+        },
         insert: async (row: { session_id: string }) => {
           if (purchases.has(row.session_id)) return { error: { code: '23505', message: 'dup' } };
           purchases.add(row.session_id);
