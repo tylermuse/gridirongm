@@ -26,8 +26,13 @@ export function computeShowStatLine(team: ShowTeam, allTeams: ShowTeam[], allPla
   const gp = team.record.wins + team.record.losses;
   if (gp === 0) return null;
 
+  // Scoring comes from the record (every game). Rebounds, assists and threes
+  // come from player totals, which only cover games that have box scores.
+  const recordGames = (t: ShowTeam) => t.record.wins + t.record.losses;
+  const statGames = (t: ShowTeam) => t.statGames ?? recordGames(t);
   const rows = allTeams.map(t => {
-    const tgp = Math.max(1, t.record.wins + t.record.losses);
+    const tgp = Math.max(1, recordGames(t));
+    const sgp = statGames(t);
     let reb = 0, ast = 0, tpm = 0, tpa = 0;
     for (const p of allPlayers) {
       if (p.teamId !== t.id || !p.stats) continue;
@@ -38,30 +43,40 @@ export function computeShowStatLine(team: ShowTeam, allTeams: ShowTeam[], allPla
     }
     return {
       id: t.id,
+      sgp,
       ppg: t.record.pointsFor / tgp,
       pag: t.record.pointsAgainst / tgp,
       fg3: tpa > 0 ? (tpm / tpa) * 100 : 0,
-      reb: reb / tgp,
-      ast: ast / tgp,
+      reb: sgp > 0 ? reb / sgp : 0,
+      ast: sgp > 0 ? ast / sgp : 0,
     };
   });
   const me = rows.find(r => r.id === team.id);
   if (!me) return null;
 
+  const of = rows.length;
   const rank = (k: ShowStatKey, higherIsBetter = true) =>
     [...rows].sort((a, b) => (higherIsBetter ? b[k] - a[k] : a[k] - b[k])).findIndex(r => r.id === team.id) + 1;
-  const of = rows.length;
+  // Box-score stats rank only against teams that have box-score games.
+  const boxRows = rows.filter(r => r.sgp > 0);
+  const boxRank = (k: ShowStatKey) =>
+    [...boxRows].sort((a, b) => b[k] - a[k]).findIndex(r => r.id === team.id) + 1;
 
-  return {
-    record: `${team.record.wins}-${team.record.losses}`,
-    stats: [
-      { key: 'ppg', label: 'PPG', value: me.ppg.toFixed(1), rank: rank('ppg'), of },
-      { key: 'pag', label: 'Opp PPG', value: me.pag.toFixed(1), rank: rank('pag', false), of },
-      { key: 'fg3', label: '3P %', value: `${me.fg3.toFixed(1)}%`, rank: rank('fg3'), of },
-      { key: 'reb', label: 'RPG', value: me.reb.toFixed(1), rank: rank('reb'), of },
-      { key: 'ast', label: 'APG', value: me.ast.toFixed(1), rank: rank('ast'), of },
-    ],
-  };
+  const stats: ShowStat[] = [
+    { key: 'ppg', label: 'PPG', value: me.ppg.toFixed(1), rank: rank('ppg'), of },
+    { key: 'pag', label: 'Opp PPG', value: me.pag.toFixed(1), rank: rank('pag', false), of },
+  ];
+  // No box-score games yet (a real season on day one): leave these tiles out
+  // instead of showing 0.0 rebounds for a 14-10 team.
+  if (me.sgp > 0) {
+    stats.push(
+      { key: 'fg3', label: '3P %', value: `${me.fg3.toFixed(1)}%`, rank: boxRank('fg3'), of: boxRows.length },
+      { key: 'reb', label: 'RPG', value: me.reb.toFixed(1), rank: boxRank('reb'), of: boxRows.length },
+      { key: 'ast', label: 'APG', value: me.ast.toFixed(1), rank: boxRank('ast'), of: boxRows.length },
+    );
+  }
+
+  return { record: `${team.record.wins}-${team.record.losses}`, stats };
 }
 
 const KEYWORDS: [ShowStatKey, RegExp][] = [

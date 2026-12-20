@@ -14,6 +14,7 @@
  */
 
 import { create } from 'zustand';
+import { advanceRun, mergeById, startRun } from '@bs/core/moments';
 import { DEFAULT_LEAGUE_SETTINGS } from '@/types';
 import { capMoments, detectMoments, MAX_MOMENT_CARDS, type Moment, type MomentState } from './moments';
 
@@ -42,20 +43,17 @@ export const useMomentQueue = create<MomentQueueState>((set, get) => ({
   pending: [],
   run: null,
   push: (moments) => {
-    if (!moments.length) return;
-    const seen = new Set(get().pending.map(m => m.id));
-    const fresh = moments.filter(m => (seen.has(m.id) ? false : (seen.add(m.id), true)));
-    if (fresh.length) set({ pending: [...get().pending, ...fresh] });
+    const pending = mergeById(get().pending, moments);
+    if (pending !== get().pending) set({ pending });
   },
   startRun: () => {
-    const { pending, run } = get();
-    if (run || !pending.length) return;
-    set({ pending: [], run: { cards: buildCards(pending), index: 0 } });
+    const started = startRun(get(), buildCards);
+    if (started) set(started);
   },
   advance: () => {
     const { run } = get();
     if (!run) return;
-    set({ run: run.index + 1 < run.cards.length ? { ...run, index: run.index + 1 } : null });
+    set({ run: advanceRun(run) });
   },
   skipAll: () => set({ run: null, pending: [] }),
   replayChampion: (season) => {
