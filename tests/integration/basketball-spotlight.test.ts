@@ -56,7 +56,13 @@ describe('team spotlight', () => {
 
     const ep = buildSpotlight(league);
     expect(ep!.stories.length).toBeGreaterThan(1);
-    expect(ep!.stories[0].category).toBe('Your Team');
-    expect(ep!.stories[0].headline).toContain(userTeam.city);
+    const lead = ep!.stories[0];
+    expect(lead.category).toBe('Your Team');
+    // The lead is their last result (which names the city) or a flagged moment
+    // from one of their games. A career-night headline names the player and the
+    // opponent's nickname, not the city, so check the game rather than the text.
+    const leadGame = base.games.find(g => g.id === lead.gameId);
+    const fromTheirGame = !!leadGame && (leadGame.homeTeamId === userTeam.id || leadGame.awayTeamId === userTeam.id);
+    expect(fromTheirGame || lead.headline.includes(userTeam.city)).toBe(true);
   });
 });

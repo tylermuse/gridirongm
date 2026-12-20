@@ -72,6 +72,9 @@ import { negotiateExtension, acceptExtensionAsk, getTalk, openTalk, currentAsk, 
 import { executeTrade, proposeTrade as proposeTradeLib, type TradeSideInput, type ProposeResult } from '../trade';
 import { acceptTradeProposal, declineTradeProposal, counterTradeProposal, setTradeBlock as setTradeBlockLib, newProposalNote, type ProposalResponse, type CounterResult } from '../trade/proposals';
 import type { DealSuggestion } from '../trade/finder';
+import { tradeGradeRevealFromValues } from '../trade/gradeReveal';
+import { addPendingArrivals, clearPendingArrivals as clearPendingArrivalsLib } from '../trade/arrivals';
+import { useTradeReveal } from './tradeReveal';
 import { setTeamLineup } from '../lineup';
 import { installCoach, fireCoach as fireCoachLib, extendCoach as extendCoachLib, type ExtensionResult } from '../coaching/contracts';
 import { userExpiringCoaches } from '../coaching/carousel';
@@ -107,6 +110,7 @@ import { scoutProspect as scoutProspectState, scoutMany as scoutManyState, toggl
 import type { ScoutLevel } from '../draft/types';
 import { markChangelogSeen as markChangelogSeenState } from '../ui/changelog';
 import { allStarNote, getAllStarDay } from '../allStar/allStar';
+import { celebrateSim } from '../moments/celebrate';
 import type { TeamId, BaseCoach, PlayerId } from '@bs/core/adapter';
 import type { BasketballLineup, BasketballPlayer, BasketballTeam, BasketballGamePlan } from '@bs/sport-basketball';
 
@@ -281,6 +285,8 @@ interface LeagueStore {
   counterProposal: (id: string, deal: DealSuggestion) => Promise<CounterResult | null>;
   /** Persist the user's trading block (AI offers target these players). */
   setTradeBlock: (playerIds: string[]) => Promise<void>;
+  /** The dashboard has shown the players who arrived by trade: drop the queue. */
+  clearPendingArrivals: () => Promise<void>;
 
   /** Persist a team's lineup (the sim uses it when valid). Returns true on success. */
   saveLineup: (teamId: string, lineup: BasketballLineup) => Promise<boolean>;
@@ -763,8 +769,9 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
   async forceUserGame(win) {
     const current = get().league;
     if (!current) return false;
-    const league = forceUserGameResult(current, win);
-    if (!league) { set({ error: 'No upcoming game to force (God Mode off, spectating, or season over).' }); return false; }
+    const forced = forceUserGameResult(current, win);
+    if (!forced) { set({ error: 'No upcoming game to force (God Mode off, spectating, or season over).' }); return false; }
+    const league = celebrateSim(current, forced, 'day');
     set({ league, simToast: { text: win ? 'God Mode: forced a win 🛠️' : 'God Mode: forced a loss 🛠️' } });
     try { await saveLeague(league); } catch (err) { console.error('[bs-hoops] forceUserGame failed:', err); }
     return true;
@@ -826,9 +833,11 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
         set({ loading: false, error: 'No more scheduled games to sim.' });
         return null;
       }
-      await saveLeague(outcome.league);
+      // Celebration cards for what this day did; never part of the sim itself.
+      const league = celebrateSim(current, outcome.league, 'day');
+      await saveLeague(league);
       trackDaySimmed(get, current, 'day', 1, outcome.gamesSimmed);
-      set({ league: outcome.league, loading: false, simToast: { text: simSummary(outcome.league, outcome.gamesSimmed) + newProposalNote(current, outcome.league) + allStarNote(current, outcome.league) } });
+      set({ league, loading: false, simToast: { text: simSummary(outcome.league, outcome.gamesSimmed) + newProposalNote(current, outcome.league) + allStarNote(current, outcome.league) } });
       return { day: outcome.day, gamesSimmed: outcome.gamesSimmed };
     } catch (err) {
       console.error('[bs-hoops] simDay failed:', err);
@@ -866,6 +875,8 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
         }
       }
       if (!result) { set({ loading: false, error: 'No upcoming game to watch.' }); return null; }
+      // Cards wait until the live viewer closes, so they can't spoil the game.
+      league = celebrateSim(current, league, 'week', { live: true });
       await saveLeague(league);
       // Watch Live sims every day up to (and incl.) the user's game day.
       trackDaySimmed(get, current, 'watch_game', daysSimmed, gamesSimmed);
@@ -903,6 +914,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
         }
       }
       if (!result) { set({ loading: false, error: "Your team has no upcoming playoff game (eliminated or out)." }); return null; }
+      league = celebrateSim(current, league, 'week', { live: true });
       await saveLeague(league);
       // No sim toast — it would spoil the score before the watch.
       set({ league, loading: false });
@@ -952,8 +964,9 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
         set({ loading: false, error: 'No playoff games left to sim.' });
         return null;
       }
-      await saveLeague(outcome.league);
-      set({ league: outcome.league, loading: false, simToast: { text: simSummary(outcome.league, outcome.gamesSimmed) } });
+      const league = celebrateSim(current, outcome.league, 'day');
+      await saveLeague(league);
+      set({ league, loading: false, simToast: { text: simSummary(outcome.league, outcome.gamesSimmed) } });
       return { gamesSimmed: outcome.gamesSimmed, champion: outcome.champion };
     } catch (err) {
       console.error('[bs-hoops] simPlayoffDay failed:', err);
@@ -1142,9 +1155,13 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
       };
       const trades = [...(draft.trades ?? []), tradeRecord];
 
-      const league = { ...current, teams, players, sportData: { ...(current.sportData as object), draft: { ...draft, picks, trades }, pickOwnership } };
+      const swapped = { ...current, teams, players, sportData: { ...(current.sportData as object), draft: { ...draft, picks, trades }, pickOwnership } };
+      // Players coming in get the dashboard's arrival note, like any other trade.
+      const league = addPendingArrivals(swapped, getPlayerIds.map(playerId => ({ playerId, fromTeamId: partnerId, day: current.currentTick })));
       await saveLeague(league);
       set({ league, loading: false });
+      // Graded on the values this swap was just judged by (picks by slot, players by trade value).
+      useTradeReveal.getState().show(tradeGradeRevealFromValues(current, partnerId, getVal, sendVal));
       return { accepted: true, reason: 'Trade accepted! Assets swapped.' };
     } catch (err) {
       console.error('[bs-hoops] tradeDraftPicks failed:', err);
@@ -1513,6 +1530,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
       const result = proposeTradeLib(current, sides);
       await saveLeague(result.league);
       set({ league: result.league, loading: false });
+      if (result.reveal) useTradeReveal.getState().show(result.reveal);
       return result;
     } catch (err) {
       console.error('[bs-hoops] proposeTrade failed:', err);
@@ -1526,6 +1544,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     if (!current) return null;
     const result = action === 'accept' ? acceptTradeProposal(current, id) : declineTradeProposal(current, id);
     set({ league: result.league });
+    if (result.reveal) useTradeReveal.getState().show(result.reveal);
     try { await saveLeague(result.league); } catch (err) { console.error('[bs-hoops] respondToProposal save failed:', err); }
     return result;
   },
@@ -1535,6 +1554,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     if (!current) return null;
     const result = counterTradeProposal(current, id, deal);
     set({ league: result.league });
+    if (result.reveal) useTradeReveal.getState().show(result.reveal);
     try { await saveLeague(result.league); } catch (err) { console.error('[bs-hoops] counterProposal save failed:', err); }
     return result;
   },
@@ -1545,6 +1565,15 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     const league = setTradeBlockLib(current, playerIds);
     set({ league });
     try { await saveLeague(league); } catch (err) { console.error('[bs-hoops] setTradeBlock save failed:', err); }
+  },
+
+  async clearPendingArrivals() {
+    const current = get().league;
+    if (!current) return;
+    const league = clearPendingArrivalsLib(current);
+    if (league === current) return;
+    set({ league });
+    try { await saveLeague(league); } catch (err) { console.error('[bs-hoops] clearPendingArrivals save failed:', err); }
   },
 
   async saveLineup(teamId, lineup) {
@@ -1831,8 +1860,10 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
         (league, days) => set({ league, simProgress: { done: days, total: 0 } }),
       );
       if (!outcome) { set({ loading: false, simProgress: null, error: 'No playoff games left to sim.' }); return null; }
-      await saveLeague(outcome.league);
-      set({ league: outcome.league, loading: false, simProgress: null, simToast: { text: simSummary(outcome.league, outcome.gamesSimmed) } });
+      // Series wins and a title are never rationed, whatever the scope.
+      const league = celebrateSim(current, outcome.league, 'week');
+      await saveLeague(league);
+      set({ league, loading: false, simProgress: null, simToast: { text: simSummary(outcome.league, outcome.gamesSimmed) } });
       return { gamesSimmed: outcome.gamesSimmed, champion: outcome.champion };
     } catch (err) {
       console.error('[bs-hoops] simPlayoffRound failed:', err);
@@ -1853,8 +1884,10 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
         (league, days) => set({ league, simProgress: { done: days, total: 0 } }),
       );
       if (!outcome) { set({ loading: false, simProgress: null, error: 'No playoff games left to sim.' }); return null; }
-      await saveLeague(outcome.league);
-      set({ league: outcome.league, loading: false, simProgress: null, simToast: { text: simSummary(outcome.league, outcome.gamesSimmed) } });
+      // Series wins and a title are never rationed, whatever the scope.
+      const league = celebrateSim(current, outcome.league, 'week');
+      await saveLeague(league);
+      set({ league, loading: false, simProgress: null, simToast: { text: simSummary(outcome.league, outcome.gamesSimmed) } });
       return { gamesSimmed: outcome.gamesSimmed, champion: outcome.champion };
     } catch (err) {
       console.error('[bs-hoops] simAllPlayoffs failed:', err);
@@ -1909,6 +1942,8 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
         set({ loading: false, simProgress: null, error: 'No games left to sim in that range.' });
         return null;
       }
+      // After the whole batch: up to three cards for a week, one for anything longer.
+      league = celebrateSim(current, league, target === 'week' ? 'week' : 'long');
       await saveLeague(league);
       trackDaySimmed(get, current, target, daysSimmed, gamesSimmed);
       set({ league, loading: false, simProgress: null, simToast: { text: simSummary(league, gamesSimmed) + newProposalNote(current, league) + allStarNote(current, league) } });
@@ -1938,11 +1973,12 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
         set({ loading: false, error: 'No more scheduled games for this team.' });
         return null;
       }
-      await saveLeague(outcome.league);
+      const league = celebrateSim(current, outcome.league, 'day');
+      await saveLeague(league);
       // Plays only the user's next game (other teams' games that day stay
       // scheduled), so it counts as one game day.
       trackDaySimmed(get, current, 'next_game', 1, 1);
-      set({ league: outcome.league, loading: false, simToast: { text: simSummary(outcome.league, 1) } });
+      set({ league, loading: false, simToast: { text: simSummary(outcome.league, 1) } });
       return outcome.gameId;
     } catch (err) {
       console.error('[bs-hoops] simNextUserGame failed:', err);

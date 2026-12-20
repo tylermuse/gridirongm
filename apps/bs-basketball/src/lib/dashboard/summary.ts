@@ -14,7 +14,8 @@ import {
 } from '@bs/sport-basketball';
 import type { BaseGameResult, BaseLeagueState } from '@bs/core/adapter';
 import type { BasketballRatings, BasketballStats } from '@bs/sport-basketball';
-import { regularSeasonStatsByPlayer, statsForPlayer } from '@/lib/stats/seasonStats';
+import { regularSeasonStatsByPlayer, statsForPlayer } from '../stats/seasonStats';
+import { teamStatBasis, type TeamStatBasis } from '../stats/statBasis';
 
 type LeagueState = BaseLeagueState<BasketballRatings, BasketballStats>;
 type GameResult = BaseGameResult<BasketballStats>;
@@ -107,7 +108,13 @@ export function teamObjectives(league: LeagueState, team: BasketballTeam, cap: T
 }
 
 export interface TeamStatLine {
+  /** Every game on the record, including real results that carry a score only. */
   gamesPlayed: number;
+  /** Games that have box scores: what the shooting splits and the leading
+   *  scorer are built from (fewer than `gamesPlayed` in an imported season). */
+  statGames: number;
+  /** Which games the box-score numbers cover: see lib/stats/statBasis.ts. */
+  basis: TeamStatBasis;
   ppg: number;
   oppPpg: number;
   diff: number;
@@ -118,9 +125,12 @@ export interface TeamStatLine {
 }
 
 export function teamStatLine(league: LeagueState, team: BasketballTeam): TeamStatLine {
+  // Points for and against are on the record and cover every game, real
+  // results included, so they keep the full-season divisor.
   const gp = team.record.wins + team.record.losses + (team.record.otherResults ?? 0);
   const ppg = gp > 0 ? team.record.pointsFor / gp : 0;
   const oppPpg = gp > 0 ? team.record.pointsAgainst / gp : 0;
+  const basis = teamStatBasis(league, team.id);
 
   // Season stats are aggregated from box scores (player.seasonStats isn't kept).
   const statsMap = regularSeasonStatsByPlayer(league);
@@ -139,6 +149,8 @@ export function teamStatLine(league: LeagueState, team: BasketballTeam): TeamSta
 
   return {
     gamesPlayed: gp,
+    statGames: basis.statGames,
+    basis,
     ppg, oppPpg, diff: ppg - oppPpg,
     fgPct: fga > 0 ? (fgm / fga) * 100 : null,
     tpPct: tpa > 0 ? (tpm / tpa) * 100 : null,

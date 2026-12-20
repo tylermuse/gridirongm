@@ -36,6 +36,7 @@ import {
 import type { BaseLeagueState, GameContext, PlayerId, TeamId } from '@bs/core/adapter';
 import type { BasketballRatings } from '@bs/sport-basketball';
 import { getInjuries, canPlayThrough, type InjuryMap } from '../injuries';
+import { averageStatGames } from '../stats/statBasis';
 
 type LeagueState = BaseLeagueState<BasketballRatings, BasketballStats>;
 
@@ -183,9 +184,11 @@ export function selectAllStars(league: LeagueState, day: number): Record<AllStar
     const gp = t.record.wins + t.record.losses;
     return [t.id, gp > 0 ? t.record.wins / gp : 0.5];
   }));
-  const avgTeamGames = teams.length
-    ? teams.reduce((n, t) => n + t.record.wins + t.record.losses, 0) / teams.length
-    : 0;
+  // "Played half his team's games", measured in games that have box scores,
+  // because that is what a player's games are counted from. The record also
+  // counts real results imported as scores only, which no player can have
+  // appeared in: against that yardstick nobody would qualify.
+  const avgTeamGames = averageStatGames(league);
   const minGames = Math.max(1, Math.floor(avgTeamGames * 0.5));
   const injuries = getInjuries(league);
 

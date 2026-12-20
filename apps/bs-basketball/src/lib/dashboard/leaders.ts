@@ -8,6 +8,7 @@
 
 import { regularSeasonStatsByPlayer } from '../stats/seasonStats';
 import { computeLeagueStatRanks, type StatCategory } from '../stats/leagueRank';
+import { leagueStatBasis } from '../stats/statBasis';
 import type { BasketballPlayer, BasketballTeam, BasketballStats } from '@bs/sport-basketball';
 import type { BaseLeagueState } from '@bs/core/adapter';
 import type { BasketballRatings } from '@bs/sport-basketball';
@@ -31,7 +32,14 @@ function rankOf(values: number[], value: number, lowerIsBetter = false): number 
   return sorted.indexOf(value) + 1;
 }
 
-export interface TeamStatRanks { ppg: RankedStat; oppPpg: RankedStat; diff: RankedStat; rpg: RankedStat; apg: RankedStat; spg: RankedStat; bpg: RankedStat }
+export interface TeamStatRanks {
+  ppg: RankedStat; oppPpg: RankedStat; diff: RankedStat;
+  /** Box-score stats, per game that HAS a box score. `rank` is 0 (unranked)
+   *  while the team has no such game; `of` counts the teams that do. */
+  rpg: RankedStat; apg: RankedStat; spg: RankedStat; bpg: RankedStat;
+  /** The divisor behind rpg/apg/spg/bpg for this team. */
+  statGames: number;
+}
 
 export function teamStatRanks(league: LeagueState, team: BasketballTeam): TeamStatRanks {
   const teams = league.teams as BasketballTeam[];
@@ -41,19 +49,26 @@ export function teamStatRanks(league: LeagueState, team: BasketballTeam): TeamSt
   const diffs = teams.map(t => teamPpg(t) - teamOppPpg(t));
   const ppg = teamPpg(team), oppPpg = teamOppPpg(team), diff = ppg - oppPpg;
 
-  // Team rebounds/assists/etc. aren't on team.record — aggregate from box scores.
+  // Team rebounds/assists/etc. aren't on team.record — aggregate from box
+  // scores, and divide by the games that have one. Real results imported as
+  // scores only count on the record but carry no player lines, so the record's
+  // games would understate every one of these.
   const stats = regularSeasonStatsByPlayer(league);
-  const gamesOf = (t: BasketballTeam) => t.record.wins + t.record.losses + (t.record.otherResults ?? 0);
+  const basis = leagueStatBasis(league);
+  const statGamesOf = (t: BasketballTeam) => basis.statGames.get(t.id) ?? 0;
   const perGameTeam = (t: BasketballTeam, pick: (s: BasketballStats) => number): number => {
     let tot = 0;
     for (const id of t.playerIds) { const s = stats.get(id as never); if (s) tot += pick(s); }
-    const gp = gamesOf(t);
+    const gp = statGamesOf(t);
     return gp > 0 ? tot / gp : 0;
   };
+  // Like with like: only teams that have box-score games are ranked.
+  const rankedTeams = teams.filter(t => statGamesOf(t) > 0);
   const ranked = (pick: (s: BasketballStats) => number): RankedStat => {
-    const vals = teams.map(t => perGameTeam(t, pick));
     const v = perGameTeam(team, pick);
-    return { value: v, rank: rankOf(vals, v), of };
+    if (statGamesOf(team) === 0) return { value: 0, rank: 0, of: rankedTeams.length };
+    const vals = rankedTeams.map(t => perGameTeam(t, pick));
+    return { value: v, rank: rankOf(vals, v), of: rankedTeams.length };
   };
 
   return {
@@ -64,6 +79,7 @@ export function teamStatRanks(league: LeagueState, team: BasketballTeam): TeamSt
     apg: ranked(s => s.assists),
     spg: ranked(s => s.steals),
     bpg: ranked(s => s.blocks),
+    statGames: statGamesOf(team),
   };
 }
 
