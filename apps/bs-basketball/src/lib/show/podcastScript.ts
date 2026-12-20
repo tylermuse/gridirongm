@@ -2,8 +2,8 @@
  * Hoops Tonight podcast script — the single source of truth shared by the
  * server route (/api/spotlight-audio renders exactly these lines with
  * ElevenLabs, one clip per line, concatenated) and the client player
- * (ShowAudioPlayer builds the same lines for its synced transcript, chapters
- * and the browser-voice fallback). Keeping both on one builder means the
+ * (ShowAudioPlayer builds the same lines for its synced transcript and
+ * chapters). Keeping both on one builder means the
  * transcript can never drift from what the voices actually say.
  *
  * Pure + server-safe: no React, no DOM, no Node-only APIs. Lives under lib/**
@@ -75,7 +75,7 @@ export function buildPodcastScript(topics: PodcastTopic[], teamName: string): Po
 // ── Text Normalization for TTS ────────────────────────────────────────
 // TTS engines read text literally — expand abbreviations and symbols so
 // the voices say "rebounds" instead of "R E B", "$55 million" instead of
-// "$55M", etc. Also used by the browser-voice fallback.
+// "$55M", etc.
 export function normalizeTtsText(text: string): string {
   // ".500" → "five hundred" (win percentages, shooting splits)
   let t = speakRateDecimals(text);

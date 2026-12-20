@@ -13,8 +13,10 @@
  *   Cache hits (Supabase bucket `spotlight-audio-bball`, md5 of the body) are
  *   free; a cache miss consumes one podcast credit.
  *
- * Every non-200 maps to a FallbackReason and the player falls back to the
- * browser's SpeechSynthesis voice with an honest note.
+ * Every non-200 maps to a FallbackReason. The player then goes quiet: it shows
+ * an honest note (fallbackNote), offers Retry where one can help, and leaves
+ * the transcript to read. Product rule: listening is Premium studio audio
+ * only. There is no browser text-to-speech fallback, for anyone.
  */
 
 import { buildPodcastScript, type PodcastExchange, type PodcastScriptLine, type PodcastTopic } from './podcastScript';
@@ -72,19 +74,33 @@ export function mapAudioFailure(status: number, body?: { code?: string; error?: 
   return 'error';
 }
 
-export interface FallbackNote { text: string; cta?: { label: string; href: string } }
+export interface FallbackNote {
+  text: string;
+  cta?: { label: string; href: string };
+  /** True when asking the studio again can plausibly work (a blip, a slow
+   *  render, a dropped connection). False when it cannot until something else
+   *  changes (sign in, upgrade, next month's episodes, server setup), and for
+   *  `tts_quota`, where a retry would spend another episode credit and fail. */
+  retry: boolean;
+}
 
+const READ_ALONG = 'Read along below.';
+
+/**
+ * What the player does when studio audio can't be played: the note to show
+ * and whether to offer Retry. There is deliberately no "play it another way"
+ * branch. The fallback is always the transcript, never a browser voice.
+ */
 export function fallbackNote(reason: FallbackReason, resetLabel?: string | null): FallbackNote {
-  const voice = "Playing with your browser's voice";
   switch (reason) {
-    case 'signed_out': return { text: `${voice} — sign in and go Premium for studio audio.`, cta: { label: 'Sign in', href: '/login?next=/show' } };
-    case 'not_premium': return { text: `${voice} — go Premium for studio audio.`, cta: { label: 'Go Premium', href: pricingHref('show_audio') } };
-    case 'out_of_credits': return { text: `${voice} — you've used this month's studio episodes${resetLabel ? ` (more on ${resetLabel})` : ''}.` };
-    case 'not_configured': return { text: `${voice} — studio audio isn't set up on this server yet.` };
-    case 'tts_quota': return { text: `${voice} — the studio voices are over capacity right now.` };
-    case 'timeout': return { text: `${voice} — the studio recording took too long.` };
-    case 'offline': return { text: `${voice} — you're offline, so studio audio is unavailable.` };
-    default: return { text: `${voice} — studio audio is unavailable right now.` };
+    case 'signed_out': return { text: `Sign in to hear the studio episode. ${READ_ALONG}`, cta: { label: 'Sign in', href: '/login?next=/show' }, retry: false };
+    case 'not_premium': return { text: `Studio audio is a Premium feature. ${READ_ALONG}`, cta: { label: 'Go Premium', href: pricingHref('show_audio') }, retry: false };
+    case 'out_of_credits': return { text: `You've used this month's studio episodes${resetLabel ? ` (more on ${resetLabel})` : ''}. ${READ_ALONG}`, retry: false };
+    case 'not_configured': return { text: `Studio audio isn't set up on this server yet. ${READ_ALONG}`, retry: false };
+    case 'tts_quota': return { text: `The studio voices are over capacity right now. ${READ_ALONG}`, retry: false };
+    case 'timeout': return { text: `The studio recording took too long. ${READ_ALONG}`, retry: true };
+    case 'offline': return { text: `You're offline, so studio audio is unavailable. ${READ_ALONG}`, retry: true };
+    default: return { text: `Studio audio is unavailable right now. ${READ_ALONG}`, retry: true };
   }
 }
 
@@ -115,7 +131,7 @@ const CLIP_OVERHEAD_CHARS = 12;
  * - With clip byte lengths (route's X-Line-Bytes): ElevenLabs mp3_44100_128
  *   is constant-bitrate, so time is proportional to bytes — exact enough to
  *   land on the right line.
- * - Without them (older cache entries, or the browser-voice fallback): an
+ * - Without them (older cache entries): an
  *   ESTIMATE proportional to each line's character count plus a fixed
  *   per-clip overhead. Speech rate is roughly constant per voice, so this
  *   drifts by at most a second or so per line — fine for highlighting.
@@ -223,6 +239,15 @@ export function _resetShowAudioCache(): void {
 
 export function cachedShowAudio(key: string): Extract<ShowAudioResult, { ok: true }> | null {
   return audioCache.get(key) ?? null;
+}
+
+/** Drop one cached render (its audio would not decode), so the next request
+ *  fetches it again instead of replaying the same broken bytes. */
+export function forgetShowAudio(key: string): void {
+  const hit = audioCache.get(key);
+  if (!hit) return;
+  if (hit.url && typeof URL !== 'undefined' && URL.revokeObjectURL) URL.revokeObjectURL(hit.url);
+  audioCache.delete(key);
 }
 
 /** Object URL for a cached result, created once and reused. */
