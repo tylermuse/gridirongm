@@ -11,6 +11,7 @@ import type { BasketballLeagueState } from '@/lib/persistence/db';
 import type { BasketballPosition, BasketballTeam } from '@bs/sport-basketball';
 import { careerPerGameLine } from '@/lib/stats/statLine';
 import { SuitorIntel } from './SuitorIntel';
+import { avatarPhoto } from '@/lib/portraits/portraitPool';
 
 /**
  * Sortable free-agent table with an expandable intel panel (parity with
@@ -162,7 +163,7 @@ export function FreeAgentTable({
                     <div className="flex items-center gap-2 min-w-0 max-w-[12rem] sm:max-w-none">
                       <svg width="9" height="9" viewBox="0 0 10 10" aria-hidden className={`shrink-0 ${isOpen ? 'rotate-90' : ''}`} style={{ transition: 'transform .15s', opacity: 0.5 }}><path d="M3 1l4 4-4 4" stroke="currentColor" fill="none" strokeWidth="1.5" /></svg>
                       <button type="button" onClick={e => { e.stopPropagation(); openPlayer(p.id); }} className="shrink-0" aria-label={`View ${p.firstName} ${p.lastName}`}>
-                        <PlayerAvatar firstName={p.firstName} lastName={p.lastName} primaryColor={last?.primaryColor ?? '#555'} secondaryColor={last?.secondaryColor ?? '#fff'} photoUrl={p.sportData.photoUrl} size="sm" />
+                        <PlayerAvatar firstName={p.firstName} lastName={p.lastName} primaryColor={last?.primaryColor ?? '#555'} secondaryColor={last?.secondaryColor ?? '#fff'} photoUrl={avatarPhoto(p)} size="sm" />
                       </button>
                       {/* PlayerName stops propagation, so opening the card
                           doesn't also toggle the row. */}

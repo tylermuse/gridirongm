@@ -20,6 +20,7 @@ import { buildOwnerMessage } from '@/lib/owner/ownerMessage';
 import { OwnerMessageCard } from '@/components/owner/OwnerMessageCard';
 import { perGame, emptyBasketballStats, type BasketballPlayer, type BasketballTeam } from '@bs/sport-basketball';
 import type { AwardResult } from '@bs/sport-basketball';
+import { avatarPhoto } from '@/lib/portraits/portraitPool';
 
 /**
  * /awards — season-end ceremony (Phase 2D-2).
@@ -311,7 +312,7 @@ function AwardCard({
             lastName={player.lastName}
             primaryColor={team?.primaryColor ?? '#999'}
             secondaryColor={team?.secondaryColor ?? '#fff'}
-            photoUrl={player.sportData.photoUrl}
+            photoUrl={avatarPhoto(player)}
             size="md"
           />
           <div className="min-w-0">

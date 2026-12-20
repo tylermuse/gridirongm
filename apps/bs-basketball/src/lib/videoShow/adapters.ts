@@ -10,6 +10,7 @@ import type { BasketballLeagueState } from '../persistence/db';
 import { regularSeasonStatsByPlayer } from '../stats/seasonStats';
 import { dayOf } from '../standings/extendedStandings';
 import type { ShowPlayer, ShowPlayerStats, ShowScheduleGame, ShowTeam } from './types';
+import { avatarPhoto } from '../portraits/portraitPool';
 
 const DAYS_PER_WEEK = 7;
 
@@ -68,7 +69,7 @@ export function fromLeague(league: BasketballLeagueState): ShowLeague | null {
         stats: toStats(statsById.get(p.id)),
         lastSeasonStats: toStats(last?.stats),
         // Hoops keeps the headshot on sportData (imported BBGM `imgURL`).
-        imageUrl: p.sportData.photoUrl,
+        imageUrl: avatarPhoto(p),
       };
     });
   const schedule: ShowScheduleGame[] = league.games

@@ -5,6 +5,7 @@ import { potentialRange, scoutLevel } from '@/lib/scouting';
 import { ratingColor, getContrastText } from '@/lib/ui/ratingColor';
 import type { DraftState } from '@/lib/draft';
 import type { BasketballPlayer } from '@bs/sport-basketball';
+import { avatarPhoto } from '@/lib/portraits/portraitPool';
 
 /**
  * A single Best Available / Best Fit / Your Scouts Say card in the On-The-Clock
@@ -43,7 +44,7 @@ export function ProspectCard({
       </div>
       <div className="px-4 pb-3">
         <div className="flex items-center gap-3 mb-3">
-          <PlayerAvatar firstName={prospect.firstName} lastName={prospect.lastName} primaryColor={teamColor} secondaryColor="#fff" photoUrl={prospect.sportData.photoUrl} size="lg" />
+          <PlayerAvatar firstName={prospect.firstName} lastName={prospect.lastName} primaryColor={teamColor} secondaryColor="#fff" photoUrl={avatarPhoto(prospect)} size="lg" />
           <div className="min-w-0">
             <button onClick={onOpen} className="font-bold text-base truncate hover:text-[var(--accent)] text-left block max-w-full">
               {prospect.firstName} {prospect.lastName}
