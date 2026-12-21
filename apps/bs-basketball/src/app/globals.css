@@ -107,11 +107,27 @@ html, body {
 .bs-animate-slide-right { animation: bs-slide-right 0.2s ease-out; }
 .bs-animate-slide-left  { animation: bs-slide-left 0.2s ease-out; }
 
+/* Trade grade reveal (components/trade/TradeGradeReveal): the card pops in and
+ * the letter flips over, as in BS Football. */
+@keyframes bs-reveal-pop {
+  from { transform: scale(0.92); opacity: 0; }
+  to   { transform: scale(1); opacity: 1; }
+}
+@keyframes bs-grade-flip {
+  from { transform: rotateY(-180deg) scale(0.8); opacity: 0; }
+  60%  { opacity: 1; }
+  to   { transform: rotateY(0) scale(1); opacity: 1; }
+}
+.bs-reveal-pop { animation: bs-reveal-pop 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.bs-grade-flip { animation: bs-grade-flip 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 120ms both; backface-visibility: hidden; }
+
 @media (prefers-reduced-motion: reduce) {
   .bs-animate-fade,
   .bs-animate-modal,
   .bs-animate-slide-right,
-  .bs-animate-slide-left { animation: none; }
+  .bs-animate-slide-left,
+  .bs-reveal-pop,
+  .bs-grade-flip { animation: none; }
 }
 
 /* Draft pick clock — drives the 30s "on the clock" timer bar. */

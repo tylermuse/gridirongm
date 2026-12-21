@@ -11,6 +11,7 @@ import { TeamLogo } from '@/components/ui/TeamLogo';
 import { NewsFeed } from '@/components/feed/NewsFeed';
 import { TeamHero } from '@/components/dashboard/TeamHero';
 import { TradeOffersBanner } from '@/components/dashboard/TradeOffersBanner';
+import { TradeArrivalNote } from '@/components/trade/TradeArrivalNote';
 import { OwnerObjectivesCard } from '@/components/owner/OwnerObjectivesCard';
 import { NextMatchupCard } from '@/components/dashboard/NextMatchup';
 import { DashboardRow } from '@/components/dashboard/DashboardRow';
@@ -203,6 +204,7 @@ export default function HomeApp({ intro, realTeams = [], realFile }: { intro?: R
           <>
             <TeamHero league={league} team={userTeam as BasketballTeam} />
             <TradeOffersBanner league={league} />
+            <TradeArrivalNote league={league} />
           </>
         ) : (
           // R2-4: lead with the current season so the headline reads as the

@@ -23,6 +23,7 @@ import type { BaseLeagueState, PlayerId, TeamId } from '@bs/core/adapter';
 import type { BasketballPlayer, BasketballRatings, BasketballStats } from '@bs/sport-basketball';
 import { evaluateTrade, isExecutable, proposeTrade, type TradeSideInput } from './trade';
 import { findDealsForPlayer, type DealSuggestion } from './finder';
+import type { TradeGradeReveal } from './gradeReveal';
 import { getTeamPicks, pickValue } from './picks';
 import { teamStrategy } from './strategy';
 import { tradeWindowClosed } from '../sim/simRange';
@@ -344,6 +345,8 @@ export interface ProposalResponse {
   league: LeagueState;
   ok: boolean;
   message: string;
+  /** Set when a trade went through: the grade reveal to play. */
+  reveal?: TradeGradeReveal;
 }
 
 function setStatus(league: LeagueState, id: string, status: TradeProposalStatus, note?: string): LeagueState {
@@ -378,7 +381,7 @@ export function acceptTradeProposal(league: LeagueState, id: string): ProposalRe
   let next = setStatus(result.league, id, 'accepted', 'Trade completed.');
   // Any other pending offer that relied on now-moved assets is withdrawn.
   next = withProposals(next, expire(next, next.currentTick, false));
-  return { league: next, ok: true, message: `Trade with ${teamCity(league, p.fromTeamId)} completed.` };
+  return { league: next, ok: true, message: `Trade with ${teamCity(league, p.fromTeamId)} completed.`, reveal: result.reveal };
 }
 
 export function declineTradeProposal(league: LeagueState, id: string): ProposalResponse {
@@ -472,7 +475,7 @@ export function counterTradeProposal(league: LeagueState, id: string, edited: De
     if (result.accepted) {
       let next = setStatus(result.league, id, 'accepted', 'They accepted your counter.');
       next = withProposals(next, expire(next, next.currentTick, false));
-      return { league: next, ok: true, outcome: 'accepted', message: `${city} accepted your counter — trade completed.` };
+      return { league: next, ok: true, outcome: 'accepted', message: `${city} accepted your counter — trade completed.`, reveal: result.reveal };
     }
   }
 
