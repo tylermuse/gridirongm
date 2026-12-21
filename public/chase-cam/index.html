@@ -205,7 +205,7 @@ selA.value = 0; selB.value = 1;
 const BASE_SPEED = Math.min(3, Math.max(.5, +new URLSearchParams(location.search).get('speed') || 1));
 const RUN_RATE = Math.min(2, Math.max(.5, +new URLSearchParams(location.search).get('run') || 1));
 const G = { fieldPos:25, down:1, toGo:10, quarter:1, clock:900, score:[0,0], off:0, busy:false, speed:BASE_SPEED };
-const SIM_BUILD='b23e'; window.__SIM_BUILD=SIM_BUILD;
+const SIM_BUILD='b23f'; window.__SIM_BUILD=SIM_BUILD;
 const EMBED = new URLSearchParams(location.search).get('embed')==='1'; if(EMBED) document.body.classList.add('embed');
 const EMB_TEAMS = [null,null];
 let PLAY_OVR = [];   /* in-game: put the man the play-by-play names on the body that makes the play (set per play, cleared after) */
@@ -1144,6 +1144,12 @@ const LANE = 2.6;   /* yards a free defender keeps between himself and the runne
 /* b22u: on a run, a receiver stalk-blocks his defensive back: he closes, breaks down in front of him between the man and the ball, and
    locks up once the back is coming (?stalk=0: the old follow, where he sprinted to the man, ran past him and looped back) */
 const STALK = new URLSearchParams(location.search).get('stalk') !== '0';
+/* b23f RUN_DRIVE: a run ended the moment the tackler got to the back: 0.75 s from the line to the tackle on the sim's own clock, against 1.9 s in real
+   tracking (snap to tackle 2.95 s, real 4.4; the snap to the line was already right). A real back takes the first hit a yard or two short of where he goes
+   down and keeps his legs going with the man wrapped on him while help arrives. Now a gain of 2+ yds is met that far short of the spot the game called,
+   the pair ride forward together for 0.65-1.0 s (fast off the hit, slowing to a crawl), and then the same captured tackle as before puts him down on the
+   spot: the yardage is unchanged. A 1-yd run gets half a yard of it, and a stuffed run churns in the pile at the line for 0.85-1.25 s. ?drive=0 turns it off. */
+const RUN_DRIVE = new URLSearchParams(location.search).get('drive') !== '0';
 /* b22v: on a screen the rushers who are let through reach the QB a step after the ball is gone, not half a second before (?screenrush=0: the old timing) */
 const SCREEN_RUSH = new URLSearchParams(location.search).get('screenrush') !== '0';
 /* b22w: in the game the engine has already decided the gain (res.lock), so the picture ends at that spot. The tackle planner used to
@@ -1358,7 +1364,7 @@ function choreograph(res){
   ballPlan = [{t0:-1, t1:snap, held:O.ol[2], off:[0,.25,.45]}];
   const qbRecv = snap + (UC? .1 : .28);
   ballPlan.push({t0:snap, t1:qbRecv, flight: UC? {x0:0,y0:.4,z0:z0-.3, x1:0,y1:1.05,z1:qbAt[1]+.35, h:.03} : {x0:0,y0:.4,z0:z0-.3, x1:0,y1:1.2,z1:z0-4.7, h:.2}});
-  let tEnd, carrier, tackleT=null, tackler=null, td=false, endPos, holdOn=null, tHole=0, tackleAtFn=null, play_oob=false, oobChaser=null;   /* oobChaser: the DB who runs a back out of bounds (keeps his own path) */
+  let tEnd, carrier, tackleT=null, driveT=0, tackler=null, td=false, endPos, holdOn=null, tHole=0, tackleAtFn=null, play_oob=false, oobChaser=null;   /* oobChaser: the DB who runs a back out of bounds (keeps his own path) */
   const climbed = new Set();   /* backers picked up by a climbing blocker on a run: they don't join the pursuit until they shed */
   let runHoleX = null;   /* where a run hits the line (b22t) */
 
@@ -1761,14 +1767,24 @@ function choreograph(res){
         ev(tEnd-.2, ()=>{ C.behav = {type:'coast', vx:(C.vx||0)*.8, vz:(C.vz||0)*.8, t0:playT}; });
         tackler = null; tackleT = null; play_oob = true;
       } else if(Y>0){
+        /* RUN_DRIVE: the tackler is planned onto him dd yds short of the spot; the drive to the spot is added after the plan */
+        let drv = null;
+        if(RUN_DRIVE && !scr && !res.fumble && Y>=1){ const E = keys[keys.length-1], pk = keys[keys.length-2], sl = Math.hypot(E[1]-pk[1], E[2]-pk[2]), dd = Math.min(Y*.45, R(1.0, 2.2));
+          if(sl > dd+.8){ const ux = (E[1]-pk[1])/sl, uz = (E[2]-pk[2])/sl, f = (sl-dd)/sl; drv = {dd, dT:R(.65, 1.0), ux, uz};
+            keys[keys.length-1] = [pk[0]+(E[0]-pk[0])*f, E[1]-ux*dd, E[2]-uz*dd]; } }
         const plan = planTackle(keys, holeIdx, pool.map(a=>({a, t:snap+.3, x:a.x, z:a.z})), (GAIN_LOCK && res.lock)? 2 : 0, z0+toGoal-.8);   /* depth 2: never extend the run (see GAIN_LOCK) */
-        tackler = plan.a; tEnd = tackleT = plan.tEnd; C.behav = P(...keys); endPos=[endX,zEnd];
+        tackler = plan.a; tEnd = tackleT = plan.tEnd;
+        if(drv){ const c = keys[keys.length-1]; driveT = drv.dT; tEnd = tackleT + driveT;   /* off the hit at about 1.5x the average, then a crawl: a man carrying a tackler */
+          keys.push([c[0]+drv.dT*.4, c[1]+drv.ux*drv.dd*.6, c[2]+drv.uz*drv.dd*.6], [c[0]+drv.dT, c[1]+drv.ux*drv.dd, c[2]+drv.uz*drv.dd]); }
+        C.behav = P(...keys); endPos=[endX,zEnd];
         tackler.behav = P(...plan.path);
         if(plan.chase) ev(plan.lt, ()=>{ tackler.behav = chaseB(C, playT, tEnd-.42, tackler); });
       } else { tackler = pool.reduce((b,a)=> (Math.hypot(a.x-endX,a.z-zEnd) < Math.hypot(b.x-endX,b.z-zEnd)? a:b)); tackleT = tEnd; }
       if(Y<=0 && !oob){ // stuffed: carrier gets driven back into the pile
         C.behav = scr? P(keys[0],keys[1],[tHole,gapX*.8,z0-.9],[tHole+.4,gapX*.8,z0+Y-.2]) : P(keys[0],keys[1],keys[2],[tHole,gapX,z0-.9],[tHole+.4,gapX,z0+Y-.2]);
         tEnd = tackleT = tHole+.4;
+        if(RUN_DRIVE && !scr && !res.fumble){ const dS = R(.45, .85);   /* RUN_DRIVE: met in the hole, the pile churns for most of a second before he goes down */
+          C.behav = P(keys[0],keys[1],keys[2],[tHole,gapX,z0-.9],[tHole+.4+dS,gapX,z0+Y-.2]); tackleT = tHole; driveT = .4+dS; tEnd = tackleT+driveT; }
       }
     }
     /* RUN_WEAVE: from the handoff (the snap, on a QB run) he picks his way through the line; see the note at RUN_WEAVE */
@@ -2281,13 +2297,21 @@ function choreograph(res){
   if(tackler && carrier){
     let lungeT = tackleT - .42; let armed=false;
     // tackleAt(tt): wrap now, dive over the next .42 s, hit on contact. Scheduled at the planned time, or earlier when he catches him.
-    const tackleAt = (tt)=>{ if(armed) return; armed=true; lungeT=tt; tackleT=tt+.42; play.tEnd = Math.min(play.tEnd, tackleT); if(play.whistleT!=null) play.whistleT = Math.min(play.whistleT, tackleT);
+    const tackleAt = (tt)=>{ if(armed) return; armed=true; lungeT=tt; tackleT=tt+.42; const tHit = tackleT+driveT; play.tEnd = Math.min(play.tEnd, tHit); if(play.whistleT!=null) play.whistleT = Math.min(play.whistleT, tHit);
       tackler.wrap = carrier; tackler.wrapT = tt; tackler.faceLock = null; tackler.engage = null;
       tackler.behav = {type:'lunge', x0:tackler.x, z0:tackler.z, t0:tt, t1:tt+.42, tgt:carrier};
       { const ax=carrier.x-tackler.x, az=carrier.z-tackler.z; play.armAlong = ax*Math.sin(carrier.face)+az*Math.cos(carrier.face); play.armClose = -((tackler.vx||0)*Math.sin(carrier.face)+(tackler.vz||0)*Math.cos(carrier.face));
         /* he dives at the spot the hit will start him from (in front of the runner for a head-on hit, a stride behind him otherwise), not at the runner's middle: see easeFrom() */
         if(AIM_HITS) tackler.behav.aim = (play.armAlong < -.1 || play.armClose > (window.__closeHeadOn??3.5) || (res.kind==='run' && (res.yards||0) <= 0))? .8 : -.85; }
-      events.push({t:tt+.42, fn:hit, done:false}); };
+      if(driveT > 0) events.push({t:tt+.42, fn:rideOn, done:false});
+      events.push({t:tt+.42+driveT, fn:hit, done:false}); };
+    /* RUN_DRIVE: on contact he rides the back up the field, wrapped up (arms on him, low), in front of him on a head-on hit and on his hip otherwise */
+    const rideOn = ()=>{ if(carrier.down!=null || tackler.down!=null || !carrier.carrying) return;
+      if(Math.hypot(tackler.x-carrier.x, tackler.z-carrier.z) > 1.6){ tackler.behav = F(carrier, playT, 7.4, [0,0], .9); return; }   /* not on him yet: he keeps coming (the hit waits for him), never slid onto him */
+      const head = (play.armAlong!=null && play.armAlong < -.1) || (play.armClose!=null && play.armClose > (window.__closeHeadOn??3.5)) || (res.kind==='run' && (res.yards||0) <= 0);
+      const lat = (tackler.x-carrier.x)*Math.cos(carrier.face) - (tackler.z-carrier.z)*Math.sin(carrier.face);
+      tackler.behav = {type:'ride', tgt:carrier, al: head? .72 : -.5, lat: head? 0 : (Math.sign(lat)||1)*.35};
+      tackler.wrap = carrier; tackler.wrapT = playT; tackler.faceLock = {angle: carrier.face + (head? Math.PI : 0), until:99}; play.rideT = playT; sndThump(.55, .3); };
     ev(lungeT-.2, ()=>{ tackler.wrap = carrier; tackler.wrapT = lungeT; tackler.faceLock = null; tackler.engage = null; });
     ev(lungeT, ()=>tackleAt(lungeT)); tackleAtFn = tackleAt;
     const hit = ()=>{ // head-on hits put the carrier on his back; hits from behind drive him forward
@@ -2304,7 +2328,7 @@ function choreograph(res){
       // head-on = he was in front when he committed to the dive, or he was closing against the runner's motion, or the run was stuffed (by definition met at the line);
       // the instantaneous position at contact lies — a penetrating lineman is often a step past the runner's hips when the dive lands
       if(play.armAlong!=null && play.armAlong < -.1) along = -1; if(play.armClose!=null && play.armClose > (window.__closeHeadOn??3.5)) along = -1; if(res.kind==='run' && (res.yards||0) <= 0) along = -1;
-      carrier.fallDir = along < 0 ? -1 : 1; tackler.down = playT; sndThump(1, .5);
+      carrier.fallDir = along < 0 ? -1 : 1; tackler.down = playT; tackler.faceLock = null; sndThump(1, .5);
       // from behind/side: the tackler dives and wraps NOW, the carrier is dragged for a beat (legs still churning, slowing) and only then goes down — they don't fall as one
       // 'Tackle 001' and 'Getting tackled' were captured as a PAIR (same run-up, same clock): the tackler lowers at 3.0 s, the runner is ridden forward and goes down
       // at 3.4 s, the tackler ends kneeling over his legs. So from behind/side both clips start on the same frame at contact, the tackler a stride back, and the
@@ -3017,6 +3041,7 @@ function stepActor(a, t, dt){
       if(RUN_FIT && play && play.losHold!=null && tg===play.carrier && tg.carrying && play.tackler!==a && !b.off[0] && !b.off[1] && tg.z < play.losHold-1.2){
         tx = play.holeX + (Math.sign(a.x-play.holeX) || (actors.indexOf(a)%2? 1:-1))*LANE; tz = play.losHold; }   /* beside the hole, on his own side of it */
       const dx=tx-a.x, dz=tz-a.z, d=Math.hypot(dx,dz);
+      if(play && play.rideT!=null && tg===play.carrier) spd = Math.min(spd, 2.4 + .55*d);   /* RUN_DRIVE: he is wrapped up and crawling, so the pursuit comes to the pile under control, not at a sprint (the trailing rule above lets a man go flat out once the runner is under 3 yd/s) */
       const rch = eB>0? b.reach + (.15-b.reach)*eB : b.reach;   /* a read step is to the spot, not to within his usual cushion of it */
       if(d>rch){ const s=Math.min(d-rch, spd*dt); nx=a.x+dx/d*s; nz=a.z+dz/d*s; } }
     else if(b.type==='chase' && t>=b.start){ const c=b.tgt, cvx=c.vx||0, cvz=c.vz||0, cs=Math.hypot(cvx,cvz);
@@ -3030,6 +3055,8 @@ function stepActor(a, t, dt){
       const v=clamp(closing ? Math.max(d/rem, cs + 1.1, 6.5) : Math.min(cs - .25, MAX_SPRINT), 0, MAX_SPRINT+.6);
       if(d>.05){ const s2=Math.min(d, v*dt); nx=a.x+dx/d*s2; nz=a.z+dz/d*s2; }
       if(play && play.tackler===a && play.tackleAt && closing && Math.hypot(c.x-nx, c.z-nz) < 1.25 && t > b.start+.25 && (!fixed || rem < .3)) play.tackleAt(t); }
+    else if(b.type==='ride'){ const c=b.tgt, ux=Math.sin(c.face), uz=Math.cos(c.face), sx=Math.cos(c.face), sz=-Math.sin(c.face), k=Math.min(1, (dt||0)*7);   /* RUN_DRIVE */
+      nx = a.x + (c.x+ux*b.al+sx*b.lat - a.x)*k; nz = a.z + (c.z+uz*b.al+sz*b.lat - a.z)*k; }
     else if(b.type==='lunge'){ // drive into the carrier and stop at contact; never faster than a real sprint
       let tx=b.tgt.x, tz=b.tgt.z, stop=.45;
       if(b.aim){ const c=b.tgt, cs=Math.hypot(c.vx||0, c.vz||0), ux=cs>.5? c.vx/cs : Math.sin(c.face), uz=cs>.5? c.vz/cs : Math.cos(c.face); tx += ux*b.aim; tz += uz*b.aim; stop=0; }
