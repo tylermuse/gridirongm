@@ -25,6 +25,11 @@ function safeNextPath(raw: string | null): string {
   return raw.length < 2048 ? raw : '/gm-rankings';
 }
 
+// Discord sign-in is hidden: Supabase's Discord provider credentials are
+// rejected (invalid_client), so every attempt fails. Flip to true once the
+// client ID and secret are fixed in Supabase > Auth > Providers > Discord.
+const DISCORD_SIGN_IN_ENABLED = false;
+
 export default function LoginPage() {
   // useSearchParams forces a client bailout — wrap in Suspense so `next build`
   // can still prerender the route.
@@ -114,7 +119,7 @@ function LoginContent() {
         <>
           <div className="flex gap-2 mb-4">
             <button onClick={() => oauth('google')} className="flex-1 rounded-lg border py-2 text-sm font-semibold hover:bg-[var(--surface-2)]" style={{ borderColor: 'var(--border)' }}>Continue with Google</button>
-            <button onClick={() => oauth('discord')} className="flex-1 rounded-lg border py-2 text-sm font-semibold hover:bg-[var(--surface-2)]" style={{ borderColor: 'var(--border)' }}>Discord</button>
+            {DISCORD_SIGN_IN_ENABLED && <button onClick={() => oauth('discord')} className="flex-1 rounded-lg border py-2 text-sm font-semibold hover:bg-[var(--surface-2)]" style={{ borderColor: 'var(--border)' }}>Discord</button>}
           </div>
 
           <div className="space-y-2">
