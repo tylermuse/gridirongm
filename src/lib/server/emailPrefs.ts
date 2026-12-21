@@ -61,3 +61,37 @@ export async function setEmailOptOut(
   if (error) return 'unavailable';
   return data && data.length > 0 ? 'ok' : 'unknown';
 }
+
+/**
+ * Stops marketing email to the player behind a Resend email that hard-bounced
+ * or drew a spam complaint. Marks that send as 'bounced' or 'complained' and
+ * opts the player out with opt_out_source 'bounce' or 'complaint'. A player who
+ * already opted out keeps their original source.
+ *
+ * 'unknown' = the email isn't one we logged (an Auth email, for example).
+ */
+export async function markUndeliverable(
+  resendId: string,
+  kind: 'bounce' | 'complaint',
+): Promise<'ok' | 'unknown' | 'unavailable'> {
+  const service = getServiceClient();
+  if (!service) return 'unavailable';
+
+  const { data: sends, error } = await service
+    .from('email_sends')
+    .update({ status: kind === 'bounce' ? 'bounced' : 'complained' })
+    .eq('resend_id', resendId)
+    .select('user_id');
+  if (error) return 'unavailable';
+  const userIds = [...new Set((sends ?? []).map((row: { user_id: string }) => row.user_id))];
+  if (userIds.length === 0) return 'unknown';
+
+  const now = new Date().toISOString();
+  const { error: prefsError } = await service
+    .from('email_prefs')
+    .update({ marketing_opt_out: true, opted_out_at: now, opt_out_source: kind, updated_at: now })
+    .in('user_id', userIds)
+    .eq('marketing_opt_out', false);
+  if (prefsError) return 'unavailable';
+  return 'ok';
+}
