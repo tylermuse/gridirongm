@@ -134,7 +134,7 @@ COACHES
 SETTINGS
 - "Settings" in the sidebar. League options save with "Save Changes".
 - Creating a player: yes, with "God Mode". Turn on "God Mode" in Settings, then use "+ Create Player" at the top of the Roster page.
-- "God Mode" (commissioner): adds "Edit Player" on player cards and "+ Create Player" on the Roster page, and can force trades. Turning it on permanently marks the league as modified and removes it from GM Rankings.
+- "God Mode" (commissioner): adds "Edit Player" on player cards and "+ Create Player" on the Roster page, and can force trades. Turning it on permanently marks the league as modified and removes it from GM Rankings. With it off, player cards show a "Turn on God Mode in Settings" link instead of "Edit Player".
 - "Switch Team" lets you take over a different team; the AI runs your old one.
 - "Dark Mode" is under "Appearance".
 - Not in the game: a difficulty setting, and sound or volume settings.

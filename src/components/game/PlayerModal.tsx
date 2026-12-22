@@ -570,6 +570,24 @@ export function PlayerModal({ playerId, onClose }: PlayerModalProps) {
               </div>
             )}
 
+            {/* God Mode off: point players who want to edit ratings at the
+                setting. In-game feedback asked for a way to raise a young
+                player's overall; the editor exists but only shows with God
+                Mode on, so nothing here hinted at it. */}
+            {!godMode && !player.retired && (
+              <p className="mt-2 text-xs text-[var(--text-sec)]">
+                Want to edit this player&apos;s ratings?{' '}
+                <Link
+                  href="/settings"
+                  onClick={onClose}
+                  className="underline hover:text-[var(--text)]"
+                >
+                  Turn on God Mode in Settings
+                </Link>
+                . It permanently marks this league as modified.
+              </p>
+            )}
+
             {/* God Mode: Player Editor */}
             {godMode && editing && (
               <PlayerEditor player={player} teams={teams} onSave={(updates) => {
