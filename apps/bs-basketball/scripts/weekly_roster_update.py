@@ -22,6 +22,8 @@ The Hoops counterpart of scripts/weekly_roster_update.py + build_midseason_start
     scores), so the league opens on the next real game day
   - refreshes the BS-only `bsCoaches` block: the real head coach per team
     (ESPN core API; `--coaches-only` rewrites just that block + the vanilla file)
+  - re-applies the real 2025-26 season history (backfill_2026_season.py) so
+    players created by this run get their stat line too
   - refreshes the rosters-page card (LAST_UPDATED, CACHE_BUST)
   - writes a dated changelog to apps/bs-basketball/roster-updates/
 
@@ -34,6 +36,9 @@ spells a player differently from the file, add the pair to NAME_ALIASES.
 """
 import datetime, json, os, re, subprocess, sys, time, unicodedata
 from collections import Counter, defaultdict
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import backfill_2026_season  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
 APP = os.path.join(ROOT, 'apps', 'bs-basketball')
@@ -562,6 +567,9 @@ def main():
     injuries = fetch_injuries()
 
     moves, released, created, trimmed = reconcile(d, rosters, tid_by_abbrev, log)
+    # Real 2025-26 history (stats, records, playoffs, awards) from the cached
+    # season file — offline and idempotent; gives players created above their line.
+    backfill_2026_season.apply(d, log=log)
     apply_bbref_contracts(d, fetch_bbref_contracts(), log)
     rec, remaining_dates, through = build_season(d, games, tid_by_abbrev, log)
     hurt = apply_injuries(d, injuries, remaining_dates, log)
