@@ -89,7 +89,7 @@ import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { loadClipLibrary, pathAt } from './clips.js';
 window.THREE = THREE;
 (() => {
-const SIM_BUILD = 'h2s'; window.__SIM_BUILD = SIM_BUILD;
+const SIM_BUILD = 'h2t'; window.__SIM_BUILD = SIM_BUILD;
 const HOLD_FIX = new URLSearchParams(location.search).get('holdfix') !== '0', TURN_CAP = new URLSearchParams(location.search).get('turncap') !== '0';
 const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -692,7 +692,7 @@ const MAX_SPD = 16;   // ft/s average over a move, in sim time. h2n: the viewer'
 /* h2n: and the cap is on a move's fastest moment. A short move eases in and out (its middle is 1.5 times its average), a long one cruises at 1.33: capped on the average, a
    short one that was given too little time peaked at 24 (31 ft/s on screen). The peak is now 20 whatever the shape: an average of 13.3 for a short move, 15 for a long one. */
 const PEAK_SPD = 20, moveCap = (L, lin) => lin ? MAX_SPD + 3 : PEAK_SPD / (L > 8 ? 1.3333 : 1.5);
-function move(a, t0, t1, x, z, o = {}) { const prev = a.moves[a.moves.length - 1]; const sx = prev ? prev.x : a.planX, sz = prev ? prev.z : a.planZ; if (prev && t0 < prev.t1) t0 = prev.t1;
+function move(a, t0, t1, x, z, o = {}) { const prev = a.moves[a.moves.length - 1]; const sx = prev ? prev.x : a.planX, sz = prev ? prev.z : a.planZ; if (prev && (t0 < prev.t1 || (t0 - prev.t1 <= JOIN_GAP && !prev.rootEnd && !prev.life))) t0 = prev.t1;   /* (h2t: a move asked for a twentieth of a second after the last one ends starts when it ends: carried through at speed, he stood still for that frame) */
   const L = Math.hypot(x - sx, z - sz); t1 = Math.max(t1, t0 + .05, t0 + L / moveCap(L, o.lin));
   a.moves.push({ t0, t1, sx, sz, x, z, lin: !!o.lin, backpedal: !!o.backpedal, shuffle: !!o.shuffle, trap: L > 8 }); return a.moves[a.moves.length - 1]; }
 /** Long moves accelerate, cruise, decelerate (peak 1.33× average) instead of the smoothstep's 1.5× spike in the middle. */
@@ -701,10 +701,58 @@ const trapEase = u => u < .25 ? 2.6667 * u * u : u < .75 ? .16667 + 1.3333 * (u 
    ordinary ease. The walk-in to a layup or dunk eased from a stop to a stop, so a man already at a run on the break all but stopped, burst to 26 ft/s and stopped again. */
 const hermS = (u, h) => h[0] * (u * u * u - 2 * u * u + u) + (3 * u * u - 2 * u * u * u) + h[1] * (u * u * u - u * u);
 const hermR = (u, h) => h[0] * (3 * u * u - 4 * u + 1) + (6 * u - 6 * u * u) + h[1] * (3 * u * u - 2 * u);
+/* h2t: the fastest a run-in gets. A man is seen at the peak of its curve, not at its average. */
+const hermPeak = h => { const a2 = 3 * h[0] + 3 * h[1] - 6, a1 = 6 - 4 * h[0] - 2 * h[1], u = a2 < -1e-6 ? -a1 / (2 * a2) : -1; return Math.max(h[0], h[1], u > 0 && u < 1 ? hermR(u, h) : 0); };
 const trapRate = u => u < .25 ? 5.3333 * u : u < .75 ? 1.3333 : 5.3333 * (1 - u);
+/* h2t: a man who goes straight from one move into the next keeps his feet moving. Every move was its own trip, a standstill to a standstill, or for a straight run one
+   speed from its first frame to its last. So wherever the script chained two of them he stopped dead in between and was at full speed again a frame later: on the break
+   20 ft/s, 2, 17 inside a quarter of a second, at the outlet catch, at the end of the bring-up, at each corner of a drive and going into a pull-up. Two moves that meet
+   now share a speed where they meet (the slower of their two averages, less through a corner, none through a reversal) and each one's speed curve passes through it. A
+   straight run that starts from a stand or ends in one builds up and comes down over a few steps instead of in one frame. A move that meets nothing, and is not a
+   straight run, is exactly as it was. */
+const JOIN_GAP = .08, RAMP = .25;
+const mvLen = m => Math.hypot(m.x - m.sx, m.z - m.sz);
+/** The speed two moves share where they meet: -1 if they do not meet (he waits between them, or one of them is not a trip of his own). */
+function joinV(A, B) {
+  if (!A || !B || A.rootEnd || B.rootEnd || A.thru || B.thru || A.herm || (A.life && !A.lin) || (B.life && !B.lin) || B.t0 - A.t1 > .012) return -1;
+  const LA = mvLen(A), LB = mvLen(B), TA = A.t1 - A.t0, TB = B.t1 - B.t0; if (LA < .5 || LB < .5 || TA < 1e-3 || TB < 1e-3) return -1;
+  const vA = LA / TA, vB = LB / TB; if (B.herm) return Math.min(B.herm[0] * vB, vA * 1.3);   /* (a walk-in says what speed it is entered at) */
+  const c = ((A.x - A.sx) * (B.x - B.sx) + (A.z - A.sz) * (B.z - B.sz)) / (LA * LB);
+  return Math.min(vA, vB) * clamp((c + .5) / 1.4, 0, 1); }
+/** A move's speed curve at the fraction s of its time: [how far along it he is (0..1), his speed as a multiple of the move's average]. */
+function moveCurve(a, i, s) { const m = a.moves[i];
+  if (m.herm) return [hermS(s, m.herm), hermR(s, m.herm)];
+  const L = mvLen(m), T = m.t1 - m.t0; if (L < 1e-6 || T < 1e-6) return [s, 0];
+  if (m.life) { if (m.lin) return [s, 1]; const u = ease(s); return [u, 6 * u * (1 - u) * .8 + .2]; }   /* (the off-ball drift's own steps are as they were: each a steady step, by design) */
+  const v = L / T, j0 = joinV(a.moves[i - 1], m), j1 = joinV(m, a.moves[i + 1]);
+  if (!m.lin && j0 < 0 && j1 < 0) { if (m.trap) return [trapEase(s), trapRate(s)]; const u = ease(s); return [u, 6 * u * (1 - u) * .8 + .2]; }
+  const r0 = j0 < 0 ? 0 : j0 / v, r1 = j1 < 0 ? 0 : j1 / v;
+  if (!m.lin && !m.trap) { const h = [r0, r1]; return [hermS(s, h), hermR(s, h)]; }
+  /* speed up over the first part, hold, come down over the last: the long move's shape, which it is exactly when both ends are a stand. A straight run is timed at close
+     to top speed already, so its two ramps are only as long as a top speed of PEAK_SPD and a twentieth allows. */
+  let ra = RAMP, rb = RAMP;
+  if (m.lin) { const k = Math.max(1.02, PEAK_SPD * 1.05 / v), den = k * (ra + rb) - (ra * r0 + rb * r1), lam = den > 1e-6 ? Math.min(1, 2 * (k - 1) / den) : 1; ra *= lam; rb *= lam; }
+  const rc = (1 - ra * r0 / 2 - rb * r1 / 2) / (1 - ra / 2 - rb / 2);
+  if (s < ra) return [r0 * s + (rc - r0) * s * s / (2 * ra), r0 + (rc - r0) * s / ra];
+  if (s > 1 - rb) { const w = 1 - s; return [1 - (r1 * w + (rc - r1) * w * w / (2 * rb)), r1 + (rc - r1) * w / rb]; }
+  return [ra * (r0 + rc) / 2 + rc * (s - ra), rc]; }
 function act(a, t0, t1, kind, p = {}) { const c = { t0, t1, kind, ...p }; a.acts.push(c);
   if (c.root) { const m = META(c.clip); const [px, pz] = pathAt(LIB, c.clip, c.rootDur); const cs = Math.cos(c.root.yaw), sn = Math.sin(c.root.yaw); const ex = c.root.sx + px * cs + pz * sn, ez = c.root.sz - px * sn + pz * cs; const em = move(a, c.t0 + c.rootDur, c.t0 + c.rootDur + .05, ex, ez, { lin: true }); em.sx = ex; em.sz = ez; em.rootEnd = true; /* picks up exactly where the clip's path ends */ } }
 /** Place a root-motion clip so that at clip time tAt the actor stands at (x,z) facing yaw: returns the start point and schedules the walk-in. */
+/* h2t: the run into a capture, worked out apart from making it, so a shot can ask how long he needs before it is timed. wT is how long before the capture he is taken
+   off what he was doing; run is the speed he enters the run-in at and the speed the capture opens at, or null if he walks in from a stand. Reads the plan, changes nothing. */
+function runInPlan(a, kind, clip, t0, sx, sz) {
+  let wT = .7, run = null, vOut = 0;
+  if (kind === 'layup' || kind === 'dunk' || kind === 'jumper') { const [ax, az] = pathAt(LIB, clip, 0), [bx, bz] = pathAt(LIB, clip, .2); vOut = Math.hypot(bx - ax, bz - az) / .2;   /* (h2t: and a pull-up, which opens at a run too) */
+    /* (his run may have ended short of the capture: if what is left is no more than he needs at that speed, he runs straight on from where the run ends) */
+    const lr = a.moves[a.moves.length - 1]; if (lr && lr.lin && lr.t1 <= t0 - .1 && lr.t1 > t0 - 2) { const v = Math.hypot(lr.x - lr.sx, lr.z - lr.sz) / (lr.t1 - lr.t0);
+      if (v >= 8 && lr.t1 + Math.hypot(sx - lr.x, sz - lr.z) / Math.max(10, (v + vOut) / 2) > t0 - .2) { wT = t0 - lr.t1; run = [v, vOut]; } }
+    if (!run) for (let i = 0; i < 6; i++) { const ts = t0 - wT, at = movePosAt(a, ts - .001), mv = at.mv; let v = at.moving ? at.spd : 0;
+      if (at.moving && mv.lin && ts - mv.t0 > (mv.t1 - mv.t0) * .5) v = Math.max(v, mvLen(mv) / (mv.t1 - mv.t0));   /* (h2t: a straight run slows for the stop it thinks is coming. It is not coming: he runs on into this) */
+      if (!at.moving && mv && mv.lin && ts - mv.t1 < .15) v = Math.hypot(mv.x - mv.sx, mv.z - mv.sz) / (mv.t1 - mv.t0);   // he has only just got there: he does not stop for a tenth of a second
+      if (v < 8) { run = null; wT = .7; break; }
+      const Tn = clamp(Math.hypot(sx - at.x, sz - at.z) / Math.max(10, (v + vOut) / 2), .1, 1.6); run = [v, vOut]; if (Math.abs(Tn - wT) < .01) break; wT = Tn; } }
+  return { wT, run, vOut }; }
 function rootClip(a, kind, clip, t0, tAt, x, z, yaw, extra = {}) {
   const m = META(clip); const [px, pz] = pathAt(LIB, clip, tAt);
   if (yaw == null) { const from = posAt(a, t0 - .7); yaw = Math.atan2(x - from.x, z - from.z); }   // run in from wherever the player is
@@ -715,17 +763,9 @@ function rootClip(a, kind, clip, t0, tAt, x, z, yaw, extra = {}) {
      threes). Moves that would start after the walk-in are dropped and the one in progress is cut short where he is. */
   /* h2q: a man who gets to a finish at a run runs on into it. The walk-in is as long as the ground left takes at the speed he has, and it is entered at that speed and
      left at the clip's own. It was always .7 s or more and eased at both ends: three feet short of the capture on a break, he took .7 s over them. */
-  let wT = .7, run = null, vOut = 0;
-  if (kind === 'layup' || kind === 'dunk') { const [ax, az] = pathAt(LIB, clip, 0), [bx, bz] = pathAt(LIB, clip, .2); vOut = Math.hypot(bx - ax, bz - az) / .2;
-    /* (his run may have ended short of the capture: if what is left is no more than he needs at that speed, he runs straight on from where the run ends) */
-    const lr = a.moves[a.moves.length - 1]; if (lr && lr.lin && lr.t1 <= t0 - .1 && lr.t1 > t0 - 2) { const v = Math.hypot(lr.x - lr.sx, lr.z - lr.sz) / (lr.t1 - lr.t0);
-      if (v >= 8 && lr.t1 + Math.hypot(sx - lr.x, sz - lr.z) / Math.max(10, (v + vOut) / 2) > t0 - .2) { wT = t0 - lr.t1; run = [v, vOut]; } }
-    if (!run) for (let i = 0; i < 6; i++) { const ts = t0 - wT, at = movePosAt(a, ts - .001), mv = at.mv; let v = at.moving ? at.spd : 0;
-      if (!at.moving && mv && mv.lin && ts - mv.t1 < .15) v = Math.hypot(mv.x - mv.sx, mv.z - mv.sz) / (mv.t1 - mv.t0);   // he has only just got there: he does not stop for a tenth of a second
-      if (v < 8) { run = null; wT = .7; break; }
-      const Tn = clamp(Math.hypot(sx - at.x, sz - at.z) / Math.max(10, (v + vOut) / 2), .1, 1.6); run = [v, vOut]; if (Math.abs(Tn - wT) < .01) break; wT = Tn; } }
+  const { wT, run, vOut } = runInPlan(a, kind, clip, t0, sx, sz);
   if (HOLD_FIX) { const tw = t0 - wT; while (a.moves.length && a.moves[a.moves.length - 1].t0 >= tw) a.moves.pop();
-    const lm = a.moves[a.moves.length - 1]; if (lm && lm.t1 > tw) { const u0 = (tw - lm.t0) / (lm.t1 - lm.t0), u = lm.lin ? u0 : lm.trap ? trapEase(u0) : ease(u0); lm.x = lerp(lm.sx, lm.x, u); lm.z = lerp(lm.sz, lm.z, u); lm.t1 = tw; lm.lin = true; lm.trap = false; } }
+    const lm = a.moves[a.moves.length - 1]; if (lm && lm.t1 > tw) { const u = moveCurve(a, a.moves.length - 1, (tw - lm.t0) / (lm.t1 - lm.t0))[0]; lm.x = lerp(lm.sx, lm.x, u); lm.z = lerp(lm.sz, lm.z, u); lm.t1 = tw; lm.lin = true; lm.trap = false; delete lm.herm; } }
   const from = posAt(a, t0 - wT);
   if (run) { const mv = move(a, t0 - wT, t0, sx, sz, { lin: true }), L = Math.hypot(mv.x - mv.sx, mv.z - mv.sz), T = mv.t1 - mv.t0; if (L > .3) { mv.lin = false; mv.herm = [clamp(run[0] * T / L, 0, 2.2), clamp(run[1] * T / L, 0, 2.2)]; } }
   else { const mv = move(a, t0 - Math.max(.7, Math.hypot(sx - from.x, sz - from.z) / 15), t0, sx, sz), L = Math.hypot(mv.x - mv.sx, mv.z - mv.sz), T = mv.t1 - mv.t0;   // leave early enough to jog there
@@ -734,7 +774,7 @@ function rootClip(a, kind, clip, t0, tAt, x, z, yaw, extra = {}) {
   act(a, t0, t0 + dur, kind, { clip, t0, root: { sx, sz, yaw, blend: clamp(tAt * .8, .4, 1.1) }, rootDur: dur, ...extra });   // be on the clip's path well before its anchor moment
   /* h2l: the plan follows him through the clip. The clip carries his body (a pull-up drifts, a layup lands under the rim) but his planned position stayed at the clip's
      start, so if the possession ran on past the clip he was put back there in one frame: up to 13 ft. His next move now starts where the clip sets him down. */
-  if (HOLD_FIX) { const [qx, qz] = pathAt(LIB, clip, dur); move(a, t0, t0 + dur, sx + (qx * cs + qz * sn), sz + (-qx * sn + qz * cs), { lin: true }); }
+  if (HOLD_FIX) { const [qx, qz] = pathAt(LIB, clip, dur); move(a, t0, t0 + dur, sx + (qx * cs + qz * sn), sz + (-qx * sn + qz * cs), { lin: true }).thru = true; }
   return { sx, sz, yaw, dur };
 }
 function faceTo(a, t0, target) { a.faceTo = a.faceTo || []; a.faceTo.push({ t0, target }); }
@@ -752,7 +792,7 @@ function posAt(a, t) {
 /** Position from the move chain alone (no root-motion clip). */
 function movePosAt(a, t) {
   let x = a.planX, z = a.planZ, moving = false, dir = 0, spd = 0, mv = null;
-  for (const m of a.moves) { if (t < m.t0) break; mv = m; if (t < m.t1) { const u0 = (t - m.t0) / (m.t1 - m.t0); const u = m.herm ? hermS(u0, m.herm) : m.lin ? u0 : m.trap ? trapEase(u0) : ease(u0); x = lerp(m.sx, m.x, u); z = lerp(m.sz, m.z, u); moving = true; const L = Math.hypot(m.x - m.sx, m.z - m.sz); spd = L / (m.t1 - m.t0) * (m.herm ? hermR(u0, m.herm) : m.lin ? 1 : m.trap ? trapRate(u0) : 1) * (m.herm || m.lin || m.trap ? 1 : 6 * u * (1 - u) * .8 + .2); dir = Math.atan2(m.x - m.sx, m.z - m.sz); } else { x = m.x; z = m.z; } }
+  for (let i = 0; i < a.moves.length; i++) { const m = a.moves[i]; if (t < m.t0) break; mv = m; if (t < m.t1) { const T = m.t1 - m.t0, c = moveCurve(a, i, (t - m.t0) / T); x = lerp(m.sx, m.x, c[0]); z = lerp(m.sz, m.z, c[0]); moving = true; spd = mvLen(m) / T * c[1]; dir = Math.atan2(m.x - m.sx, m.z - m.sz); } else { x = m.x; z = m.z; } }
   return { x, z, moving, dir, spd, mv }; }
 function actAt(a, t) { let cur = null; for (const c of a.acts) { if (t >= c.t0 && t < c.t1) cur = c; } return cur; }
 function faceAt(a, t) { let tg = null; if (a.faceTo) for (const f of a.faceTo) { if (t >= f.t0) tg = f.target; } return tg; }
@@ -820,6 +860,19 @@ function choreograph(p) {
   const TL = [[-5, 20], [-22, 40], [22, 40], [-10, 14], [8, 24]];
   if (isTrans && shooter && p.to == null) { const si = p.shooter, sd = zone[0] >= 0 ? 1 : -1, spot = p.st === 'three' || p.st === 'midrange' ? [zone[0], zone[1]] : [sd * 15, 23];
     const mine = TL[si], j = TL.findIndex((v, k) => k !== si && Math.hypot(v[0] - spot[0], v[1] - spot[1]) < 9); if (j >= 0) TL[j] = mine; TL[si] = spot; }
+  /* h2t: a man who is going to pull up on the break runs to where that shot begins. He was run to the top of the key, sent on to the spot, and then walked back out to the
+     start of a capture that covers 14 ft before the release: he ran past his own shot, turned round, went back for it and turned round again. The bring-up now ends where
+     the capture starts, on a line it can carry on from. Where that start is off the floor or behind him (a wing or a corner: it is 14 ft further from the rim than the
+     spot), he runs to the spot and goes up off his own stop. */
+  const lastT = a => a.moves.length ? a.moves[a.moves.length - 1].t1 : 0;
+  const capStart = clip => { const m = META(clip), [px, pz] = pathAt(LIB, clip, m.handPeak), yaw = Math.atan2(rimW[0] - spotW[0], rimW[2] - spotW[1]) - (m.faceRel || 0), cs = Math.cos(yaw), sn = Math.sin(yaw); return [spotW[0] - (px * cs + pz * sn), spotW[1] - (-px * sn + pz * cs)]; };
+  let puKind = null, puAt = null;
+  const breakTo = (h, dflt) => { if (!(isTrans && p.to == null && h === shooter && p.st !== 'at_rim' && !(p.st === 'three' && p.assister != null))) return dflt;
+    const lm = h.moves[h.moves.length - 1], fx = lm ? lm.x : h.planX, fz = lm ? lm.z : h.planZ;
+    if (HAS('pullup')) { const [sx, sz] = capStart('pullup'), d1x = sx - fx, d1z = sz - fz, d2x = spotW[0] - sx, d2z = spotW[1] - sz, L1 = Math.hypot(d1x, d1z), L2 = Math.hypot(d2x, d2z) || 1;
+      if (Math.abs(sx) < 23 && Math.abs(sz) < 45 && L1 > 12 && (d1x * d2x + d1z * d2z) / (L1 * L2) > .64) { puKind = 'pullup'; puAt = [sx, sz]; return [sx - d1x / L1 * 6, sz - d1z / L1 * 6]; } }   /* (his run stops 6 ft short: the rest is the run-in) */
+    puKind = HAS('stepback') && rnd() < .5 ? 'stepback' : 'jump_shot'; if (!HAS(puKind)) { puKind = null; return dflt; }
+    puAt = puKind === 'stepback' ? capStart('stepback') : [spotW[0], spotW[1]]; return puAt; };
   const upT0 = () => isTrans ? 2.3 : 3.6;
   if (isPut) {
     // the rebounder has it under the rim already (ballPlan is seeded by the caller)
@@ -836,9 +889,9 @@ function choreograph(p) {
     const inb = off[4]; const [ix, iz] = W(3, -49); const [px, pz] = W(-12, -38);
     const mi = move(inb, 0, 1.0, ix, iz), mh = move(handler, 0, 1.0, px, pz), tIn = Math.max(1.3, mi.t1 + .3, mh.t1 - .1); hold(inb, 0, tIn, 'hold'); faceTo(inb, 0, 'ball');   /* h2n: (as above) */
     t = pass(inb, handler, tIn, .4); hold(handler, t, 99);
-    const upT = isTrans ? 2.6 : 4.6; act(handler, t, t + upT + .2, 'dribble'); move(handler, t + .1, t + upT, ...(isTrans ? W(-6, 14) : H(0)), { lin: isTrans });
+    const upT = isTrans ? 2.6 : 4.6; act(handler, t, t + upT + .2, 'dribble'); move(handler, t + .1, t + upT, ...(isTrans ? breakTo(handler, W(-6, 14)) : H(0)), { lin: isTrans });
     [1, 2, 3].forEach(i => move(off[i], .2 + i * .15, t + upT - .3 + i * .2, ...(isTrans ? W(...TL[i]) : H(i)), { lin: isTrans }));
-    move(inb, t + .3, t + upT + 1.0, ...H(4));
+    { const run = isTrans && inb === shooter; move(inb, t + .3, t + upT + 1.0, ...(run ? W(...TL[4]) : H(4)), { lin: run }); }   /* (h2t: if the break is going to end with him, he runs to his shot as the others run their lanes) */
     t += upT;
   } else if (last === 'drb' || last === 'blk') {
     // Off the glass (as on tape): a guard or wing who grabs it turns and pushes it himself; a big makes a quick outlet.
@@ -848,24 +901,29 @@ function choreograph(p) {
     const upT = isTrans ? 2.4 : 3.6;
     if (pushes) {
       handler = reb; hold(reb, 0, 99); t = .45; faceTo(reb, 0, 'rim');
-      act(handler, t, t + upT + .2, 'dribble'); move(handler, t, t + upT, ...(isTrans ? W(-5, 14) : W(-8, 10)), { lin: isTrans });
-      off.forEach((a, i) => { if (a === reb) return; const lane = isTrans ? TL[i] : (homeAt[i] || HOME[i]); move(a, .1 + i * .1, t + upT - .3 + i * .15, ...W(...lane), { lin: isTrans }); });
+      act(handler, t, t + upT + .2, 'dribble'); move(handler, t, t + upT, ...(isTrans ? breakTo(handler, W(-5, 14)) : W(-8, 10)), { lin: isTrans });
+      off.forEach((a, i) => { if (a === reb) return; const lane = isTrans ? TL[i] : (homeAt[i] || HOME[i]); move(a, .1 + i * .1 + (isTrans && Math.hypot(a.planX - reb.planX, a.planZ - reb.planZ) < 5 ? .45 : 0) /* (h2t: a man beside the rebounder lets him go first: they set off together, a foot apart, down lanes five feet apart) */, t + upT - .3 + i * .15, ...W(...lane), { lin: isTrans }); });
       t += upT;
       if (!isTrans && wantsBall !== handler) { const tp = pass(handler, wantsBall, t, .4); hold(wantsBall, tp, 99); move(wantsBall, t - .6, tp, ...H(0)); move(handler, tp + .1, tp + 1.0, ...H(rebI)); handler = wantsBall; act(handler, tp, tp + 1.6, 'dribble'); t = tp + .2; }
     } else {
-      handler = wantsBall; const [px, pz] = W(-10, -24);   /* h2n: inside the wing's lane (at -16 the man filling that lane ran over him as the outlet arrived) */
-      move(handler, 0, .7, px, pz); hold(reb, 0, .6, 'hold'); faceTo(reb, 0, 'ball');
+      handler = wantsBall; let [px, pz] = W(-10, -24);   /* h2n: inside the wing's lane (at -16 the man filling that lane ran over him as the outlet arrived) */
+      /* h2t: on the break he is already going when the outlet gets to him. He ran to that spot, stopped for the ball and then sprinted off at a right angle to the way he had
+         come. He sets off up the floor on the line he is going to run and the outlet is thrown ahead of him: one line, caught in stride. */
+      const goal = isTrans ? breakTo(handler, W(-5, 14)) : null; let led = false;
+      if (isTrans) { const dx = goal[0] - handler.planX, dz = goal[1] - handler.planZ, L = Math.hypot(dx, dz);
+        if (L > 26) { const k = Math.hypot(handler.planX + dx / L * 11 - reb.planX, handler.planZ + dz / L * 11 - reb.planZ) > 10 ? 11 : 15; px = handler.planX + dx / L * k; pz = handler.planZ + dz / L * k; led = true; } }   /* (further ahead if he starts beside the rebounder) */
+      move(handler, 0, led ? 1.1 : .7, px, pz); hold(reb, 0, .6, 'hold'); faceTo(reb, 0, 'ball');
       t = pass(reb, handler, .6, .5, 'over'); hold(handler, t, 99);
-      act(handler, t, t + upT + .2, 'dribble'); move(handler, t + .05, t + upT, ...(isTrans ? W(-5, 14) : H(0)), { lin: isTrans });
+      act(handler, t, t + upT + .2, 'dribble'); move(handler, t + .05, t + upT, ...(isTrans ? goal : H(0)), { lin: isTrans });
       off.forEach((a, i) => { if (a === handler || a === reb) return; move(a, .1 + i * .12, t + upT - .4 + i * .2, ...(isTrans ? W(...TL[i]) : H(i)), { lin: isTrans }); });
-      move(reb, t + .2, t + upT + 1.2, ...H(off.indexOf(reb) >= 0 ? off.indexOf(reb) : 4));
+      { const ri = off.indexOf(reb) >= 0 ? off.indexOf(reb) : 4, run = isTrans && reb === shooter; move(reb, t + .2, t + upT + 1.2, ...(run ? W(...TL[ri]) : H(ri)), { lin: run }); }   /* (h2t: if the break is going to end with the man who threw the outlet, he runs to his shot as the others run their lanes) */
       t += upT;
     }
   } else if (last === 'stl') {
     // the thief has it and goes — up the sideline he's on, with the man he robbed chasing on his hip (as on tape)
     const thief = (GS.thief && actors.includes(GS.thief) && off.includes(GS.thief)) ? GS.thief : off[0]; handler = thief; hold(thief, 0, 99); act(thief, 0, upT0(), 'dribble');
     const upT = upT0(); const sideX = (thief.x * ATK) >= 0 ? 1 : -1;
-    if (isTrans) { move(thief, 0, upT * .6, ...W(sideX * 17, -2), { lin: true }); move(thief, upT * .6, upT, ...W(sideX * 9, 18), { lin: true }); } else move(thief, 0, upT, ...H(0));
+    if (isTrans) { move(thief, 0, upT * .6, ...W(sideX * 17, -2), { lin: true }); move(thief, upT * .6, upT, ...breakTo(thief, W(sideX * 9, 18)), { lin: true }); } else move(thief, 0, upT, ...H(0));
     const victim = (GS.victim && actors.includes(GS.victim) && def.includes(GS.victim)) ? GS.victim : null;
     if (victim) { if (isTrans) { move(victim, .15, upT * .6 + .1, ...W(sideX * 13, -4), { lin: true }); move(victim, upT * .6 + .1, upT + .1, ...W(sideX * 6, 15), { lin: true }); } else move(victim, .15, upT + .1, ...W(sideX * 4, 9), { lin: true }); faceTo(victim, 0, 'ball'); }
     off.forEach((a, i) => { if (a === thief) return; move(a, .1 + i * .1, upT + .3 + i * .15, ...(isTrans ? W(...TL[i]) : H(i)), { lin: isTrans }); });
@@ -914,7 +972,7 @@ function choreograph(p) {
     else act(d, t0, t1, contested ? 'contest' : 'closeout', { jump }); };
   /** Nothing he was already told to do runs past tw: later moves are dropped, the one in progress stops where he is by then (as a root clip's walk-in does). */
   const cutMoves = (a, tw) => { while (a.moves.length && a.moves[a.moves.length - 1].t0 >= tw) a.moves.pop();
-    const lm = a.moves[a.moves.length - 1]; if (lm && lm.t1 > tw) { const u0 = (tw - lm.t0) / (lm.t1 - lm.t0), u = lm.lin ? u0 : lm.trap ? trapEase(u0) : ease(u0); lm.x = lerp(lm.sx, lm.x, u); lm.z = lerp(lm.sz, lm.z, u); lm.t1 = tw; lm.lin = true; lm.trap = false; } };
+    const lm = a.moves[a.moves.length - 1]; if (lm && lm.t1 > tw) { const u = moveCurve(a, a.moves.length - 1, (tw - lm.t0) / (lm.t1 - lm.t0))[0]; lm.x = lerp(lm.sx, lm.x, u); lm.z = lerp(lm.sz, lm.z, u); lm.t1 = tw; lm.lin = true; lm.trap = false; delete lm.herm; } };
   /** A root-motion clip is left at t: he is where its path has him then, and his next move starts there. */
   const cutRoot = (a, t) => { const c = rootActAt(a, t); if (!c || t - c.t0 < .1) return; const q = posAt(a, t), em = a.moves.find(m => m.rootEnd && Math.abs(m.t0 - (c.t0 + c.rootDur)) < .01);
     c.rootDur = t - c.t0; c.t1 = Math.min(c.t1, t); if (em) { em.t0 = t; em.t1 = t + .05; em.sx = em.x = q.x; em.sz = em.z = q.z; } };
@@ -944,12 +1002,13 @@ function choreograph(p) {
   let finDown = 0;    // when a rim finisher's feet are back on the floor: nothing else takes his body over before then
   let finY = 0;       // how high that hand is then
   let finSpot = null; // where a defender goes up beside the rim on that finish: the ball side of the hoop, out of the finisher's way
-  const finishAtRim = (a, tArrive, fromAx, clip0, thru) => {   // layup or dunk from the approach side (mocap: the clip's own approach + jump)
+  const finishAtRim = (a, tArrive, fromAx, clip0, thru, c0At) => {   // layup or dunk from the approach side (mocap: the clip's own approach + jump)
     let tRim = tArrive + .3; const clip = clip0 || (dunk ? pickDunk(a, tRim) : pickLayup());
     if (!clip) { const [ax, az] = rimApproach(fromAx); move(a, tArrive - 1.0, tArrive, ax, az, { lin: true });
       const air = dunk ? .78 : .62; act(a, tArrive - .28, tArrive + air + .35, dunk ? 'dunk' : 'layup', { apex: dunk ? 2.6 : 1.9, dur: air, jump: tArrive });
       hold(a, tArrive - .3, tArrive + (dunk ? air * .52 : air * .42), dunk ? 'dunk' : 'layup'); release = tArrive + (dunk ? air * .52 : air * .42); shotFrom = 'rim'; return release; }
     let q = finPlan(a, clip, tRim);
+    if (c0At != null && q.F && q.yaw != null) { tRim = c0At + q.tS; q = finPlan(a, clip, tRim); }   /* (h2t: a man running onto the ball: the capture is timed to the end of his run, so he is cut off it and into the finish without stopping) */
     /* h2n: he gets to where the capture begins on his own legs, at a run. If that is further than the time left allows, the finish waits for him (he used to be slid there). */
     for (let i = 0; i < 3 && q.F && q.yaw != null; i++) { const [px, pz] = pathAt(LIB, clip, q.tS), cs = Math.cos(q.yaw), sn = Math.sin(q.yaw), c0 = tRim - q.tS, from = posAt(a, c0 - .7), lm = a.moves[a.moves.length - 1];
       const dist = Math.hypot(q.x - (px * cs + pz * sn) - from.x, q.z - (-px * sn + pz * cs) - from.z), go = Math.max(lm ? Math.min(lm.t1, c0 - .7) : 0, c0 - Math.max(.7, dist / 15)), late = go + dist / 15 - c0;
@@ -980,19 +1039,30 @@ function choreograph(p) {
        where the catch comes after the clip has begun, never at all: the ball stayed at his chest while the arm went up and left from there. */
     const gather = t0 + (F ? F.off : q.tS - .5) - .36; const tCarry = Math.min(Math.max(ballAt < tRim ? ballAt : -1e9, gather, 0), tRel - .12);
     hold(a, tCarry, tRel, dunk ? 'dunk' : 'layup'); release = tRel; shotFrom = 'rim'; return release; };
-  const jumper = (a, tSet, spot) => {   // catch/pull-up at the spot, rise, release (mocap when the library is loaded)
+  const jumper = (a, tSet, spot, force) => {   // catch/pull-up at the spot, rise, release (mocap when the library is loaded)
     const lmT = a.moves.length ? a.moves[a.moves.length - 1].t1 : -1e9;
-    let kind = spot === 'pullup' ? (p.pt === 'iso' ? (rnd() < .5 ? 'stepback' : 'pullup') : 'pullup') : spot === 'post' ? (rnd() < .5 ? 'turnaround' : 'fadeaway') : (rnd() < .3 ? 'catch_shoot' : 'jump_shot');
+    let kind = force ? force : spot === 'pullup' ? (p.pt === 'iso' ? (rnd() < .5 ? 'stepback' : 'pullup') : 'pullup') : spot === 'post' ? (rnd() < .5 ? 'turnaround' : 'fadeaway') : (rnd() < .3 ? 'catch_shoot' : 'jump_shot');
     /* h2n: not before he is there. A capture that opens with the shooter already set (the catch-and-shoot waits most of a second, hands ready, for the ball) was started on a
        man still running to the spot, and he was slid there in that stance: 20 ft/s measured on a break. If he is not set in time he shoots it off his own stop instead, and
        any shot that begins standing begins when he has stopped. */
+    /* h2t: a capture that covers ground starts where that ground begins, and for a pull-up from a wing or a corner that is in the seats (it runs 14 ft at the rim before
+       the release). He walked out of bounds to begin it. From there he steps back or goes straight up. */
+    if (kind === 'pullup' && HAS('pullup')) { const [qx, qz] = capStart('pullup'); if (Math.abs(qx) > 24 || Math.abs(qz) > 46) kind = HAS('stepback') ? 'stepback' : 'jump_shot'; }
     if (kind === 'catch_shoot' && HAS(kind) && lmT > tSet - Math.max(0, META(kind).handPeak - 1.0) + .05) kind = 'jump_shot';
     const clip = HAS(kind) ? kind : HAS('jump_shot') ? 'jump_shot' : null;
     { const m0 = clip ? META(clip) : null, pre = m0 && !(m0.travel > 3) ? Math.max(0, m0.handPeak - 1.0) : 0; if (lmT + pre > tSet) tSet = lmT + pre; }
     if (!clip) { const three = p.st === 'three'; const rise = tSet + .42; act(a, tSet - .1, rise + 1.15, 'jumper', { jump: rise, apex: three ? 1.25 : 1.1, dur: .62 });
       hold(a, tSet - .1, rise + .27, 'shot'); release = rise + .27; shotFrom = spot; return release; }
-    const m = META(clip); const t0 = tSet - Math.max(0, m.handPeak - 1.0);   // the release lands ~1 s after the set-up moment
+    const m = META(clip); let t0 = tSet - Math.max(0, m.handPeak - 1.0);   // the release lands ~1 s after the set-up moment
     const rim = RIM(); const [sx, sz] = spotW; const yaw = Math.atan2(rim[0] - sx, rim[2] - sz) - (m.faceRel || 0);   // basket in front of him at the release, whatever way the capture faced
+    /* h2t: he gets to where a capture begins on his own legs, as he does to a finish at the rim, and no faster than a man runs. If that is further than the time left
+       allows, the shot waits for him. (A step-back in the corner began 33 ft from where he was: he was given 1.7 s for it and peaked at 25 ft/s.) */
+    if (m.travel > 3) { const [px, pz] = pathAt(LIB, clip, m.handPeak), cs = Math.cos(yaw), sn = Math.sin(yaw), cx = sx - (px * cs + pz * sn), cz = sz - (-px * sn + pz * cs);
+      for (let i = 0; i < 4; i++) { const r = runInPlan(a, 'jumper', clip, t0, cx, cz), tw = t0 - r.wT, at = movePosAt(a, tw - .001), L = Math.hypot(cx - at.x, cz - at.z); if (L < .3) break; let late = 0;
+        if (r.run) { const lim = Math.max(PEAK_SPD + .3, r.run[0] + .2, r.run[1] + .2); let T = Math.max(r.wT, .05);
+          for (let k = 0; k < 3; k++) { const pk = L / T * hermPeak([clamp(r.run[0] * T / L, 0, 2.2), clamp(r.run[1] * T / L, 0, 2.2)]); if (pk <= lim) break; T *= pk / PEAK_SPD; } late = T - r.wT; }
+        else { const lm = a.moves[a.moves.length - 1], cap = moveCap(L), free = lm ? Math.min(lm.t1, tw) : 0; late = Math.max(free, t0 - Math.max(.7, L / cap)) + L / cap - t0; }
+        if (late < .04) break; t0 += Math.min(1.5, late); } }
     const rel = m.release ?? m.handPeak;   // let go at the top of the jump, not on the way down
     if (m.travel > 3) rootClip(a, 'jumper', clip, t0, m.handPeak, sx, sz, yaw, { release: t0 + rel }); else act(a, t0, t0 + m.dur, 'jumper', { clip, t0, release: t0 + rel });
     hold(a, Math.max(t0, tSet + .13), t0 + rel, 'shot'); release = t0 + rel; shotFrom = spot; return release; };   // after the catch hold, so the ball rises with the shooting hands
@@ -1093,28 +1163,30 @@ function choreograph(p) {
     }
   } else if (pt === 'spot' || (pt === 'trans' && p.st === 'three' && assister)) {
     const sh = finisher; const sw = assister && assister !== handler ? assister : null; const side = zone[0] >= 0 ? 1 : -1;
-    const kick = sh !== handler && ['lc', 'rc', 'lw', 'rw'].includes(p.zone) && rnd() < .55;
-    act(handler, Ta - .3, Ta + 1.0, 'dribble'); toSpot(sh, Ta, Ta + 1.0);
+    const kick = sh !== handler && ['lc', 'rc', 'lw', 'rw'].includes(p.zone) && rnd() < .55 && !(isTrans && sw);   /* (h2t: on the break a second man does not come back out to the wing to drive it: the ball goes ahead to him in his lane and on to the shooter) */
+    act(handler, Ta - .3, Ta + 1.0, 'dribble'); { const lm = sh.moves[sh.moves.length - 1]; if (!(isTrans && lm && Math.hypot(lm.x - spotW[0], lm.z - spotW[1]) < 1)) toSpot(sh, Ta, Ta + 1.0); }   /* (h2t: on the break he has run to it) */
     let tp = Ta + 1.0; let drv = null;
     if (kick) {
       // drive-and-kick (as on tape): the passer attacks the baseline on the shooter's side, the shooter's man steps in to help,
       // the kick-out beats him back and the closeout arrives with the release
       drv = sw || handler; const [wx, wz] = W(side * 16, 24);
-      if (drv !== handler) { move(drv, Ta, Ta + .7, wx, wz); tp = pass(handler, drv, Ta + .8, .42); hold(drv, tp, 99); } else { move(drv, Ta, Ta + .6, wx, wz); tp = Ta + .7; }
-      const t0 = tp + .15; act(drv, t0 - .2, t0 + 1.4, 'dribble'); move(drv, t0, t0 + 1.0, ...W(side * 9, 34), { lin: true });      // hard drive to the edge of the paint
-      const dd = def[off.indexOf(drv)]; move(dd, t0 + .05, t0 + 1.05, ...W(side * 6, 33), { shuffle: true });                 // on-ball trails on the hip
-      const hd = def[p.shooter]; move(hd, t0 + .25, t0 + .95, ...W(side * 6, 37), { shuffle: true });                        // shooter's man helps at the rim
-      const tk = t0 + 1.05; tp = pass(drv, sh, tk, .38); move(drv, tk + .3, tk + 1.3, ...W(side * 13, 29));                   // kick-out, then relocate
+      /* h2t: on the break the man bringing it up does not go out to the wing first: he is coming at a run and takes it straight on to the paint. (He stopped at the top, went
+         out to the wing, turned a right angle there and drove: three stops in two seconds.) And the drive and the kick-out are timed from when he really sets off. */
+      if (drv !== handler) { move(drv, Ta, Ta + .7, wx, wz); tp = pass(handler, drv, Ta + .8, .42); hold(drv, tp, 99); } else if (isTrans) tp = Ta - .15; else { move(drv, Ta, Ta + .6, wx, wz); tp = Ta + .7; }
+      const t0 = Math.max(tp + .15, lastT(drv)), dm = move(drv, t0, t0 + 1.0, ...W(side * 9, 34), { lin: true }), t1d = dm.t1; act(drv, t0 - .2, t1d + .4, 'dribble');      // hard drive to the edge of the paint
+      const dd = def[off.indexOf(drv)]; move(dd, t0 + .05, t1d + .05, ...W(side * 6, 33), { shuffle: true });                 // on-ball trails on the hip
+      const hd = def[p.shooter]; move(hd, t1d - .75, t1d - .05, ...W(side * 6, 37), { shuffle: true });                        // shooter's man helps at the rim
+      const tk = t1d + .05; tp = pass(drv, sh, tk, .38); move(drv, tk + .3, tk + 1.3, ...W(side * 13, 29));                   // kick-out, then relocate
       hold(sh, tp, tp + .12, 'hold'); shotT = jumper(sh, tp + .1, 'spot');
       guardSpot(p.shooter, tk + .05, tp + .5 + (p.contested ? 0 : .35), p.contested ? 3.9 : 6); contestAct(hd, tp + .25, tp + 1.3, p.contested, tp + .55); defenderClose = hd;
     } else {
       // swing to the shooter at his spot; defender late on the closeout
-      if (sw && sw !== sh) { const near = Math.hypot(zone[0] - 14 * side, zone[1] - 22) < 9; const [sx, sz] = near ? W(8 * side, 17) : W(14 * side, 22); move(sw, Ta, Ta + .8, sx, sz); /* h2n: a wing shooter's swing came from a man five feet from him: from the slot now */ tp = pass(handler, sw, Ta + .9, .4); hold(sw, tp, tp + .35, 'hold'); tp = pass(sw, sh, tp + .35, .45); }
-      else tp = pass(handler, sh, tp, .5);
+      if (sw && sw !== sh) { const near = Math.hypot(zone[0] - 14 * side, zone[1] - 22) < 9; const [sx, sz] = near ? W(8 * side, 17) : W(14 * side, 22); if (!isTrans) move(sw, Ta, Ta + .8, sx, sz); /* h2n: a wing shooter's swing came from a man five feet from him: from the slot now */ /* h2t: (on the break it comes from the lane he ran, as he gets there: he was turned round and sent 25 ft back out to the slot, catching and passing on the way) */ tp = pass(handler, sw, isTrans ? Math.max(Ta + .1, lastT(sw) - .35) : Ta + .9, .4); hold(sw, tp, tp + .35, 'hold'); tp = pass(sw, sh, tp + .35, .45); }
+      else tp = pass(handler, sh, isTrans && sh !== handler ? Math.max(Ta + .1, lastT(sh) - .4) : tp, .5);   /* (h2t: on the break it goes as the shooter gets to his spot, not a second after the ball has stopped) */
       hold(sh, tp, tp + .15, 'hold'); shotT = jumper(sh, tp + .12, 'spot');
       guardSpot(p.shooter, Ta + .3, tp + .55 + (p.contested ? 0 : .35), p.contested ? 3.9 : 6); contestAct(def[p.shooter], tp + .25, tp + 1.3, p.contested, tp + .55); defenderClose = def[p.shooter];
     }
-    off.forEach((o, i) => { if (o !== sh && o !== handler && o !== sw && o !== drv) move(o, Ta + .2, Ta + 1.4, ...(i >= 3 ? (i === 4 ? W(-side * 6, 37) : W(-side * 10, 29)) : H(i))); });   /* h2n: weak-side block and elbow (both bigs were sent to the same square foot) */
+    off.forEach((o, i) => { if (o !== sh && o !== handler && o !== sw && o !== drv && !(isTrans && i < 3)) move(o, Ta + .2, Ta + 1.4, ...(i >= 3 ? (i === 4 ? W(-side * 6, 37) : W(-side * 10, 29)) : H(i))); });   /* h2n: weak-side block and elbow (both bigs were sent to the same square foot) */
     t = tp + .6;
   } else if (pt === 'pnr') {
     const scr = (finisher && bigs.includes(p.shooter)) ? finisher : off[4]; const zs = zone[0] >= 0 ? 1 : -1;
@@ -1172,8 +1244,18 @@ function choreograph(p) {
     off.forEach((o, i) => { if (o !== cutter && o !== feeder) move(o, Ta + .2, Ta + 1.6, ...(i === 4 ? W(side * 8, 38) : H(i))); });
   } else { // trans (finish at the rim or a pull-up), fallback
     const a = finisher || handler; const side = zone[0] >= 0 ? 1 : -1;
-    if (a !== handler) { const tp = pass(handler, a, Ta - .3, .45); hold(a, tp, 99); move(a, Ta - .9, tp, ...W(side * 10, 26), { lin: true }); act(a, tp, tp + 1.2, 'dribble'); if (p.st === 'at_rim') shotT = finishAtRim(a, tp + 1.1, side * 3); else { move(a, tp, tp + .4, spotW[0], spotW[1]); shotT = jumper(a, tp + .45, 'pullup'); } }
-    else { act(a, Ta - .5, Ta + 1.2, 'dribble'); if (p.st === 'at_rim') shotT = finishAtRim(a, Ta + 1.0, side * 3, null, true); else { move(a, Ta - .2, Ta + .4, spotW[0], spotW[1]); shotT = jumper(a, Ta + .45, 'pullup'); } }
+    /* h2t: the man running onto the pass keeps running. He ran his lane, was pulled five feet across to a fixed spot as the ball came, and from there walked to wherever his
+       finish began (back the way he had come, often). The pass now meets him on his run and the finish is timed to the end of it; a jump shooter runs to his spot and shoots
+       off the catch. */
+    const lr = a.moves[a.moves.length - 1], onRun = a !== handler && lr && lr.lin && mvLen(lr) > 10; if (onRun && p.st === 'at_rim' && lr.t1 < Ta + .1) lr.t1 = Ta + .1;   /* (he paces his run to the ball: he does not get there half a second before it can be thrown and stand) */
+    const l0 = lastT(a);
+    if (onRun && p.st === 'at_rim') { const tp = pass(handler, a, Math.max(Ta - .5, l0 - .7), .45); hold(a, tp, 99); act(a, tp, tp + 1.2, 'dribble'); shotT = finishAtRim(a, Math.max(tp, l0) + .9, side * 3, null, true, Math.max(l0 - .12, tp + .1)); }
+    else if (onRun) { const tp = pass(handler, a, Math.max(Ta - .3, l0 - .5), .45); hold(a, tp, tp + .12, 'hold'); shotT = jumper(a, tp + .1, 'spot'); }
+    else if (a !== handler) { const tp = pass(handler, a, Ta - .3, .45); hold(a, tp, 99); move(a, Ta - .9, tp, ...W(side * 10, 26), { lin: true }); act(a, tp, tp + 1.2, 'dribble'); if (p.st === 'at_rim') shotT = finishAtRim(a, tp + 1.1, side * 3); else { move(a, tp, tp + .4, spotW[0], spotW[1]); shotT = jumper(a, tp + .45, 'pullup'); } }
+    else { act(a, Ta - .5, Ta + 1.2, 'dribble'); if (p.st === 'at_rim') shotT = finishAtRim(a, Ta + 1.0, side * 3, null, true);
+      else if (puKind) { const m = META(puKind), lm = a.moves[a.moves.length - 1], v = lm && lm.lin ? mvLen(lm) / (lm.t1 - lm.t0) : 0, [ax, az] = pathAt(LIB, puKind, 0), [bx, bz] = pathAt(LIB, puKind, .2), vOut = Math.hypot(bx - ax, bz - az) / .2, d = lm ? Math.hypot(puAt[0] - lm.x, puAt[1] - lm.z) : 0;
+        shotT = jumper(a, l0 + (m.travel > 3 ? (d > .3 ? clamp(d / Math.max(10, (v + vOut) / 2), .1, 1.6) : .12) + Math.max(0, m.handPeak - 1.0) : .05), 'pullup', puKind); }
+      else { move(a, Ta - .2, Ta + .4, spotW[0], spotW[1]); shotT = jumper(a, Ta + .45, 'pullup'); } }
     const d = def[p.shooter]; move(d, Ta - .4, shotT - .1, ...(p.st === 'at_rim' ? W(-side * 2, 36) : [lerp(spotW[0], rimW[0], .2), lerp(spotW[1], rimW[2], .2)]), { shuffle: true }); contestAct(d, shotT - .25, shotT + .7, p.contested, shotT - .05); defenderClose = d; t = Math.max(t, shotT + .6);
   }
 
@@ -1740,7 +1822,7 @@ function fixHolds() {   // (see runPossession; it can run more than once)
 /* h2n: the script plans each move from where its own last move left a man. The drift below then carries him (a defender shadows his man 20 ft across the floor) and the
    next scripted move kept its clock: up to 51 ft/s measured. A scripted move that no longer fits its time now runs as long as the next one lets it, and then stops short. */
 function tame(a) { for (let i = 0; i < a.moves.length; i++) { const m = a.moves[i]; if (m.life || m.rootEnd) continue;
-    const L = Math.hypot(m.x - m.sx, m.z - m.sz), cap = moveCap(L, m.lin) * 1.05; m.trap = L > 8; if (L < 2 || L <= cap * (m.t1 - m.t0)) continue;   /* (its length may have changed since it was planned, and with it its shape) */
+    const L = Math.hypot(m.x - m.sx, m.z - m.sz), cap = moveCap(L, m.lin) * 1.05; m.trap = L > 8; if (L < 2 || L <= cap * (m.t1 - m.t0)) continue; if (m.herm && L <= 21 * (m.t1 - m.t0)) continue;   /* (h2t: a run-in is entered at the speed he has and left at the capture's: slowed here, he was still short of the capture when it began) */   /* (its length may have changed since it was planned, and with it its shape) */
     const nx = a.moves[i + 1]; m.t1 = nx ? Math.max(m.t1, Math.min(m.t0 + L / cap, nx.t0)) : m.t0 + L / cap; window.__tamed = (window.__tamed || 0) + 1;
     const f = cap * (m.t1 - m.t0) / L; if (f < 1) { m.x = m.sx + (m.x - m.sx) * f; m.z = m.sz + (m.z - m.sz) * f; if (nx && !nx.rootEnd) { nx.sx = m.x; nx.sz = m.z; } } } }
 function rechain(a) { let x = a.planX, z = a.planZ; for (const m of a.moves) { if (!m.rootEnd) { m.sx = x; m.sz = z; } x = m.x; z = m.z; } }
