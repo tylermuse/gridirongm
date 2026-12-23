@@ -89,7 +89,7 @@ import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { loadClipLibrary, pathAt } from './clips.js';
 window.THREE = THREE;
 (() => {
-const SIM_BUILD = 'h2r'; window.__SIM_BUILD = SIM_BUILD;
+const SIM_BUILD = 'h2s'; window.__SIM_BUILD = SIM_BUILD;
 const HOLD_FIX = new URLSearchParams(location.search).get('holdfix') !== '0', TURN_CAP = new URLSearchParams(location.search).get('turncap') !== '0';
 const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -454,23 +454,44 @@ float beardMask(vec3 p, float kind) {                                    // kind
 const HAIR_STYLES = [null, [1.800, .024, .74, 0], [1.798, .052, .96, 0], [1.797, .036, .94, 0], [1.796, .013, 1, 0], [1.795, .016, 1, .014], [1.793, .018, 1, .026]];
 // facial hair [kind, density]: clean · stubble · full beard · goatee · light goatee
 const BEARDS = [[0, 0], [0, 0], [1, .3], [1, .4], [2, .82], [3, .8], [3, .7], [4, .45]];
-function hairShellMat(color, P) {
+/* h2s: a head of his own. Every player had the one MakeHuman head, so ten men on the floor were ten brothers. Each now has his own proportions: how wide the face
+   is, the jaw, the cheekbones, how long the chin, how high the crown, the nose's width and how far it stands out, and how deep the face is. It is done in the vertex
+   shader on the head's own space, to the skin, eyes, brows, lashes and hair alike, so they stay together; nothing moves at the neck, where the head joins the body.
+   What is painted on the head (hairline, beard, eyes) is still placed by where a point was before it moved, so it follows the shape. */
+const SHAPE_GLSL = `uniform vec4 uShA, uShB;
+vec3 headShape(vec3 p) {
+  float nk = smoothstep(1.572, 1.612, p.y), dx = p.x - 0.0072, y = p.y, z = p.z;
+  float jaw = 1.0 - smoothstep(1.625, 1.705, p.y), chk = exp(-pow((p.y - 1.69) / 0.022, 2.0)) * smoothstep(0.0, 0.06, p.z);
+  float ns = exp(-pow((p.y - 1.678) / 0.017, 2.0)) * smoothstep(0.10, 0.128, p.z) * (1.0 - smoothstep(0.012, 0.03, abs(dx)));
+  float ch = smoothstep(0.03, 0.09, p.z) * smoothstep(1.566, 1.592, p.y) * (1.0 - smoothstep(1.60, 1.648, p.y));
+  dx *= 1.0 + nk * (0.075 * uShA.x + 0.14 * uShA.y * jaw + 0.09 * uShA.z * chk) + 0.32 * uShB.y * ns;
+  y += max(p.y - 1.745, 0.0) * 0.16 * uShB.x - 0.014 * uShA.w * ch;
+  z += max(p.z - 0.02, 0.0) * 0.08 * uShB.w * nk + 0.007 * uShB.z * ns;
+  return vec3(0.0072 + dx, y, z);
+}
+`;
+const shapeVS = vs => SHAPE_GLSL + vs.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed = headShape(transformed);');
+/** A copy of one of the head's shared materials (eyes, brows, lashes) that takes this player's head shape. */
+function shapedMat(base, U, key) { const m = base.clone(), o = base.onBeforeCompile;
+  m.onBeforeCompile = sh => { o.call(base, sh); sh.uniforms.uShA = U.uShA; sh.uniforms.uShB = U.uShB; sh.vertexShader = shapeVS(sh.vertexShader); };
+  m.customProgramCacheKey = () => 'hoopsShape:' + key; return m; }
+function hairShellMat(color, P, U) {
   const m = new THREE.MeshStandardMaterial({ color, roughness: 1, metalness: 0 }); m.envMapIntensity = 0;   // no reflection: at the silhouette it rimmed the hair in grey
-  m.onBeforeCompile = sh => { sh.uniforms.uHairP = { value: P };
-    sh.vertexShader = 'uniform vec4 uHairP; varying vec3 vBind;\n' + HAIR_GLSL + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      vBind = position; transformed += objectNormal * hairLift(position, uHairP);`);
+  m.onBeforeCompile = sh => { sh.uniforms.uHairP = { value: P }; sh.uniforms.uShA = U.uShA; sh.uniforms.uShB = U.uShB;
+    sh.vertexShader = shapeVS('uniform vec4 uHairP; varying vec3 vBind;\n' + HAIR_GLSL + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vBind = position; transformed += objectNormal * hairLift(position, uHairP);`));
     sh.fragmentShader = 'uniform vec4 uHairP; varying vec3 vBind;\n' + HAIR_GLSL + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       // the shell starts a little inside the hairline, where it has barely lifted: the edge itself is the hair painted on the scalp, soft and stubbly
       if (hairRise(vBind, uHairP) < 0.008 + 0.010 * hNoise(vBind * 240.0)) discard;
       diffuseColor.rgb *= 0.78 + 0.5 * hNoise(vBind * 700.0);`)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = 1.0;'); };
-  m.customProgramCacheKey = () => 'hoopsHair';
+  m.customProgramCacheKey = () => 'hoopsHair2';
   return m;
 }
 function teamMaterial(src, part, t, skin) {
   const m = src.clone(); m.envMapIntensity = .5;
   const lin = v => Math.pow(v, 2.2);
-  const U = { uA: { value: new THREE.Color('#fff') }, uB: { value: new THREE.Color('#fff') }, uRef: { value: V3(1, 1, 1) }, uRefW: { value: V3(1, 1, 1) }, uMode: { value: 3 }, uCut: { value: new THREE.Vector4(-9, 9, 9, 0) }, uHair: { value: new THREE.Vector4(0, 0, 0, 0) }, uHairP: { value: new THREE.Vector4(1.8, .02, 1, 0) }, uFace: { value: new THREE.Vector4(0, 0, 0, 0) } };   // uFace: x = this is the head, y/z = beard kind/density, w = this is the body and its own head is cut away
+  const U = { uA: { value: new THREE.Color('#fff') }, uB: { value: new THREE.Color('#fff') }, uRef: { value: V3(1, 1, 1) }, uRefW: { value: V3(1, 1, 1) }, uMode: { value: 3 }, uCut: { value: new THREE.Vector4(-9, 9, 9, 0) }, uHair: { value: new THREE.Vector4(0, 0, 0, 0) }, uHairP: { value: new THREE.Vector4(1.8, .02, 1, 0) }, uFace: { value: new THREE.Vector4(0, 0, 0, 0) }, uShA: { value: new THREE.Vector4(0, 0, 0, 0) }, uShB: { value: new THREE.Vector4(0, 0, 0, 0) } };   // uFace: x = this is the head, y/z = beard kind/density, w = this is the body and its own head is cut away
   m.userData.U = U;
   if (part === 'skin') { U.uA.value.set(skin); U.uRef.value.setScalar([.72, .52, .42].map(lin).reduce((s, v, i) => s + v * [.3, .59, .11][i], 0)); U.uMode.value = 1; m.roughness = .62; m.envMapIntensity = .35; }
   else if (part === 'head') { U.uA.value.set(skin); U.uRef.value.setScalar(HEAD.ref); U.uMode.value = 1; U.uFace.value.x = 1; m.roughness = .6; m.envMapIntensity = .35; }
@@ -487,7 +508,7 @@ function teamMaterial(src, part, t, skin) {
   if (t.id === 'REF' && part === 'skin') U.uCut.value.set(.9, 9, 9, 1);   // w=1: skin below the waist (bind y) is black trouser
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = 'varying vec3 vBind;\n' + sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n vBind = position;');
+    sh.vertexShader = shapeVS('varying vec3 vBind;\n' + sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n vBind = position;'));   // (the head's shape; nothing moves on any other part, whose shape is all zeros)
     sh.fragmentShader = 'uniform vec3 uA, uB, uRef, uRefW; uniform float uMode; uniform vec4 uCut, uHair, uHairP, uFace; varying vec3 vBind;\n' + HAIR_GLSL + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       { if (vBind.y < uCut.x) discard; if (abs(vBind.x) > uCut.y && vBind.y > uCut.z) discard;
         vec3 c = diffuseColor.rgb;
@@ -517,7 +538,7 @@ function teamMaterial(src, part, t, skin) {
       if (uMode > 4.5 || (uMode > 0.5 && uMode < 1.5 && uCut.w > 0.5 && vBind.y < uCut.x)) { metalnessFactor = 1.0; roughnessFactor = max(roughnessFactor, 0.85); }
       if (uHair.a > 0.0 && uMode > 0.5 && uMode < 1.5) { float hm = hairMask(vBind, uHairP); roughnessFactor = mix(roughnessFactor, 0.9, hm); metalnessFactor = mix(metalnessFactor, 1.0, hm); }`);
   };
-  m.customProgramCacheKey = () => 'hoopsKey6';
+  m.customProgramCacheKey = () => 'hoopsKey7';
   return m;
 }
 function attach(bone, mesh, pos, rootScale) { const holder = new THREE.Group(); holder.scale.setScalar(100 / rootScale); holder.position.copy(pos); bone.add(holder); holder.add(mesh); return holder; }
@@ -558,8 +579,12 @@ function makePlayer(t, number, opts = {}) {
   const onRig = (geo, mat, shadow) => { const m = new THREE.SkinnedMesh(geo, mat); m.position.copy(skinMesh.position); m.quaternion.copy(skinMesh.quaternion); m.scale.copy(skinMesh.scale);
     m.bind(skinMesh.skeleton, skinMesh.bindMatrix); m.castShadow = shadow; m.frustumCulled = false; skinMesh.parent.add(m); return m; };
   if (HEAD && skinMesh) { skinMesh.material.userData.U.uFace.value.w = 1;
-    headMesh = onRig(HEAD.skin.geo, teamMaterial(HEAD.skin.mat, 'head', t, skin), true); onRig(HEAD.eyes.geo, HEAD.eyes.mat, false);
-    const bm = HEAD.brows.mat.clone(); bm.color.copy(hairCol); onRig(HEAD.brows.geo, bm, false); onRig(HEAD.lashes.geo, HEAD.lashes.mat, false); }
+    headMesh = onRig(HEAD.skin.geo, teamMaterial(HEAD.skin.mat, 'head', t, skin), true); const hU = headMesh.material.userData.U;
+    /* his own proportions, from his identity like his hair: each is a draw that mostly lands near the middle, and a wide face tends to come with a wide jaw */
+    if (opts.shape !== false) { let h = seed ^ 0x5bd1e995; const r = () => { h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h = Math.imul(h ^ (h >>> 12), 0x297a2d39); h ^= h >>> 15; return (h >>> 0) / 4294967296; }, tri = () => clamp((r() + r() - 1) * 1.5, -1, 1);
+      const w = tri(); hU.uShA.value.set(w, clamp(.5 * w + .8 * tri(), -1, 1), tri(), tri()); hU.uShB.value.set(tri(), tri(), tri(), tri()); }
+    onRig(HEAD.eyes.geo, shapedMat(HEAD.eyes.mat, hU, 'eyes'), false);
+    const bm = shapedMat(HEAD.brows.mat, hU, 'brows'); bm.color.copy(hairCol); onRig(HEAD.brows.geo, bm, false); onRig(HEAD.lashes.geo, shapedMat(HEAD.lashes.mat, hU, 'lashes'), false); }
   // hair and beard: picked from the player's identity so they stay put across rebuilds; painted on the scalp (HAIR_GLSL), the two fuller cuts add a shell of volume
   if (headMesh) { const P = HAIR_STYLES[opts.hair ?? seed % 7], U = headMesh.material.userData.U, beard = BEARDS[opts.beard ?? (seed >> 6) % BEARDS.length];
     U.uHair.value.set(hairCol.r, hairCol.g, hairCol.b, P ? 1 : 0); if (P) U.uHairP.value.set(...P); U.uFace.value.y = beard[0]; U.uFace.value.z = beard[1];
@@ -567,7 +592,7 @@ function makePlayer(t, number, opts = {}) {
       if (!HEAD.hairGeo) { const g = HEAD.skin.geo.clone(), idx = g.index.array, p = g.attributes.position, keep = [];
         for (let i = 0; i < idx.length; i += 3) { let ok = true; for (let k = 0; k < 3; k++) if (p.getY(idx[i + k]) < 1.64) ok = false; if (ok) keep.push(idx[i], idx[i + 1], idx[i + 2]); }
         g.setIndex(keep); g.clearGroups(); HEAD.hairGeo = g; }
-      onRig(HEAD.hairGeo, hairShellMat(hairCol, U.uHairP.value), true); } }
+      onRig(HEAD.hairGeo, hairShellMat(hairCol, U.uHairP.value, U), true); } }
   const mixer = new THREE.AnimationMixer(model);
   const clip = n => BOT.animations.find(a => a.name === n);
   const act = { idle: mixer.clipAction(clip('idle')), walk: mixer.clipAction(clip('walk')), run: mixer.clipAction(clip('run')) };
