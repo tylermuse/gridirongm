@@ -80,6 +80,7 @@ button.call{background:var(--accent);color:var(--accent-ink);border-color:transp
   </div>
 </div>
 <script src="player-fp27.js"></script>
+<script src="head-mh2.js"></script>
 <script type="importmap">{"imports":{"three":"./vendor160/three.module.js","three/addons/":"./vendor160/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -88,7 +89,7 @@ import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { loadClipLibrary, pathAt } from './clips.js';
 window.THREE = THREE;
 (() => {
-const SIM_BUILD = 'h2o'; window.__SIM_BUILD = SIM_BUILD;
+const SIM_BUILD = 'h2p'; window.__SIM_BUILD = SIM_BUILD;
 const HOLD_FIX = new URLSearchParams(location.search).get('holdfix') !== '0', TURN_CAP = new URLSearchParams(location.search).get('turncap') !== '0';
 const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -344,7 +345,7 @@ const PART = { 'shirt_0': 'torso', 'pants': 'pants', 'sepatu_keyobj': 'shoe', 'B
 const SKINS = ['#8d5524', '#c68642', '#e0ac69', '#5c3a21', '#a86b3c', '#f1c27d', '#6f4325', '#3b2314'];
 const HAIR = ['#0e0c0b', '#1a1410', '#241a12', '#101010', '#2b1d12', '#141414'];
 function hashStr(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h | 0; }
-let BOT = null, LIB = null; const TEX = {};
+let BOT = null, HEAD = null, LIB = null; const TEX = {};
 const HAS = n => !!(LIB && LIB.clips[n]);
 /* h2n: half a clip. A pass, a catch, a celebration, a screen are captured standing; played whole on a man who is running they slid him across the floor with his feet
    planted (up to 21 ft/s measured). On the move the capture now keeps his trunk and arms and a run keeps his legs: '^U' is a clip's tracks above the hips, '^L' the rest. */
@@ -408,12 +409,71 @@ function numMat(n, t) { const k = n + t.num + t.jersey; if (numCache[k]) return 
   return numCache[k] = new THREE.MeshStandardMaterial({ map: canvasTex(c), transparent: true, roughness: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, side: THREE.DoubleSide }); }
 /** Jersey / shorts / skin materials: the source texture is a white uniform with navy trim; white -> colour A, navy -> colour B. Shorts hem and
  *  sleeves are cut in the fragment shader (clean edges) from bind-space position. */
+/** Hair is painted onto the scalp, not set on top of it: a hairline in the head's bind space (metres; the head is HEAD, the MakeHuman one; face is +z, crown y≈1.84, ears at |x|≈.09).
+ *  It runs straight across the forehead, turns down at the temple, clears the ear and drops to the nape, with a soft edge that is tight at the front
+ *  (the line-up) and wide round the sides and back (the fade). P = (front hairline y, side/back fade width, density, shell thickness). */
+const HAIR_GLSL = `
+float hHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float hNoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hHash(i), hHash(i + vec3(1, 0, 0)), f.x), mix(hHash(i + vec3(0, 1, 0)), hHash(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(hHash(i + vec3(0, 0, 1)), hHash(i + vec3(1, 0, 1)), f.x), mix(hHash(i + vec3(0, 1, 1)), hHash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+vec3 hairLine(vec3 p, vec4 P) {                                          // x: the hairline's height at this point round the head, y: 0 at the front -> 1 round the sides and back, z: how far the sideburn dips below it
+  float az = atan(abs(p.x - 0.007), p.z - 0.022);                       // 0 = straight ahead, PI = the back of the head (the ear is 1.45..1.97)
+  float line = P.x - 0.005 * smoothstep(0.0, 0.6, az);                   // a slight arch across the forehead
+  line = mix(line, 1.752, smoothstep(0.6, 1.14, az));                    // round the temple -> above the ear
+  float sb = 0.040 * smoothstep(SB0, SB1, az) * (1.0 - smoothstep(SB2, SB3, az));   // the sideburn, in front of the ear
+  line = mix(line, 1.674, smoothstep(1.95, 2.6, az));                    // behind the ear -> nape
+  return vec3(line - sb, smoothstep(0.7, 1.25, az), sb);
+}
+float hairMask(vec3 p, vec4 P) {
+  if (p.y < 1.62 || abs(p.x) > 0.16) return 0.0;
+  vec3 l = hairLine(p, P); float w = mix(0.007, P.y, l.y), n = hNoise(p * 240.0);
+  float m = smoothstep(-0.3 * w, w, p.y - l.x + (n - 0.5) * 0.009);     // a ragged, stubbly edge: hair, not a painted block
+  m *= 1.0 - 0.65 * clamp((1.752 - p.y) / 0.04, 0.0, 1.0) * step(-0.02, p.z);   // the sideburn thins out to its tip
+  return m * P.z * (0.84 + 0.16 * hNoise(p * 800.0));
+}
+float hairRise(vec3 p, vec4 P) { vec3 l = hairLine(p, P); return p.y - l.x - l.z; }   // height above the hairline proper (the sideburn stays flat on the skin)
+float hairLift(vec3 p, vec4 P) {                                         // the shell's thickness: nothing at the hairline, full a few cm above it, a little more on top
+  if (p.y < 1.62 || abs(p.x) > 0.16) return 0.0;
+  return P.w * smoothstep(0.004, 0.05, hairRise(p, P)) * (0.6 + 0.4 * smoothstep(1.75, 1.83, p.y));
+}
+
+/* The face, in the same bind space (eyes at y≈1.72, nose tip 1.67, mouth 1.64, chin 1.59). */
+float beardMask(vec3 p, float kind) {                                    // kind 1 stubble · 2 full · 3 goatee · 4 light goatee
+  if (kind < 0.5 || p.y > 1.74 || p.y < 1.56 || p.z < -0.03) return 0.0;
+  float xr = abs(p.x - 0.007), az = atan(xr, p.z - 0.022);
+  float top = 1.663 + 0.066 * pow(smoothstep(0.5, 1.2, az), 2.2);         // under the nose -> up the cheek to the sideburn
+  float neck = mix(1.588, 1.66, smoothstep(0.6, 1.5, az));               // under the chin -> up behind the jaw
+  float m = smoothstep(top + 0.008, top - 0.012, p.y) * smoothstep(neck - 0.016, neck + 0.010, p.y) * (1.0 - smoothstep(1.34, 1.55, az));
+  m *= 1.0 - smoothstep(0.031, 0.025, xr) * smoothstep(1.628, 1.632, p.y) * smoothstep(1.657, 1.653, p.y);   // not the lips
+  if (kind > 2.5) m *= smoothstep(0.052, 0.026, xr);                     // goatee: just round the mouth and chin
+  return m;
+}
+`.replace('SB0', '1.00').replace('SB1', '1.20').replace('SB2', '1.30').replace('SB3', '1.46');
+// 0 bald · 1 buzz · 2 high fade · 3 mid fade · 4 low cut with a sharp line-up · 5 short fro · 6 fuller cut (5 and 6 add a thin shell of volume)
+const HAIR_STYLES = [null, [1.800, .024, .74, 0], [1.798, .052, .96, 0], [1.797, .036, .94, 0], [1.796, .013, 1, 0], [1.795, .016, 1, .014], [1.793, .018, 1, .026]];
+// facial hair [kind, density]: clean · stubble · full beard · goatee · light goatee
+const BEARDS = [[0, 0], [0, 0], [1, .3], [1, .4], [2, .82], [3, .8], [3, .7], [4, .45]];
+function hairShellMat(color, P) {
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 1, metalness: 0 }); m.envMapIntensity = 0;   // no reflection: at the silhouette it rimmed the hair in grey
+  m.onBeforeCompile = sh => { sh.uniforms.uHairP = { value: P };
+    sh.vertexShader = 'uniform vec4 uHairP; varying vec3 vBind;\n' + HAIR_GLSL + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vBind = position; transformed += objectNormal * hairLift(position, uHairP);`);
+    sh.fragmentShader = 'uniform vec4 uHairP; varying vec3 vBind;\n' + HAIR_GLSL + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      // the shell starts a little inside the hairline, where it has barely lifted: the edge itself is the hair painted on the scalp, soft and stubbly
+      if (hairRise(vBind, uHairP) < 0.008 + 0.010 * hNoise(vBind * 240.0)) discard;
+      diffuseColor.rgb *= 0.78 + 0.5 * hNoise(vBind * 700.0);`)
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = 1.0;'); };
+  m.customProgramCacheKey = () => 'hoopsHair';
+  return m;
+}
 function teamMaterial(src, part, t, skin) {
   const m = src.clone(); m.envMapIntensity = .5;
   const lin = v => Math.pow(v, 2.2);
-  const U = { uA: { value: new THREE.Color('#fff') }, uB: { value: new THREE.Color('#fff') }, uRef: { value: V3(1, 1, 1) }, uRefW: { value: V3(1, 1, 1) }, uMode: { value: 3 }, uCut: { value: new THREE.Vector4(-9, 9, 9, 0) } };
+  const U = { uA: { value: new THREE.Color('#fff') }, uB: { value: new THREE.Color('#fff') }, uRef: { value: V3(1, 1, 1) }, uRefW: { value: V3(1, 1, 1) }, uMode: { value: 3 }, uCut: { value: new THREE.Vector4(-9, 9, 9, 0) }, uHair: { value: new THREE.Vector4(0, 0, 0, 0) }, uHairP: { value: new THREE.Vector4(1.8, .02, 1, 0) }, uFace: { value: new THREE.Vector4(0, 0, 0, 0) } };   // uFace: x = this is the head, y/z = beard kind/density, w = this is the body and its own head is cut away
   m.userData.U = U;
   if (part === 'skin') { U.uA.value.set(skin); U.uRef.value.setScalar([.72, .52, .42].map(lin).reduce((s, v, i) => s + v * [.3, .59, .11][i], 0)); U.uMode.value = 1; m.roughness = .62; m.envMapIntensity = .35; }
+  else if (part === 'head') { U.uA.value.set(skin); U.uRef.value.setScalar(HEAD.ref); U.uMode.value = 1; U.uFace.value.x = 1; m.roughness = .6; m.envMapIntensity = .35; }
   else if (part === 'torso' || part === 'pants') {
     if (t.id === 'REF' && part === 'torso') { U.uMode.value = 4; U.uRef.value.setScalar(lin(.93)); }
     else if (t.id === 'REF' && part === 'pants') { U.uMode.value = 5; }   // black trousers, no stripes
@@ -428,7 +488,7 @@ function teamMaterial(src, part, t, skin) {
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = 'varying vec3 vBind;\n' + sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n vBind = position;');
-    sh.fragmentShader = 'uniform vec3 uA, uB, uRef, uRefW; uniform float uMode; uniform vec4 uCut; varying vec3 vBind;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    sh.fragmentShader = 'uniform vec3 uA, uB, uRef, uRefW; uniform float uMode; uniform vec4 uCut, uHair, uHairP, uFace; varying vec3 vBind;\n' + HAIR_GLSL + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       { if (vBind.y < uCut.x) discard; if (abs(vBind.x) > uCut.y && vBind.y > uCut.z) discard;
         vec3 c = diffuseColor.rgb;
         if (uMode > 4.5) { float lum = dot(c, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(0.012) + vec3(0.02) * lum; }
@@ -439,13 +499,21 @@ function teamMaterial(src, part, t, skin) {
           float isNavy = smoothstep(0.25, 0.5, sat) * step(c.r * 1.4, c.b) * step(c.g * 1.15, c.b) * (1.0 - smoothstep(0.12, 0.3, lum));
           vec3 outW = uA * clamp(mx / uRefW.r, 0.0, 1.1); vec3 outN = uB * clamp(0.35 + 0.65 * lum / uRef.r, 0.0, 1.3);
           diffuseColor.rgb = mix(mix(c, outW, isWhite), outN, isNavy); }
-        else if (uMode > 0.5) { float lum = dot(c, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = clamp(uA * (0.25 + 0.75 * lum / uRef.r), 0.0, 1.0);
-          if (uCut.w > 0.5 && vBind.y < uCut.x) diffuseColor.rgb = vec3(0.012) + vec3(0.03) * lum; } }`)
+        else if (uMode > 0.5) { if (uFace.w > 0.5 && vBind.y > 1.578 && abs(vBind.x) < 0.14) discard;   // the sculpted figure's own head: HEAD stands in for it
+          float lum = dot(c, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = clamp(uA * (0.25 + 0.75 * lum / uRef.r), 0.0, 1.0);
+          if (uCut.w > 0.5 && vBind.y < uCut.x) diffuseColor.rgb = vec3(0.012) + vec3(0.03) * lum;
+          if (uFace.x > 0.5) {                                             // the head: beard and hair, painted on
+            diffuseColor.rgb = mix(diffuseColor.rgb, uHair.rgb, beardMask(vBind, uFace.y) * uFace.z);
+            if (uHair.a > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, uHair.rgb, hairMask(vBind, uHairP)); } } }`)
+      // the court is a big bright bounce card under every chin; the scene's hemisphere ground is near black, which left the undersides of brows, noses and chins black
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      if (uMode > 0.5 && uMode < 1.5) { float dn = 0.5 - 0.5 * dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)); totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.86, 0.68) * 0.26 * dn * dn; }`)
       // black cloth: kill the dielectric sheen (the arena lights would lift true black to mid-grey), leave a faint metallic-black lustre
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-      if (uMode > 4.5 || (uMode > 0.5 && uMode < 1.5 && uCut.w > 0.5 && vBind.y < uCut.x)) { metalnessFactor = 1.0; roughnessFactor = max(roughnessFactor, 0.85); }`);
+      if (uMode > 4.5 || (uMode > 0.5 && uMode < 1.5 && uCut.w > 0.5 && vBind.y < uCut.x)) { metalnessFactor = 1.0; roughnessFactor = max(roughnessFactor, 0.85); }
+      if (uHair.a > 0.0 && uMode > 0.5 && uMode < 1.5) { float hm = hairMask(vBind, uHairP); roughnessFactor = mix(roughnessFactor, 0.9, hm); metalnessFactor = mix(metalnessFactor, 1.0, hm); }`);
   };
-  m.customProgramCacheKey = () => 'hoopsKey';
+  m.customProgramCacheKey = () => 'hoopsKey6';
   return m;
 }
 function attach(bone, mesh, pos, rootScale) { const holder = new THREE.Group(); holder.scale.setScalar(100 / rootScale); holder.position.copy(pos); bone.add(holder); holder.add(mesh); return holder; }
@@ -457,7 +525,7 @@ function makePlayer(t, number, opts = {}) {
   const skin = opts.skin || SKINS[(number * 7 + 3) % SKINS.length];
   const model = skeletonClone(BOT.scene);
   const heightFt = opts.heightFt || 6.6; const sc = heightFt / 1.88; model.scale.setScalar(sc); body.add(model);
-  const bones = {};
+  const bones = {}; let skinMesh = null;
   model.traverse(o => {
     if (o.isBone) bones[o.name.replace('mixamorig', '').replace(':', '')] = o;
     if (!o.isSkinnedMesh) return;
@@ -475,20 +543,27 @@ function makePlayer(t, number, opts = {}) {
       g.setIndex(keep.concat(arm)); g.clearGroups(); g.addGroup(0, keep.length, 0); g.addGroup(keep.length, arm.length, 1); o.geometry = g;
       const c = o.material.color, sm = teamMaterial(o.material, 'skin', t, skin); sm.userData.U.uRef.value.setScalar(Math.max(.05, .3 * c.r + .59 * c.g + .11 * c.b));   // the cloth is one flat colour: that colour reads as his skin tone
       o.material = [teamMaterial(o.material, part, t, skin), sm]; return; }
-    o.material = teamMaterial(o.material, part, t, skin);
+    o.material = teamMaterial(o.material, part, t, skin); if (part === 'skin') skinMesh = o;
   });
   if (!opts.ref) {
     const numBack = new THREE.Mesh(GEO.numBack, numMat(number, t)); attach(bones.Spine2, numBack, V3(0, -11, -14.5), sc).rotation.y = Math.PI;
     const numFront = new THREE.Mesh(GEO.num, numMat(number, t)); const nf = attach(bones.Spine2, numFront, V3(0, -10, 15.5), sc); nf.rotation.x = -.12;
   }
-  // hair: a crop, a fuller cut, or none — picked from the player's identity so it stays put across rebuilds
-  { const seed = Math.abs(hashStr(String(opts.id ?? opts.name ?? number))); const style = seed % 7;   // 0: bald/buzz, 1-3: close crop, 4-6: fuller
-    if (style !== 0) { const hairMat = new THREE.MeshStandardMaterial({ color: HAIR[(seed >> 3) % HAIR.length], roughness: .95, metalness: 0 });
-      // the skull in head-bone space (measured): centre ≈ (-1.5, 14, 4.5), crown at y≈22, ~0.5 ft wide, ~0.65 ft deep; attached meshes are in feet
-      const full = style >= 4; const hair = new THREE.Mesh(new THREE.SphereGeometry(full ? .325 : .335, 20, 12, 0, Math.PI * 2, 0, Math.PI * (full ? .58 : .57)), hairMat);
-      hair.scale.set(full ? .96 : .95, 1.0, full ? 1.1 : 1.08); hair.castShadow = true;
-      attach(bones.Head, hair, V3(-1.5, full ? 15.5 : 14.8, 2.2), sc); }
-  }
+  // the head: HEAD (the MakeHuman head, neck, eyes, brows, lashes), skinned to this skeleton with its own weights; the sculpted figure's own head is cut in the skin shader
+  let headMesh = null; const seed = Math.abs(hashStr(String(opts.id ?? opts.name ?? number))), hairCol = new THREE.Color(HAIR[(seed >> 3) % HAIR.length]);
+  const onRig = (geo, mat, shadow) => { const m = new THREE.SkinnedMesh(geo, mat); m.position.copy(skinMesh.position); m.quaternion.copy(skinMesh.quaternion); m.scale.copy(skinMesh.scale);
+    m.bind(skinMesh.skeleton, skinMesh.bindMatrix); m.castShadow = shadow; m.frustumCulled = false; skinMesh.parent.add(m); return m; };
+  if (HEAD && skinMesh) { skinMesh.material.userData.U.uFace.value.w = 1;
+    headMesh = onRig(HEAD.skin.geo, teamMaterial(HEAD.skin.mat, 'head', t, skin), true); onRig(HEAD.eyes.geo, HEAD.eyes.mat, false);
+    const bm = HEAD.brows.mat.clone(); bm.color.copy(hairCol); onRig(HEAD.brows.geo, bm, false); onRig(HEAD.lashes.geo, HEAD.lashes.mat, false); }
+  // hair and beard: picked from the player's identity so they stay put across rebuilds; painted on the scalp (HAIR_GLSL), the two fuller cuts add a shell of volume
+  if (headMesh) { const P = HAIR_STYLES[opts.hair ?? seed % 7], U = headMesh.material.userData.U, beard = BEARDS[opts.beard ?? (seed >> 6) % BEARDS.length];
+    U.uHair.value.set(hairCol.r, hairCol.g, hairCol.b, P ? 1 : 0); if (P) U.uHairP.value.set(...P); U.uFace.value.y = beard[0]; U.uFace.value.z = beard[1];
+    if (P && P[3] > 0) { // the scalp's own triangles, pushed out along their normals and tapering to nothing at the hairline
+      if (!HEAD.hairGeo) { const g = HEAD.skin.geo.clone(), idx = g.index.array, p = g.attributes.position, keep = [];
+        for (let i = 0; i < idx.length; i += 3) { let ok = true; for (let k = 0; k < 3; k++) if (p.getY(idx[i + k]) < 1.64) ok = false; if (ok) keep.push(idx[i], idx[i + 1], idx[i + 2]); }
+        g.setIndex(keep); g.clearGroups(); HEAD.hairGeo = g; }
+      onRig(HEAD.hairGeo, hairShellMat(hairCol, U.uHairP.value), true); } }
   const mixer = new THREE.AnimationMixer(model);
   const clip = n => BOT.animations.find(a => a.name === n);
   const act = { idle: mixer.clipAction(clip('idle')), walk: mixer.clipAction(clip('walk')), run: mixer.clipAction(clip('run')) };
@@ -1787,6 +1862,17 @@ const botReady = (async () => {
   const g = await new Promise((res, rej) => new GLTFLoader().parse(b64(window.PLAYER_GLB_B64).buffer, '', res, rej));
   g.scene.traverse(o => { if (o.isMesh) { const e = window.PLAYER_MAT[o.material.name] || {}; const m = o.material; if (e.map) m.map = TEX[e.map]; if (e.normal) m.normalMap = TEX[e.normal]; if (e.rough) { m.roughnessMap = TEX[e.rough]; m.metalnessMap = TEX[e.rough]; } m.needsUpdate = true; } });
   BOT = g;
+  if (window.HEAD_GLB_B64) { // the head every player wears (head-mh2.js): no skeleton of its own, its joint indices are this rig's
+    const h = await new Promise((res, rej) => new GLTFLoader().parse(b64(window.HEAD_GLB_B64).buffer, '', res, rej)), part = n => { const o = h.scene.getObjectByName(n); return { geo: o.geometry, mat: o.material }; };
+    HEAD = { skin: part('MH_SKIN'), eyes: part('MH_EYES'), brows: part('MH_BROWS'), lashes: part('MH_LASHES') };
+    const c = document.createElement('canvas'); c.width = c.height = 32; const cx = c.getContext('2d'); cx.drawImage(HEAD.skin.mat.map.image, 0, 0, 32, 32); const d = cx.getImageData(0, 0, 32, 32).data; let lum = 0;
+    for (let i = 0; i < d.length; i += 4) lum += .3 * Math.pow(d[i] / 255, 2.2) + .59 * Math.pow(d[i + 1] / 255, 2.2) + .11 * Math.pow(d[i + 2] / 255, 2.2);
+    HEAD.ref = lum / (d.length / 4);                                                                    // the skin texture's own brightness: the tint is taken relative to it
+    HEAD.eyes.mat.roughness = .3; HEAD.eyes.mat.envMapIntensity = .3;
+    // the iris texture is a red-brown that the arena lights push to red: pull it most of the way to a warm grey, which reads as dark brown
+    HEAD.eyes.mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(l) * vec3(1.0, 0.9, 0.8), 0.7) * 0.9; }`); };
+    for (const k of ['brows', 'lashes']) { const m = HEAD[k].mat; m.transparent = true; m.alphaTest = .08; m.depthWrite = false; } }
   try { LIB = await loadClipLibrary('./'); } catch (e) { console.warn('clip library unavailable, procedural animation only', e); LIB = null; }
   try { calibrateGaits(); } catch (e) { console.warn('gait calibration failed', e); }
   try { calibrateFinishes(); } catch (e) { console.warn('finish calibration failed', e); }
