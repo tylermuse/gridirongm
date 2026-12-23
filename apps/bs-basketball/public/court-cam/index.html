@@ -89,7 +89,7 @@ import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { loadClipLibrary, pathAt } from './clips.js';
 window.THREE = THREE;
 (() => {
-const SIM_BUILD = 'h2q'; window.__SIM_BUILD = SIM_BUILD;
+const SIM_BUILD = 'h2r'; window.__SIM_BUILD = SIM_BUILD;
 const HOLD_FIX = new URLSearchParams(location.search).get('holdfix') !== '0', TURN_CAP = new URLSearchParams(location.search).get('turncap') !== '0';
 const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -507,7 +507,11 @@ function teamMaterial(src, part, t, skin) {
             if (uHair.a > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, uHair.rgb, hairMask(vBind, uHairP)); } } }`)
       // the court is a big bright bounce card under every chin; the scene's hemisphere ground is near black, which left the undersides of brows, noses and chins black
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      if (uMode > 0.5 && uMode < 1.5) { float dn = 0.5 - 0.5 * dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)); totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.86, 0.68) * 0.26 * dn * dn; }`)
+      if (uMode > 0.5 && uMode < 1.5) { float dn = 0.5 - 0.5 * dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)); totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.86, 0.68) * 0.26 * dn * dn; }
+      /* h2r: and the eye sockets. Under lights that are all overhead the brow puts the whole socket in the dark, and from the game camera the eyes were two black holes.
+         A broadcast has a fill for exactly this: the skin round each eye is lit a little from the front. */
+      if (uFace.x > 0.5) { vec2 e = vec2(abs(vBind.x - 0.0072) - 0.0331, vBind.y - 1.7195) / vec2(0.026, 0.016); float so = (1.0 - smoothstep(0.35, 1.0, length(e))) * step(0.08, vBind.z);
+        totalEmissiveRadiance += diffuseColor.rgb * 0.22 * so; }`)
       // black cloth: kill the dielectric sheen (the arena lights would lift true black to mid-grey), leave a faint metallic-black lustre
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
       if (uMode > 4.5 || (uMode > 0.5 && uMode < 1.5 && uCut.w > 0.5 && vBind.y < uCut.x)) { metalnessFactor = 1.0; roughnessFactor = max(roughnessFactor, 0.85); }
@@ -1893,10 +1897,23 @@ const botReady = (async () => {
     for (let i = 0; i < d.length; i += 4) lum += .3 * Math.pow(d[i] / 255, 2.2) + .59 * Math.pow(d[i + 1] / 255, 2.2) + .11 * Math.pow(d[i + 2] / 255, 2.2);
     HEAD.ref = lum / (d.length / 4);                                                                    // the skin texture's own brightness: the tint is taken relative to it
     HEAD.eyes.mat.roughness = .3; HEAD.eyes.mat.envMapIntensity = .3;
-    // the iris texture is a red-brown that the arena lights push to red: pull it most of the way to a warm grey, which reads as dark brown
-    HEAD.eyes.mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-      { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(l) * vec3(1.0, 0.9, 0.8), 0.7) * 0.9; }`); };
-    for (const k of ['brows', 'lashes']) { const m = HEAD[k].mat; m.transparent = true; m.alphaTest = .08; m.depthWrite = false; } }
+    /* h2r: the eyes read as hollow and dead: grey whites that went black in the shade of the brow, a muddy iris with no edge, and no highlight. They are now drawn in the
+       head's own space round each iris centre: a white that carries its own light, an iris with a dark rim and a pupil, and a catchlight up and to one side of the pupil
+       (the one thing that makes an eye look alive, and at game distance the only part of it that is seen). The iris keeps the texture's pattern, pulled from its red-brown
+       (which the arena lights push to red) to a warm dark brown. */
+    HEAD.eyes.mat.onBeforeCompile = sh => {
+      sh.vertexShader = 'varying vec3 vEB;\n' + sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n vEB = position;');
+      sh.fragmentShader = 'varying vec3 vEB;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      vec2 eD = vEB.xy - (vEB.x > 0.0072 ? vec2(0.0404, 1.7191) : vec2(-0.0259, 1.7191)); float eR = length(eD);
+      float eIris = 1.0 - smoothstep(0.0056, 0.0064, eR), ePupil = 1.0 - smoothstep(0.0019, 0.0025, eR);
+      float eSpec = 1.0 - smoothstep(0.0007, 0.0014, length(eD - vec2(0.0021, 0.0025)));
+      { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); vec3 ir = vec3(l) * vec3(1.0, 0.8, 0.62) * 0.85 * (1.0 - 0.6 * smoothstep(0.0042, 0.006, eR));
+        vec3 wh = vec3(0.84, 0.83, 0.81) * (1.0 - 0.3 * smoothstep(0.007, 0.016, eR)); diffuseColor.rgb = mix(mix(wh, ir, eIris), vec3(0.012), ePupil); }`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      totalEmissiveRadiance += diffuseColor.rgb * 0.24 + vec3(1.0, 0.98, 0.95) * eSpec * 0.9;`); };
+    HEAD.eyes.mat.customProgramCacheKey = () => 'hoopsEye2';
+    for (const k of ['brows', 'lashes']) { const m = HEAD[k].mat; m.transparent = true; m.alphaTest = .08; m.depthWrite = false; }
+    HEAD.lashes.mat.opacity = .45; }   // h2r: at full strength the lashes were a black bar across each eye, and from any distance the bar was the eye
   try { LIB = await loadClipLibrary('./'); } catch (e) { console.warn('clip library unavailable, procedural animation only', e); LIB = null; }
   try { calibrateGaits(); } catch (e) { console.warn('gait calibration failed', e); }
   try { calibrateFinishes(); } catch (e) { console.warn('finish calibration failed', e); }
