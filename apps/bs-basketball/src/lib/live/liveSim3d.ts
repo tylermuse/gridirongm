@@ -9,6 +9,7 @@
  * lineup in that order), which is how the sim addresses bodies.
  */
 import type { BasketballPlayer, PlayLog, PlayLogEntry, PlayLogFieldCode } from '@bs/sport-basketball';
+import { pooledSkin } from '../portraits/portraitPool';
 
 type Players = Record<string, BasketballPlayer>;
 type PossessionEntry = Extract<PlayLogEntry, { k: 'p' }>;
@@ -109,7 +110,7 @@ export function toSimPlayers(ids: string[], players: Players, photoSkins: Record
       name: p ? `${p.firstName[0]}. ${p.lastName}` : 'Player',
       heightFt: p ? Math.max(5.7, Math.min(7.6, p.ratings.height / 12)) : 6.6,
       pos: p?.sportData?.position ?? ['PG', 'SG', 'SF', 'PF', 'C'][i],
-      skin: (photo && photoSkins[photo]) || SKINS[hash(id + 'skin') % SKINS.length],
+      skin: (photo && photoSkins[photo]) || pooledSkin(p) || SKINS[hash(id + 'skin') % SKINS.length],
     };
   });
 }

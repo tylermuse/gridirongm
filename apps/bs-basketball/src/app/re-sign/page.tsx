@@ -22,6 +22,7 @@ import { getMaxRoster } from '@/lib/rules/leagueRules';
 import { getDraft } from '@/lib/draft';
 import { resignProjection, hasSalaryForSeason, salaryForSeason } from '@/lib/roster/resignProjection';
 import type { BasketballPlayer, BasketballTeam } from '@bs/sport-basketball';
+import { avatarPhoto } from '@/lib/portraits/portraitPool';
 
 /**
  * /re-sign — the offseason roster hub (parity with football). Each expiring
@@ -210,7 +211,7 @@ export default function ReSignPage() {
                     >
                       <td className="py-1.5 pl-4 pr-2">
                         <div className="flex items-center gap-2 min-w-0">
-                          <PlayerAvatar firstName={p.firstName} lastName={p.lastName} primaryColor={userTeam.primaryColor} secondaryColor={userTeam.secondaryColor} photoUrl={p.sportData.photoUrl} size="sm" />
+                          <PlayerAvatar firstName={p.firstName} lastName={p.lastName} primaryColor={userTeam.primaryColor} secondaryColor={userTeam.secondaryColor} photoUrl={avatarPhoto(p)} size="sm" />
                           <PlayerName playerId={p.id} firstName={p.firstName} lastName={p.lastName} className="font-semibold truncate hover:text-[var(--accent)] transition-colors" />
                         </div>
                       </td>
@@ -327,7 +328,7 @@ export default function ReSignPage() {
                 : willingness(p, userTeam, season);
             return (
               <div key={p.id} className="flex items-center gap-3 px-3 py-2.5 border-t first:border-t-0" style={{ borderColor: 'var(--border)' }}>
-                <PlayerAvatar firstName={p.firstName} lastName={p.lastName} primaryColor={userTeam.primaryColor} secondaryColor={userTeam.secondaryColor} photoUrl={p.sportData.photoUrl} size="sm" />
+                <PlayerAvatar firstName={p.firstName} lastName={p.lastName} primaryColor={userTeam.primaryColor} secondaryColor={userTeam.secondaryColor} photoUrl={avatarPhoto(p)} size="sm" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 min-w-0">
                     <PlayerName playerId={p.id} firstName={p.firstName} lastName={p.lastName} className="font-semibold truncate hover:text-[var(--accent)] transition-colors" />

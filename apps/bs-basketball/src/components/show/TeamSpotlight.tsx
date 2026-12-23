@@ -12,6 +12,7 @@ import { buildSpotlight, SPOTLIGHT_HOSTS, type SpotlightEpisode, type SpotlightE
 import { useBoothStore } from '@/lib/show/booth';
 import type { BasketballLeagueState } from '@/lib/persistence/db';
 import type { PlayerId } from '@bs/core/adapter';
+import { avatarPhoto } from '@/lib/portraits/portraitPool';
 
 const CAT_TONE: Record<StoryCategory, ChipTone> = {
   Statement: 'blue', Upset: 'red', Breakout: 'green', Streak: 'amber', Discipline: 'violet', 'MVP Race': 'accent', Rivalry: 'red', 'Your Team': 'accent',
@@ -179,7 +180,7 @@ function SpotlightCard({ episode, stories, compact, league, teamName }: { episod
                                   <PlayerAvatar
                                     firstName={p.firstName} lastName={p.lastName}
                                     primaryColor={team?.primaryColor ?? '#38444d'} secondaryColor={team?.secondaryColor ?? '#fff'}
-                                    photoUrl={(p.sportData as { photoUrl?: string } | undefined)?.photoUrl} size="sm"
+                                    photoUrl={avatarPhoto(p)} size="sm"
                                   />
                                 ) : (
                                   <span className="h-9 w-9 rounded-full grid place-items-center text-base shrink-0" style={{ background: '#38444d' }} aria-hidden>🏀</span>

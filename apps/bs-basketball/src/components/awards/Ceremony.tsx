@@ -6,6 +6,7 @@ import { PlayerName } from '@/components/modals/PlayerModalProvider';
 import { dropConfetti } from '@/lib/ui/confetti';
 import type { SeasonAwards } from '@/lib/awards';
 import { perGame, emptyBasketballStats, type BasketballPlayer, type BasketballTeam } from '@bs/sport-basketball';
+import { avatarPhoto } from '@/lib/portraits/portraitPool';
 
 /**
  * Awards ceremony (Tier 3.5). A full-screen overlay that reveals the trophies
@@ -85,7 +86,7 @@ function buildSlides(
       secondaryColor: team?.secondaryColor ?? '#fff',
       firstName: player.firstName,
       lastName: player.lastName,
-      photoUrl: player.sportData.photoUrl,
+      photoUrl: avatarPhoto(player),
       isMvp: def.key === 'mvp',
     });
   }

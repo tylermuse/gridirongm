@@ -29,6 +29,7 @@ import {
 } from '@/components/modals/PlayerCardSections';
 import type { BasketballPlayer, BasketballStats, BasketballTeam } from '@bs/sport-basketball';
 import type { BaseGameResult } from '@bs/core/adapter';
+import { avatarPhoto } from '@/lib/portraits/portraitPool';
 
 /**
  * /player/[playerId] — full player card.
@@ -164,7 +165,7 @@ export default function PlayerPage() {
           lastName={player.lastName}
           primaryColor={team?.primaryColor ?? '#E66B00'}
           secondaryColor={secondary}
-          photoUrl={player.sportData.photoUrl}
+          photoUrl={avatarPhoto(player)}
           size="xl"
         />
         <div className="min-w-0">

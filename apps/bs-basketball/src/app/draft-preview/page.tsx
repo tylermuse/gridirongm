@@ -14,6 +14,7 @@ import { useSubscription } from '@/components/providers/SubscriptionProvider';
 import { buildTieredReport, isWatched, potentialRange, scoutLevel, scoutPointsLeft, scoutSaveSeed } from '@/lib/scouting';
 import { buildScoutingReport } from '@/lib/scouting/scoutingReport';
 import type { BasketballPlayer } from '@bs/sport-basketball';
+import { avatarPhoto } from '@/lib/portraits/portraitPool';
 
 /**
  * /draft-preview — the pre-draft big board: every prospect ranked by scouted
@@ -91,7 +92,7 @@ export default function DraftPreviewPage() {
                   <button onClick={() => void store.toggleWatchlist(entry.player.id)} className="text-sm" style={{ color: watched ? '#f59e0b' : 'var(--text-sec)' }} aria-label={watched ? 'Remove from watchlist' : 'Add to watchlist'} aria-pressed={watched}>{watched ? '★' : '☆'}</button>
                   <span className="font-black tabular-nums text-[var(--text-sec)]">{entry.rank}</span>
                   <button onClick={() => setReportId(entry.player.id)} className="flex items-center gap-2 min-w-0 text-left">
-                    <PlayerAvatar firstName={entry.player.firstName} lastName={entry.player.lastName} primaryColor="#555" secondaryColor="#fff" photoUrl={entry.player.sportData.photoUrl} size="sm" />
+                    <PlayerAvatar firstName={entry.player.firstName} lastName={entry.player.lastName} primaryColor="#555" secondaryColor="#fff" photoUrl={avatarPhoto(entry.player)} size="sm" />
                     <span className="min-w-0">
                       <span className="font-semibold truncate block">{entry.player.firstName} {entry.player.lastName}</span>
                       <span className="text-xs text-[var(--text-sec)]">{entry.player.sportData.position} · Age {entry.player.age}</span>

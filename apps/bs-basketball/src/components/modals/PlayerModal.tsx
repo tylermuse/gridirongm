@@ -47,6 +47,7 @@ import { getHeadCoach, coachScheme, schemeFit } from '@/lib/coaching/coaches';
 import { fmtMoney } from '@/lib/dashboard/summary';
 import { archetypeFor } from '@/lib/scouting/scoutingReport';
 import type { BasketballPlayer, BasketballStats, BasketballTeam } from '@bs/sport-basketball';
+import { avatarPhoto } from '@/lib/portraits/portraitPool';
 
 interface PlayerModalProps {
   playerId: string | null;
@@ -175,7 +176,7 @@ export function PlayerModal({ playerId, onClose, onReleased }: PlayerModalProps)
                 lastName={player.lastName}
                 primaryColor={team?.primaryColor ?? 'var(--accent)'}
                 secondaryColor={team?.secondaryColor ?? '#fff'}
-                photoUrl={(player.sportData as { photoUrl?: string }).photoUrl}
+                photoUrl={avatarPhoto(player)}
                 size="xl"
               />
               {team && (

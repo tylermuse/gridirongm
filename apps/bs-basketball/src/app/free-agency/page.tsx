@@ -40,6 +40,7 @@ import { getDraft } from '@/lib/draft';
 import { upcomingSeason } from '@/lib/draft/draft';
 import { basketballSalaryCap } from '@bs/sport-basketball';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
+import { avatarPhoto } from '@/lib/portraits/portraitPool';
 
 /**
  * /free-agency — sign players from the free-agent pool (Phase 2D-5).
@@ -483,7 +484,7 @@ export default function FreeAgencyPage() {
                 {panelInfo && (
                   <div className="rounded-xl border bg-[var(--surface)] p-4" style={{ borderColor: 'var(--border)' }}>
                     <div className="flex items-start gap-3 mb-3">
-                      <PlayerAvatar firstName={panelInfo.player.firstName} lastName={panelInfo.player.lastName} primaryColor="#444" secondaryColor="#fff" photoUrl={panelInfo.player.sportData.photoUrl} size="lg" />
+                      <PlayerAvatar firstName={panelInfo.player.firstName} lastName={panelInfo.player.lastName} primaryColor="#444" secondaryColor="#fff" photoUrl={avatarPhoto(panelInfo.player)} size="lg" />
                       <div className="min-w-0 flex-1">
                         <PlayerName playerId={panelInfo.player.id} firstName={panelInfo.player.firstName} lastName={panelInfo.player.lastName} className="font-bold truncate max-w-full hover:text-[var(--accent)] transition-colors" />
                         <div className="text-xs text-[var(--text-sec)]">
