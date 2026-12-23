@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { effPerGame } from '@/components/modals/PlayerCardSections';
 import { ratingHex } from '@/lib/ui/ratingColor';
 import type { BasketballPlayer, BasketballTeam } from '@bs/sport-basketball';
+import { avatarPhoto } from '@/lib/portraits/portraitPool';
 
 /**
  * /player/[id]/history — year-by-year ratings + production (Phase 2E-1),
@@ -49,7 +50,7 @@ export default function PlayerHistoryPage() {
         ← {player.firstName} {player.lastName}
       </Link>
       <header className="flex items-center gap-3 mt-2 mb-6">
-        <PlayerAvatar firstName={player.firstName} lastName={player.lastName} primaryColor={team?.primaryColor ?? '#444'} secondaryColor={team?.secondaryColor ?? '#fff'} photoUrl={player.sportData.photoUrl} size="lg" />
+        <PlayerAvatar firstName={player.firstName} lastName={player.lastName} primaryColor={team?.primaryColor ?? '#444'} secondaryColor={team?.secondaryColor ?? '#fff'} photoUrl={avatarPhoto(player)} size="lg" />
         <h1 className="text-3xl font-extrabold" style={{ color: 'var(--accent)' }}>Career History</h1>
       </header>
 

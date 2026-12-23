@@ -20,6 +20,7 @@ import {
   type AllStarLine,
 } from '@/lib/allStar/allStar';
 import type { BasketballPlayer, BasketballTeam } from '@bs/sport-basketball';
+import { avatarPhoto } from '@/lib/portraits/portraitPool';
 
 /**
  * /all-star — the All-Star Game. Before the break: the projected rosters,
@@ -176,7 +177,7 @@ function GameView({ game, ...ctx }: { game: AllStarGame } & Ctx) {
             lastName={mvp.lastName}
             primaryColor={mvpTeam?.primaryColor ?? '#999'}
             secondaryColor={mvpTeam?.secondaryColor ?? '#fff'}
-            photoUrl={mvp.sportData.photoUrl}
+            photoUrl={avatarPhoto(mvp)}
             size="lg"
           />
           <div className="min-w-0">

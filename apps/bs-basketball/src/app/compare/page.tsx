@@ -13,6 +13,7 @@ import {
   type BasketballTeam,
 } from '@bs/sport-basketball';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { avatarPhoto } from '@/lib/portraits/portraitPool';
 
 /**
  * /compare — side-by-side player comparison (Tier 3.3).
@@ -114,7 +115,7 @@ function PlayerSide({
           lastName={player.lastName}
           primaryColor={team?.primaryColor ?? '#E66B00'}
           secondaryColor={team?.secondaryColor ?? '#fff'}
-          photoUrl={player.sportData.photoUrl}
+          photoUrl={avatarPhoto(player)}
           size="lg"
         />
         <Link href={`/player/${player.id}`} className="font-bold leading-tight hover:underline">
