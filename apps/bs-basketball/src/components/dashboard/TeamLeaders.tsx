@@ -6,6 +6,7 @@ import { SectionHeader } from '@/components/ui/SectionHeader';
 import { PlayerModal } from '@/components/modals/PlayerModal';
 import { teamLeaders } from '@/lib/dashboard/leaders';
 import { ordinal } from '@/lib/stats/leagueRank';
+import { STATS_START_COPY, sinceDayNote, teamStatBasis } from '@/lib/stats/statBasis';
 import type { BasketballTeam } from '@bs/sport-basketball';
 import type { BaseLeagueState } from '@bs/core/adapter';
 import type { BasketballRatings, BasketballStats } from '@bs/sport-basketball';
@@ -19,14 +20,20 @@ type LeagueState = BaseLeagueState<BasketballRatings, BasketballStats>;
  */
 export function TeamLeaders({ league, team }: { league: LeagueState; team: BasketballTeam }) {
   const leaders = useMemo(() => teamLeaders(league, team), [league, team]);
+  // Player lines only exist for games that have box scores. In a real-season
+  // league that is the games since you took over, so label the basis.
+  const since = useMemo(() => sinceDayNote(teamStatBasis(league, team.id)), [league, team.id]);
   const [modalPlayerId, setModalPlayerId] = useState<string | null>(null);
   return (
     <Card className="mb-6">
       <SectionHeader title="Team Leaders" icon="⭐" action={{ label: 'Stats →', href: '/stats' }} />
       {/* Keep the card before tip-off (football does) so the dashboard
           doesn't reflow after the first sim. */}
+      {since && leaders.length > 0 && (
+        <p className="text-[11px] text-[var(--text-sec)] -mt-2 mb-3">{since}</p>
+      )}
       {leaders.length === 0 && (
-        <div className="text-sm text-[var(--text-sec)] text-center py-4">Season hasn&apos;t started — sim some games!</div>
+        <div className="text-sm text-[var(--text-sec)] text-center py-4">{STATS_START_COPY}</div>
       )}
       <div className="grid sm:grid-cols-2 gap-2">
         {leaders.map(l => (

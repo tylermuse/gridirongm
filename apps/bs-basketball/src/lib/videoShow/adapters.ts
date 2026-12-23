@@ -8,6 +8,7 @@
 import type { BasketballPlayer, BasketballStats, BasketballTeam } from '@bs/sport-basketball';
 import type { BasketballLeagueState } from '../persistence/db';
 import { regularSeasonStatsByPlayer } from '../stats/seasonStats';
+import { leagueStatBasis } from '../stats/statBasis';
 import { dayOf } from '../standings/extendedStandings';
 import type { ShowPlayer, ShowPlayerStats, ShowScheduleGame, ShowTeam } from './types';
 import { avatarPhoto } from '../portraits/portraitPool';
@@ -25,9 +26,10 @@ function toStats(s: BasketballStats | undefined | null): ShowPlayerStats | null 
   };
 }
 
-export function showTeam(t: BasketballTeam): ShowTeam {
+export function showTeam(t: BasketballTeam, statGames?: number): ShowTeam {
   const sd = t.sportData as { conference?: string; division?: string } | undefined;
   return {
+    ...(statGames != null ? { statGames } : {}),
     id: t.id, abbreviation: t.abbreviation, city: t.city, name: t.name,
     conference: sd?.conference ?? '', division: sd?.division ?? '',
     record: { wins: t.record.wins, losses: t.record.losses, pointsFor: t.record.pointsFor, pointsAgainst: t.record.pointsAgainst },
@@ -46,7 +48,10 @@ export interface ShowLeague {
 /** The show's view of a league for the user team (null without one). */
 export function fromLeague(league: BasketballLeagueState): ShowLeague | null {
   const season = league.currentSeason;
-  const teams = (league.teams as BasketballTeam[]).map(showTeam);
+  // Player totals come from box scores, so team per-game numbers built from
+  // them need the count of games that have one (not the record's games).
+  const basis = leagueStatBasis(league);
+  const teams = (league.teams as BasketballTeam[]).map(t => showTeam(t, basis.statGames.get(t.id) ?? 0));
   const team = teams.find(t => t.id === league.userTeamId);
   if (!team) return null;
   const teamOf = new Map<string, string>();

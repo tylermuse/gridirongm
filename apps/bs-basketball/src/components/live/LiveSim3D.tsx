@@ -13,8 +13,9 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SimPossession, SimTeamSpec } from '@/lib/live/liveSim3d';
+import { scorebugKey, scorebugMessages, type ScorebugState } from '@/lib/live/scorebugSync';
 
-const SIM_BUILD = 'h2l';   // bump with public/court-cam/index.html so browsers never serve a cached sim
+const SIM_BUILD = 'h2q';   // bump with public/court-cam/index.html so browsers never serve a cached sim
 export const SIM_URL = `/court-cam/index.html?embed=1&v=${SIM_BUILD}`;
 const STORAGE_KEY = 'bsbb.sim3d';
 const VIEW_KEY = 'bsbb.sim3d.view';
@@ -61,7 +62,7 @@ export function useSim3DMode(): [boolean, (on: boolean) => void] {
 export const SIM_RATE: Record<string, number> = { 1: 1.3, 2: 1.75, 5: 2.8, max: 14 };
 
 export function LiveSim3D({
-  enabled, possession, disabled, homeTeam, awayTeam, setup, clock, rate, onActiveChange,
+  enabled, possession, disabled, homeTeam, awayTeam, setup, scorebug, jump = 0, rate, onActiveChange,
 }: {
   enabled: boolean;
   /** The possession to animate now (null between possessions); a new `id` starts it. */
@@ -72,8 +73,12 @@ export function LiveSim3D({
   awayTeam: SimTeamSpec | null;
   /** Game state at mount / resync: period, clock, score, who has the ball */
   setup: { quarter: number; clock: number; homeScore: number; awayScore: number; possession: 'home' | 'away' } | null;
-  /** The viewer's running clock (mirrored on the 3D scorebug between possessions) */
-  clock?: { secs: number; quarter: number } | null;
+  /** The viewer's period, clock and score (lib/live/scorebugSync.ts), mirrored on the 3D scorebug between possessions.
+   *  Null while a possession is animating: the sim's own bug is ahead of the viewer then. */
+  scorebug?: ScorebugState | null;
+  /** Bumped when the viewer jumps ("Next quarter", "Skip to final"): a possession still animating is fast-forwarded so
+   *  the viewer and the scorebug land on the new spot at once. */
+  jump?: number;
   rate: number;
   onActiveChange: (active: boolean) => void;
 }) {
@@ -93,6 +98,7 @@ export function LiveSim3D({
   const beatRef = useRef(0);
   const readyRef = useRef(false);
   const [failed, setFailed] = useState<string | null>(null);
+  const [doneTick, setDoneTick] = useState(0);  // bumps on every finished possession so the scorebug is re-sent after it
   const [active, setActive] = useState(false);
   const [view, setView] = useSimView();
   const activeIdRef = useRef<number | null>(null);
@@ -124,7 +130,11 @@ export function LiveSim3D({
       }
       else if (m.type === 'bsh:needsetup') { if (activeIdRef.current != null) lastIdRef.current = null; setEpoch(e => e + 1); }
       else if (m.type === 'bsh:beat') { beatRef.current = Date.now(); }
-      else if (m.type === 'bsh:done') { if (m.id === activeIdRef.current) { activeIdRef.current = null; setActiveBoth(false); } }
+      else if (m.type === 'bsh:done') {
+        // Any possession ending rewrites the sim's score, including one the viewer already skipped past: re-send the bug.
+        setDoneTick(t => t + 1);
+        if (m.id === activeIdRef.current) { activeIdRef.current = null; setActiveBoth(false); }
+      }
       else if (m.type === 'bsh:error') { setFailed(m.message || 'failed to load'); setActiveBoth(false); }
     };
     window.addEventListener('message', onMsg);
@@ -179,11 +189,14 @@ export function LiveSim3D({
     post({ type: 'bsh:speed', rate });
   }, [enabled, ready, epoch, rate, post]);
 
-  const clockKey = clock ? `${clock.quarter}:${clock.secs}` : '';
+  // Scorebug: period, clock AND score, every time the viewer moves while the sim is idle. The sim only learns the score
+  // from the possessions it animates, so a jump used to leave the bug stale (0-0 after an early "Skip to final").
+  // Declared after the setup effect, and keyed by it too, so it always lands after a (re)setup's own score.
+  const bugKey = scorebugKey(scorebug ?? null);
   useEffect(() => {
-    if (!enabled || !ready || !clock) return;
-    post({ type: 'bsh:clock', clock: clock.secs, quarter: clock.quarter });
-  }, [enabled, ready, epoch, clockKey, post]);   // eslint-disable-line react-hooks/exhaustive-deps -- keyed by clockKey
+    if (!enabled || !ready || !scorebug) return;
+    for (const m of scorebugMessages(scorebug)) post(m);
+  }, [enabled, ready, epoch, matchupKey, setupKey, doneTick, bugKey, post]);   // eslint-disable-line react-hooks/exhaustive-deps -- keyed by bugKey
 
   // New possession → send it and hold the viewer until the sim reports done
   useEffect(() => {
@@ -200,6 +213,14 @@ export function LiveSim3D({
   useEffect(() => {
     if ((off || !enabled) && activeRef.current) { post({ type: 'bsh:skip' }); activeIdRef.current = null; setActiveBoth(false); }
   }, [off, enabled, post, setActiveBoth]);
+
+  // The viewer jumped: don't keep it (or the scorebug) waiting on a possession it has already moved past.
+  const jumpRef = useRef(jump);
+  useEffect(() => {
+    if (jumpRef.current === jump) return;
+    jumpRef.current = jump;
+    if (activeRef.current) { post({ type: 'bsh:skip' }); activeIdRef.current = null; setActiveBoth(false); }
+  }, [jump, post, setActiveBoth]);
 
   useEffect(() => () => { if (activeRef.current) onActiveChange(false); }, [onActiveChange]);
 

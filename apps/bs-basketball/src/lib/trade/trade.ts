@@ -19,6 +19,8 @@ import { appendTransaction } from '../transactions';
 import { teamStrategy } from './strategy';
 import { applyPickMoves, pickFromId, pickShort, pickValueFnFor, type ProtectionTerms } from './picks';
 import { appendProposal, computeTradeGrade, type ProposalRecord } from './history';
+import { buildTradeGradeReveal, type TradeGradeReveal } from './gradeReveal';
+import { addPendingArrivals, arrivalsFromTrade } from './arrivals';
 
 type LeagueState = BaseLeagueState<BasketballRatings, BasketballStats>;
 
@@ -103,6 +105,8 @@ export interface ProposeResult {
   accepted: boolean;
   /** Empty when accepted; otherwise why the AI/cap turned it down. */
   reason: string;
+  /** Set when the user's own trade went through: the grade reveal to play. */
+  reveal?: TradeGradeReveal;
 }
 
 function assetSummary(league: LeagueState, s: TradeSideInput) {
@@ -148,6 +152,13 @@ export function proposeTrade(league: LeagueState, sides: TradeSideInput[]): Prop
 
   let next = accepted ? executeTrade(league, sides) : league;
   next = appendProposal(next, rec);
+  // The user's own deal went through: grade it for the reveal (with the league
+  // as it was before the trade, like the card they pressed) and queue the
+  // players coming in for the dashboard's arrival note.
+  if (accepted && league.userTeamId && user.teamId === league.userTeamId) {
+    next = addPendingArrivals(next, arrivalsFromTrade(league, sides));
+    return { league: next, accepted, reason, reveal: buildTradeGradeReveal(league, sides) };
+  }
   return { league: next, accepted, reason };
 }
 

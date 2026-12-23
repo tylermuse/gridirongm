@@ -37,6 +37,13 @@ export type CampaignSummary = {
 type BaseRow = { user_id: string; email: string; token: string; holdout?: boolean };
 type Service = NonNullable<ReturnType<typeof getServiceClient>>;
 
+/** One cron run's shared send allowance; every campaign draws from it in order. */
+export type SendBudget = { remaining: number };
+
+export function newSendBudget(): SendBudget {
+  return { remaining: dailyCap() };
+}
+
 type CampaignSpec<Row extends BaseRow> = {
   /** The email_sends key: one row per (user, campaign). */
   campaign: string;
@@ -68,8 +75,8 @@ function getServiceClient() {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export function runWinbackCampaign(): Promise<CampaignSummary> {
-  return runCampaign<WinbackRecipient & BaseRow>({
+export function runWinbackCampaign(budget: SendBudget = newSendBudget()): Promise<CampaignSummary> {
+  return runCampaign<WinbackRecipient & BaseRow>(budget, {
     campaign: WINBACK_CAMPAIGN,
     audience: (service, limit) => service.rpc('email_audience_winback', { p_campaign: WINBACK_CAMPAIGN, p_limit: limit }),
     build: buildWinbackEmail,
@@ -104,7 +111,7 @@ function lifecycleAudience(args: {
  * instead of dropping it. The windows do not overlap, so a player gets at
  * most one of these per run.
  */
-export async function runOnboardingCampaigns(): Promise<CampaignSummary[]> {
+export async function runOnboardingCampaigns(budget: SendBudget = newSendBudget()): Promise<CampaignSummary[]> {
   const steps: Array<{ campaign: string; minAge: string; maxAge: string; build: (r: LifecycleRow) => BuiltEmail }> = [
     { campaign: WELCOME_CAMPAIGN, minAge: '1 hour', maxAge: '2 days', build: buildWelcomeEmail },
     { campaign: DAY2_CAMPAIGN, minAge: '2 days', maxAge: '5 days', build: buildDay2Email },
@@ -113,7 +120,7 @@ export async function runOnboardingCampaigns(): Promise<CampaignSummary[]> {
   const out: CampaignSummary[] = [];
   for (const step of steps) {
     out.push(
-      await runCampaign<LifecycleRow>({
+      await runCampaign<LifecycleRow>(budget, {
         campaign: step.campaign,
         audience: lifecycleAudience({
           campaign: step.campaign,
@@ -133,9 +140,9 @@ export async function runOnboardingCampaigns(): Promise<CampaignSummary[]> {
  * The weekly email: players seen signed in within the last 21 days, and past
  * the onboarding window so nobody gets both in the same week.
  */
-export function runWeeklyCampaign(now: Date = new Date()): Promise<CampaignSummary> {
+export function runWeeklyCampaign(budget: SendBudget = newSendBudget(), now: Date = new Date()): Promise<CampaignSummary> {
   const campaign = weeklyCampaignKey(now);
-  return runCampaign<LifecycleRow>({
+  return runCampaign<LifecycleRow>(budget, {
     campaign,
     liveKey: WEEKLY_FAMILY,
     paused: isWeeklySendDay(now) ? undefined : 'sends Thursday to Sunday (UTC)',
@@ -151,7 +158,7 @@ export function runWeeklyCampaign(now: Date = new Date()): Promise<CampaignSumma
  * status 'holdout' and not emailed. Comparing how many emailed and held-out
  * players come back is how a campaign's effect is measured.
  */
-async function runCampaign<Row extends BaseRow>(spec: CampaignSpec<Row>): Promise<CampaignSummary> {
+async function runCampaign<Row extends BaseRow>(budget: SendBudget, spec: CampaignSpec<Row>): Promise<CampaignSummary> {
   const campaign = spec.campaign;
   const liveKey = spec.liveKey ?? campaign;
   const summary: CampaignSummary = { campaign, mode: 'dry_run', audience: 0, sent: 0, failed: 0, skipped: 0, holdout: 0 };
@@ -165,8 +172,10 @@ async function runCampaign<Row extends BaseRow>(spec: CampaignSpec<Row>): Promis
   else if (!apiKey) summary.reason = 'RESEND_API_KEY is not set';
   else if (spec.paused) summary.reason = spec.paused;
 
-  // A dry run counts the whole audience; a live run takes only today's batch.
-  const { data, error } = await spec.audience(service, live ? dailyCap() : 5000);
+  if (live && budget.remaining <= 0) return { ...summary, reason: 'daily cap reached by earlier campaigns' };
+
+  // A dry run counts the whole audience; a live run takes only what is left of today's shared cap.
+  const { data, error } = await spec.audience(service, live ? budget.remaining : 5000);
   if (error) return { ...summary, reason: `audience query failed: ${error.message}` };
 
   const audience = (data ?? []) as Row[];
@@ -190,6 +199,11 @@ async function runCampaign<Row extends BaseRow>(spec: CampaignSpec<Row>): Promis
       continue;
     }
 
+    if (budget.remaining <= 0) {
+      summary.reason = 'daily cap reached';
+      break;
+    }
+
     // Claim the (user, campaign) slot before sending so two runs can't both send.
     const claimed = await claimSend(service, row, campaign);
     if (!claimed) {
@@ -198,6 +212,7 @@ async function runCampaign<Row extends BaseRow>(spec: CampaignSpec<Row>): Promis
     }
 
     const built = spec.build(row);
+    budget.remaining -= 1;
     const result = await sendViaResend(
       {
         to: row.email,

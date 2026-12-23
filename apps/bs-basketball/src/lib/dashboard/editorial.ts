@@ -8,6 +8,7 @@
  */
 
 import { regularSeasonStatsByPlayer, statsForPlayer } from '../stats/seasonStats';
+import { leagueStatBasis } from '../stats/statBasis';
 import type { BasketballPlayer, BasketballTeam, BasketballStats } from '@bs/sport-basketball';
 import type { BaseGameResult, BaseLeagueState } from '@bs/core/adapter';
 import type { BasketballRatings } from '@bs/sport-basketball';
@@ -22,27 +23,67 @@ function dayOf(g: GameResult): number {
   return (g.sportData as { dayOfSeason?: number } | undefined)?.dayOfSeason ?? 0;
 }
 
-export interface NumberCallout { value: string; label: string }
+/** ISO dates compare as text. Positive when `a` is the later game. */
+function laterDate(a: GameResult, b: GameResult): number {
+  const x = a.date ?? '', y = b.date ?? '';
+  return x > y ? 1 : x < y ? -1 : 0;
+}
+
+export interface NumberCallout {
+  value: string;
+  label: string;
+  /** Smaller context shown after the label, e.g. the season record beside a streak. */
+  note?: string;
+}
+
+/**
+ * The team's current run: how many straight results of the same kind, counted
+ * back from its latest regular-season game. Null before it has played.
+ *
+ * Latest means the highest day. Games with no day on them (older saves lost it
+ * on played games) all tie at 0, and a sort on the day alone left them in
+ * stored order, so whichever came first in `league.games` counted as the
+ * latest and the run could be months stale. Ties fall back to the calendar
+ * date every game carries, then to the later slot in `league.games`.
+ */
+export function currentRun(league: LeagueState, team: BasketballTeam): { won: boolean; length: number } | null {
+  const mine = (league.games as GameResult[])
+    .map((g, i) => ({ g, i }))
+    .filter(({ g }) =>
+      g.status === 'played' && !isPlayoff(g) && !!g.finalScore &&
+      (g.homeTeamId === team.id || g.awayTeamId === team.id))
+    .sort((a, b) => (dayOf(b.g) - dayOf(a.g)) || laterDate(b.g, a.g) || (b.i - a.i));
+  if (mine.length === 0) return null;
+  const won = (g: GameResult) => {
+    const s = g.finalScore!;
+    return g.homeTeamId === team.id ? s.home > s.away : s.away > s.home;
+  };
+  const first = won(mine[0].g);
+  let length = 0;
+  for (const { g } of mine) { if (won(g) === first) length++; else break; }
+  return { won: first, length };
+}
 
 /** A handful of punchy season callouts for the user team + the league. */
 export function byTheNumbers(league: LeagueState, team: BasketballTeam): NumberCallout[] {
   const played = (league.games as GameResult[]).filter(g => g.status === 'played' && !isPlayoff(g) && g.finalScore);
   const out: NumberCallout[] = [];
 
-  // User team win/loss streak (from most-recent games backward).
-  const mine = played
-    .filter(g => g.homeTeamId === team.id || g.awayTeamId === team.id)
-    .sort((a, b) => dayOf(b) - dayOf(a));
-  if (mine.length) {
-    const won = (g: GameResult) => {
-      const isHome = g.homeTeamId === team.id;
-      const s = g.finalScore!;
-      return isHome ? s.home > s.away : s.away > s.home;
-    };
-    const first = won(mine[0]);
-    let n = 0;
-    for (const g of mine) { if (won(g) === first) n++; else break; }
-    out.push({ value: `${first ? 'W' : 'L'}${n}`, label: first ? 'Win streak' : 'Skid' });
+  // User team's current run. One result is not a streak, so a single loss is
+  // "Lost last game", never a "Skid"; a real run carries the season record so
+  // a skid by a winning team reads as what it is.
+  const run = currentRun(league, team);
+  if (run) {
+    const value = `${run.won ? 'W' : 'L'}${run.length}`;
+    if (run.length === 1) {
+      out.push({ value, label: run.won ? 'Won last game' : 'Lost last game' });
+    } else {
+      out.push({
+        value,
+        label: run.won ? 'Win streak' : 'Skid',
+        note: `${team.record.wins}-${team.record.losses} overall`,
+      });
+    }
   }
 
   // League's biggest blowout + highest-scoring night.
@@ -81,7 +122,11 @@ export function scoringLeaders(league: LeagueState, limit = 5): ScorerLine[] {
   const stats = regularSeasonStatsByPlayer(league);
   const players = league.players as Record<string, BasketballPlayer>;
   const teams = league.teams as BasketballTeam[];
-  const minGp = Math.min(5, Math.max(1, Math.floor(((teams[0]?.record.wins ?? 0) + (teams[0]?.record.losses ?? 0)) / 3)));
+  // The bar scales with games that have box scores (what player games are
+  // counted from). The record also counts real results imported as scores
+  // only, which would shut every player out for the first weeks of a real season.
+  const teamGames = teams[0] ? leagueStatBasis(league).statGames.get(teams[0].id) ?? 0 : 0;
+  const minGp = Math.min(5, Math.max(1, Math.floor(teamGames / 3)));
   const rows: ScorerLine[] = [];
   for (const [pid, s] of stats) {
     if (s.gamesPlayed < minGp) continue;

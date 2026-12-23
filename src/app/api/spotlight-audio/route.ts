@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { createClient as createSupabaseAdmin } from '@supabase/supabase-js';
 import { createClient as createSupabaseServer } from '@bs/core/supabase/server';
-import { consumePodcastCredit, getServiceClient } from '@bs/core/podcast';
+import { consumePodcastCredit, getServiceClient, refundPodcastCredit } from '@bs/core/podcast';
 import { ELEVENLABS_API_KEY, VOICES, normalizeTtsText, generateSpeech } from '@/lib/spotlight/tts';
 
 // ── Supabase Storage Cache ────────────────────────────────────────────
@@ -11,6 +11,12 @@ function supabaseAdmin() {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return null;
   return createSupabaseAdmin(url, key);
+}
+
+/** Storage refused the upload because the object exists: with `upsert:
+ *  false` that means a concurrent request already stored this episode. */
+function isAlreadyStored(err: { message?: string; status?: number; statusCode?: string }): boolean {
+  return err.statusCode === '409' || err.status === 409 || /already exists|duplicate/i.test(err.message ?? '');
 }
 
 function contentHash(data: unknown): string {
@@ -132,8 +138,11 @@ export async function POST(request: Request) {
       }
     }
 
-    // Cache miss → fresh generation. Consume one podcast credit.
-    // Returns 402 when exhausted, 403 for Free tier.
+    // Cache miss → fresh generation. Reserve one podcast credit up front, so
+    // users without one are refused (402 exhausted, 403 Free tier) before
+    // any ElevenLabs spend, and parallel requests can't generate more
+    // episodes than they have credits. The charge is given back below if no
+    // episode gets stored; admins aren't charged at all.
     const service = getServiceClient();
     const consumeResult = await consumePodcastCredit(service, user.id, user.created_at);
     if (!consumeResult.ok) {
@@ -143,38 +152,55 @@ export async function POST(request: Request) {
       );
     }
 
-    // Build script
-    const script = buildPodcastScript(topics, teamName);
+    let keepCharge = false;
+    try {
+      // Build script
+      const script = buildPodcastScript(topics, teamName);
 
-    // Generate all TTS clips (normalize text for natural speech)
-    const audioBuffers: Buffer[] = [];
-    for (const line of script) {
-      const voiceId = VOICES[line.speaker];
-      const normalizedText = normalizeTtsText(line.text);
-      const clip = await generateSpeech(normalizedText, voiceId);
-      audioBuffers.push(clip);
+      // Generate all TTS clips (normalize text for natural speech)
+      const audioBuffers: Buffer[] = [];
+      for (const line of script) {
+        const voiceId = VOICES[line.speaker];
+        const normalizedText = normalizeTtsText(line.text);
+        const clip = await generateSpeech(normalizedText, voiceId);
+        audioBuffers.push(clip);
+      }
+
+      // Concatenate MP3 buffers (MP3 is frame-based — direct concat works)
+      const finalBuffer = Buffer.concat(audioBuffers);
+
+      // Cache to Supabase Storage. `upsert: false` makes the first request
+      // to store an episode the one that pays for it: a concurrent request
+      // for the same episode finds it already stored and is refunded.
+      // Either way the listener gets the audio.
+      if (sb) {
+        const { error: uploadErr } = await sb.storage
+          .from('spotlight-audio')
+          .upload(`${hash}.mp3`, finalBuffer, {
+            contentType: 'audio/mpeg',
+            upsert: false,
+          });
+        if (!uploadErr) {
+          keepCharge = true;
+        } else if (!isAlreadyStored(uploadErr)) {
+          // Not stored, so a retry would generate it again: don't charge
+          // for this one.
+          console.error('Spotlight Audio cache write failed:', uploadErr.message);
+        }
+      } else {
+        keepCharge = true; // no cache configured; the episode was delivered
+      }
+
+      return new NextResponse(finalBuffer, {
+        headers: {
+          'Content-Type': 'audio/mpeg',
+          'Content-Length': String(finalBuffer.length),
+          'Cache-Control': 'public, max-age=604800',
+        },
+      });
+    } finally {
+      if (!keepCharge) await refundPodcastCredit(service, user.id, consumeResult.charged);
     }
-
-    // Concatenate MP3 buffers (MP3 is frame-based — direct concat works)
-    const finalBuffer = Buffer.concat(audioBuffers);
-
-    // Cache to Supabase Storage
-    if (sb) {
-      await sb.storage
-        .from('spotlight-audio')
-        .upload(`${hash}.mp3`, finalBuffer, {
-          contentType: 'audio/mpeg',
-          upsert: true,
-        });
-    }
-
-    return new NextResponse(finalBuffer, {
-      headers: {
-        'Content-Type': 'audio/mpeg',
-        'Content-Length': String(finalBuffer.length),
-        'Cache-Control': 'public, max-age=604800',
-      },
-    });
   } catch (err) {
     console.error('Spotlight Audio API error:', err);
     const status = (err as Error & { status?: number }).status ?? 500;
