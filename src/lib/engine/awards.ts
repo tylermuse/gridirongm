@@ -35,41 +35,76 @@ export function mvpScore(p: Player, teams: Team[]): number {
   return p.stats.receivingYards * 0.06 + p.stats.receivingTDs * 6 + winBonus;
 }
 
-export function dpoyScore(p: Player, teams: Team[]): number {
+/** Stat points behind the DPOY score, before any position-group balancing.
+ *  DL/LB lead with disruption (sacks/TFL), CB/S with ball production (INT/PD),
+ *  and every position is credited on both axes so a linebacker's coverage and
+ *  a safety's blitzing count too. */
+function dpoyStatPoints(p: Player): number {
+  const s = p.stats;
+  const playmaking = s.sacks * 10
+    + (s.tacklesForLoss ?? 0) * 3
+    + s.defensiveINTs * 9
+    + (s.passDeflections ?? 0) * 3
+    + (s.forcedFumbles ?? 0) * 4;
+  // Tackles stay a minor term so a tackle compiler can't out-score real
+  // disruption; DBs get slightly less for them.
+  const tackleWeight = p.position === 'CB' || p.position === 'S' ? 0.3 : 0.4;
+  return playmaking + s.tackles * tackleWeight;
+}
+
+/** DPOY score for one player. `groupScale` is the position-group balance
+ *  factor from `makeDpoyScorer`; left at 1 this is the plain stat formula. */
+export function dpoyScore(p: Player, teams: Team[], groupScale = 1): number {
   const team = teams.find(t => t.id === p.teamId);
   const winBonus = team ? team.record.wins * 3 : 0;
-  const s = p.stats;
-  // 2026-10-02 (obungaloo via Commish): the 2026-09-22 flat INT/PD bump
-  // over-corrected. Because every defensive position shared one formula, a CB
-  // with ~4 INTs could out-score a DL with 17 sacks ("why does a CB with 4 INTs
-  // win DPOY over a DL with 17 sacks?"). droyScore() already splits DL/LB vs
-  // CB/S; mirror that here so disruption (sacks/TFL) drives DL/LB scoring and
-  // ball production (INTs/PDs) drives CB/S scoring. A sack-rich DL reclaims the
-  // mid-range while a genuinely elite ball-hawk corner can still take it.
-  let statPts = 0;
-  switch (p.position) {
-    case 'DL':
-    case 'LB':
-      statPts = s.sacks * 10
-        + (s.tacklesForLoss ?? 0) * 3
-        + s.tackles * 0.4
-        + (s.forcedFumbles ?? 0) * 4;
-      break;
-    case 'CB':
-    case 'S':
-      statPts = s.defensiveINTs * 9
-        + (s.passDeflections ?? 0) * 3
-        + s.tackles * 0.3
-        + (s.forcedFumbles ?? 0) * 4;
-      break;
-    default:
-      // Safety net for any other defensive alignment — blend both axes so no
-      // position is zeroed out.
-      statPts = s.sacks * 10 + (s.tacklesForLoss ?? 0) * 3 + s.defensiveINTs * 9
-        + (s.passDeflections ?? 0) * 3 + s.tackles * 0.4 + (s.forcedFumbles ?? 0) * 4;
-      break;
+  return dpoyStatPoints(p) * groupScale + winBonus;
+}
+
+const DPOY_GROUPS = ['DL', 'LB', 'CB', 'S'] as const;
+/** How many of a position's best seasons set that position's benchmark. */
+const DPOY_BENCHMARK_SIZE = 10;
+/** 0 = no balancing (raw stat points), 1 = every position's elite tier scores
+ *  the same. 0.8 keeps pass rushers the favourites without shutting out the
+ *  other groups. */
+const DPOY_BALANCE = 0.8;
+/** Ceiling on the boost so a group with almost no recorded stats (a custom
+ *  league file, Week 1) can't be scaled into the lead. */
+const DPOY_MAX_SCALE = 2.5;
+
+/**
+ * Position-balanced DPOY scorer (2026-12-24, in-game feedback via Commish:
+ * "let CB / S / LB win DPOY, not just pass rushers").
+ *
+ * The stat formula alone hands the award to a DL nearly every year: a top
+ * rusher's sacks + TFL are simply worth more points than the best linebacker
+ * or safety season the sim produces (80 simulated seasons: DL won 80). So each
+ * position is measured against its own elite tier. The benchmark is the mean
+ * stat points of that position's top 10 players in THIS league, and positions
+ * with a lower benchmark are scaled up most of the way to the highest one.
+ * Being league-relative keeps it fair in real-roster, fictional and imported
+ * leagues, whose stat environments differ a lot.
+ *
+ * Build one scorer per ranking and use it for every candidate. Both
+ * computeSeasonAwards and computeAwardRaces do, so the race tracker and the
+ * final winner still can't disagree.
+ */
+export function makeDpoyScorer(players: Player[], teams: Team[]): (p: Player) => number {
+  const benchmark: Record<string, number> = {};
+  for (const pos of DPOY_GROUPS) {
+    const top = players
+      .filter(p => !p.retired && p.teamId && p.position === pos)
+      .map(dpoyStatPoints)
+      .sort((a, b) => b - a)
+      .slice(0, DPOY_BENCHMARK_SIZE);
+    benchmark[pos] = top.length > 0 ? top.reduce((sum, v) => sum + v, 0) / top.length : 0;
   }
-  return statPts + winBonus;
+  const best = Math.max(...Object.values(benchmark));
+  const scaleFor = (pos: string): number => {
+    const own = benchmark[pos];
+    if (!own || own <= 0 || best <= 0) return 1;
+    return Math.min(DPOY_MAX_SCALE, Math.pow(best / own, DPOY_BALANCE));
+  };
+  return (p: Player) => dpoyScore(p, teams, scaleFor(p.position));
 }
 
 export function opoyScore(p: Player): number {
@@ -179,7 +214,8 @@ export function computeSeasonAwards(state: LeagueState): { award: string; player
 
   const defensivePlayers = withGames(['DL', 'LB', 'CB', 'S']);
   if (defensivePlayers.length > 0) {
-    const dpoy = [...defensivePlayers].sort((a, b) => dpoyScore(b, state.teams) - dpoyScore(a, state.teams))[0];
+    const scoreDpoy = makeDpoyScorer(state.players, state.teams);
+    const dpoy = [...defensivePlayers].sort((a, b) => scoreDpoy(b) - scoreDpoy(a))[0];
     awards.push({ award: 'Defensive POY', playerId: dpoy.id, teamId: dpoy.teamId! });
   }
 
@@ -347,9 +383,10 @@ export function computeAwardRaces(
     .sort((a, b) => b.score - a.score)
     .slice(0, topN);
 
+  const scoreDpoy = makeDpoyScorer(state.players, state.teams);
   const dpoy = active
     .filter(p => defensiveSlots.includes(p.position))
-    .map(p => buildEntry(p, dpoyScore(p, state.teams)))
+    .map(p => buildEntry(p, scoreDpoy(p)))
     .sort((a, b) => b.score - a.score)
     .slice(0, topN);
 
