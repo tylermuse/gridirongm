@@ -229,7 +229,8 @@ function baseSimResult(e: PlayEvent): SimPlayResult | null {
   }
 }
 
-/** A return the engine scored (returns.ts): 7 to the team that did NOT have the ball, already in the event's score. */
+/** A return the engine scored (returns.ts): 7 to the team that did NOT have the ball (6 when the try is its own event
+ *  after it: returnPoints), already in the event's score. */
 const isReturnTouchdown = (e: PlayEvent) => e.isScoring && e.returnTo === 100;
 
 /** Points this event put on the board for the team in possession, so the sim can show the pre-snap score. */
@@ -320,7 +321,7 @@ export function toSimPlay(
   const offense = rosters ? (e.possession === 'home' ? rosters.home : rosters.away) : [];
   const keptRec = keptAt >= 0 ? namesIn(e.description.slice(keptAt), offense).pop()?.p : undefined;
   const pts = pointsScored(e);
-  const retPts = isReturnTouchdown(e) ? 7 : 0;
+  const retPts = isReturnTouchdown(e) ? (e.returnPoints ?? 7) : 0;
   // A scrimmage touchdown followed by its try: anchor on the try (the precomputed engine logs the TD before adding its 6, so
   // "event score - 6" showed the offense 6 short through the TD and the XP line-up)
   const anchor = pts === 6 && next?.type === 'extra_point' && next.possession === e.possession ? scoreBeforeTry(next) : null;
