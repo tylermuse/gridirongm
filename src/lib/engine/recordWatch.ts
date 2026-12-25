@@ -26,6 +26,10 @@ export interface RecordChase {
   target: number;
   /** Who holds the record being chased. Not set for a career milestone. */
   holderName?: string;
+  /** The mark is from the real NFL record book, not from this save's history. */
+  real?: boolean;
+  /** The year a real mark was set. */
+  markYear?: number;
   /** How far to go: one more than the gap for a record (it has to be passed), the gap for a milestone. 0 once broken. */
   needed: number;
   /** Regular-season games the user's team has left. */
@@ -45,19 +49,89 @@ export type RecordWatchState = Pick<LeagueState, 'season' | 'userTeamId' | 'play
 /** A chase is in reach when the pace it needs is at most this multiple of the player's pace so far. */
 export const REACH_PACE = 1.3;
 /**
- * Finished seasons a league needs before it has records to chase. A new save
- * starts with no stat history (real career numbers are not imported), so in
- * season one the "record" would just be whoever leads the league that week.
+ * Finished seasons a save needs before its own history counts as a
+ * single-season record book. A save starts with no stat history, so for the
+ * first few years "the record" would only be last season's leader. League
+ * records don't wait for this: they are measured against the real NFL record
+ * book (below) from the first game.
  */
-export const MIN_RECORD_SEASONS = 1;
+export const MIN_RECORD_SEASONS = 5;
 /**
- * Career records need more history: every career starts at zero in a new
- * save, so for the first few seasons the "career record" is only the race
- * for this year's lead.
+ * Career records from the save's own history need more: every career starts
+ * at zero in a new save, so early on the "career record" is only a few
+ * seasons of totals.
  */
-export const MIN_CAREER_RECORD_SEASONS = 3;
+export const MIN_CAREER_RECORD_SEASONS = 10;
 /** Games a player needs this season before his pace means anything. */
 export const MIN_GAMES_FOR_PACE = 3;
+
+/** A mark from the real NFL record book. */
+export interface RealMark { value: number; name: string; year: number }
+
+/**
+ * The real single-season record for each stat, with the marks it replaced, so
+ * a league set in an earlier year chases the record that stood then. A league
+ * record is this or the save's own best, whichever is higher: passing last
+ * season's leader is not a record.
+ */
+export const REAL_SEASON_MARKS: Record<string, RealMark[]> = {
+  passYards: [
+    { value: 5084, name: 'Dan Marino', year: 1984 },
+    { value: 5476, name: 'Drew Brees', year: 2011 },
+    { value: 5477, name: 'Peyton Manning', year: 2013 },
+  ],
+  passTDs: [
+    { value: 48, name: 'Dan Marino', year: 1984 },
+    { value: 49, name: 'Peyton Manning', year: 2004 },
+    { value: 50, name: 'Tom Brady', year: 2007 },
+    { value: 55, name: 'Peyton Manning', year: 2013 },
+  ],
+  rushYards: [
+    { value: 2003, name: 'O.J. Simpson', year: 1973 },
+    { value: 2105, name: 'Eric Dickerson', year: 1984 },
+  ],
+  receivingYards: [
+    { value: 1746, name: 'Charley Hennigan', year: 1961 },
+    { value: 1848, name: 'Jerry Rice', year: 1995 },
+    { value: 1964, name: 'Calvin Johnson', year: 2012 },
+  ],
+  // Passing, rushing and receiving touchdowns together, as the category counts them.
+  totalTDs: [
+    { value: 48, name: 'Dan Marino', year: 1984 },
+    { value: 52, name: 'Tom Brady', year: 2007 },
+    { value: 56, name: 'Peyton Manning', year: 2013 },
+  ],
+  sacks: [
+    { value: 22, name: 'Mark Gastineau', year: 1984 },
+    { value: 22.5, name: 'Michael Strahan', year: 2001 },
+    { value: 23, name: 'Myles Garrett', year: 2025 },
+  ],
+  tackles: [{ value: 214, name: 'Hardy Nickerson', year: 1993 }],
+  tacklesForLoss: [{ value: 39, name: 'J.J. Watt', year: 2012 }],
+  defensiveINTs: [{ value: 14, name: 'Dick Lane', year: 1952 }],
+  passDeflections: [{ value: 31, name: 'Darrelle Revis', year: 2009 }],
+};
+
+/** The real career records. Careers in a save start at zero, so these are a long way off, as they should be. */
+export const REAL_CAREER_MARKS: Record<string, RealMark[]> = {
+  passYards: [{ value: 89214, name: 'Tom Brady', year: 2022 }],
+  passTDs: [{ value: 649, name: 'Tom Brady', year: 2022 }],
+  rushYards: [{ value: 18355, name: 'Emmitt Smith', year: 2004 }],
+  receivingYards: [{ value: 22895, name: 'Jerry Rice', year: 2004 }],
+  totalTDs: [{ value: 677, name: 'Tom Brady', year: 2022 }],
+  sacks: [{ value: 200, name: 'Bruce Smith', year: 2003 }],
+  tackles: [{ value: 2059, name: 'Ray Lewis', year: 2012 }],
+  tacklesForLoss: [{ value: 202, name: 'Terrell Suggs', year: 2019 }],
+  defensiveINTs: [{ value: 81, name: 'Paul Krause', year: 1979 }],
+  passDeflections: [{ value: 203, name: 'Champ Bailey', year: 2013 }],
+};
+
+/** The real record that stood going into `season`. */
+export function realMark(marks: RealMark[] | undefined, season: number): RealMark | undefined {
+  let best: RealMark | undefined;
+  for (const m of marks ?? []) if (m.year < season && (!best || m.value > best.value)) best = m;
+  return best;
+}
 
 /** Round career numbers, as a step: every 10,000 passing yards, every 100 passing TDs, and so on. */
 export const MILESTONE_STEP: Record<string, number> = {
@@ -215,7 +289,8 @@ export function recordChases(state: RecordWatchState): RecordChase[] {
       const careerValue = career.get(p.id)![i];
       const franValue = franchiseCareerOf.get(p.id)![i];
 
-      const consider = (scope: RecordScope, current: number, target: number, holderName: string | undefined, toPass: boolean) => {
+      const consider = (scope: RecordScope, current: number, target: number, holderName: string | undefined, toPass: boolean, real?: RealMark) => {
+        const from = real ? { real: true, markYear: real.year } : {};
         if (!(target > 0)) return;
         // Where he stood when the season started: over the mark already means it isn't this season's story.
         const atStart = scope.endsWith('season') ? 0 : current - seasonValue;
@@ -223,7 +298,7 @@ export function recordChases(state: RecordWatchState): RecordChase[] {
         if (beatenAtStart) return;
         const done = toPass ? current > target : current >= target;
         if (done) {
-          chases.push({ playerId: p.id, playerName: fullName(p), category: cat.key, scope, current, target, holderName, needed: 0, gamesLeft, needPerGame: 0, status: 'broken' });
+          chases.push({ playerId: p.id, playerName: fullName(p), category: cat.key, scope, current, target, holderName, ...from, needed: 0, gamesLeft, needPerGame: 0, status: 'broken' });
           return;
         }
         if (gamesLeft <= 0 || games < MIN_GAMES_FOR_PACE) return;
@@ -233,20 +308,30 @@ export function recordChases(state: RecordWatchState): RecordChase[] {
         const needPerGame = needed / gamesLeft;
         if (needPerGame > perGame * REACH_PACE) return;
         chases.push({
-          playerId: p.id, playerName: fullName(p), category: cat.key, scope, current, target, holderName,
+          playerId: p.id, playerName: fullName(p), category: cat.key, scope, current, target, holderName, ...from,
           needed, gamesLeft, needPerGame, status: needed <= perGame ? 'next-game' : 'in-reach',
         });
       };
 
-      const ls = hasRecords ? leagueSeason[i] : undefined;
+      // The league record is the real one until the save's own history beats it.
+      // Without a real mark (a league set before the stat was kept) the save's
+      // history has to be deep enough to be a record book on its own.
+      const realSeason = realMark(REAL_SEASON_MARKS[cat.key], season);
+      const simSeason = leagueSeason[i];
+      const ls = simSeason && (realSeason ? simSeason.value > realSeason.value : hasRecords) ? simSeason : undefined;
       const fs = hasRecords ? franchiseSeason[i] : undefined;
       if (ls) consider('league-season', seasonValue, ls.value, ls.name, true);
+      else if (realSeason) consider('league-season', seasonValue, realSeason.value, realSeason.name, true, realSeason);
       // The franchise mark is only its own story when it is a different mark from the league's.
-      if (fs && (!ls || fs.value !== ls.value)) consider('franchise-season', seasonValue, fs.value, fs.name, true);
+      const leagueTarget = ls?.value ?? realSeason?.value;
+      if (fs && fs.value !== leagueTarget) consider('franchise-season', seasonValue, fs.value, fs.name, true);
 
-      const lc = hasCareerRecords ? bestOther(leagueCareer[i], p.id) : undefined;
+      const realCareer = realMark(REAL_CAREER_MARKS[cat.key], season);
+      const simCareer = bestOther(leagueCareer[i], p.id);
+      const lc = simCareer && (realCareer ? simCareer.value > realCareer.value : hasCareerRecords) ? simCareer : undefined;
       const fc = hasCareerRecords ? bestOther(franchiseCareer[i], p.id) : undefined;
       if (lc) consider('league-career', careerValue, lc.value, lc.name, true);
+      else if (realCareer) consider('league-career', careerValue, realCareer.value, realCareer.name, true, realCareer);
       if (fc && fc.value > 0) consider('franchise-career', franValue, fc.value, fc.name, true);
 
       const stepSize = MILESTONE_STEP[cat.key];
@@ -310,10 +395,14 @@ const SCOPE_RECORD: Record<Exclude<RecordScope, 'career-milestone'>, string> = {
   'franchise-season': 'franchise single-season record',
 };
 
+/** A mark from the real record book is the NFL record, not just this league's. */
+const recordName = (c: RecordChase) =>
+  (c.real ? SCOPE_RECORD[c.scope as keyof typeof SCOPE_RECORD].replace('league', 'NFL') : SCOPE_RECORD[c.scope as keyof typeof SCOPE_RECORD]);
+
 const lastName = (name: string | undefined) => (name ? name.trim().split(/\s+/).slice(1).join(' ') || name : '');
 const possessive = (name: string) => (name.endsWith('s') ? `${name}'` : `${name}'s`);
 
-/** "84 yds to pass Johnson's franchise single-season record" / "212 yds to 30,000 career passing yards". */
+/** "84 yds to pass Johnson's franchise single-season record" / "1,958 yds to pass Peyton Manning's NFL single-season record (2013)" / "212 yds to 30,000 career passing yards". */
 export function chaseLine(c: RecordChase): string {
   const need = amount(c.needed, c.category);
   const stat = STAT_NAME[c.category] ?? c.category;
@@ -322,8 +411,10 @@ export function chaseLine(c: RecordChase): string {
       ? `Reached ${fmt(c.target)} career ${stat}`
       : `${need} to ${fmt(c.target)} career ${stat}`;
   }
-  const record = SCOPE_RECORD[c.scope];
+  const record = recordName(c);
   if (c.status === 'broken') return `New ${record}: ${fmt(c.current)} ${stat}`;
+  // A real holder is not on anyone's roster, so he gets his full name and his year.
+  if (c.real && c.holderName) return `${need} to pass ${possessive(c.holderName)} ${record}${c.markYear ? ` (${c.markYear})` : ''}`;
   const holder = lastName(c.holderName);
   // Chasing his own earlier season.
   if (c.holderName === c.playerName) return `${need} to pass his own ${record}`;
@@ -334,7 +425,7 @@ export function chaseLine(c: RecordChase): string {
 export function breakHeadline(c: RecordChase): string {
   const stat = STAT_NAME[c.category] ?? c.category;
   if (c.scope === 'career-milestone') return `${c.playerName} reaches ${fmt(c.target)} career ${stat}`;
-  return `${c.playerName} sets the ${SCOPE_RECORD[c.scope]} for ${stat}`;
+  return `${c.playerName} sets the ${recordName(c)} for ${stat}`;
 }
 
 /** The line under it: the old mark and whose it was. */
