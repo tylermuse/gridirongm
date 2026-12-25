@@ -89,7 +89,7 @@ import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { loadClipLibrary, pathAt } from './clips.js';
 window.THREE = THREE;
 (() => {
-const SIM_BUILD = 'h2t'; window.__SIM_BUILD = SIM_BUILD;
+const SIM_BUILD = 'h2u'; window.__SIM_BUILD = SIM_BUILD;
 const HOLD_FIX = new URLSearchParams(location.search).get('holdfix') !== '0', TURN_CAP = new URLSearchParams(location.search).get('turncap') !== '0';
 const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -711,6 +711,11 @@ const trapRate = u => u < .25 ? 5.3333 * u : u < .75 ? 1.3333 : 5.3333 * (1 - u)
    straight run that starts from a stand or ends in one builds up and comes down over a few steps instead of in one frame. A move that meets nothing, and is not a
    straight run, is exactly as it was. */
 const JOIN_GAP = .08, RAMP = .25;
+/* h2u: and he rounds the corner. The path is straight lines, and where two met at an angle he ran into the point, all but stopped on it and ran out again: the speed two
+   moves share was cut to a third at a right angle and to nothing past 120 degrees, because a turn on a point at a run is a turn no one can make. Where he is drawn is now
+   the plan averaged over ROUND_T either side of the moment (see drawPos), which turns a point into a bend that long, and he keeps the speed a man can hold through that
+   bend: sideways acceleration of ROUND_A (sim ft/s2; about 1 g at the viewer's 1.3x). It is never less than it was. */
+const ROUND_T = .4, ROUND_A = 19;
 const mvLen = m => Math.hypot(m.x - m.sx, m.z - m.sz);
 /** The speed two moves share where they meet: -1 if they do not meet (he waits between them, or one of them is not a trip of his own). */
 function joinV(A, B) {
@@ -718,7 +723,8 @@ function joinV(A, B) {
   const LA = mvLen(A), LB = mvLen(B), TA = A.t1 - A.t0, TB = B.t1 - B.t0; if (LA < .5 || LB < .5 || TA < 1e-3 || TB < 1e-3) return -1;
   const vA = LA / TA, vB = LB / TB; if (B.herm) return Math.min(B.herm[0] * vB, vA * 1.3);   /* (a walk-in says what speed it is entered at) */
   const c = ((A.x - A.sx) * (B.x - B.sx) + (A.z - A.sz) * (B.z - B.sz)) / (LA * LB);
-  return Math.min(vA, vB) * clamp((c + .5) / 1.4, 0, 1); }
+  const hs = Math.sqrt(Math.max(0, (1 - c) / 2)), bend = hs > 1e-3 ? ROUND_A * Math.min(ROUND_T, TA, TB) / hs : 1e9;   /* (half the turn's sine: a velocity change of 2 v sin(turn / 2), spread over the window) */
+  return Math.max(Math.min(vA, vB) * clamp((c + .5) / 1.4, 0, 1), Math.min(vA, vB, bend)); }
 /** A move's speed curve at the fraction s of its time: [how far along it he is (0..1), his speed as a multiple of the move's average]. */
 function moveCurve(a, i, s) { const m = a.moves[i];
   if (m.herm) return [hermS(s, m.herm), hermR(s, m.herm)];
@@ -809,6 +815,24 @@ function movePosAt(a, t) {
   let x = a.planX, z = a.planZ, moving = false, dir = 0, spd = 0, mv = null;
   for (let i = 0; i < a.moves.length; i++) { const m = a.moves[i]; if (t < m.t0) break; mv = m; if (t < m.t1) { const T = m.t1 - m.t0, c = moveCurve(a, i, (t - m.t0) / T); x = lerp(m.sx, m.x, c[0]); z = lerp(m.sz, m.z, c[0]); moving = true; spd = mvLen(m) / T * c[1]; dir = Math.atan2(m.x - m.sx, m.z - m.sz); } else { x = m.x; z = m.z; } }
   return { x, z, moving, dir, spd, mv }; }
+/** Where he is drawn: the plan, with the corners between moves that run into one another rounded off. */
+/* h2u: a stretch of moves that meet end to start is one run, and inside it he is drawn at the average of where the plan puts him from ROUND_T before to ROUND_T after.
+   On a straight that changes nothing but the edges of a speed change; at a corner it carries him across the inside of it, his heading turning all the way through. The
+   window closes to nothing at each end of the run and at a capture, so he still starts, stops and joins a capture exactly where and when the plan says. Only the drawing
+   uses it: the script goes on planning against the straight lines. */
+const _brk = m => m.rootEnd || m.thru || mvLen(m) < .05;
+function drawPos(a, t) {
+  const P = posAt(a, t); if (P.root || !P.moving || !P.mv || ROUND_T <= 0) return P;
+  const ms = a.moves, i = ms.indexOf(P.mv); if (i < 0 || _brk(P.mv)) return P;
+  let lo = i, hi = i; while (lo > 0 && !_brk(ms[lo - 1]) && ms[lo].t0 - ms[lo - 1].t1 <= .012) lo--; while (hi + 1 < ms.length && !_brk(ms[hi + 1]) && ms[hi + 1].t0 - ms[hi].t1 <= .012) hi++;
+  if (lo === hi) return P;
+  let h = Math.min(ROUND_T, t - ms[lo].t0, ms[hi].t1 - t);
+  for (const c of a.acts) if (c.root) { if (t < c.t0) h = Math.min(h, c.t0 - t); else if (t >= c.t0 + c.rootDur) h = Math.min(h, t - c.t0 - c.rootDur); }
+  if (h < .02) return P;
+  const N = 8; let sx = 0, sz = 0, q0 = null, q1 = null;
+  for (let k = 0; k <= N; k++) { const q = movePosAt(a, t - h + 2 * h * k / N), w = k === 0 || k === N ? .5 : 1; sx += q.x * w; sz += q.z * w; if (k === 0) q0 = q; if (k === N) q1 = q; }
+  const vx = (q1.x - q0.x) / (2 * h), vz = (q1.z - q0.z) / (2 * h), spd = Math.hypot(vx, vz);
+  return { x: sx / N, z: sz / N, moving: true, dir: spd > .5 ? Math.atan2(vx, vz) : P.dir, spd, mv: P.mv }; }
 function actAt(a, t) { let cur = null; for (const c of a.acts) { if (t >= c.t0 && t < c.t1) cur = c; } return cur; }
 function faceAt(a, t) { let tg = null; if (a.faceTo) for (const f of a.faceTo) { if (t >= f.t0) tg = f.target; } return tg; }
 
@@ -880,6 +904,10 @@ function choreograph(p) {
      the capture starts, on a line it can carry on from. Where that start is off the floor or behind him (a wing or a corner: it is 14 ft further from the rim than the
      spot), he runs to the spot and goes up off his own stop. */
   const lastT = a => a.moves.length ? a.moves[a.moves.length - 1].t1 : 0;
+  /* h2u: a move nobody is hurrying over: it takes as long as it takes at v ft/s (average), and what follows is timed from when it ends. Every move in a script was given
+     a fixed time, and whatever did not fit was run at the cap, so a man walking the ball to the sideline after a whistle covered the ground at the same 26 ft/s as a man
+     on a fast break. */
+  const amble = (a, t0, t1, x, z, v = 9) => { const m = move(a, t0, t1, x, z); m.t1 = Math.max(m.t1, m.t0 + mvLen(m) / v); return m; };
   const capStart = clip => { const m = META(clip), [px, pz] = pathAt(LIB, clip, m.handPeak), yaw = Math.atan2(rimW[0] - spotW[0], rimW[2] - spotW[1]) - (m.faceRel || 0), cs = Math.cos(yaw), sn = Math.sin(yaw); return [spotW[0] - (px * cs + pz * sn), spotW[1] - (-px * sn + pz * cs)]; };
   let puKind = null, puAt = null;
   const breakTo = (h, dflt) => { if (!(isTrans && p.to == null && h === shooter && p.st !== 'at_rim' && !(p.st === 'three' && p.assister != null))) return dflt;
@@ -927,7 +955,12 @@ function choreograph(p) {
       const goal = isTrans ? breakTo(handler, W(-5, 14)) : null; let led = false;
       if (isTrans) { const dx = goal[0] - handler.planX, dz = goal[1] - handler.planZ, L = Math.hypot(dx, dz);
         if (L > 26) { const k = Math.hypot(handler.planX + dx / L * 11 - reb.planX, handler.planZ + dz / L * 11 - reb.planZ) > 10 ? 11 : 15; px = handler.planX + dx / L * k; pz = handler.planZ + dz / L * k; led = true; } }   /* (further ahead if he starts beside the rebounder) */
-      move(handler, 0, led ? 1.1 : .7, px, pz); hold(reb, 0, .6, 'hold'); faceTo(reb, 0, 'ball');
+      /* h2u: in the half court he shows for it where he is: a few steps toward the middle of the floor, and the ball gets to him as he drifts, so he takes it and curls up
+         the floor in one movement. He was sent to one fixed spot wherever he stood (after a missed free throw that was 29 ft across the floor and back toward his own
+         basket), at a sprint, stopped there for the ball and set off again the other way. */
+      if (!isTrans) { const ax = handler.planX * ATK, az = handler.planZ * ATK, bx = reb.planX * ATK, bz = reb.planZ * ATK; const qx = Math.abs(ax) > 7 ? ax - Math.sign(ax) * 6 : ax + (ax >= bx ? 6 : -6); let qz = clamp(az - 2, -36, -12);
+        if (Math.hypot(qx - bx, qz - bz) < 11) qz = Math.min(bz + 12, -6); [px, pz] = W(qx, qz); }
+      move(handler, 0, led || !isTrans ? 1.1 : .7, px, pz); hold(reb, 0, .6, 'hold'); faceTo(reb, 0, 'ball');
       t = pass(reb, handler, .6, .5, 'over'); hold(handler, t, 99);
       act(handler, t, t + upT + .2, 'dribble'); move(handler, t + .05, t + upT, ...(isTrans ? goal : H(0)), { lin: isTrans });
       off.forEach((a, i) => { if (a === handler || a === reb) return; move(a, .1 + i * .12, t + upT - .4 + i * .2, ...(isTrans ? W(...TL[i]) : H(i)), { lin: isTrans }); });
@@ -962,7 +995,9 @@ function choreograph(p) {
      offense was still jogging out after an offensive board that was a point half-way: 23 ft across the lane at a sprint, and then back.) */
   const matchUp = (from, to, backpedal) => def.forEach((d, i) => { const m = off[i]; const lm = isTrans ? null : m.moves[m.moves.length - 1], pm = lm ? { x: lm.x, z: lm.z } : posAt(m, to + 1); const dx = rimW[0] - pm.x, dz = rimW[2] - pm.z, L = Math.hypot(dx, dz) || 1; const k = Math.min(5, L * .35);
     move(d, from + i * .12, lm ? Math.max(to, lm.t1 - .3) : to, pm.x + dx / L * k, pm.z + dz / L * k, { backpedal }); faceTo(d, from, 'ball'); });
-  matchUp(.1, isTrans ? Math.max(.6, t - 1.2) : Math.max(1.2, t - .8), !isTrans);
+  /* h2u: (not on a put-back: it is over in a second and the put-back places the men round the rim itself. They were run out to their men first, up to 19 ft, and then
+     straight back in to give the man going up his room.) */
+  if (isPut) def.forEach(d => faceTo(d, .1, 'ball')); else matchUp(.1, isTrans ? Math.max(.6, t - 1.2) : Math.max(1.2, t - .8), !isTrans);
   off.forEach(a => faceTo(a, 0, 'ball'));
 
   // ---- 2. Half-court action ----
@@ -1018,7 +1053,21 @@ function choreograph(p) {
   let finY = 0;       // how high that hand is then
   let finSpot = null; // where a defender goes up beside the rim on that finish: the ball side of the hoop, out of the finisher's way
   const finishAtRim = (a, tArrive, fromAx, clip0, thru, c0At) => {   // layup or dunk from the approach side (mocap: the clip's own approach + jump)
-    let tRim = tArrive + .3; const clip = clip0 || (dunk ? pickDunk(a, tRim) : pickLayup());
+    let tRim = tArrive + .3; let clip = clip0 || (dunk ? pickDunk(a, tRim) : pickLayup());
+    /* h2u: a capture he has the room for. Every running finish opens with its own run-up, 8 to 21 ft of it, and the capture was laid back from the rim along the line he
+       was on, wherever he was. A man nearer the rim than that (the big waiting 7 ft away for the dump-off, a cutter two thirds of the way through his cut when a short
+       capture was due to begin) was sent back out to where it starts, and came in again: 13 ft away from the basket at a run, a half turn in one frame, and the layup.
+       Nearly every sharp turn left in a game was this one. Now the capture begins as his own run passes the place it starts from, earlier than asked if need be but not
+       before the ball can be in his hands; failing that he is given another that fits; and a man with no room for any of them goes up off two feet from where he is
+       (the tip-in's gather and jump), as a put-back does. */
+    if (!clip0 && !thru && c0At == null && clip && FIN[clip]) { const tLo = Math.max(tRim - 1.2, ballAt < tRim ? ballAt + .35 : -1e9);
+      const fitT = (c, alt) => { const f = FIN[c]; if (!f) return null; const [ax0, az0] = pathAt(LIB, c, 0), [ex, ez] = pathAt(LIB, c, f.t), R = Math.hypot(ex - ax0, ez - az0);
+        for (let tr = tRim; tr >= tLo - 1e-6; tr -= .05) { const q = finPlan(a, c, tr); if (q.yaw == null) return null; if (alt && dunk && (q.peak > 3.7 || q.peak < 1.9)) return null;
+          const at = posAt(a, tr - f.t - .1); if (Math.hypot(q.x - at.x, q.z - at.z) >= R + .2) return tr; } return null; };
+      let tr = fitT(clip, false);
+      if (tr == null) for (const c of (dunk ? ['dunk_one', 'dunk2', 'dunk'] : ['floater', 'finger_roll', 'layup', 'euro_step'])) { if (c === clip || !HAS(c)) continue; const t2 = fitT(c, true); if (t2 != null) { clip = c; tr = t2; break; } }
+      if (tr == null && HAS('tip_in') && FIN.tip_in) { clip = 'tip_in'; tr = tRim; }
+      if (tr != null) tRim = tr; }
     if (!clip) { const [ax, az] = rimApproach(fromAx); move(a, tArrive - 1.0, tArrive, ax, az, { lin: true });
       const air = dunk ? .78 : .62; act(a, tArrive - .28, tArrive + air + .35, dunk ? 'dunk' : 'layup', { apex: dunk ? 2.6 : 1.9, dur: air, jump: tArrive });
       hold(a, tArrive - .3, tArrive + (dunk ? air * .52 : air * .42), dunk ? 'dunk' : 'layup'); release = tArrive + (dunk ? air * .52 : air * .42); shotFrom = 'rim'; return release; }
@@ -1046,7 +1095,13 @@ function choreograph(p) {
     if (cut) { const [px, pz] = pathAt(LIB, clip, cut), [qx, qz] = pathAt(LIB, clip, cut - .1); const cs = Math.cos(rc.yaw), sn = Math.sin(rc.yaw), vx = (px - qx) * cs + (pz - qz) * sn, vz = -(px - qx) * sn + (pz - qz) * cs, L = Math.hypot(vx, vz) || 1;
       const lm = a.moves[a.moves.length - 1]; move(a, t0 + cut, t0 + cut + .6, lm.x + vx / L * 1.6, lm.z + vz / L * 1.6); }   // two steps to pull up
     if (F) { const cs = Math.cos(rc.yaw), sn = Math.sin(rc.yaw), sd = dunk ? (F.shx < 0 ? 1 : -1) : (F.side === 'L' ? -1 : 1);   // his right is (-cos, sin)
-      const fx = rimW[0] + (-cs) * sd * 2.5 - sn * .3, fz = rimW[2] + sn * sd * 2.5 - cs * .3; finSpot = [clamp(fx, -24, 24), ATK * Math.min(fz * ATK, 42.2)]; }
+      const fx = rimW[0] + (-cs) * sd * 2.5 - sn * .3, fz = rimW[2] + sn * sd * 2.5 - cs * .3; finSpot = [clamp(fx, -24, 24), ATK * Math.min(fz * ATK, 42.2)];
+      /* h2u: the man who goes up with a two-footed finish goes up beside it. That spot is worked out for a finish that comes in from the floor: for a tip-in by a man
+         already beside the hoop it could be the square foot the tip-in carries him to (half a foot apart for most of a second, both in the air and so neither steered
+         away). If it is within 2.4 ft of the way he comes in and goes up, the other man goes up at the point round the front of the rim that is farthest from it. */
+      if (clip === 'tip_in') { const pts = []; for (let u = -.6; u <= F.land + .2; u += .1) pts.push(posAt(a, t0 + u));
+        const nearD = (x, z) => pts.reduce((m, q) => Math.min(m, Math.hypot(x - q.x, z - q.z)), 1e9); let bd = nearD(finSpot[0], finSpot[1]);
+        if (bd < 2.4) for (const th of [0, .785, 1.571, 2.356, 3.142]) { const x = rimW[0] + Math.cos(th) * 2.6, z = rimW[2] - ATK * Math.sin(th) * 2.6, d = nearD(x, z); if (d > bd) { bd = d; finSpot = [x, z]; } } } }
     if (F) { const cs = Math.cos(rc.yaw), sn = Math.sin(rc.yaw); finAt = dunk ? [rimW[0], rimW[2]] : [q.x + (F.x * cs + F.z * sn) * a.sc, q.z + (-F.x * sn + F.z * cs) * a.sc]; }
     const tRel = dunk ? tRim : tRim - .04;   // a layup leaves the hand just before the top
     /* the ball comes up into the finishing hand at the gather, a third of a second before his feet leave: until then it is still being dribbled, or still at his chest from
@@ -1102,7 +1157,13 @@ function choreograph(p) {
     // ---- turnover ----
     if (p.stl != null) {
       const thief = def[p.stl]; GS.thief = thief; const victim = off[p.to]; GS.victim = victim;
-      if (victim === handler) { // pokes the dribble away
+      /* h2u: a steal is drawn from where the thief is. Any defender can be the thief and any attacker the man robbed, and the picture was always one of two: the
+         ball-handler's dribble poked away, or his pass to the man robbed picked off, with the thief sent to a fixed spot for it from wherever he stood. He came
+         14 to 37 ft across the floor at a sprint to a pass that had not been thrown yet, stopped dead in the lane, and was off again. Now the man robbed has the
+         ball when it goes (it is passed to him first if he is not the ball-handler), the dribble is poked away only by the man guarding it, and otherwise he
+         throws the pass that goes nearest the thief: a step or two into the lane from where the thief already is. */
+      const mine = off[p.stl];
+      if (victim === handler && mine === handler) { // pokes the dribble away
         /* h2n: the steal waits for the thief. It ran on a fixed clock, and a man who had 25 ft to come was still 8 ft off when he "poked" it: the ball left the dribbler
            by itself and rolled to him through a teammate's feet. */
         const mt = move(thief, Ta + .2, Ta + 1.0, ...W(-10, 19)), Tp = Ta + Math.max(0, mt.t1 - (Ta + 1.0));
@@ -1112,18 +1173,34 @@ function choreograph(p) {
         ev(Tp + 1.05, () => { banner(`${thief.name} STEALS IT`, 'big', 1.4); crowd(.35, 1); });
         move(thief, Tp + 1.6, Tp + 2.4, ...W(-8, 8)); act(thief, Tp + 1.6, Tp + 2.5, 'dribble'); t = Tp + 2.4; move(victim, Tp + 1.4, Tp + 2.4, ...W(-6, 12));
       } else { // jumps the passing lane
-        const [vx, vz] = W(...HOME[p.to]); move(victim, Ta, Ta + .8, vx, vz);
-        let tp = Ta + .9; const dur = .5;
-        /* h2l: he steps to where the ball will be when he takes it: 62% of the way along the pass, from where the passer will be standing when he throws it. It was the midpoint
-           from where the passer stood when the possession was planned (often still in the backcourt), so the ball flew toward its target and then jumped 19 to 28 ft to him. */
-        const hp = HOLD_FIX ? posAt(handler, tp) : handler; const mx = HOLD_FIX ? hp.x + (vx - hp.x) * .62 : (handler.x + vx) / 2, mz = HOLD_FIX ? hp.z + (vz - hp.z) * .62 : (handler.z + vz) / 2;
+        let psr = handler, tGot = Ta;
+        if (victim !== handler) { const qm = move(victim, Ta, Ta + .8, ...W(...HOME[p.to])), t1p = Math.max(Ta + .9, qm.t1 + .1); act(handler, Ta - .4, t1p, 'dribble'); tGot = pass(handler, victim, t1p, .42); psr = victim; }
+        const two = psr !== handler, dur = .5; let tp = two ? tGot + .5 : Ta + .9;
+        /* (h2l: he steps to where the ball will be when he takes it, on the line from where the passer will be standing when he throws it. h2u: and that is the point of
+           the pass nearest him, between three and eight tenths of the way along it; it was always 62%) */
+        /* (the off-ball drift is filled in first, as it is before a shot: a defender off the ball sinks toward the lane and the ball, and where he has sunk to is where he
+           steals it from) */
+        const tj0 = two ? Math.max(Ta + .2, tp - .6) : Ta + .2; if (two) hold(victim, tGot, 99, 'hold'); fixHolds(); fillLife(tj0);
+        const lm = thief.moves[thief.moves.length - 1], tj = Math.max(tj0, lm ? lm.t1 : 0), th0 = posAt(thief, tj), hp = posAt(psr, tp); let pk = null;
+        for (const o of off) { if (o === psr) continue; const q = posAt(o, tp), dx = q.x - hp.x, dz = q.z - hp.z, L2 = dx * dx + dz * dz; if (L2 < 49 && pk) continue;
+          const f = L2 < 49 ? .62 : clamp(((th0.x - hp.x) * dx + (th0.z - hp.z) * dz) / L2, .3, .8), mx = hp.x + dx * f, mz = hp.z + dz * f, d = Math.hypot(mx - th0.x, mz - th0.z) + (L2 < 49 ? 50 : o === mine ? -2 : 0);   /* (his own man's pass is the one he is watching) */
+          if (!pk || d < pk.d) pk = { o, f, d, mx, mz }; }
+        const rcv = pk.o, f = pk.f, mx = pk.mx, mz = pk.mz, thRun = Math.hypot(mx - th0.x, mz - th0.z) > 5;
         /* h2n: and the pass is thrown when he can be in the lane for it (a thief with too far to come took the ball out of the air from 10 ft away) */
-        { const mt = move(thief, Ta + .2, tp + dur * .6, mx, mz, { lin: true }); tp = Math.max(tp, mt.t1 - dur * .6); }
-        act(handler, Ta - .4, tp, 'dribble'); ballPlan.push({ t0: tp, t1: tp + dur * .62, pass: { from: handler, to: victim, kind: 'chest', cut: .62 } }); act(handler, tp - .3, tp + .2, 'chestpass');
-        act(thief, tp + dur * .3, tp + dur * .9, 'poke');
-        hold(thief, tp + dur * .62, 99); act(thief, tp + dur * .55, tp + dur + .3, 'catch');
-        ev(tp + dur * .6, () => { banner(`${thief.name} JUMPS THE LANE`, 'big', 1.4); crowd(.35, 1); });
-        move(thief, tp + dur + .1, tp + dur + 1.1, ...W(-6, 6)); act(thief, tp + dur + .1, tp + dur + 1.2, 'dribble'); t = tp + dur + 1.1;
+        /* h2u: with more than a step or two to come he takes it on the move: he slows into the lane only as far as the turn up the floor asks (a corner like any other in a
+           path), takes the ball as he bends and goes. He came in at a flat 19 ft/s, stopped dead in one frame and stood for a third of a second. The corner is laid a
+           little off the ball's line so that his rounded path, not the corner, is where the ball is when he takes it. */
+        const mt = move(thief, tj, tp + dur * f - .01, mx, mz, thRun ? {} : { lin: true }); tp = Math.max(tp, mt.t1 - dur * f + .01); const tx = tp + dur * f;
+        if (!two) act(handler, Ta - .4, tp, 'dribble');
+        ballPlan.push({ t0: tp, t1: tx, pass: { from: psr, to: rcv, kind: 'chest', cut: f } }); act(psr, tp - .3, tp + .2, 'chestpass');
+        act(thief, tx - .16, tx + .14, 'poke');
+        hold(thief, tx, 99); act(thief, tx - .035, tx + .49, 'catch');
+        ev(tx - .01, () => { banner(`${thief.name} JUMPS THE LANE`, 'big', 1.4); crowd(.35, 1); });
+        if (thRun) { const om = move(thief, mt.t1, mt.t1 + 1.0, ...W(-6, 6));
+          for (let k = 0; k < 3; k++) { const d = drawPos(thief, tx), ex = d.x - mx, ez = d.z - mz; if (Math.hypot(ex, ez) < .05) break; mt.x -= ex; mt.z -= ez; om.sx = mt.x; om.sz = mt.z; }
+          act(thief, tx + .29, Math.max(tx + 1.39, om.t1 + .1), 'dribble'); }
+        else { move(thief, tx + .29, tx + 1.29, ...W(-6, 6)); act(thief, tx + .29, tx + 1.39, 'dribble'); }
+        t = tx + 1.29;
       }
       ev(t, () => { GS.lastEnd = 'stl'; }); return finish(t + .2, 'stl');
     }
@@ -1155,17 +1232,21 @@ function choreograph(p) {
   if (p.foul != null && !isPut) {
     // non-shooting foul before the bonus: whistle, the offense takes it out on the side and runs the set
     const f = def[p.foul] || def[0]; const [dx, dz] = W(-10, 24);
-    move(handler, Ta, Ta + 1.0, dx, dz); act(handler, Ta - .4, Ta + 1.1, 'dribble');
+    const dm = move(handler, Ta, Ta + 1.0, dx, dz); act(handler, Ta - .4, Ta + 1.1, 'dribble');
     move(f, Ta + .1, Ta + .9, dx - 2 * ATK, dz - 1.5 * ATK, { shuffle: true }); act(f, Ta + .7, Ta + 1.2, 'reachin');
     ev(Ta + .95, () => { blowWhistle(); banner(`FOUL — ${f.name} · ${team(p.off).abbr} BALL ON THE SIDE`, 'bad', 1.5); });
-    const [ix, iz] = W(-27.5, 20), [px, pz] = W(-16, 15); const tIn = Ta + 2.6; const wing = off[1] === handler ? off[2] : off[1];
-    hold(handler, Ta + 1.0, tIn, 'hold'); move(handler, Ta + 1.2, Ta + 2.4, ix, iz); move(wing, Ta + 1.2, Ta + 2.3, px, pz); faceTo(handler, Ta + 1.2, 'rim'); faceTo(wing, Ta + 1.2, 'ball');
-    let tp = pass(handler, wing, tIn, .42); hold(wing, tp, tp + .85, 'hold'); move(handler, tp + .05, tp + .95, ...W(-13, 19));
-    tp = pass(wing, handler, tp + .85, .4); hold(handler, tp, 99); act(handler, tp, tp + 1.6, 'dribble');
-    move(handler, tp + .1, tp + 1.3, ...H(0)); move(wing, tp + .1, tp + 1.4, ...H(off.indexOf(wing)));
+    const [ix, iz] = W(-27.5, 20), [px, pz] = W(-16, 15); const wing = off[1] === handler ? off[2] : off[1];
+    /* h2u: the whistle has gone and the ball is dead: he peels off his drive and jogs it to the sideline, steps back in and jogs to the top. Each leg was given a second
+       or so whatever its length, so he stopped dead at the whistle and then ran 18 ft to the sideline at a sprinter's pace (19 ft/s, 0, 20 on every one of these). The
+       throw-in and the pass back wait for him. */
+    const wk = amble(handler, dm.t1, Ta + 2.4, ix, iz, 9), wm = amble(wing, Ta + 1.2, Ta + 2.3, px, pz, 10), tIn = Math.max(Ta + 2.6, wk.t1 + .25, wm.t1 + .1);
+    hold(handler, Ta + 1.0, tIn, 'hold'); faceTo(handler, Ta + 1.2, 'rim'); faceTo(wing, Ta + 1.2, 'ball');
+    let tp = pass(handler, wing, tIn, .42); const si = amble(handler, tp + .05, tp + .95, ...W(-13, 19), 10), tb = Math.max(tp + .85, si.t1 - .45); hold(wing, tp, tb, 'hold');
+    tp = pass(wing, handler, tb, .4); hold(handler, tp, 99); act(handler, tp, tp + 1.6, 'dribble');
+    const um = amble(handler, tp + .1, tp + 1.3, ...H(0), 10); move(wing, tp + .1, tp + 1.4, ...H(off.indexOf(wing)));
     off.forEach((a, i) => { if (a !== handler && a !== wing) move(a, Ta + 1.2, Ta + 2.8 + i * .1, ...H(i)); });
     matchUp(Ta + 1.2, tp + 1.2, false); ev(tIn, () => { shotClockT = 14; });
-    Ta = tp + 1.3;
+    Ta = Math.max(tp + 1.3, um.t1);
   }
 
   // ---- shot archetypes ----
@@ -1181,7 +1262,8 @@ function choreograph(p) {
     if (HAS('tip_in') && FIN.tip_in) {
       hold(a, tp0, tp0 + .2, 'hold'); shotT = finishAtRim(a, tp0 + 1.2, 0, 'tip_in');
       let cd = null, cdL = 8; if (p.blk == null && finSpot) for (const d of def) { const q = posAt(d, .1), L = Math.hypot(finSpot[0] - q.x, finSpot[1] - q.z); if (L < cdL) { cdL = L; cd = d; } }
-      for (const o of [...off, ...def]) { if (o === a || o === reb || o === cd || (p.blk != null && def[p.blk] === o)) continue; const q = posAt(o, .1), dx = q.x - rimW[0], dz = q.z - rimW[2], L = Math.hypot(dx, dz) || 1, want = Math.max(5.2, L - 2.5);
+      /* (h2u: and if he is not going up, he gives the tip-in its room with the rest) */
+      for (const o of [...off, ...def]) { if (o === a || o === reb || (o === cd && p.contested && HAS('block')) || (p.blk != null && def[p.blk] === o)) continue; const q = posAt(o, .1), dx = q.x - rimW[0], dz = q.z - rimW[2], L = Math.hypot(dx, dz) || 1, want = Math.max(5.2, L - 2.5);
         const tx = clamp(rimW[0] + dx / L * want, -24, 24), tz = ATK * Math.min((rimW[2] + dz / L * want) * ATK, 45.5); if (Math.hypot(tx - q.x, tz - q.z) > .8) move(o, .2, 1.2, tx, tz, { shuffle: def.includes(o) }); }
       if (cd) { contestAct(cd, shotT - .8, shotT + .5, p.contested, shotT - .3); defenderClose = cd; }
     } else {
@@ -1204,7 +1286,10 @@ function choreograph(p) {
       if (drv !== handler) { move(drv, Ta, Ta + .7, wx, wz); tp = pass(handler, drv, Ta + .8, .42); hold(drv, tp, 99); } else if (isTrans) tp = Ta - .15; else { move(drv, Ta, Ta + .6, wx, wz); tp = Ta + .7; }
       const t0 = Math.max(tp + .15, lastT(drv)), dm = move(drv, t0, t0 + 1.0, ...W(side * 9, 34), { lin: true }), t1d = dm.t1; act(drv, t0 - .2, t1d + .4, 'dribble');      // hard drive to the edge of the paint
       const dd = def[off.indexOf(drv)]; move(dd, t0 + .05, t1d + .05, ...W(side * 6, 33), { shuffle: true });                 // on-ball trails on the hip
-      const hd = def[p.shooter]; move(hd, t1d - .75, t1d - .05, ...W(side * 6, 37), { shuffle: true });                        // shooter's man helps at the rim
+      /* h2u: the shooter's man stunts at the drive and gets back out: a step or two in for a shot that is going to be contested, half-way to the paint for one that is
+         going to be open. He went all the way to the rim and all the way back in the time the pass took: 10 to 16 ft each way, in a defensive slide, at 21 ft/s. */
+      const hd = def[p.shooter]; { const gL = Math.hypot(rimW[0] - spotW[0], rimW[2] - spotW[1]) || 1, gx = spotW[0] + (rimW[0] - spotW[0]) / gL * 4.5, gz = spotW[1] + (rimW[2] - spotW[1]) / gL * 4.5, [px, pz] = W(side * 6, 37), f = p.contested ? .35 : .6;
+        move(hd, t1d - .75, t1d - .05, gx + (px - gx) * f, gz + (pz - gz) * f, { shuffle: true }); }                           // shooter's man helps toward the paint
       const tk = t1d + .05; tp = pass(drv, sh, tk, .38); move(drv, tk + .3, tk + 1.3, ...W(side * 13, 29));                   // kick-out, then relocate
       hold(sh, tp, tp + .12, 'hold'); shotT = jumper(sh, tp + .1, 'spot');
       guardSpot(p.shooter, tk + .05, tp + .5 + (p.contested ? 0 : .35), p.contested ? 3.9 : 6); contestAct(hd, tp + .25, tp + 1.3, p.contested, tp + .55); defenderClose = hd;
@@ -1223,12 +1308,19 @@ function choreograph(p) {
        went up as a layup and counted three. The ball-handler comes off the screen the other way, away from where he pops. */
     const pop = finisher === scr && (p.st === 'three' || p.st === 'midrange'), useLeft = pop ? -zs : zs;
     const [hx, hz] = W(0, 14); const [sx0, sz0] = W(-useLeft * 1.6, 17.5);   // screener sets up beside the on-ball defender
-    act(handler, Ta - .4, Ta + 2.4, 'dribble'); { const sm = move(scr, Ta, Ta + .9, sx0, sz0); act(scr, Math.max(Ta + .7, sm.t1 - .15), Ta + 1.9, 'screen', HAS('screen') ? { clip: 'screen', loop: true } : {}); }
-    const [ex, ez] = W(useLeft * 9, 24); move(handler, Ta + 1.0, Ta + 2.1, ex, ez);   // comes off the screen toward the elbow
-    const onball = def[0]; move(onball, Ta + 1.05, Ta + 2.3, ex - useLeft * 3 * ATK, ez - 3 * ATK, { shuffle: true });   // trails over the top
+    /* h2u: the play waits for the screen. The screener was given .9 s to get there from wherever he was, and from the dunker spot or the corner that is 21 to 31 ft: he
+       was still on his way when the ball-handler 'came off' him, arrived as his roll was due and ran straight through the spot (the screen lasted a twentieth of a
+       second on the ones measured). The ball-handler keeps his dribble at the top until the screen is set. */
+    { const Ta0 = Ta, sm = move(scr, Ta, Ta + .9, sx0, sz0); Ta = Math.max(Ta, sm.t1 - .9); act(handler, Ta0 - .4, Ta + 2.4, 'dribble'); act(scr, Math.max(Ta + .7, sm.t1 - .15), Ta + 1.9, 'screen', HAS('screen') ? { clip: 'screen', loop: true } : {}); }
+    /* h2u: when the shot is his own he comes off the screen on the way to it. He always went to the elbow first, and for a three from the top that was 17 ft in and the
+       same 12 ft straight back out to the line (18 ft/s, 1, 18). He turns the corner of the screen and goes on to his spot; a three from the top is taken a couple of
+       steps to the side he came off, behind the line. */
+    const own = finisher === handler, topThree = own && Math.abs(zone[0]) < 6 && zone[1] < 22; if (topThree) { const [qx, qz] = W(useLeft * 5.5, 16.3); spotW[0] = qx; spotW[1] = qz; }
+    const [ex, ez] = own ? (topThree ? spotW : W(useLeft * 4.5, 18)) : W(useLeft * 9, 24); const em = move(handler, Ta + 1.0, own ? Ta + 1.6 : Ta + 2.1, ex, ez);   // comes off the screen toward the elbow
+    const onball = def[0]; { const bL = Math.hypot(hx - spotW[0], hz - spotW[1]) || 1, [tx, tz] = own ? [spotW[0] + (hx - spotW[0]) / bL * 3.5, spotW[1] + (hz - spotW[1]) / bL * 3.5] : [ex - useLeft * 3 * ATK, ez - 3 * ATK]; move(onball, Ta + 1.05, Ta + 2.3, tx, tz, { shuffle: true }); }   // trails over the top
     const [rx, rz] = W(useLeft * 2.5, 37); const popM = pop ? move(scr, Ta + 1.6, Ta + 2.6, spotW[0], spotW[1]) : move(scr, Ta + 1.6, Ta + 2.7, rx, rz, { lin: true });   // roll, or pop
     const bigD = def[scr === off[4] ? 4 : 3]; move(bigD, Ta + 1.2, Ta + 2.2, ...W(useLeft * 5, 30), { shuffle: true });
-    if (finisher === handler) { move(handler, Ta + 2.1, Ta + 2.5, spotW[0], spotW[1]); shotT = jumper(handler, Ta + 2.5, 'pullup'); contestAct(onball, Ta + 2.6, Ta + 3.5, true, Ta + 2.95); defenderClose = onball; t = Ta + 3.0; }
+    if (finisher === handler) { const sm = topThree ? em : move(handler, em.t1, em.t1 + .4, spotW[0], spotW[1]), ts = Math.max(Ta + 2.0, sm.t1); shotT = jumper(handler, ts, 'pullup'); contestAct(onball, ts + .1, ts + 1.0, true, ts + .45); defenderClose = onball; t = ts + .5; }
     else if (pop) { const tp = pass(handler, scr, Math.max(Ta + 2.2, popM.t1 - .3), .5); hold(scr, tp, tp + .15, 'hold'); shotT = jumper(scr, tp + .12, 'spot');
       guardSpot(p.shooter, Math.max(Ta + 2.25, tp - .9), tp + .6, p.contested ? 3.9 : 7); contestAct(def[p.shooter], tp + .25, tp + 1.3, p.contested, tp + .55); defenderClose = def[p.shooter]; t = tp + .7; }
     else if (finisher === scr) { const tp = pass(handler, scr, Ta + 2.15, .42, 'bounce'); hold(scr, tp, tp + .15, 'hold'); shotT = finishAtRim(scr, tp + .55, useLeft * 2.2); move(bigD, Ta + 2.2, tp + .5, ...W(useLeft * 2, 39), { shuffle: true }); contestAct(bigD, tp + .2, tp + 1.2, p.contested, tp + .5); defenderClose = bigD; t = tp + 1.1; }
@@ -1238,11 +1330,20 @@ function choreograph(p) {
       move(o, Ta + .2, Ta + 1.6, ...W(qx, qz)); } });
   } else if (pt === 'iso' || pt === 'drive') {
     const a = (pt === 'drive' && assister) ? assister : finisher || handler; const [wx, wz] = pt === 'iso' ? W(zone[0] >= 0 ? 15 : -15, 22) : W((zone[0] >= 0 ? 1 : -1) * 8, 15.5);   /* h2n: a driver takes it in the slot (was the point guard's own spot) */
-    let tp = Ta;
+    let tp = Ta, clearSide = 0;
     if (a !== handler) { move(a, Ta, Ta + .7, wx, wz); act(handler, Ta - .3, Ta + .9, 'dribble'); tp = pass(handler, a, Ta + .9, .45); hold(a, tp, tp + .2, 'triple'); tp += .2; }
     const d = def[off.indexOf(a)];
-    if (pt === 'iso') { act(a, tp, tp + 1.5, 'sizeup'); hold(a, ballAt, 99); const [jx, jz] = W((zone[0] >= 0 ? 1 : -1) * 13, 23); move(a, tp + .5, tp + 1.0, jx, jz); move(a, tp + 1.0, tp + 1.5, wx + (wx > 0 ? -2 : 2), wz - 1 * ATK);
-      move(d, tp + .1, tp + 1.5, lerp(wx, rimW[0], .18), lerp(wz, rimW[2], .18), { shuffle: true });
+    if (pt === 'iso') { hold(a, ballAt, 99);
+      /* h2u: he sizes his man up where the play is going to start from, and gets there at a dribble. The size-up was written for a man who has just caught it on the wing:
+         a two-foot jab and back. The point guard with the ball at the top was given the same two moves, so his 'jab' was a 16 ft sprint to the wing in half a second,
+         and then for a shot from the top he sprinted back across to it (18 ft/s, 0, 16 on every one). Now he takes it to the wing first, or for a shot from the middle
+         of the floor stays in the slot beside where he is, and jabs from there; the wing on that side drops to the corner to give him the room. */
+      const cen = Math.abs(zone[0]) < 6, sb = cen && p.st !== 'at_rim' && HAS('stepback') ? capStart('stepback') : null, sg = cen ? (sb && sb[0] * ATK < 0 ? -1 : 1) : zone[0] >= 0 ? 1 : -1;
+      const ia = a === handler ? (cen ? [sg * 6, 15.5] : [sg * 15, 22]) : [wx * ATK, wz * ATK], [ix, iz] = W(...ia);
+      if (a === handler) { const gm = amble(a, tp, tp + .6, ix, iz, 10.5); if (mvLen(gm) > 3) { act(a, tp - .3, gm.t1 + .1, 'dribble'); move(d, tp + .1, gm.t1 + .1, lerp(ix, rimW[0], .18), lerp(iz, rimW[2], .18), { shuffle: true }); tp = gm.t1; }
+        if (!cen && !['lc', 'rc'].includes(p.zone)) clearSide = sg; }
+      act(a, tp, tp + 1.5, 'sizeup'); const [jx, jz] = W(ia[0] - sg * 2, ia[1] + 1); move(a, tp + .5, tp + 1.0, jx, jz); move(a, tp + 1.0, tp + 1.5, ...W(ia[0] - sg * 2, ia[1] - 1));
+      move(d, tp + .1, tp + 1.5, lerp(ix, rimW[0], .18), lerp(iz, rimW[2], .18), { shuffle: true });
       if (p.st === 'at_rim') { act(a, tp + 1.5, tp + 2.3, 'dribble'); shotT = finishAtRim(a, tp + 2.5, zone[0] >= 0 ? 3 : -3); move(d, tp + 1.5, tp + 2.3, ...W(zone[0] >= 0 ? 2.5 : -2.5, 35), { shuffle: true }); contestAct(d, tp + 2.1, tp + 3.1, p.contested, tp + 2.5); }
       else { move(a, tp + 1.5, tp + 2.2, spotW[0], spotW[1]); act(a, tp + 1.5, tp + 2.3, 'dribble'); shotT = jumper(a, tp + 2.3, 'pullup'); move(d, tp + 1.5, tp + 2.4, lerp(spotW[0], rimW[0], .15), lerp(spotW[2 - 1], rimW[2], .15), { shuffle: true }); contestAct(d, tp + 2.3, tp + 3.3, p.contested, tp + 2.75); }
       defenderClose = d; t = Math.max(t, shotT + .6);
@@ -1254,7 +1355,7 @@ function choreograph(p) {
         const tpp = pass(a, finisher, tp + 1.65, .3, 'bounce'); hold(finisher, tpp, tpp + .1, 'hold'); shotT = finishAtRim(finisher, tpp + .45, -side * 2); const fd = def[p.shooter]; move(fd, tp + .5, tpp + .4, ...W(-side * 3, 40), { shuffle: true }); contestAct(fd, tpp + .1, tpp + 1.1, p.contested, tpp + .45); defenderClose = fd; t = tpp + 1.2; }
       else { shotT = finishAtRim(a, tp + 1.9, side * 3.2); contestAct(d, tp + 1.5, tp + 2.5, p.contested, tp + 1.9); defenderClose = d; t = tp + 2.2; }
     }
-    off.forEach((o, i) => { if (o !== a && o !== finisher) move(o, Ta + .2, Ta + 1.5, ...(i === 4 ? W(zone[0] >= 0 ? -8 : 8, 37) : i === 3 ? W(zone[0] >= 0 ? -20 : 20, 38) : H(i))); });
+    off.forEach((o, i) => { if (o !== a && o !== finisher) { const hm = H(i); move(o, Ta + .2, Ta + 1.5, ...(i === 4 ? W(zone[0] >= 0 ? -8 : 8, 37) : i === 3 ? W(zone[0] >= 0 ? -20 : 20, 38) : clearSide && hm[0] * ATK * clearSide > 10 ? W(clearSide * 22, 40) : hm)); } });
   } else if (pt === 'post') {
     const big = finisher; const side = zone[0] >= 0 ? 1 : -1; const [bx, bz] = W(side * 7.5, 34.5); const feeder = assister && assister !== big ? assister : handler;
     move(big, Ta, Ta + .8, bx, bz); const [fx, fz] = W(side * 17, 25); if (feeder !== handler) { move(feeder, Ta, Ta + .7, fx, fz); act(handler, Ta - .3, Ta + .8, 'dribble'); }
@@ -1264,10 +1365,14 @@ function choreograph(p) {
     shotT = jumper(big, tp + 1.9, 'post'); contestAct(d, tp + 2.0, tp + 3.0, true, tp + 2.35); defenderClose = d; t = tp + 2.6;
     off.forEach((o, i) => { if (o !== big && o !== feeder) move(o, Ta + .2, Ta + 1.6, ...W(i === 0 ? -side * 4 : i === 1 ? -side * 19 : -side * 20, i === 0 ? 15 : i === 1 ? 26 : 38)); });
   } else if (pt === 'cut') {
-    const cutter = finisher; const feeder = assister && assister !== cutter ? assister : handler; const side = zone[0] >= 0 ? 1 : -1;
-    const [fx, fz] = W(side * 16, 24); if (feeder !== handler) { move(feeder, Ta, Ta + .7, fx, fz); act(handler, Ta - .3, Ta + .9, 'dribble'); }
-    let tp = feeder !== handler ? pass(handler, feeder, Ta + .85, .4) : Ta + .9; if (feeder !== handler) { hold(feeder, tp, tp + .9, 'hold'); } else act(handler, Ta - .3, tp + .8, 'dribble');
-    const [c0x, c0z] = W(-side * 17, 27); move(cutter, Ta, Ta + .6, c0x, c0z); move(cutter, tp + .2, tp + 1.3, ...W(-side * 2, 36.5), { lin: true });
+    const cutter = finisher; const feeder = assister && assister !== cutter ? assister : handler; const cl = cutter.moves[cutter.moves.length - 1], cqx = cl ? cl.x : cutter.planX, cqz = cl ? cl.z : cutter.planZ, wingD = s => { const [x, z] = W(-s * 17, 27); return Math.hypot(x - cqx, z - cqz); };
+    /* h2u: a cut to the middle comes from the wing its cutter is nearer. The side was the shot zone's, and a zone in the middle has none, so it was always the same wing: straight after his own offensive rebound a cutter under the rim was sent across the floor to it, was still on his way out when the pass came, and was turned round on the spot to run the finish in (a 178 degree turn into a dunk). In a set he is at his wing already and nothing changes. */
+    const side = zone[0] > 0 ? 1 : zone[0] < 0 ? -1 : (wingD(-1) < wingD(1) - .5 ? -1 : 1);
+    /* h2u: and the play waits for him to get there, as the pick-and-roll waits for its screen: the feed and the cut are timed from when he reaches his wing, not from when the action was due. */
+    const [c0x, c0z] = W(-side * 17, 27); const Ta0 = Ta, cm0 = move(cutter, Ta, Ta + .6, c0x, c0z); Ta = Math.max(Ta, cm0.t1 - 1.1);
+    const [fx, fz] = W(side * 16, 24); if (feeder !== handler) { move(feeder, Ta, Ta + .7, fx, fz); act(handler, Ta0 - .3, Ta + .9, 'dribble'); }
+    let tp = feeder !== handler ? pass(handler, feeder, Ta + .85, .4) : Ta + .9; if (feeder !== handler) { hold(feeder, tp, tp + .9, 'hold'); } else act(handler, Ta0 - .3, tp + .8, 'dribble');
+    move(cutter, tp + .2, tp + 1.3, ...W(-side * 2, 36.5), { lin: true });
     const cd = def[p.shooter]; move(cd, Ta + .1, tp + .3, ...W(-side * 14, 30), { shuffle: true }); move(cd, tp + .6, tp + 1.6, ...W(-side * 5, 37), { shuffle: true });   // a step late
     const tpp = pass(feeder, cutter, tp + .75, .4, 'bounce'); hold(cutter, tpp, tpp + .1, 'hold'); shotT = finishAtRim(cutter, tpp + .55, -side * 2.2); contestAct(cd, tpp + .3, tpp + 1.3, p.contested, tpp + .55); defenderClose = cd; t = tpp + 1.2;
     off.forEach((o, i) => { if (o !== cutter && o !== feeder) move(o, Ta + .2, Ta + 1.6, ...(i === 4 ? W(side * 8, 38) : H(i))); });
@@ -1410,10 +1515,15 @@ function choreograph(p) {
     const shooterIdx = off.indexOf(shooterA); const [lx, lz] = W(0, COURT.FT_Z - 1.15); const rimV = V3(...RIM());   // toes just behind the line (the actor's origin is the hips)
     // everyone to the lane: offense/defense alternate on the blocks
     const spotsL = [[10, 40], [-10, 40], [10, 37], [-10, 37], [10, 34]]; let k = 0;   // outside the 16-ft lane, on the lane-space marks
-    const lane = [def[4], def[3], off[4], off[3], def[2]]; /* defense takes the low spots on both sides, offense the next ones up */ lane.forEach((a, i) => { const [x, z] = W(...spotsL[i]); move(a, t0 - .9, t0 + .4 + i * .08, x, z); act(a, t0 + .3, t0 + 99, 'laneWait'); });
-    const others = [...off, ...def].filter(a => !lane.includes(a) && a !== shooterA); others.forEach((a, i) => { move(a, t0 - .9, t0 + .6, ...W(i % 2 ? -18 : 18, 22 - i * 2)); act(a, t0 + .5, t0 + 99, 'ftWait'); });   // the two up top stand and watch, upright (no defensive crouch)
     const walk = move(shooterA, t0 - .9, t0 + .2, lx, lz); walk.t1 = Math.max(walk.t1, walk.t0 + Math.hypot(walk.x - walk.sx, walk.z - walk.sz) / 11);   // a finisher landing under the rim walks back, he doesn't teleport
     faceTo(shooterA, t0 - .9, 'rim'); const atLine = walk.t1 + .3;
+    /* h2u: and the other nine walk to their places. They had a second and a half to get there from wherever the foul left them, which for a man 25 ft away was a sprint:
+       the whistle went and ten men scattered at full speed, the man who had been driving turning on the spot to do it. There are four or five seconds before the first
+       one goes up, so they take them: about 7 ft/s, quicker only for a man who would not otherwise be set by the time the shooter has his dribbles. (And a big who is
+       the shooter goes straight to the line: he was sent to a lane space first.) */
+    const stroll = (a, t1, x, z) => { const m = move(a, t0 - .9, t1, x, z); m.t1 = Math.max(m.t1, Math.min(m.t0 + mvLen(m) / 7, Math.max(m.t1, atLine + 2.2))); return m; };
+    const lane = [def[4], def[3], off[4], off[3], def[2]]; /* defense takes the low spots on both sides, offense the next ones up */ lane.forEach((a, i) => { if (a === shooterA) return; const [x, z] = W(...spotsL[i]); stroll(a, t0 + .4 + i * .08, x, z); act(a, t0 + .3, t0 + 99, 'laneWait'); });
+    const others = [...off, ...def].filter(a => !lane.includes(a) && a !== shooterA); others.forEach((a, i) => { stroll(a, t0 + .6, ...W(i % 2 ? -18 : 18, 22 - i * 2)); act(a, t0 + .5, t0 + 99, 'ftWait'); });   // the two up top stand and watch, upright (no defensive crouch)
     // the lead official stands under the basket and feeds the shooter; the shooter takes his dribbles before each attempt
     const ref = REFS.find(r => r.refRole === 'lead') || REFS[1] || null; const [ox, oz] = W(2.5, 45.5); let feedAt = atLine + .4;
     const restT = Math.max(ballAt, t0 - .3);   // after the ball has dropped through / come off the rim, it goes dead until the official has it
@@ -1451,7 +1561,7 @@ const FOOT_H = .25;
 function stepActor(a, t, dt) {
   const B = a.bones;
   // position + facing from the plan
-  const P = posAt(a, t); if (a.ox || a.oz) { P.x += a.ox; P.z += a.oz; const ov = Math.hypot(a.odx || 0, a.odz || 0); if (!P.moving && ov > 1.2) { P.moving = true; P.spd = Math.max(ov, 3); P.dir = Math.atan2(a.odx, a.odz); P.mv = P.mv || { shuffle: true }; } }   // h2n: stepping out of a passing lane, or off another man's spot
+  const P = drawPos(a, t); if (a.ox || a.oz) { P.x += a.ox; P.z += a.oz; const ov = Math.hypot(a.odx || 0, a.odz || 0); if (!P.moving && ov > 1.2) { P.moving = true; P.spd = Math.max(ov, 3); P.dir = Math.atan2(a.odx, a.odz); P.mv = P.mv || { shuffle: true }; } }   // h2n: stepping out of a passing lane, or off another man's spot
   const dx = P.x - a.x, dz = P.z - a.z; const spd = Math.hypot(dx, dz) / Math.max(dt, 1e-3);
   a.x = P.x; a.z = P.z; a.speed = lerp(a.speed, P.moving ? Math.min(spd, P.spd * 1.1 + 2) : 0, 1 - Math.exp(-dt * 10));
   let cur = actAt(a, t);
@@ -1752,7 +1862,8 @@ function frame(now) {
    next half second are eased apart, each to the side he is already on: a man with the ball or on a captured run (a dunk, a pull-up) keeps his line and the other gives
    all the ground. It is a smoothed offset on top of the plan, so every play gets it. */
 function clearLanes(t, dt) {
-  const n = actors.length, P = actors.map(a => posAt(a, t)), Q = actors.map(a => posAt(a, t + .12)), R = 1.9, rim = RIM();
+  /* h2u: (worked out on where the men are drawn, which round a corner is not where the plan has them: drawPos, not posAt) */
+  const n = actors.length, P = actors.map(a => drawPos(a, t)), Q = actors.map(a => drawPos(a, t + .12)), R = 1.9, rim = RIM();
   /* (the offsets are worked out on where the men are, offsets included, and each frame's are the last frame's, eased a little back toward the plan and then pushed out
      again as far as each rule needs. They were worked out on the plan alone: a defender eased off the ball-handler was eased into the man next to him, and stayed there.) */
   const air = actors.map(a => a.clipName === 'block' && a.clipW > .5), dec = Math.exp(-dt * 2.2), O = actors.map((a, i) => [(a.ox || 0) * (air[i] ? 1 : dec), (a.oz || 0) * (air[i] ? 1 : dec)]);   // (a man in the air is not steered, back to the plan or anywhere else)
@@ -1760,9 +1871,9 @@ function clearLanes(t, dt) {
   /* (the test is where he will be when the ball gets to him, not where he is now: a man sprinting up the floor was still five feet from the line when the pass left and in
      it, head high, when the ball arrived) */
   if (running) for (const g of ballPlan) { if (!g.pass || g.pass.cut || g.pass.from.ref || g.pass.to.ref || t < g.t0 - .6 || t >= g.t1) continue;
-    const A = posAt(g.pass.from, g.t0), B = posAt(g.pass.to, g.t1), L = Math.hypot(B.x - A.x, B.z - A.z); if (L <= 3) continue; const ux = (B.x - A.x) / L, uz = (B.z - A.z) / L, nx = -uz, nz = ux, dur = g.t1 - g.t0;
+    const A = drawPos(g.pass.from, g.t0), B = drawPos(g.pass.to, g.t1), L = Math.hypot(B.x - A.x, B.z - A.z); if (L <= 3) continue; const ux = (B.x - A.x) / L, uz = (B.z - A.z) / L, nx = -uz, nz = ux, dur = g.t1 - g.t0;
     actors.forEach((a, i) => { if (a.ref || a === g.pass.from || a === g.pass.to) return; let along = (P[i].x + O[i][0] - A.x) * ux + (P[i].z + O[i][1] - A.z) * uz, tb = t, at = P[i];
-      for (let it = 0; it < 2; it++) { tb = g.t0 + clamp(along / L, 0, 1) * dur; at = tb > t ? posAt(a, tb) : P[i]; along = (at.x + O[i][0] - A.x) * ux + (at.z + O[i][1] - A.z) * uz; }
+      for (let it = 0; it < 2; it++) { tb = g.t0 + clamp(along / L, 0, 1) * dur; at = tb > t ? drawPos(a, tb) : P[i]; along = (at.x + O[i][0] - A.x) * ux + (at.z + O[i][1] - A.z) * uz; }
       if (tb < t - .08 || along <= 1 || along >= L - 1) return;   // it has gone by him, or he is at one end of it
       const dn = (P[i].x + O[i][0] - A.x) * nx + (P[i].z + O[i][1] - A.z) * nz, d = (at.x + O[i][0] - A.x) * nx + (at.z + O[i][1] - A.z) * nz; const sides = g._sd || (g._sd = {}); let sd = sides[i];
       /* he gives way to one side and stays there: a man running along the line was sent left one frame and right the next, and stayed in it. Dead on it, he keeps to the side he is coming from. */
@@ -1841,6 +1952,10 @@ function ballPosAt(t) {
   const r = RIM(); return [r[0], r[2]];
 }
 /** Insert a move into the chain in time order (the choreography pushes in order; this pass fills gaps afterwards). */
+/* h2u: two moves a twentieth of a second apart are one run. move() closes a gap that small when the second one is planned straight after the first; where something else
+   was planned in between, or the first was moved afterwards, the gap stayed and he came to a stop for a frame or two in the middle of a run. */
+function closeGaps() { for (const a of actors) for (let i = 0; i + 1 < a.moves.length; i++) { const A = a.moves[i], B = a.moves[i + 1], g = B.t0 - A.t1;
+    if (g > .012 && g <= JOIN_GAP && !A.rootEnd && !B.rootEnd && !A.thru && !B.thru && !A.herm && !B.herm && mvLen(A) > .5 && mvLen(B) > .5 && Math.hypot(B.sx - A.x, B.sz - A.z) < .05) A.t1 = B.t0; } }
 function insertMove(a, mv) { let i = a.moves.findIndex(m => m.t0 > mv.t0); if (i < 0) i = a.moves.length; a.moves.splice(i, 0, mv); }
 function fixHolds() {   // (see runPossession; it can run more than once)
   if (HOLD_FIX) for (const h of ballPlan) { if (!h.held) continue;
@@ -1929,6 +2044,7 @@ function runPossession(p) {
   fixHolds();
   ballPlan.sort((x, y) => x.t0 - y.t0);
   { const live = ballPlan.find(g => g.shot || g.dunkIn || g.toHand || g.loose || g.flyTo); if (!lifeDone) fillLife(live ? live.t0 - .2 : total - 1); }
+  closeGaps();
   // camera cuts: rim finishes get the baseline angle
   if (CAM.auto) { const rimAct = [...O, ...D].flatMap(a => a.acts).find(c => c.kind === 'dunk' || c.kind === 'layup'); if (rimAct) ev(rimAct.jump - .55, () => cutTo(p.dunk ? 'under' : 'baseline', rimAct.jump + 1.35)); }
   ev(.01, () => { if (CAM.cut && T > CAM.cutUntil) CAM.cut = null; });
