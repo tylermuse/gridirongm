@@ -65,6 +65,9 @@ export interface PlayEvent {
   returnFrom?: number;
   returnYards?: number;
   returnTo?: number;
+  /** A return touchdown whose try is its own event after it (Live Coach): the points this event's score carries for
+   *  the returning team — 6. Unset: the try was taken as good on the play itself and the event carries 7. */
+  returnPoints?: number;
   /** The part of `description` that credits a defender with the tackle or the pass breakup (" Tackled by T. Diggs."),
    *  exactly as it appears there. Code that finds the ball carrier by name cuts it out first, so a defender who shares
    *  a name with an opposing player is never taken for him. Optional: older events and plays with no credit lack it. */
@@ -2286,9 +2289,12 @@ export function deriveScoringPlaysFromEvents(
   // scoring event itself and therefore recorded nothing for live games.
   //
   // A return touchdown (returns.ts: pick-six, scoop-and-score, punt / kick return) is the exception: its event already
-  // carries the 7 it put up, for the team that did NOT have the ball. It can share an event with points still pending
+  // carries the points it put up (7, or 6 when Live Coach runs the try after it: returnPoints), for the team that did
+  // NOT have the ball. A kicked try that follows is folded into the return's own line, like any touchdown's. It can share an event with points still pending
   // from the play before (a field goal, then the kickoff is run back), so each side's delta is itemized on its own.
   let pending: PlayEvent | null = null;
+  let returnRow: import('../types').ScoringPlay | null = null;   // a 6-point return still waiting on its try
+  let returnRowSide: 'home' | 'away' | null = null;
   for (const ev of events) {
     const delta = { home: ev.homeScore - prevHome, away: ev.awayScore - prevAway };
     const returnSide = ev.isScoring && ev.returnTo === 100 ? (ev.possession === 'home' ? 'away' : 'home') : null;
@@ -2305,9 +2311,16 @@ export function deriveScoringPlaysFromEvents(
       let points = delta[side];
       if (points <= 0) continue;
       if (side === returnSide) {
-        push(ev, side, Math.min(7, points));
-        points -= 7;
+        const own = ev.returnPoints ?? 7;
+        push(ev, side, Math.min(own, points));
+        if (own < 7) { returnRow = out[out.length - 1]; returnRowSide = side; }
+        points -= own;
         if (points <= 0) continue;
+      }
+      if (returnRow && side === returnRowSide && ev.type === 'extra_point' && points === 1) {
+        returnRow.points += 1;
+        returnRow.score = [ev.awayScore, ev.homeScore];
+        continue;
       }
       push(pending ?? ev, side, points);
       pending = null;
@@ -2316,6 +2329,7 @@ export function deriveScoringPlaysFromEvents(
       // Remember the play that will bump the score on a following event.
       pending = ev;
     }
+    if (!returnSide) { returnRow = null; returnRowSide = null; }   // only the event right after the return can be its try
     prevHome = ev.homeScore;
     prevAway = ev.awayScore;
   }
