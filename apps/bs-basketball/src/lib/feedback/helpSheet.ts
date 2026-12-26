@@ -15,7 +15,8 @@
  *
  * Last checked against the code: 2026-11-15 (guest backup banner line added 2026-12-19;
  * celebration cards, trade grade reveal and arrival note lines added 2026-12-20;
- * condensed to fit the size budget 2026-12-20; playoff bracket line added 2026-12-25).
+ * condensed to fit the size budget 2026-12-20; playoff bracket line added 2026-12-25;
+ * late-career shot cap line added and four lines shortened for the size budget 2026-12-26).
  */
 
 const IN_SEASON = `
@@ -23,7 +24,7 @@ NAVIGATION
 - The sidebar has: Dashboard, Standings, Stats, Player Search, Rankings, All-Star Game, Playoffs, News, The Show, Buzz (League); Roster & Lineup, Re-sign (My Team, only when you run a team); Staff, Finances, Draft Board, Free Agency, Trade, Transactions (Front Office); Awards, History, Rosters (History). Then "Settings" and "Join the Community" (the Discord).
 - At the bottom: "Feedback & questions", the account area ("Sign In", or your email with "⚡ Upgrade to Premium" and "Sign out"), and "↔ Switch / New League".
 - "Draft Board" is "Draft" from "Enter Offseason" until the new season. "Draft Recap" appears only in the offseason after the draft. "Trade" and "Free Agency" are always in the sidebar.
-- Phone: the sidebar opens from the three-line menu button at the top-left. Sim buttons are in a bottom bar: in the regular season "Sim Day", "Sim Week" and a third that reads "To Deadline" while the trade deadline is ahead and "Sim Season" after it (the same as "Sim to Trade Deadline" and "Sim Rest of Season"). The full list is in the "Sim ▾" (or "More ▾") menu at the top. The top-bar "Watch Live" is hidden: use "▶ Watch Live" on the Dashboard's next-game card.
+- Phone: the sidebar opens from the three-line menu button at the top-left. Sim buttons are in a bottom bar: in the regular season "Sim Day", "Sim Week" and "To Deadline" ("Sim to Trade Deadline"), which becomes "Sim Season" ("Sim Rest of Season") after the deadline. The full list is in the "Sim ▾" (or "More ▾") menu at the top. The top-bar "Watch Live" is hidden: use "▶ Watch Live" on the Dashboard's next-game card.
 - Your team page: click your team card at the top of the sidebar.
 
 ROSTER LIMIT
@@ -62,7 +63,7 @@ DURING A LIVE GAME
 - A finished game's box score page has "▶ Replay" ("Watch" in front on wider screens).
 
 SIMMING AND ADVANCING
-- Regular season, top bar: "Sim Day", "Sim Week" (7 days), "Sim to All-Star Break", "Sim to Trade Deadline" (plays through deadline day and stops with trades still open; the option goes away once that day is played), "Sim Rest of Season" (stops at the regular season's end).
+- Regular season, top bar: "Sim Day", "Sim Week" (7 days), "Sim to All-Star Break", "Sim to Trade Deadline" (plays through deadline day, stopping with trades still open; gone once that day is played), "Sim Rest of Season" (stops at the regular season's end).
 - To play only your own next game: your team page, "Sim Next Game →" on the "Next Game" card. The All-Star Game is played automatically when you sim past the break.
 - Then "Start Playoffs": top 6 per conference are in, seeds 7 to 10 play a play-in, every round after is best-of-7. Buttons: "Sim Day", "Sim Round", "Sim All Playoffs" ("Sim All" on the phone page).
 - The Playoffs page draws the bracket: lines join each series to the one its winner plays next, with the Finals between the conferences. "Your path to the Finals" lists who your team meets, or could meet, each round; that route is outlined on the bracket, dashed for rounds still ahead.
@@ -82,7 +83,7 @@ PLAYER CARD, EXTENSIONS, MOOD
 - "📣 Trade request" badge: unhappy at least a week if Angry, at least ten days otherwise, plus up to two more weeks per player; at most two players league-wide file per day, so requests arrive a few at a time. There is no button to answer it: it clears when his mood improves (start or extend him) or you trade him.
 - "Ovr": current overall; "Pot": projected ceiling, with a word under it (Elite, High, Average, Low). The ▲/▼ by Ovr is the change since last season. The coloured dot before a name is scheme fit with your head coach.
 - Ratings change in the offseason: young players grow toward potential, older ones decline. Your "Player Development Coach" affects growth under 25.
-- From age 37 the share of his team's shots a player can take is limited, more each season, so an old star scores less than his ratings suggest. Players 36 and younger, and older role players, are not affected.
+- From age 37 a player's share of his team's shots is capped, tighter each year to 40, so old stars score less than their ratings suggest.
 `;
 
 const TRADES_AND_OFFSEASON = `
@@ -113,8 +114,7 @@ RE-SIGNING
 
 FREE AGENCY
 - Signing: "Free Agency" (open in season too, titled "Sign Free Agents"), "Offer" on a player, "Salary" and "Years" (1 to 5), "Make Offer". Immediate answer: he signs, signs elsewhere if a rival offers more, counters ("Counter Offer", or "Meet their ask"), or rejects.
-- Offseason free agency lasts 30 days; each signing uses a day; "Skip Day →" and "Skip Week ⏩" pass time. AI teams sign daily and asking prices fall over time.
-- On Day 0 every free agent is available, players you let walk included: no AI team signs before you see the list. AI teams sign as days pass and finish when the season starts (the first game you sim or watch also starts it). A player missing later signed elsewhere: find him in "Player Search".
+- Offseason free agency lasts 30 days; each signing uses a day; "Skip Day →" and "Skip Week ⏩" pass time. On Day 0 every free agent is available, players you let walk included. AI teams sign daily after that and finish when the season starts (the first game you sim or watch also starts it); asking prices fall over time. A player missing later signed elsewhere: find him in "Player Search".
 - Offers fail when far below his ask, a rival offered more, above your cap room or remaining exceptions ("Over budget"), above his max salary, or your roster is full (pick a player to release in the offer panel).
 - Over the cap you sign via exceptions ("Signs via …" in the offer panel): "Non-Tax MLE", "Tax MLE", "Bi-Annual Exception", "Veteran minimum" (under the cap: "Cap room", then "Room Exception"). Each once per offseason; the Non-Tax MLE and Bi-Annual hard-cap you at the first apron. Over the second apron only minimum deals remain. There is no button to use an exception: the game picks it.
 - Signing budget is the most you can offer one free agent now: cap room under the cap, else roughly your best remaining exception. "Show affordable only" filters to players you can afford.
@@ -181,7 +181,7 @@ ACCOUNT AND PREMIUM
 - One Premium subscription covers both BS Hoops and BS Football.
 
 OTHER PAGES
-- "Rankings": "Power Rankings", "Award Race", "Awards" (the season's awards: when a sim decides the title, the game takes you straight there), "GM Rankings" (the "🌍 Global GM Board", an online board of signed-in players: your season is sent at "Enter Offseason"; imported-roster and spectator leagues are left out; plus a ranking of every GM in your league).
+- "Rankings": "Power Rankings", "Award Race", "Awards" (a sim that decides the title takes you straight there), "GM Rankings" (the "🌍 Global GM Board", an online board of signed-in players: your season is sent at "Enter Offseason"; imported-roster and spectator leagues are left out; plus a ranking of every GM in your league).
 - "Stats": leaders and team stats. "Player Search" finds any player, with "⚖️ Compare". "News": league news and the season recap, at most one headline per game: "Upset" (beat a top-3 team in its conference that sits above it), "Statement" (won by 20+), "Rivalry" (division game that went to overtime or ended within 4) or "Shootout" (both scored 130+ and it ended within single digits). "History": past champions, awards, stat leaders, retired players. "Transactions": every trade, signing and release.
 - Real-season stats: real results so far arrive as final scores only. Record and points per game cover the whole season; player stats and team rebounds, assists, steals, blocks and shooting start with your first sim. Until then the Dashboard says "Stats start with your first game.", then a "Since day N" note.
 - "The Show": weekly two-host show about your league; "The Booth" button (bottom-right of in-game screens) lets you ask the hosts questions. "Buzz": a social-media-style feed.
