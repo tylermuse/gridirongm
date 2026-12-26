@@ -23,7 +23,7 @@ NAVIGATION
 - The sidebar has: Dashboard, Standings, Stats, Player Search, Rankings, All-Star Game, Playoffs, News, The Show, Buzz (League); Roster & Lineup, Re-sign (My Team, only when you run a team); Staff, Finances, Draft Board, Free Agency, Trade, Transactions (Front Office); Awards, History, Rosters (History). Then "Settings" and "Join the Community" (the Discord).
 - At the bottom: "Feedback & questions", the account area ("Sign In", or your email with "⚡ Upgrade to Premium" and "Sign out"), and "↔ Switch / New League".
 - "Draft Board" is "Draft" from "Enter Offseason" until the new season. "Draft Recap" appears only in the offseason after the draft. "Trade" and "Free Agency" are always in the sidebar.
-- Phone: the sidebar opens from the three-line menu button at the top-left. Sim buttons are in a bottom bar (e.g. "Sim Day", "Sim Week"), the rest in the "Sim ▾" (or "More ▾") menu at the top. The top-bar "Watch Live" is hidden: use "▶ Watch Live" on the Dashboard's next-game card.
+- Phone: the sidebar opens from the three-line menu button at the top-left. Sim buttons are in a bottom bar: in the regular season "Sim Day", "Sim Week" and a third that reads "To Deadline" while the trade deadline is ahead and "Sim Season" after it (the same as "Sim to Trade Deadline" and "Sim Rest of Season"). The full list is in the "Sim ▾" (or "More ▾") menu at the top. The top-bar "Watch Live" is hidden: use "▶ Watch Live" on the Dashboard's next-game card.
 - Your team page: click your team card at the top of the sidebar.
 
 ROSTER LIMIT
@@ -62,7 +62,7 @@ DURING A LIVE GAME
 - A finished game's box score page has "▶ Replay" ("Watch" in front on wider screens).
 
 SIMMING AND ADVANCING
-- Regular season, top bar: "Sim Day", "Sim Week" (7 days), "Sim to All-Star Break", "Sim to Trade Deadline", "Sim Rest of Season" (stops at the regular season's end).
+- Regular season, top bar: "Sim Day", "Sim Week" (7 days), "Sim to All-Star Break", "Sim to Trade Deadline" (plays through deadline day and stops with trades still open; the option goes away once that day is played), "Sim Rest of Season" (stops at the regular season's end).
 - To play only your own next game: your team page, "Sim Next Game →" on the "Next Game" card. The All-Star Game is played automatically when you sim past the break.
 - Then "Start Playoffs": top 6 per conference are in, seeds 7 to 10 play a play-in, every round after is best-of-7. Buttons: "Sim Day", "Sim Round", "Sim All Playoffs" ("Sim All" on the phone page).
 - The Playoffs page draws the bracket: lines join each series to the one its winner plays next, with the Finals between the conferences. "Your path to the Finals" lists who your team meets, or could meet, each round; that route is outlined on the bracket, dashed for rounds still ahead.
