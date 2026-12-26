@@ -23,7 +23,7 @@ NAVIGATION
 - The sidebar has: Dashboard, Standings, Stats, Player Search, Rankings, All-Star Game, Playoffs, News, The Show, Buzz (League); Roster & Lineup, Re-sign (My Team, only when you run a team); Staff, Finances, Draft Board, Free Agency, Trade, Transactions (Front Office); Awards, History, Rosters (History). Then "Settings" and "Join the Community" (the Discord).
 - At the bottom: "Feedback & questions", the account area ("Sign In", or your email with "⚡ Upgrade to Premium" and "Sign out"), and "↔ Switch / New League".
 - "Draft Board" is "Draft" from "Enter Offseason" until the new season. "Draft Recap" appears only in the offseason after the draft. "Trade" and "Free Agency" are always in the sidebar.
-- Phone: the sidebar opens from the three-line menu button at the top-left. Sim buttons are in a bottom bar (e.g. "Sim Day", "Sim Week"), the rest in the "Sim ▾" (or "More ▾") menu at the top. The top-bar "Watch Live" is hidden: use "▶ Watch Live" on the Dashboard's next-game card.
+- Phone: the sidebar opens from the three-line menu button at the top-left. Sim buttons are in a bottom bar: in the regular season "Sim Day", "Sim Week" and a third that reads "To Deadline" while the trade deadline is ahead and "Sim Season" after it (the same as "Sim to Trade Deadline" and "Sim Rest of Season"). The full list is in the "Sim ▾" (or "More ▾") menu at the top. The top-bar "Watch Live" is hidden: use "▶ Watch Live" on the Dashboard's next-game card.
 - Your team page: click your team card at the top of the sidebar.
 
 ROSTER LIMIT
@@ -62,7 +62,7 @@ DURING A LIVE GAME
 - A finished game's box score page has "▶ Replay" ("Watch" in front on wider screens).
 
 SIMMING AND ADVANCING
-- Regular season, top bar: "Sim Day", "Sim Week" (7 days), "Sim to All-Star Break", "Sim to Trade Deadline", "Sim Rest of Season" (stops at the regular season's end).
+- Regular season, top bar: "Sim Day", "Sim Week" (7 days), "Sim to All-Star Break", "Sim to Trade Deadline" (plays through deadline day and stops with trades still open; the option goes away once that day is played), "Sim Rest of Season" (stops at the regular season's end).
 - To play only your own next game: your team page, "Sim Next Game →" on the "Next Game" card. The All-Star Game is played automatically when you sim past the break.
 - Then "Start Playoffs": top 6 per conference are in, seeds 7 to 10 play a play-in, every round after is best-of-7. Buttons: "Sim Day", "Sim Round", "Sim All Playoffs" ("Sim All" on the phone page).
 - The Playoffs page draws the bracket: lines join each series to the one its winner plays next, with the Finals between the conferences. "Your path to the Finals" lists who your team meets, or could meet, each round; that route is outlined on the bracket, dashed for rounds still ahead.
@@ -114,6 +114,7 @@ RE-SIGNING
 FREE AGENCY
 - Signing: "Free Agency" (open in season too, titled "Sign Free Agents"), "Offer" on a player, "Salary" and "Years" (1 to 5), "Make Offer". Immediate answer: he signs, signs elsewhere if a rival offers more, counters ("Counter Offer", or "Meet their ask"), or rejects.
 - Offseason free agency lasts 30 days; each signing uses a day; "Skip Day →" and "Skip Week ⏩" pass time. AI teams sign daily and asking prices fall over time.
+- On Day 0 every free agent is available, players you let walk included: no AI team signs before you see the list. AI teams sign as days pass and finish when the season starts (the first game you sim or watch also starts it). A player missing later signed elsewhere: find him in "Player Search".
 - Offers fail when far below his ask, a rival offered more, above your cap room or remaining exceptions ("Over budget"), above his max salary, or your roster is full (pick a player to release in the offer panel).
 - Over the cap you sign via exceptions ("Signs via …" in the offer panel): "Non-Tax MLE", "Tax MLE", "Bi-Annual Exception", "Veteran minimum" (under the cap: "Cap room", then "Room Exception"). Each once per offseason; the Non-Tax MLE and Bi-Annual hard-cap you at the first apron. Over the second apron only minimum deals remain. There is no button to use an exception: the game picks it.
 - Signing budget is the most you can offer one free agent now: cap room under the cap, else roughly your best remaining exception. "Show affordable only" filters to players you can afford.
@@ -180,7 +181,7 @@ ACCOUNT AND PREMIUM
 - One Premium subscription covers both BS Hoops and BS Football.
 
 OTHER PAGES
-- "Rankings": "Power Rankings", "Award Race", "Awards", "GM Rankings" (the "🌍 Global GM Board", an online board of signed-in players: your season is sent at "Enter Offseason"; imported-roster and spectator leagues are left out; plus a ranking of every GM in your league).
+- "Rankings": "Power Rankings", "Award Race", "Awards" (the season's awards: when a sim decides the title, the game takes you straight there), "GM Rankings" (the "🌍 Global GM Board", an online board of signed-in players: your season is sent at "Enter Offseason"; imported-roster and spectator leagues are left out; plus a ranking of every GM in your league).
 - "Stats": leaders and team stats. "Player Search" finds any player, with "⚖️ Compare". "News": league news and the season recap, at most one headline per game: "Upset" (beat a top-3 team in its conference that sits above it), "Statement" (won by 20+), "Rivalry" (division game that went to overtime or ended within 4) or "Shootout" (both scored 130+ and it ended within single digits). "History": past champions, awards, stat leaders, retired players. "Transactions": every trade, signing and release.
 - Real-season stats: real results so far arrive as final scores only. Record and points per game cover the whole season; player stats and team rebounds, assists, steals, blocks and shooting start with your first sim. Until then the Dashboard says "Stats start with your first game.", then a "Since day N" note.
 - "The Show": weekly two-host show about your league; "The Booth" button (bottom-right of in-game screens) lets you ask the hosts questions. "Buzz": a social-media-style feed.
