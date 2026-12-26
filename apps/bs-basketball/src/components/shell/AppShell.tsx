@@ -29,6 +29,8 @@ import { isGodMode } from '@/lib/godMode/godMode';
 import { capRoom } from '@/lib/freeAgency';
 import { getTradeDeadlineDay } from '@/lib/rules/leagueRules';
 import { setTeamLogos } from '@/lib/ui/teamLogos';
+import { afterPlayoffSim } from '@/lib/ui/seasonEnd';
+import { dropConfetti } from '@/lib/ui/confetti';
 import type { BasketballTeam } from '@bs/sport-basketball';
 
 type League = NonNullable<ReturnType<typeof useLeagueStore.getState>['league']>;
@@ -292,6 +294,21 @@ function useShellActions(league: League, pathname: string): ShellActions {
     ? (league.teams.find(t => t.id === league.userTeamId) as BasketballTeam | undefined) ?? null
     : null;
 
+  /** A playoff sim from the shell. When it decides the title, do what the
+   *  playoffs page's own buttons do: confetti, then straight to the season
+   *  awards (football lands on its awards view the moment the title game is
+   *  simmed). These buttons are on every page and are the thumb bar on
+   *  phones, so without this the season ended wherever you happened to be.
+   *  Tied to the action's result rather than to league state, so a reload or
+   *  a later visit to /playoffs never bounces. */
+  async function playoffSim(sim: () => Promise<{ champion: string | null } | null>) {
+    const result = await sim();
+    if (!result?.champion) return;
+    dropConfetti();
+    const next = afterPlayoffSim(result, pathname);
+    if (next) router.push(next);
+  }
+
   async function exec(key: ActionKey) {
     switch (key) {
       case 'simDay': await store.simDay(); break;
@@ -299,9 +316,9 @@ function useShellActions(league: League, pathname: string): ShellActions {
       case 'simDeadline': await store.simRange('deadline'); break;
       case 'simAllStar': await store.simRange('allstar'); break;
       case 'simSeason': await store.simRange('season'); break;
-      case 'simPlayoffDay': await store.simPlayoffDay(); break;
-      case 'simPlayoffRound': await store.simPlayoffRound(); break;
-      case 'simAllPlayoffs': await store.simAllPlayoffs(); break;
+      case 'simPlayoffDay': await playoffSim(store.simPlayoffDay); break;
+      case 'simPlayoffRound': await playoffSim(store.simPlayoffRound); break;
+      case 'simAllPlayoffs': await playoffSim(store.simAllPlayoffs); break;
       case 'simDraftToUser': await store.simDraftToUser(); break;
       case 'simDraftPick': await store.simDraftPick(); break;
       case 'simDraftAll': await store.simDraftAll(); break;
