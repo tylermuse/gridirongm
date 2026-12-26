@@ -178,7 +178,7 @@ ACCOUNT AND PREMIUM
 - One Premium subscription covers both BS Hoops and BS Football.
 
 OTHER PAGES
-- "Rankings": "Power Rankings", "Award Race", "Awards", "GM Rankings" (the "🌍 Global GM Board", an online board of signed-in players: your season is sent at "Enter Offseason"; imported-roster and spectator leagues are left out; plus a ranking of every GM in your league).
+- "Rankings": "Power Rankings", "Award Race", "Awards" (the season's awards: when a sim decides the title, the game takes you straight there), "GM Rankings" (the "🌍 Global GM Board", an online board of signed-in players: your season is sent at "Enter Offseason"; imported-roster and spectator leagues are left out; plus a ranking of every GM in your league).
 - "Stats": leaders and team stats. "Player Search" finds any player, with "⚖️ Compare". "News": league news and the season recap, at most one headline per game: "Upset" (beat a top-3 team in its conference that sits above it), "Statement" (won by 20+), "Rivalry" (division game that went to overtime or ended within 4) or "Shootout" (both scored 130+ and it ended within single digits). "History": past champions, awards, stat leaders, retired players. "Transactions": every trade, signing and release.
 - Real-season stats: real results so far arrive as final scores only. Record and points per game cover the whole season; player stats and team rebounds, assists, steals, blocks and shooting start with your first sim. Until then the Dashboard says "Stats start with your first game.", then a "Since day N" note.
 - "The Show": weekly two-host show about your league; "The Booth" button (bottom-right of in-game screens) lets you ask the hosts questions. "Buzz": a social-media-style feed.
