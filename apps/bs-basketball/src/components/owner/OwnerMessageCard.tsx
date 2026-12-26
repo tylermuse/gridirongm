@@ -104,10 +104,16 @@ export function OwnerMessageCard({ message }: { message: OwnerMessage }) {
             {message.objectiveGrades.map(g => {
               const m = GRADE_STYLE[g.grade];
               return (
-                <li key={g.id} className="flex items-center gap-2 text-sm">
+                <li key={g.id} className="flex items-baseline gap-2 text-sm">
                   <span className="text-[10px] font-black uppercase tracking-wide px-1.5 py-0.5 rounded shrink-0" style={{ background: `color-mix(in srgb, ${m.color} 14%, transparent)`, color: m.color }}>{m.label}</span>
-                  <span className="flex-1 min-w-0 truncate">{g.description}</span>
-                  <span className="text-xs text-[var(--text-sec)] tabular-nums shrink-0">{g.detail}</span>
+                  {/* The objective is never cut off. A short result sits on its
+                      line, right-aligned; a long one ("73 OVR — graded after
+                      development") wraps under it instead of squeezing the
+                      objective down to "Devel…" on a phone. */}
+                  <span className="flex-1 min-w-0 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                    <span>{g.description}</span>
+                    <span className="text-xs text-[var(--text-sec)] tabular-nums">{g.detail}</span>
+                  </span>
                 </li>
               );
             })}

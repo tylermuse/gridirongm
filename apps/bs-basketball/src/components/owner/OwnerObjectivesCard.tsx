@@ -71,7 +71,8 @@ export function OwnerObjectivesCard({ league, team, className = '' }: { league: 
           return (
             <li key={r.objective.id}>
               <div className="flex items-baseline gap-2 text-sm">
-                <span className="font-semibold flex-1 min-w-0 truncate" style={{ color: 'var(--foreground)' }}>{r.objective.description}</span>
+                {/* Wraps rather than truncates: "Develop <player> to 80+ OVR" is the whole objective. */}
+                <span className="font-semibold flex-1 min-w-0" style={{ color: 'var(--foreground)' }}>{r.objective.description}</span>
                 <span className="text-[10px] font-bold uppercase tracking-wide shrink-0" style={{ color: st.color }}>{st.label}</span>
               </div>
               <div className="h-1.5 rounded-full overflow-hidden mt-1" style={{ background: 'var(--surface-2)' }}>

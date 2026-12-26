@@ -15,7 +15,7 @@
  *
  * Last checked against the code: 2026-11-15 (guest backup banner line added 2026-12-19;
  * celebration cards, trade grade reveal and arrival note lines added 2026-12-20;
- * condensed to fit the size budget 2026-12-20).
+ * condensed to fit the size budget 2026-12-20; playoff bracket line added 2026-12-25).
  */
 
 const IN_SEASON = `
@@ -23,7 +23,7 @@ NAVIGATION
 - The sidebar has: Dashboard, Standings, Stats, Player Search, Rankings, All-Star Game, Playoffs, News, The Show, Buzz (League); Roster & Lineup, Re-sign (My Team, only when you run a team); Staff, Finances, Draft Board, Free Agency, Trade, Transactions (Front Office); Awards, History, Rosters (History). Then "Settings" and "Join the Community" (the Discord).
 - At the bottom: "Feedback & questions", the account area ("Sign In", or your email with "⚡ Upgrade to Premium" and "Sign out"), and "↔ Switch / New League".
 - "Draft Board" is "Draft" from "Enter Offseason" until the new season. "Draft Recap" appears only in the offseason after the draft. "Trade" and "Free Agency" are always in the sidebar.
-- Phone: the sidebar opens from the three-line menu button at the top-left. Sim buttons are in a bottom bar (e.g. "Sim Day", "Sim Week"), the rest in the "Sim ▾" (or "More ▾") menu at the top. The top-bar "Watch Live" is hidden: use "▶ Watch Live" on the Dashboard's next-game card.
+- Phone: the sidebar opens from the three-line menu button at the top-left. Sim buttons are in a bottom bar: in the regular season "Sim Day", "Sim Week" and a third that reads "To Deadline" while the trade deadline is ahead and "Sim Season" after it (the same as "Sim to Trade Deadline" and "Sim Rest of Season"). The full list is in the "Sim ▾" (or "More ▾") menu at the top. The top-bar "Watch Live" is hidden: use "▶ Watch Live" on the Dashboard's next-game card.
 - Your team page: click your team card at the top of the sidebar.
 
 ROSTER LIMIT
@@ -62,9 +62,10 @@ DURING A LIVE GAME
 - A finished game's box score page has "▶ Replay" ("Watch" in front on wider screens).
 
 SIMMING AND ADVANCING
-- Regular season, top bar: "Sim Day", "Sim Week" (7 days), "Sim to All-Star Break", "Sim to Trade Deadline", "Sim Rest of Season" (stops at the regular season's end).
+- Regular season, top bar: "Sim Day", "Sim Week" (7 days), "Sim to All-Star Break", "Sim to Trade Deadline" (plays through deadline day and stops with trades still open; the option goes away once that day is played), "Sim Rest of Season" (stops at the regular season's end).
 - To play only your own next game: your team page, "Sim Next Game →" on the "Next Game" card. The All-Star Game is played automatically when you sim past the break.
-- Then "Start Playoffs": top 6 per conference are in, seeds 7 to 10 play a play-in, every round after is best-of-7. Buttons: "Sim Day", "Sim Round", "Sim All Playoffs".
+- Then "Start Playoffs": top 6 per conference are in, seeds 7 to 10 play a play-in, every round after is best-of-7. Buttons: "Sim Day", "Sim Round", "Sim All Playoffs" ("Sim All" on the phone page).
+- The Playoffs page draws the bracket: lines join each series to the one its winner plays next, with the Finals between the conferences. "Your path to the Finals" lists who your team meets, or could meet, each round; that route is outlined on the bracket, dashed for rounds still ahead.
 - After the Finals, "Enter Offseason" (top bar, or "Enter Offseason →" on the Dashboard).
 - With fewer than five healthy players the game plays short-handed instead of stopping.
 - Celebration cards appear after a sim when your team clinches a play-in spot, playoff spot or top seed, wins 7 in a row (then every 3 more), wins a play-in game or playoff series, or wins the title. "Continue" (or Enter or Escape) closes one; "Skip all" closes all waiting. A long sim shows one summary card. Not in the game: a setting to turn them off.
@@ -178,7 +179,7 @@ ACCOUNT AND PREMIUM
 - One Premium subscription covers both BS Hoops and BS Football.
 
 OTHER PAGES
-- "Rankings": "Power Rankings", "Award Race", "Awards", "GM Rankings" (the "🌍 Global GM Board", an online board of signed-in players: your season is sent at "Enter Offseason"; imported-roster and spectator leagues are left out; plus a ranking of every GM in your league).
+- "Rankings": "Power Rankings", "Award Race", "Awards" (the season's awards: when a sim decides the title, the game takes you straight there), "GM Rankings" (the "🌍 Global GM Board", an online board of signed-in players: your season is sent at "Enter Offseason"; imported-roster and spectator leagues are left out; plus a ranking of every GM in your league).
 - "Stats": leaders and team stats. "Player Search" finds any player, with "⚖️ Compare". "News": league news and the season recap, at most one headline per game: "Upset" (beat a top-3 team in its conference that sits above it), "Statement" (won by 20+), "Rivalry" (division game that went to overtime or ended within 4) or "Shootout" (both scored 130+ and it ended within single digits). "History": past champions, awards, stat leaders, retired players. "Transactions": every trade, signing and release.
 - Real-season stats: real results so far arrive as final scores only. Record and points per game cover the whole season; player stats and team rebounds, assists, steals, blocks and shooting start with your first sim. Until then the Dashboard says "Stats start with your first game.", then a "Since day N" note.
 - "The Show": weekly two-host show about your league; "The Booth" button (bottom-right of in-game screens) lets you ask the hosts questions. "Buzz": a social-media-style feed.
