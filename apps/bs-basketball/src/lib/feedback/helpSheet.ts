@@ -82,6 +82,7 @@ PLAYER CARD, EXTENSIONS, MOOD
 - "📣 Trade request" badge: unhappy at least a week if Angry, at least ten days otherwise, plus up to two more weeks per player; at most two players league-wide file per day, so requests arrive a few at a time. There is no button to answer it: it clears when his mood improves (start or extend him) or you trade him.
 - "Ovr": current overall; "Pot": projected ceiling, with a word under it (Elite, High, Average, Low). The ▲/▼ by Ovr is the change since last season. The coloured dot before a name is scheme fit with your head coach.
 - Ratings change in the offseason: young players grow toward potential, older ones decline. Your "Player Development Coach" affects growth under 25.
+- From age 37 the share of his team's shots a player can take is limited, more each season, so an old star scores less than his ratings suggest. Players 36 and younger, and older role players, are not affected.
 `;
 
 const TRADES_AND_OFFSEASON = `

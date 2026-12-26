@@ -156,6 +156,13 @@ const BASE_OFFENSIVE_REBOUND_RATE = 0.245;
  *  scorers). Raised to this power relative to the lineup mean so stars carry
  *  ~30% usage like real primary options. */
 const USAGE_EXPONENT = 3.4;
+/** Late-career load (lateCareerLoadCeiling): the last age with no ceiling on a
+ *  player's shot-creation weight, the ceiling in the first year past it, how far
+ *  the ceiling drops each year after that, and the lowest it goes. */
+const LATE_CAREER_ONSET_AGE = 36;
+const LATE_CAREER_FIRST_CEILING = 90;
+const LATE_CAREER_CEILING_STEP = 4;
+const LATE_CAREER_CEILING_FLOOR = 78;
 /** Same idea for assists (passing + IQ) and rebounds (rebounding + size). */
 const ASSIST_EXPONENT = 3.3;
 const REBOUND_EXPONENT = 1.8;
@@ -394,17 +401,40 @@ function resolveFreeThrows(
 // Player selection (weighted)
 // ---------------------------------------------------------------------------
 
-/** Weight a player's offensive usage: scoring + shot creation. */
+/**
+ * The most shot-creation weight (usageWeight) a player can carry at a given age:
+ * no limit through 36, then 90 at 37, 86 at 38, 82 at 39 and 78 from 40 on.
+ *
+ * Who shoots is decided from skill ratings alone, and the skills it reads are
+ * the ones that age slowest; the athleticism a real player loses first is not an
+ * input. So a 38-year-old whose shooting ratings were still elite carried a
+ * prime first option's load and scored like one.
+ *
+ * It is a ceiling and not a cut for everyone: older players with ordinary
+ * ratings already took an older player's share, and they are left alone. It
+ * only moves shots to teammates. Whether a shot goes in is still judged on the
+ * shooter's own ratings.
+ */
+export function lateCareerLoadCeiling(age: number | undefined): number {
+  if (typeof age !== 'number' || !(age > LATE_CAREER_ONSET_AGE)) return Infinity;
+  return Math.max(
+    LATE_CAREER_CEILING_FLOOR,
+    LATE_CAREER_FIRST_CEILING - LATE_CAREER_CEILING_STEP * (age - LATE_CAREER_ONSET_AGE - 1),
+  );
+}
+
+/** Weight a player's offensive usage: scoring + shot creation, held under the
+ *  ceiling for his age late in a career (lateCareerLoadCeiling). */
 function usageWeight(p: BasketballPlayer): number {
   const r = p.ratings;
-  return (
+  const weight =
     r.threePoint * 0.25 +
     r.midRange * 0.15 +
     r.finishing * 0.20 +
     r.postScoring * 0.10 +
     r.handles * 0.15 +
-    r.basketballIQ * 0.15
-  );
+    r.basketballIQ * 0.15;
+  return Math.min(weight, lateCareerLoadCeiling(p.age));
 }
 
 /** Raise weights to a power relative to their mean (keeps magnitudes sane). */
