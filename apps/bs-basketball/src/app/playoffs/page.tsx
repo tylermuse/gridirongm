@@ -13,8 +13,16 @@ import { Skeleton, SkeletonList } from '@/components/ui/Skeleton';
 import { LiveViewer } from '@/components/live/LiveViewer';
 import { dropConfetti } from '@/lib/ui/confetti';
 import { getContrastText } from '@/lib/ui/ratingColor';
-import { getBracket, isRegularSeasonComplete } from '@/lib/playoffs';
-import type { PlayoffBracket, PlayoffSeries } from '@/lib/playoffs';
+import { getBracket, isRegularSeasonComplete, teamPath } from '@/lib/playoffs';
+import type { PathState, PlayoffBracket, PlayoffSeries } from '@/lib/playoffs';
+import {
+  BracketHeading,
+  PathCard,
+  PlayInStrip,
+  StackedBracket,
+  WideBracket,
+  type BracketView,
+} from '@/components/playoffs/Bracket';
 import type { BasketballTeam } from '@bs/sport-basketball';
 
 /**
@@ -23,10 +31,13 @@ import type { BasketballTeam } from '@bs/sport-basketball';
  * States:
  *   - Regular season still running → prompt to finish it on /standings.
  *   - Regular season done, no bracket → "Start Playoffs" CTA.
- *   - Bracket live → "your team" status card + the tree: a symmetric NBA tree
- *     (East ← Finals → West) at lg+, stacked East / Finals / West sections
- *     below lg so phones never side-scroll a 750px grid. Sim buttons spin
- *     individually (only the clicked one shows busy).
+ *   - Bracket live → the user's team with its road to the Finals, then the
+ *     bracket as a tree with connector lines (components/playoffs/Bracket):
+ *     East ← Finals → West at xl+, and below that the two conference trees
+ *     stacked around the Finals, three columns wide, so a phone shows who
+ *     plays whom without side-scrolling. The play-in sits above the tree
+ *     while it is being played and below it once it is settled. Sim buttons
+ *     spin individually (only the clicked one shows busy).
  *   - Champion crowned → banner in the champion's colors + confetti.
  */
 
@@ -56,14 +67,23 @@ function userPlayoffStatus(bracket: PlayoffBracket, uid: string): UserStatus {
   return { kind: 'active' };
 }
 
-function statusPill(status: UserStatus): { label: string; cls: string } {
+/** `detail` is dropped on phones, where the pill shares a row with the team
+ *  name and the road below it already names the round. */
+function statusPill(status: UserStatus): { label: string; detail?: string; cls: string } {
   switch (status.kind) {
     case 'champion': return { label: '🏆 Champions', cls: 'bg-amber-500/15 text-amber-600' };
     case 'runnerUp': return { label: 'Runner-Up', cls: 'bg-blue-500/15 text-blue-600' };
-    case 'eliminated': return { label: `Eliminated — ${ROUND_SHORT[status.round] ?? `Round ${status.round}`}`, cls: 'bg-red-500/15 text-red-600' };
+    case 'eliminated': return { label: 'Eliminated', detail: ROUND_SHORT[status.round] ?? `Round ${status.round}`, cls: 'bg-red-500/15 text-red-600' };
     case 'active': return { label: 'In the Playoffs', cls: 'bg-green-500/15 text-green-600' };
     case 'missed': return { label: 'Missed Playoffs', cls: 'bg-[var(--surface-2)] text-[var(--text-sec)]' };
   }
+}
+
+/** Heading over the user's step-by-step road on the status card. */
+function pathTitle(status: UserStatus): string {
+  if (status.kind === 'champion') return 'Your title run';
+  if (status.kind === 'active') return 'Your path to the Finals';
+  return 'Your playoff run';
 }
 
 /** "Up next" line for the user's live (both teams set, undecided) series. */
@@ -98,6 +118,28 @@ export default function PlayoffsPage() {
     if (league) for (const t of league.teams) m.set(t.id, t as BasketballTeam);
     return m;
   }, [league]);
+
+  // The user's road through the bracket, and the final score of each play-in
+  // game (a single game reads better as 112-104 than as 1-0).
+  const userId = league?.userTeamId ?? null;
+  const steps = useMemo(() => (bracket && userId ? teamPath(bracket, userId) : []), [bracket, userId]);
+  const scores = useMemo(() => {
+    const out = new Map<string, { a: number; b: number }>();
+    if (!league || !bracket) return out;
+    const byGame = new Map<string, PlayoffSeries>();
+    for (const s of bracket.playIn ?? []) if (s.gameIds[0]) byGame.set(s.gameIds[0], s);
+    if (byGame.size === 0) return out;
+    for (const g of league.games) {
+      const s = byGame.get(g.id);
+      if (!s || !g.finalScore) continue;
+      const aIsHome = g.homeTeamId === s.teamA;
+      out.set(s.id, {
+        a: aIsHome ? g.finalScore.home : g.finalScore.away,
+        b: aIsHome ? g.finalScore.away : g.finalScore.home,
+      });
+    }
+    return out;
+  }, [league, bracket]);
 
   const router = useRouter();
   // When the clinching game is simmed, drop confetti and go straight to the
@@ -153,12 +195,6 @@ export default function PlayoffsPage() {
   }
 
   // --- Bracket live ---
-  const eastR1 = bracket.rounds[0].filter(s => s.conference === 'Eastern');
-  const eastSF = bracket.rounds[1].filter(s => s.conference === 'Eastern');
-  const eastCF = bracket.rounds[2].filter(s => s.conference === 'Eastern');
-  const westR1 = bracket.rounds[0].filter(s => s.conference === 'Western');
-  const westSF = bracket.rounds[1].filter(s => s.conference === 'Western');
-  const westCF = bracket.rounds[2].filter(s => s.conference === 'Western');
   const finals = bracket.rounds[3];
 
   const champion = bracket.championTeamId ? teamById.get(bracket.championTeamId) : null;
@@ -185,27 +221,56 @@ export default function PlayoffsPage() {
     ? (champion ? `The ${champion.city} ${champion.name} are the ${bracket.season} champions` : `${bracket.season} champion crowned`)
     : upNext ?? `Day ${bracket.dayIndex} · best-of-7 every round`;
 
+  // Compact on phones so the four fit one row and the bracket starts sooner.
+  const simBtn = 'max-sm:px-2.5 max-sm:py-1.5 max-sm:text-xs max-sm:gap-1.5';
   const simButtons = !bracket.complete && (
-    <>
+    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
       {canWatch && (
-        <Button variant="primary" busy={pending === 'watch'} disabled={busyAny} onClick={() => void handleWatchPlayoff()}>
+        <Button variant="primary" className={simBtn} busy={pending === 'watch'} disabled={busyAny} onClick={() => void handleWatchPlayoff()}>
           ▶ Watch Live
         </Button>
       )}
-      <Button variant={canWatch ? 'secondary' : 'primary'} busy={pending === 'day'} disabled={busyAny} onClick={() => void runPlayoffSim('day', simPlayoffDay)}>
+      <Button variant={canWatch ? 'secondary' : 'primary'} className={simBtn} busy={pending === 'day'} disabled={busyAny} onClick={() => void runPlayoffSim('day', simPlayoffDay)}>
         Sim Day
       </Button>
-      <Button variant="secondary" busy={pending === 'round'} disabled={busyAny} onClick={() => void runPlayoffSim('round', simPlayoffRound)}>
+      <Button variant="secondary" className={simBtn} busy={pending === 'round'} disabled={busyAny} onClick={() => void runPlayoffSim('round', simPlayoffRound)}>
         Sim Round
       </Button>
-      <Button variant="secondary" busy={pending === 'all'} disabled={busyAny} onClick={() => void runPlayoffSim('all', simAllPlayoffs)}>
-        Sim All Playoffs
+      <Button variant="secondary" className={simBtn} busy={pending === 'all'} disabled={busyAny} onClick={() => void runPlayoffSim('all', simAllPlayoffs)}>
+        {/* One child, so the button's flex gap does not split the label. */}
+        <span>Sim All<span className="max-sm:hidden"> Playoffs</span></span>
       </Button>
-    </>
+    </div>
   );
 
   const finalsSeries = finals[0];
   const userIsChampion = !!uid && bracket.championTeamId === uid;
+
+  const view: BracketView = {
+    bracket,
+    teamById,
+    userTeamId: uid ?? null,
+    path: new Map<string, PathState>(steps.map(st => [st.series.id, st.state])),
+    scores,
+  };
+  // Phones read top to bottom, so the user's own conference goes first.
+  const userConference = uid ? bracket.seedInfo[uid]?.conference : undefined;
+  const playIn = bracket.playIn ?? [];
+  const playInLive = playIn.some(s => !s.winnerTeamId);
+  const playInBlock = playIn.length > 0 && (
+    <section className={playInLive ? 'mb-7' : 'mt-8'}>
+      <BracketHeading>{playInLive ? 'Play-In Tournament' : 'Play-In Results'}</BracketHeading>
+      {/* Side by side at xl, East on the left like the bracket; stacked below
+          that, with the user's conference first. */}
+      <div className="grid gap-5 xl:grid-cols-2 xl:gap-8 max-w-xl xl:max-w-none mx-auto">
+        {(['Eastern', 'Western'] as const).map(conf => (
+          <div key={conf} className={conf === 'Western' && userConference === 'Western' ? 'max-xl:order-first' : undefined}>
+            <PlayInStrip view={view} conference={conf} />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
 
   return (
     <Shell title={`${bracket.season} Playoffs`} subtitle={subtitle} right={simButtons || undefined}>
@@ -220,43 +285,25 @@ export default function PlayoffsPage() {
       )}
 
       {userTeam && status && (
-        <UserStatusCard team={userTeam} status={status} />
+        <PathCard view={view} team={userTeam} pill={statusPill(status)} title={pathTitle(status)} steps={steps} />
       )}
 
-      {bracket.playIn && bracket.playIn.length > 0 && (
-        <PlayInSection playIn={bracket.playIn} teamById={teamById} userTeamId={uid} />
-      )}
+      {/* The play-in leads while it is the live action… */}
+      {playInLive && playInBlock}
 
-      {/* lg+: the symmetric tree — columns flex to fill the width so the whole
-          bracket fits on one screen. */}
-      <div className="hidden lg:block pb-4">
-        <div className="flex gap-2 items-stretch">
-          <BracketColumn title="First Round" series={eastR1} teamById={teamById} userTeamId={uid} />
-          <BracketColumn title="Semifinals" series={eastSF} teamById={teamById} userTeamId={uid} />
-          <BracketColumn title="Conf Finals" series={eastCF} teamById={teamById} userTeamId={uid} />
-          <BracketColumn title="Finals" series={finals} teamById={teamById} highlight userTeamId={uid} />
-          <BracketColumn title="Conf Finals" series={westCF} teamById={teamById} userTeamId={uid} />
-          <BracketColumn title="Semifinals" series={westSF} teamById={teamById} userTeamId={uid} />
-          <BracketColumn title="First Round" series={westR1} teamById={teamById} userTeamId={uid} />
-        </div>
+      {/* xl+: the symmetric tree, East running right and West running left
+          into the Finals. */}
+      <div className="hidden xl:block">
+        <WideBracket view={view} />
       </div>
 
-      {/* Below lg: stacked East / Finals / West sections, round by round. */}
-      <div className="lg:hidden space-y-4">
-        <StackedConference
-          title="Eastern Conference"
-          rounds={[['First Round', eastR1], ['Semifinals', eastSF], ['Conf Finals', eastCF]]}
-          teamById={teamById}
-          userTeamId={uid}
-        />
-        <StackedConference title="Finals" rounds={[['Finals', finals]]} teamById={teamById} userTeamId={uid} highlight />
-        <StackedConference
-          title="Western Conference"
-          rounds={[['First Round', westR1], ['Semifinals', westSF], ['Conf Finals', westCF]]}
-          teamById={teamById}
-          userTeamId={uid}
-        />
+      {/* Below xl: the two conference trees stacked around the Finals. */}
+      <div className="xl:hidden">
+        <StackedBracket view={view} top={userConference ?? 'Eastern'} />
       </div>
+
+      {/* …and drops under the bracket once it is settled. */}
+      {!playInLive && playInBlock}
 
       {watching && (
         <LiveViewer userGameId={watching.userGameId} dayGameIds={watching.dayGameIds} onClose={() => setWatching(null)} pregame />
@@ -268,22 +315,6 @@ export default function PlayoffsPage() {
 // ===========================================================================
 // Status + champion
 // ===========================================================================
-
-function UserStatusCard({ team, status }: { team: BasketballTeam; status: UserStatus }) {
-  const pill = statusPill(status);
-  return (
-    <div className="mb-6 flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4">
-      <TeamLogo abbreviation={team.abbreviation} primaryColor={team.primaryColor} secondaryColor={team.secondaryColor} size="lg" />
-      <div className="flex-1 min-w-0">
-        <div className="font-bold text-sm truncate">{team.city} {team.name}</div>
-        <div className="text-xs text-[var(--text-sec)] tabular-nums">{team.record.wins}–{team.record.losses} regular season</div>
-      </div>
-      <span className={`shrink-0 inline-flex items-center font-semibold rounded-full uppercase tracking-wide px-2.5 py-1 text-[10px] sm:text-xs whitespace-nowrap ${pill.cls}`}>
-        {pill.label}
-      </span>
-    </div>
-  );
-}
 
 /** Perceived brightness (0–255) — swaps a near-white primary for the secondary. */
 function brightness(hex: string): number {
@@ -343,202 +374,8 @@ function ChampionBanner({
 }
 
 // ===========================================================================
-// Components
+// Page chrome
 // ===========================================================================
-
-function PlayInSection({
-  playIn, teamById, userTeamId,
-}: {
-  playIn: PlayoffSeries[];
-  teamById: Map<string, BasketballTeam>;
-  userTeamId?: string | null;
-}) {
-  return (
-    <div className="mb-8">
-      <div className="text-xs uppercase tracking-widest text-center font-bold opacity-60 mb-3">
-        Play-In Tournament
-      </div>
-      <div className="grid sm:grid-cols-2 gap-4 max-w-2xl mx-auto">
-        {(['Eastern', 'Western'] as const).map(conf => (
-          <div key={conf} className="rounded-xl border bg-[var(--surface)] p-3" style={{ borderColor: 'var(--border)' }}>
-            <div className="text-[10px] uppercase tracking-widest font-bold opacity-60 mb-2">{conf}</div>
-            <div className="space-y-2.5">
-              {playIn.filter(s => s.conference === conf).map(s => (
-                <div key={s.id}>
-                  <div className="text-[9px] uppercase tracking-wider text-[var(--text-sec)] mb-0.5">{s.roundName}</div>
-                  <SeriesCard series={s} teamById={teamById} userTeamId={userTeamId} />
-                </div>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function StackedConference({
-  title, rounds, teamById, userTeamId, highlight,
-}: {
-  title: string;
-  rounds: [string, PlayoffSeries[]][];
-  teamById: Map<string, BasketballTeam>;
-  userTeamId?: string | null;
-  highlight?: boolean;
-}) {
-  return (
-    <section
-      className="rounded-xl border bg-[var(--surface)] p-3"
-      style={{ borderColor: highlight ? 'var(--accent)' : 'var(--border)' }}
-    >
-      <h2
-        className="text-[11px] uppercase tracking-widest font-bold mb-3"
-        style={{ color: highlight ? 'var(--accent)' : 'var(--text-sec)' }}
-      >
-        {title}
-      </h2>
-      <div className="space-y-3">
-        {rounds.map(([label, series]) => (
-          <div key={label}>
-            {rounds.length > 1 && (
-              <div className="text-[10px] uppercase tracking-wider text-[var(--text-sec)] mb-1.5">{label}</div>
-            )}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {series.map(s => (
-                <SeriesCard key={s.id} series={s} teamById={teamById} highlight={highlight} userTeamId={userTeamId} />
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function BracketColumn({
-  title, series, teamById, highlight, userTeamId,
-}: {
-  title: string;
-  series: PlayoffSeries[];
-  teamById: Map<string, BasketballTeam>;
-  highlight?: boolean;
-  userTeamId?: string | null;
-}) {
-  return (
-    <div className="flex flex-col justify-around gap-4 flex-1 min-w-[6.25rem]">
-      <div
-        className="text-[10px] uppercase tracking-widest text-center font-bold opacity-60"
-        style={highlight ? { color: 'var(--accent)', opacity: 1 } : undefined}
-      >
-        {title}
-      </div>
-      <div className="flex flex-col justify-around gap-4 flex-1">
-        {series.map(s => (
-          <SeriesCard key={s.id} series={s} teamById={teamById} highlight={highlight} userTeamId={userTeamId} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function SeriesCard({
-  series, teamById, highlight, userTeamId,
-}: {
-  series: PlayoffSeries;
-  teamById: Map<string, BasketballTeam>;
-  highlight?: boolean;
-  userTeamId?: string | null;
-}) {
-  // Outline the whole card too when the user's team is in this series.
-  const userInSeries = !!userTeamId && (series.teamA === userTeamId || series.teamB === userTeamId);
-  return (
-    <div
-      className="rounded-lg border bg-[var(--surface)] overflow-hidden"
-      style={{ borderColor: highlight || userInSeries ? 'var(--accent)' : 'var(--border)' }}
-    >
-      <SeriesRow
-        teamId={series.teamA}
-        seed={series.seedA}
-        wins={series.winsA}
-        isWinner={series.winnerTeamId != null && series.winnerTeamId === series.teamA}
-        decided={series.winnerTeamId != null}
-        teamById={teamById}
-        userTeamId={userTeamId}
-      />
-      <div className="h-px" style={{ background: 'var(--border)' }} />
-      <SeriesRow
-        teamId={series.teamB}
-        seed={series.seedB}
-        wins={series.winsB}
-        isWinner={series.winnerTeamId != null && series.winnerTeamId === series.teamB}
-        decided={series.winnerTeamId != null}
-        teamById={teamById}
-        userTeamId={userTeamId}
-      />
-    </div>
-  );
-}
-
-function SeriesRow({
-  teamId, seed, wins, isWinner, decided, teamById, userTeamId,
-}: {
-  teamId: string | null;
-  seed: number | null;
-  wins: number;
-  isWinner: boolean;
-  decided: boolean;
-  teamById: Map<string, BasketballTeam>;
-  userTeamId?: string | null;
-}) {
-  const team = teamId ? teamById.get(teamId) : null;
-
-  if (!team) {
-    return (
-      <div className="flex items-center gap-2 px-2 py-1.5 h-9 opacity-50">
-        <span className="text-xs italic text-[var(--text-sec)]">TBD</span>
-      </div>
-    );
-  }
-
-  // Highlight the user's franchise wherever it lands in the bracket: an accent
-  // tint + left bar + the abbreviation in accent, so it's findable at a glance.
-  const isUser = !!userTeamId && team.id === userTeamId;
-
-  return (
-    <Link
-      href={`/team/${team.id}`}
-      className="flex items-center gap-2 px-2 py-1.5 h-9 transition-colors"
-      style={{
-        opacity: decided && !isWinner ? 0.55 : 1,
-        background: isUser ? 'color-mix(in srgb, var(--accent) 14%, transparent)' : undefined,
-        boxShadow: isUser ? 'inset 3px 0 0 0 var(--accent)' : undefined,
-      }}
-    >
-      {seed != null && (
-        <span className="text-[10px] w-3 text-center opacity-50 tabular-nums">{seed}</span>
-      )}
-      <TeamLogo
-        abbreviation={team.abbreviation}
-        primaryColor={team.primaryColor}
-        secondaryColor={team.secondaryColor}
-        size="xs"
-      />
-      <span
-        className={`text-xs truncate flex-1 ${isWinner || isUser ? 'font-bold' : 'font-semibold'}`}
-        style={isUser ? { color: 'var(--accent)' } : undefined}
-      >
-        {team.abbreviation}
-        {isUser && <span className="ml-1 text-[9px] font-bold align-middle">★</span>}
-      </span>
-      <span
-        className="text-sm font-black tabular-nums w-4 text-right"
-        style={{ color: isWinner ? 'var(--accent)' : undefined }}
-      >
-        {wins}
-      </span>
-    </Link>
-  );
-}
 
 function Shell({ title, subtitle, right, children }: { title: string; subtitle?: ReactNode; right?: ReactNode; children: ReactNode }) {
   return (
