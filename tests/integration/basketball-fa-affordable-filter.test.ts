@@ -42,7 +42,13 @@ function importedLeagueAsUser() {
     freeAgentIds: imported.freeAgentIds,
     season: imported.season,
   });
-  return { ...league, userTeamId: league.teams[0].id };
+  // Play as a capped-out team (the reported save had $10.3M of room). Which
+  // team that is depends on the roster file, so pick the tightest budget
+  // rather than a fixed slot — the priciest free agent only asks ~$15M.
+  const tightest = [...league.teams].sort(
+    (x, y) => signingBudget(league, x.id) - signingBudget(league, y.id),
+  )[0];
+  return { ...league, userTeamId: tightest.id };
 }
 
 /** The exact filter `free-agency/page.tsx` uses after the BUG-23 fix. */
