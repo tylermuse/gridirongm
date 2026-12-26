@@ -850,4 +850,39 @@ export function runAiFreeAgency(league: LeagueState, opts?: { rounds?: number; f
   return { league: l, signings };
 }
 
+// ===========================================================================
+// Preseason window
+// ===========================================================================
+
+/** Rounds of CPU free agency run as the preseason window closes. */
+export const TIP_OFF_AI_ROUNDS = 8;
+
+/** True while the preseason free-agency window is open: the new season's
+ *  schedule is out, nobody has tipped off and no game has been played. */
+export function isPreseasonWindowOpen(league: LeagueState): boolean {
+  return !isSeasonUnderway(league) && !league.games.some(g => g.status === 'played');
+}
+
+/**
+ * Close the preseason window and tip the season off: AI teams finish their
+ * offseason — re-absorbing good walked players and upgrading off what is left
+ * of the pool — the FA clock runs out, and the season is marked underway.
+ *
+ * Every path that plays the first game runs this ("Start the Season", Watch
+ * Live, the sim buttons), so the league is as strong on opening night whichever
+ * button tips it off. Without it ~57 quality free agents sat unsigned for the
+ * user to scoop uncontested — the core reason the league played too easy
+ * (BUG-13).
+ */
+export function closePreseasonWindow(league: LeagueState): AiFreeAgencyResult {
+  const { league: afterAi, signings } = runAiFreeAgency(league, { rounds: TIP_OFF_AI_ROUNDS });
+  return {
+    league: {
+      ...afterAi,
+      sportData: { ...(afterAi.sportData as LeagueSportData), faDay: FA_DAYS, seasonStarted: true },
+    },
+    signings,
+  };
+}
+
 export { LEAGUE_MINIMUM_SALARY };
