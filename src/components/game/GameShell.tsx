@@ -16,6 +16,7 @@ import { useGameStore, flushPendingSave, flushToStorage, useSaveLoadStatus, useS
 import { getTeamColorVars } from '@/lib/teamColors';
 import { setFeedbackContext } from '@bs/core/feedback/client';
 import { useAiSpotlightPrefetch } from '@/components/providers/useAiSpotlightPrefetch';
+import { useOfflineShells } from '@/components/providers/useOfflineShells';
 
 export function GameShell({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -26,6 +27,8 @@ export function GameShell({ children }: { children: React.ReactNode }) {
   const saveStatus = useSaveLoadStatus();
   // Write the Premium AI Team Spotlight at sim time, not when the dashboard opens.
   useAiSpotlightPrefetch();
+  // Save every game screen to the device so the league plays with no connection.
+  useOfflineShells();
 
   // Autosaves are coalesced (written a beat after a burst of updates), so
   // write anything still queued the moment the page is hidden or closed —
