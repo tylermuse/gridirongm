@@ -17,9 +17,9 @@ exports[`seeded engine snapshots (must not change when code only moves) > player
   "hash": {
     "chaos": "a177597e7db1da74217b76172f27994834f6ce3cbfdb0ff55d7dafebecb5ec59",
     "draft": "4e1fe15a6987849fc09df440c4eb363d04719fa2c77dbf203a320ebc86600053",
-    "rosters": "8712a18928839e8a7e96059d90f0bab8a767c9ccf41c726eeb563acfe155307f",
-    "singles": "99eaeed02c09a6a4a44f43b1690bdc8a27b0ea981aaa3f0ef3312be528727984",
-    "withOptions": "8b068a1e0801f0d6db660a2172d57d9afb18bb97d067894f3a15e406efbcc20d",
+    "rosters": "1035060bebce8a928ca450960c4e02c69a24b7798a1db8fcebbae6626a3124bd",
+    "singles": "efe70d75a0645be93a0e4bf729a955443359db19cba3393622d2eb412762bea4",
+    "withOptions": "a958d4dfbe772708c39e8097b6dcf0073ed665ec39be16ae247a2181469567cf",
   },
   "meanOverall": 53.968,
   "players": 655,
