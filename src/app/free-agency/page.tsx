@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { AdSlot } from '@/components/AdSlot';
 import { useGameStore } from '@/lib/engine/store';
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
-import { coarseOvrBucket } from '@bs/core/billing';
+import { coarseOvrBucket, getScoutingAllocations, PREMIUM_TRIAL_DAYS } from '@bs/core/billing';
 import { PlayerModal } from '@/components/game/PlayerModal';
 import { OfferSalaryInput } from '@/components/game/OfferSalaryInput';
 import { OfferSheet } from '@/components/game/OfferSheet';
@@ -157,6 +157,8 @@ function FAEvaluationPanel({ player, roster, capSpace, marketSalary }: {
   );
 }
 
+const PREMIUM_REPORTS = getScoutingAllocations('premium', false).intelReports;
+
 export default function FreeAgencyPage() {
   const { phase, players, freeAgents, signFreeAgent, unretirePlayer, teams, userTeamId, faDay, faRefusals, advanceFADay, advanceFAWeek, pursuitState, intelReportFA, retiredSigningsThisSeason } = useGameStore();
   const isSpectator = useGameStore(s => s.isSpectator ?? false);
@@ -166,6 +168,13 @@ export default function FreeAgencyPage() {
   const effectivePursuitState = phase === 'freeAgency'
     ? (pursuitState ?? { pursuitPoints: scoutingAllocations.intelReports, maxPursuitPoints: scoutingAllocations.intelReports, intelReports: {} })
     : null;
+
+  // What a free player who is out of scout reports is offered.
+  const freeReports = scoutingAllocations.intelReports;
+  const moreReports = Math.max(1, PREMIUM_REPORTS - freeReports);
+  const moreReportsLabel = PREMIUM_TRIAL_DAYS > 0
+    ? `Get ${moreReports} more · ${PREMIUM_TRIAL_DAYS} days free`
+    : `Get ${moreReports} more with Premium`;
 
   const [affordableOnly, setAffordableOnly] = useState(false);
   const [filterPos, setFilterPos] = useState<Position | 'ALL'>('ALL');
@@ -485,9 +494,9 @@ export default function FreeAgencyPage() {
                                       <button
                                         onClick={(e) => { e.stopPropagation(); openUpgradeOffer('fa_intel'); }}
                                         className="px-3 py-1.5 text-xs font-bold text-white bg-purple-600 rounded-lg hover:bg-purple-700 inline-flex items-center gap-1"
-                                        title="You've used all 3 free scout reports. Upgrade to get 9 per period."
+                                        title={`You've used all ${freeReports} free scout reports. Premium gives you ${PREMIUM_REPORTS} every offseason.`}
                                       >
-                                        Upgrade for 9 scout reports →
+                                        {moreReportsLabel} →
                                       </button>
                                     ) : (
                                       <span className="px-3 py-1.5 text-xs font-bold text-[var(--text-sec)] bg-[var(--surface-2)] rounded-lg cursor-not-allowed">
@@ -584,6 +593,22 @@ export default function FreeAgencyPage() {
                                       </button>
                                     </div>
                                   </div>
+
+                                  {/* The moment a free player runs out: say so here, on the report
+                                      they are reading, not only on the next player they open. */}
+                                  {tier === 'free' && (effectivePursuitState.pursuitPoints ?? 0) < 1 && (
+                                    <div className="flex items-center justify-between gap-2 flex-wrap rounded-lg border border-purple-200 bg-purple-50 px-3 py-2">
+                                      <span className="text-xs text-purple-900">
+                                        You&apos;ve used all {freeReports} free scout reports this offseason. Premium gives you {PREMIUM_REPORTS}.
+                                      </span>
+                                      <button
+                                        onClick={(e) => { e.stopPropagation(); openUpgradeOffer('fa_last_report'); }}
+                                        className="px-3 py-1.5 text-xs font-bold text-white bg-purple-600 rounded-lg hover:bg-purple-700 whitespace-nowrap"
+                                      >
+                                        {moreReportsLabel} →
+                                      </button>
+                                    </div>
+                                  )}
 
                                   <details className="group" onClick={(e) => e.stopPropagation()}>
                                     <summary className="cursor-pointer select-none text-xs font-bold text-blue-600 hover:underline">
@@ -702,7 +727,7 @@ export default function FreeAgencyPage() {
                     <span className="text-sm font-bold">{effectivePursuitState.pursuitPoints}/{effectivePursuitState.maxPursuitPoints}</span>
                     {(effectivePursuitState.pursuitPoints ?? 0) === 0 && tier === 'free' && (
                       <button onClick={() => openUpgradeOffer('fa_points')} className="ml-1 text-[10px] font-bold text-blue-600 hover:underline">
-                        Need more? →
+                        {moreReportsLabel} →
                       </button>
                     )}
                   </>
