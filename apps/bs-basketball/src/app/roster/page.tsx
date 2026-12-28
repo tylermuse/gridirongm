@@ -668,7 +668,10 @@ export default function RosterPage() {
           )}
 
           {!isReadOnly && selectedForSwap && (
-            <div role="status" className="flex items-center gap-2 mb-2 rounded-lg border px-3 py-2 text-xs" style={{ borderColor: 'var(--accent)', background: tint('var(--accent)', 10), color: 'var(--text)' }}>
+            // Floats over the page: in the flow above the table it pushed every row
+            // down as soon as a player was picked, so the second click landed on the
+            // row above the one aimed at.
+            <div role="status" className="fixed left-1/2 -translate-x-1/2 bottom-20 z-40 w-max max-w-[92vw] flex items-center gap-3 rounded-lg border px-3 py-2 text-xs shadow-lg" style={{ borderColor: 'var(--accent)', background: 'var(--surface)', color: 'var(--text)' }}>
               <span className="mr-auto">
                 Selected <b>{playerById[selectedForSwap]?.firstName} {playerById[selectedForSwap]?.lastName}</b> — {isTouch ? 'tap' : 'click'} a slot or another player to swap.
               </span>
