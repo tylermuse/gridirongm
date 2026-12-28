@@ -40,8 +40,8 @@ CUTTING / RELEASING PLAYERS
 - Not in the game: a waiver wire or claim period, buyouts, contract restructures, and an undo for a release.
 
 LINEUP AND ROTATION
-- Set starters: "Roster & Lineup", "Lineup" tab; drag a player onto a starting slot or use "Start" / "Bench" (phone: tap a player, then a slot or player to swap). Nothing changes until "Save Lineup", which needs all five slots filled. Anyone can start at any slot; out of position only shows a "⚠" warning.
-- Bench order is your rotation: drag a bench player onto another to move him up. The first five get minutes; the rest are under "Out of rotation · projected DNP".
+- Set starters: "Roster & Lineup", "Lineup" tab; drag a player onto another to swap, or use "Start" / "Bench" (phone: tap his row, then who he swaps with). Nothing changes until "Save Lineup", which needs all five slots filled. Anyone can start at any slot; out of position only shows a "⚠" warning.
+- Bench order is your rotation: drag a bench player onto another, or "Actions ▾", "▲ Move Up". The first five get minutes; the rest: "Out of rotation · projected DNP". The "Depth" tab is view only.
 - "Auto-fill" sets the best lineup and bench order by rating (then "Save Lineup"); with no saved lineup the game uses that default.
 - "Min" is projected minutes from lineup order. Not in the game: setting minutes by hand; closest is the Game Plan's "Rotation" ("Ride starters", "Balanced", "Develop bench").
 - Injured and suspended players sit out automatically and the next in your bench order fills in; no need to bench them.

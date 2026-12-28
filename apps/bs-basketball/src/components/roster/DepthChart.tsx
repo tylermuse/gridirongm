@@ -19,7 +19,7 @@ const HEALTH: Record<PositionDepth['health'], { label: string; color: string }> 
  * roster: each spot's ordered depth, a health read, and role tags. Lives in the
  * roster page's Depth tab, so it renders expanded (no collapse toggle).
  */
-export function DepthChart({ roster, starterIds, onName }: { roster: BasketballPlayer[]; starterIds: string[]; onName: (id: string) => void }) {
+export function DepthChart({ roster, starterIds, onName, onEditLineup }: { roster: BasketballPlayer[]; starterIds: string[]; onName: (id: string) => void; onEditLineup?: () => void }) {
   const chart = useMemo(() => depthChart(roster, starterIds), [roster, starterIds]);
 
   return (
@@ -27,6 +27,13 @@ export function DepthChart({ roster, starterIds, onName }: { roster: BasketballP
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 px-4 py-2.5 border-b" style={{ borderColor: 'var(--border)' }}>
         <span className="text-sm font-bold">Depth by position</span>
         <span className="text-xs text-[var(--text-sec)]">starter → backups, with rotation / reserve tags</span>
+        {/* This view can't be edited; people came here to move players. */}
+        {onEditLineup && (
+          <span className="basis-full sm:basis-auto sm:ml-auto text-xs text-[var(--text-sec)]">
+            View only. To move players,{' '}
+            <button type="button" onClick={onEditLineup} className="font-semibold underline" style={{ color: 'var(--accent)' }}>edit the Lineup</button>
+          </span>
+        )}
       </div>
 
       {/* Five positions: 2-up on tablets (the odd fifth spans the row so there's
