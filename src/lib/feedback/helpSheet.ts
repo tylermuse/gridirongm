@@ -11,7 +11,7 @@
  * - Leave out anything you are not sure of. The model returns no answer for
  *   what the sheet does not cover, and the developer answers it by hand.
  *
- * Last checked against the code: 2026-11-14 (award winners, create player, draft class and spectating lines added 2026-11-17 from player questions; "Play Action" added 2026-11-19; draft class "Import Mode" added 2026-12-20).
+ * Last checked against the code: 2026-11-14 (award winners, create player, draft class and spectating lines added 2026-11-17 from player questions; "Play Action" added 2026-11-19; draft class "Import Mode" added 2026-12-20; "+ Add Player" and "Change Position" added 2026-12-28).
  */
 
 const IN_SEASON = `
@@ -39,6 +39,7 @@ DEPTH CHART / WHO STARTS
 - To change who starts: Roster, "Depth Chart" tab ("Depth" on phones). Drag a player's tile to a new spot in his position row, or use the small "▲" / "▼" buttons on the tile (the buttons are the way to do it on a phone). Each position row lists its "Starters" first, each tile labelled with the lineup spot he fills, then its "Backups" in order.
 - To bench your QB for the backup: in the "QB" row, move the backup up until he is the first tile, labelled "Starter". Do this before the game.
 - OL, DL, LB and S are split into sub-rows (Tackles, Guards, Centers; Edge, Interior DL; Outside LB, Inside LB; Free Safety, Strong Safety). You can only reorder inside a sub-row.
+- Out of position: each "Depth Chart" position has "+ Add Player", listing your other players by rating there. He plays there at that rating (an arrow on his tile sends him back); listed position, contract and trade value stay. Nickel corner: "Base: Nickel", add a safety at CB, move him to third.
 - There is no auto depth chart button for the whole team. Each position has "↺ Reset" to restore its default order.
 - Simming does not reorder your depth chart. But completing a trade rebuilds your whole chart by overall rating, and signing a free agent, promoting from the practice squad or activating a player from IR re-sorts that position. Re-check the chart after any of those.
 - Injured players are skipped automatically in games, so the next healthy player at the position plays.
@@ -78,9 +79,9 @@ TRADES
 - A "📣 Trade request" badge on the Roster means the player has been unhappy for several weeks and wants out. There is no button to answer it: trade him or fix what is lowering his mood.
 
 POSITIONS AND CONTRACTS
-- Changing position: open your player's card. OL, DL, LB and S have a "Position:" row of buttons (OT / OG / C, EDGE / DT, MLB / OLB, FS / SS), plus "Auto" to undo a pin. The game picks left or right side for tackles and guards itself.
+- Sub-position: open your player's card. OL, DL, LB and S have a "Position:" row of buttons (OT / OG / C, EDGE / DT, MLB / OLB, FS / SS), plus "Auto" to undo a pin. The game picks left or right side for tackles and guards itself.
 - Moving a lineman to a specific spot such as LT or RG: you cannot choose the exact spot. The closest thing is to pin him on his card's "Position:" row (for example pin a tackle to "OG" to make him a guard); the game then decides left or right.
-- Not in the game: moving a player to a different position group (for example WR to CB) in normal play.
+- Changing position for good: "Change Position" on his card, player page or Roster row menu; no God Mode, your players only. It previews his new overall and value before you confirm. He is re-rated for the new position and AI teams value him that way. Changing back restores his rating.
 - Extend a contract: Roster, "Actions ▾", "Extend Contract" (or "Extend Contract" on the player's card). He needs at least 1 year left, and you get 3 extensions per season. He won't extend for much less than his "Asking" salary, which is higher than he'd ask at re-signing (he is giving up free agency). Recent awards (MVP, Championship MVP, Player of the Year, All-League) raise both asks.
 - Restructure: Roster, "Actions ▾", "Restructure Contract". Needs 2 or more years left; once per player per season.
 - Franchise tag: only on the "Re-signing" page in the offseason, the "Tag ($XM)" button next to an expiring player. One tag per season, 1-year fully guaranteed deal.
