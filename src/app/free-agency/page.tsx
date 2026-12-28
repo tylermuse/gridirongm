@@ -547,6 +547,9 @@ export default function FreeAgencyPage() {
                                         <div className="text-[10px] font-bold text-[var(--text-sec)] uppercase">Medical</div>
                                         <div className={`font-bold ${medicalColor[medical.grade]}`}>{medical.label}</div>
                                         <div className="text-[var(--text-sec)] mt-0.5">{medical.riskDetail} {medical.history}</div>
+                                        {medical.outlook?.map((line: string, i: number) => (
+                                          <div key={i} className="text-amber-700 mt-0.5">{line}</div>
+                                        ))}
                                       </div>
                                     )}
                                     {outlook && (

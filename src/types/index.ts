@@ -165,7 +165,7 @@ export interface Player {
   draftYear: number | null;
   draftPick: number | null;
   retired: boolean;
-  injury: { type: string; weeksLeft: number } | null;
+  injury: { type: string; weeksLeft: number; part?: import('@/lib/engine/injuryHistory').BodyPart } | null;
   /** User opted to start this player despite an active injury. Accepts an OVR
    *  penalty and an elevated re-injury chance; only settable when weeksLeft ≤ 3. */
   playingThroughInjury?: boolean;
@@ -173,7 +173,7 @@ export interface Player {
   onIR: boolean;
   /** Past injuries, newest last (capped). Optional: saves from before the
    *  log existed simply start with no history. */
-  injuryLog?: { season: number; type: string; weeks: number }[];
+  injuryLog?: import('@/lib/engine/injuryHistory').InjuryRecord[];
   /** Projected draft rank (noisy media perception, set at draft class creation) */
   projectedRank?: number;
   /** Whether the player is holding out for a new contract */

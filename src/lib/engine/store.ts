@@ -34,7 +34,8 @@ import { resetUsedNames } from '../data/names';
 import { generateSchedule } from './schedule';
 import { simulateGame, generateBettingLine } from './simulate';
 import { developPlayers, POSITION_AGING } from './development';
-import { durabilityInjuryMult, withInjuryLogged, medicalRead } from './durability';
+import { durabilityInjuryMult, medicalRead } from './durability';
+import { applyNewInjury, injuryLabel, rollBodyPart, type NewInjury } from './injuryHistory';
 import { projectDevelopment } from './devOutlook';
 import { generateWeeklyRecap } from './recap';
 import { checkAchievements } from './achievements';
@@ -769,8 +770,9 @@ function rollReInjuries(
       body: `${p.firstName} ${p.lastName} aggravated an existing ${p.injury.type} in ${gameLabel} and now has a ${nextTier.type}. Expected to miss ${newWeeks} week${newWeeks > 1 ? 's' : ''}.`,
       isUserTeam: p.teamId === userTeamId,
     }));
-    const reInjury = { type: nextTier.type, weeksLeft: newWeeks };
-    return withInjuryLogged({ ...p, injury: reInjury, playingThroughInjury: false }, reInjury, season);
+    // Logged as a fresh injury to the same part, so aggravating it can leave a mark.
+    const reInjury = { type: nextTier.type, weeksLeft: newWeeks, part: p.injury.part };
+    return applyNewInjury({ ...p, playingThroughInjury: false }, reInjury, season).player;
   });
   return { players: newPlayers, news };
 }
@@ -789,11 +791,19 @@ function decrementInjuryWeeks(players: Player[], weeks: number): Player[] {
   });
 }
 
+/** "an ankle sprain", "an ACL tear", "a hamstring pull" for a headline. */
+function injuryPhrase(inj: NewInjury): string {
+  const label = injuryLabel(inj.type, inj.part);
+  const text = label.startsWith('ACL') ? label : label.toLowerCase();
+  return `${/^[aeiouAEIOU]/.test(text) ? 'an' : 'a'} ${text}`;
+}
+
 function generateInjuries(
   players: Player[],
   playerIdsWhoPlayed: Set<string>,
-): Map<string, { type: string; weeksLeft: number }> {
-  const injuries = new Map<string, { type: string; weeksLeft: number }>();
+  season: number,
+): Map<string, NewInjury> {
+  const injuries = new Map<string, NewInjury>();
   for (const p of players) {
     if (!playerIdsWhoPlayed.has(p.id)) continue;
     if (p.injury && p.injury.weeksLeft > 0) continue;
@@ -811,7 +821,9 @@ function generateInjuries(
     // the "Injury history" draft label, which pins a player to a bad tier.
     chance *= durabilityInjuryMult(p);
     if (Math.random() < chance) {
-      injuries.set(p.id, rollInjuryType());
+      // Body part: leans toward one he has already hurt.
+      const inj = rollInjuryType();
+      injuries.set(p.id, { ...inj, part: rollBodyPart(inj.type, p.injuryLog, season) });
     }
   }
   return injuries;
@@ -850,7 +862,7 @@ function recordBreakNews(state: LeagueState, newPlayers: Player[]): NewsItem[] {
 function generateWeekNews(
   state: LeagueState,
   updatedGames: GameResult[],
-  newInjuries: Map<string, { type: string; weeksLeft: number }>,
+  newInjuries: Map<string, NewInjury>,
 ): NewsItem[] {
   const news: NewsItem[] = [];
   const { season, week, userTeamId, players, teams } = state;
@@ -898,7 +910,7 @@ function generateWeekNews(
           season, week, type: 'injury',
           teamId: t.id,
           playerIds: [p.id],
-          headline: `${p.firstName} ${p.lastName} suffered a ${inj.type}. Expected to miss ${inj.weeksLeft} week${inj.weeksLeft > 1 ? 's' : ''}.`,
+          headline: `${p.firstName} ${p.lastName} suffered ${injuryPhrase(inj)}. Expected to miss ${inj.weeksLeft} week${inj.weeksLeft > 1 ? 's' : ''}.`,
           isUserTeam: t.id === userTeamId,
         }));
       }
@@ -2806,12 +2818,14 @@ function simulateOneWeek(state: LeagueState): { patch: Record<string, unknown>; 
       playerIdsWhoPlayed.add(pid);
     }
   }
-  const newInjuries = generateInjuries(newPlayers, playerIdsWhoPlayed);
+  const newInjuries = generateInjuries(newPlayers, playerIdsWhoPlayed, state.season);
   // Roll re-injury BEFORE the weekly decrement, using the pre-tick weeksLeft
   // values. Affects players who were flagged as playing through an injury.
   const reInjResult = rollReInjuries(newPlayers, playerIdsWhoPlayed, `Week ${state.week}`, state.season, state.week, state.userTeamId);
   const postReInjPlayers = reInjResult.players;
 
+  /** Players whose new injury this week permanently cost them ratings. */
+  const lastingInjuryIds: string[] = [];
   const injuredPlayers = postReInjPlayers.map(p => {
     let injury = p.injury;
     let playingThroughInjury = p.playingThroughInjury;
@@ -2824,7 +2838,9 @@ function simulateOneWeek(state: LeagueState): { patch: Record<string, unknown>; 
     }
     const newInj = newInjuries.get(p.id);
     if (newInj && !injury) {
-      return withInjuryLogged({ ...p, injury: newInj, playingThroughInjury }, newInj, state.season);
+      const hurt = applyNewInjury({ ...p, playingThroughInjury }, newInj, state.season);
+      if (hurt.lasting) lastingInjuryIds.push(p.id);
+      return hurt.player;
     }
     return { ...p, injury, playingThroughInjury };
   });
@@ -2858,6 +2874,23 @@ function simulateOneWeek(state: LeagueState): { patch: Record<string, unknown>; 
   }
 
   const weekNews = generateWeekNews(state, updatedGames, newInjuries);
+  // Tell the user when one of his players comes out of an injury diminished.
+  for (const pid of lastingInjuryIds) {
+    const after = injuredPlayers.find(pl => pl.id === pid);
+    const before = newPlayers.find(pl => pl.id === pid);
+    if (!after || !before || !after.injury || after.teamId !== state.userTeamId) continue;
+    const lost = before.ratings.overall - after.ratings.overall;
+    weekNews.push(makeNews({
+      season: state.season, week: state.week, type: 'injury',
+      teamId: after.teamId ?? undefined,
+      playerIds: [pid],
+      headline: `Doctors: ${after.firstName} ${after.lastName} won't be quite the same after ${injuryPhrase(after.injury)}.`,
+      body: lost > 0
+        ? `The medical staff expects a permanent drop of about ${lost} overall.`
+        : 'The medical staff expects him to lose a step, though not enough to move his overall.',
+      isUserTeam: true,
+    }));
+  }
 
   // Generate social media posts for this week
   const userTeamForSocial = newTeams.find(t => t.id === state.userTeamId);
@@ -3856,15 +3889,15 @@ export const useGameStore = create<GameStore>()(
         for (const g of simmedGames) {
           for (const pid of Object.keys(g.playerStats)) playerIdsInPreseason.add(pid);
         }
-        const preInjuries = generateInjuries(state.players, playerIdsInPreseason);
+        const preInjuries = generateInjuries(state.players, playerIdsInPreseason, state.season);
         // Only apply 40% of injuries
-        const filteredInjuries = new Map<string, { type: string; weeksLeft: number }>();
+        const filteredInjuries = new Map<string, NewInjury>();
         for (const [pid, inj] of preInjuries) {
           if (Math.random() < 0.4) filteredInjuries.set(pid, inj);
         }
         const injuredPlayers = state.players.map(p => {
           const newInj = filteredInjuries.get(p.id);
-          if (newInj && !p.injury) return withInjuryLogged({ ...p, injury: newInj }, newInj, state.season);
+          if (newInj && !p.injury) return applyNewInjury(p, newInj, state.season).player;
           return p;
         });
 
