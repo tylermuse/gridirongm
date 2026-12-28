@@ -6,7 +6,7 @@ import { useSubscription } from '@/components/providers/SubscriptionProvider';
 import { trackEvent } from '@bs/core/analytics/track';
 import { paywallFromParam } from '@bs/core/analytics/paywall';
 import { loginHref } from '@bs/core/analytics/signup';
-import { PREMIUM_PRICE_ID, PODCAST_CREDITS_PER_MONTH, EPISODE_PACK } from '@bs/core/billing';
+import { PODCAST_CREDITS_PER_MONTH, EPISODE_PACK, PREMIUM_TRIAL_DAYS, premiumPlan, premiumPlans, type PlanInterval } from '@bs/core/billing';
 
 const PREMIUM_FEATURES = [
   'Ad-free experience',
@@ -49,24 +49,33 @@ export default function PricingPage() {
   // only updated after the new page renders. This effect runs before the
   // intent=checkout one below, which strips the URL.
   const fromRef = useRef<string | null>(null);
+  // Monthly or yearly. `?plan=` carries the choice in from the in-place offer
+  // and through sign-in; the ref is what a checkout fired in the same tick reads.
+  const plans = premiumPlans();
+  const [interval, setIntervalState] = useState<PlanInterval>('monthly');
+  const intervalRef = useRef<PlanInterval>('monthly');
+  const pickInterval = useCallback((next: PlanInterval) => { intervalRef.current = next; setIntervalState(next); }, []);
+  const plan = premiumPlan(interval);
   useEffect(() => {
     if (fromRef.current !== null) return;
     const params = new URLSearchParams(window.location.search);
+    pickInterval(premiumPlan(params.get('plan')).interval);
     fromRef.current = paywallFromParam(params.get('from'));
     trackEvent('pricing_viewed', { from: fromRef.current, canceled: params.get('subscription') === 'canceled' });
-  }, []);
+  }, [pickInterval]);
 
   const handleSubscribe = useCallback(async () => {
     const from = fromRef.current ?? 'none';
+    const chosen = premiumPlan(intervalRef.current);
     if (!user) {
       // Preserve the upgrade intent through the login flow. After login the
       // user lands back here with ?intent=checkout, and the auto-fire effect
       // below picks up the action without losing their place in the game.
       trackEvent('pricing_signup_required', { from });
-      router.push(loginHref('pricing', { next: `/pricing?intent=checkout&from=${from}` }));
+      router.push(loginHref('pricing', { next: `/pricing?intent=checkout&from=${from}&plan=${chosen.interval}` }));
       return;
     }
-    if (!PREMIUM_PRICE_ID) {
+    if (!chosen.priceId) {
       alert('Premium plan is not yet configured. Please try again later.');
       return;
     }
@@ -75,7 +84,7 @@ export default function PricingPage() {
       const res = await fetch('/api/stripe/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ priceId: PREMIUM_PRICE_ID, from }),
+        body: JSON.stringify({ priceId: chosen.priceId, from }),
       });
       const data = await res.json();
       if (data.url) {
@@ -235,9 +244,27 @@ export default function PricingPage() {
                 Everything unlocked. No ads.
               </p>
             </div>
+            {plans.length > 1 && (
+              <div role="radiogroup" aria-label="Billing" className="mb-3 inline-flex self-start rounded-lg bg-gray-100 p-1 text-xs font-bold">
+                {plans.map(p => (
+                  <button
+                    key={p.interval}
+                    role="radio"
+                    aria-checked={p.interval === plan.interval}
+                    onClick={() => { pickInterval(p.interval); trackEvent('pricing_plan_picked', { plan: p.interval }); }}
+                    className={`rounded-md px-3 py-1.5 transition-colors ${p.interval === plan.interval ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-900'}`}
+                  >
+                    {p.interval === 'annual' ? `Yearly · save ${p.savePercent}%` : 'Monthly'}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="mb-4 md:mb-6">
-              <span className="text-4xl font-black">$4.99</span>
-              <span className="text-[var(--text-sec)]">/mo</span>
+              <span className="text-4xl font-black">{plan.label.split('/')[0]}</span>
+              <span className="text-[var(--text-sec)]">/{plan.label.split('/')[1]}</span>
+              {PREMIUM_TRIAL_DAYS > 0 && (
+                <div className="mt-1 text-sm font-semibold text-green-700">First {PREMIUM_TRIAL_DAYS} days free for new subscribers</div>
+              )}
             </div>
             {/* order-last on phones puts the list under the button; from md up
                 the list comes first so both cards' buttons share a baseline. */}
@@ -270,14 +297,14 @@ export default function PricingPage() {
                 disabled={loading === 'checkout'}
                 className="w-full py-3 rounded-xl bg-blue-600 text-white text-sm font-bold hover:bg-blue-700 transition-colors disabled:opacity-60"
               >
-                {loading === 'checkout' ? 'Starting…' : 'Upgrade to Premium'}
+                {loading === 'checkout' ? 'Starting…' : PREMIUM_TRIAL_DAYS > 0 ? `Start ${PREMIUM_TRIAL_DAYS} days free` : 'Upgrade to Premium'}
               </button>
             )}
           </div>
         </div>
 
         <p className="text-center text-xs text-[var(--text-sec)]">
-          Subscriptions are billed monthly via Stripe. Cancel anytime from the
+          Subscriptions are billed {plan.interval === 'annual' ? 'yearly' : 'monthly'} via Stripe. Cancel anytime from the
           customer portal — your premium access continues until the end of the
           current billing period.
         </p>
