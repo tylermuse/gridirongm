@@ -64,7 +64,7 @@ import {
   resetCommissionerSettings,
   type CommissionerSettings,
 } from '../rules/leagueRules';
-import { resolveUserOffer, negotiateOffer, releasePlayer as releasePlayerState, runAiFreeAgency, isSeasonUnderway, FA_DAYS, type Offer, type OfferResult, type Negotiation } from '../freeAgency';
+import { resolveUserOffer, negotiateOffer, releasePlayer as releasePlayerState, runAiFreeAgency, closePreseasonWindow, isPreseasonWindowOpen, FA_DAYS, type Offer, type OfferResult, type Negotiation } from '../freeAgency';
 import { applyRelease, applyWalk } from '../roster/release';
 import { playThroughInjury as playThroughInjuryState } from '../injuries';
 import { extensionMarket, extensionAccepted, buildExtension } from '../roster/extension';
@@ -493,13 +493,25 @@ function advanceMarketAfterSigning(league: BasketballLeagueState): { league: Bas
   const sd = league.sportData as { faDay?: number };
   const day = sd.faDay ?? 0;
   // Only during the open preseason FA window.
-  if (isSeasonUnderway(league) || league.games.some(g => g.status === 'played') || day >= FA_DAYS) {
+  if (!isPreseasonWindowOpen(league) || day >= FA_DAYS) {
     return { league, aiSignings: 0, day };
   }
   const newDay = Math.min(FA_DAYS, day + 1);
   const withDay = { ...league, sportData: { ...(league.sportData as object), faDay: newDay } } as BasketballLeagueState;
   const { league: after, signings } = runAiFreeAgency(withDay, { rounds: 1 });
   return { league: after as BasketballLeagueState, aiSignings: signings.length, day: newDay };
+}
+
+/**
+ * Whichever button plays the first game of a season, the preseason free-agency
+ * window closes first and AI teams finish their offseason shopping — exactly
+ * what "Start the Season" does. Watch Live (offered in the preseason) and the
+ * sim actions used to go straight to the games, so a season tipped off that way
+ * skipped the AI's tip-off signings and left the best free agents on the market
+ * all year. A no-op once the season is underway.
+ */
+function tipOffIfPreseason(league: BasketballLeagueState): BasketballLeagueState {
+  return isPreseasonWindowOpen(league) ? (closePreseasonWindow(league).league as BasketballLeagueState) : league;
 }
 
 export const useLeagueStore = create<LeagueStore>((set, get) => ({
@@ -769,7 +781,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
   async forceUserGame(win) {
     const current = get().league;
     if (!current) return false;
-    const forced = forceUserGameResult(current, win);
+    const forced = forceUserGameResult(tipOffIfPreseason(current), win);
     if (!forced) { set({ error: 'No upcoming game to force (God Mode off, spectating, or season over).' }); return false; }
     const league = celebrateSim(current, forced, 'day');
     set({ league, simToast: { text: win ? 'God Mode: forced a win 🛠️' : 'God Mode: forced a loss 🛠️' } });
@@ -828,7 +840,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     set({ loading: true, error: null });
     try {
       await yieldToPaint();
-      const outcome = simNextDay(current);
+      const outcome = simNextDay(tipOffIfPreseason(current));
       if (!outcome) {
         set({ loading: false, error: 'No more scheduled games to sim.' });
         return null;
@@ -854,7 +866,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     set({ loading: true, error: null });
     await yieldToPaint();
     try {
-      let league = current;
+      let league = tipOffIfPreseason(current);
       let result: { userGameId: string; dayGameIds: string[]; day: number } | null = null;
       let daysSimmed = 0;
       let gamesSimmed = 0;
@@ -1312,11 +1324,17 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
       // season the rookies enter, so the GM board's Best Draft award can rank it.
       const grade = computeUserDraftGrade(current);
       let league = startNextSeason(current);
-      // Opening free-agency pass: AI teams immediately pursue the top of the pool
-      // so the market the user shops is genuinely competitive — they no longer get
-      // uncontested first pick of every free agent (BUG-13). The bulk AI pass runs
-      // at tip-off (beginRegularSeason); this just seeds early competition.
-      league = runAiFreeAgency(league, { rounds: 2 }).league;
+      // The market opens with EVERY free agent still on it: the new class, and
+      // the players the user just let walk. AI teams used to run two signing
+      // rounds right here, before the Free Agency page had ever been shown —
+      // about 45 of the best 50 free agents (usually including the player the
+      // user had just let walk) left a market nobody had seen, so free agency
+      // looked bare on day 0.
+      // Rivals still contest every player (BUG-13): each offer the user makes is
+      // weighed against the best AI bid, a round of AI signings follows every
+      // signing and every skipped day, and the AI finishes its shopping when the
+      // season tips off (closePreseasonWindow) — the league is as strong on
+      // opening night as it was with the early pass.
       if (grade) {
         const sd = league.sportData as { draftGradeBySeason?: Record<number, { score: number; grade: string }> };
         league = { ...league, sportData: { ...sd, draftGradeBySeason: { ...(sd?.draftGradeBySeason ?? {}), [grade.season]: { score: grade.score, grade: grade.grade } } } };
@@ -1380,19 +1398,12 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     if (!current) { set({ error: 'No league loaded.' }); return false; }
     set({ loading: true, error: null });
     try {
-      // Guaranteed AI free-agency pass before tip-off: AI teams finish their
-      // offseason — re-absorbing good walked players and upgrading off the
-      // remaining pool — so the league is competitive even when the user tips off
-      // without working the FA window. Without this, ~57 quality free agents sat
-      // unsigned for the user to scoop uncontested, which is the core reason the
-      // league played too easy (BUG-13).
-      const { league: afterAi, signings } = runAiFreeAgency(current, { rounds: 8 });
-      // Close the FA window and mark the season underway. We deliberately do NOT
+      // AI teams finish their offseason shopping, the FA window closes and the
+      // season is marked underway (closePreseasonWindow). We deliberately do NOT
       // sim Day 1 — the user lands on an unplayed Day 1 to set their lineup.
-      const league = {
-        ...afterAi,
-        sportData: { ...(afterAi.sportData as object), faDay: FA_DAYS, seasonStarted: true },
-      } as BasketballLeagueState;
+      const closed = closePreseasonWindow(current);
+      const league = closed.league as BasketballLeagueState;
+      const signings = closed.signings;
       await saveLeague(league);
       set({
         league,
@@ -1916,7 +1927,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
       // instead of freezing the page for the whole range and jumping at the
       // end. Checkpoint the save every two weeks so a closed tab mid-sim keeps
       // most of the progress.
-      let league = current;
+      let league = tipOffIfPreseason(current);
       let daysSimmed = 0;
       let gamesSimmed = 0;
       let lastPublish = Date.now();
@@ -1968,7 +1979,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     set({ loading: true, error: null });
     try {
       await yieldToPaint();
-      const outcome = simNextGameForTeam(current, current.userTeamId);
+      const outcome = simNextGameForTeam(tipOffIfPreseason(current), current.userTeamId);
       if (!outcome) {
         set({ loading: false, error: 'No more scheduled games for this team.' });
         return null;

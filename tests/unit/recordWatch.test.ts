@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  breakDetail, breakHeadline, chaseLine, recordBreaks, recordChases, topChases,
+  breakDetail, breakHeadline, chaseLine, realMark, recordBreaks, recordChases, topChases, REAL_SEASON_MARKS,
   type RecordWatchState,
 } from '@/lib/engine/recordWatch';
 import { detectMoments } from '@/lib/engine/moments';
@@ -31,32 +31,41 @@ function league(players: ReturnType<typeof player>[], left = 4, extra: Partial<R
   return { season: 2030, phase: 'regular', userTeamId: 'U', players, schedule, ...extra } as never;
 }
 
+/**
+ * The old franchise great: five seasons for U, the best 5,600 yards in 2020.
+ * That is over the real record (5,477), so it is the league's own record, and
+ * five finished seasons is enough history for a franchise record book.
+ */
+const LEGEND = player('Legend', null, {}, { retired: true, log: [5300, 5200, 5500, 5600, 5400].map((passYards, i) => ({ season: 2017 + i, teamId: 'U', stats: { gamesPlayed: 17, passYards } })) });
+/** A journeyman whose log makes the save ten seasons deep, enough for career records. */
+const DEPTH = player('Depth', 'X', {}, { log: Array.from({ length: 10 }, (_, i) => ({ season: 2005 + i, teamId: 'X', stats: { gamesPlayed: 17, passYards: 100 } })) });
+
 const find = (state: RecordWatchState, scope: string, category = 'passYards') =>
   recordChases(state).find(c => c.scope === scope && c.category === category);
 
 describe('recordChases', () => {
-  // The old franchise great: 4,500 yards in 2020 for U.
-  const legend = player('Legend', null, {}, { retired: true, log: [{ season: 2019, teamId: 'U', stats: { gamesPlayed: 17, passYards: 4400 } }, { season: 2020, teamId: 'U', stats: { gamesPlayed: 17, passYards: 4500 } }, { season: 2021, teamId: 'U', stats: { gamesPlayed: 17, passYards: 4300 } }] });
+  const legend = LEGEND;
 
-  it('finds a franchise single-season record within reach', () => {
-    const qb = player('Ace', 'U', { gamesPlayed: 13, passYards: 3900 });
+  it("finds the league's own record within reach once it is over the real one", () => {
+    const qb = player('Ace', 'U', { gamesPlayed: 13, passYards: 5000 });
     const c = find(league([legend, qb]), 'league-season')!;
-    expect(c).toMatchObject({ playerId: 'Ace', current: 3900, target: 4500, holderName: 'Legend Player', needed: 601, gamesLeft: 4, status: 'in-reach' });
+    expect(c.real).toBeUndefined();
+    expect(c).toMatchObject({ playerId: 'Ace', current: 5000, target: 5600, holderName: 'Legend Player', needed: 601, gamesLeft: 4, status: 'in-reach' });
     expect(c.needPerGame).toBeCloseTo(601 / 4);
     expect(chaseLine(c)).toBe("601 yds to pass Player's league single-season record");
   });
 
   it('reports the franchise record separately only when it is a different mark', () => {
-    const rival = player('Rival', 'X', {}, { log: [{ season: 2025, teamId: 'X', stats: { gamesPlayed: 17, passYards: 5800 } }] });
-    const qb = player('Ace', 'U', { gamesPlayed: 13, passYards: 3900 });
+    const rival = player('Rival', 'X', {}, { log: [{ season: 2025, teamId: 'X', stats: { gamesPlayed: 17, passYards: 7500 } }] });
+    const qb = player('Ace', 'U', { gamesPlayed: 13, passYards: 5000 });
     const state = league([legend, rival, qb]);
-    expect(find(state, 'league-season')).toBeUndefined(); // 5,800 is out of reach
-    expect(find(state, 'franchise-season')).toMatchObject({ target: 4500, holderName: 'Legend Player' });
+    expect(find(state, 'league-season')).toBeUndefined(); // 7,500 is out of reach
+    expect(find(state, 'franchise-season')).toMatchObject({ target: 5600, holderName: 'Legend Player' });
     expect(chaseLine(find(state, 'franchise-season')!)).toBe("601 yds to pass Player's franchise single-season record");
   });
 
   it('says "next game" when one typical game clears it', () => {
-    const qb = player('Ace', 'U', { gamesPlayed: 15, passYards: 4416 });
+    const qb = player('Ace', 'U', { gamesPlayed: 15, passYards: 5516 });
     expect(find(league([legend, qb], 2), 'league-season')).toMatchObject({ needed: 85, status: 'next-game' });
   });
 
@@ -70,7 +79,43 @@ describe('recordChases', () => {
     expect(recordChases(league([legend, qb], 15)).filter(c => c.scope.endsWith('season'))).toEqual([]);
   });
 
-  it('has no records to chase in a league with no finished season, only round numbers', () => {
+  it('chases the real NFL record from the first season, by the holder\'s full name and year', () => {
+    const qb = player('Ace', 'U', { gamesPlayed: 13, passYards: 4900 });
+    const c = find(league([qb]), 'league-season')!;
+    expect(c).toMatchObject({ target: 5477, holderName: 'Peyton Manning', real: true, markYear: 2013, needed: 578, status: 'in-reach' });
+    expect(chaseLine(c)).toBe("578 yds to pass Peyton Manning's NFL single-season record (2013)");
+  });
+
+  it('does not call last season\'s leader a record', () => {
+    // 4,784 led the league last year. Passing it is not history: the record is still 5,477.
+    const leader = player('Leader', 'X', { gamesPlayed: 11, passYards: 2500 }, { log: [{ season: 2029, teamId: 'X', stats: { gamesPlayed: 17, passYards: 4784 } }] });
+    const mine = player('Old', 'U', { gamesPlayed: 11, passYards: 100 }, { log: [{ season: 2029, teamId: 'U', stats: { gamesPlayed: 17, passYards: 4000 } }] });
+    const qb = player('Ace', 'U', { gamesPlayed: 11, passYards: 3000 });
+    const chases = recordChases(league([leader, mine, qb], 6)).filter(c => c.playerId === 'Ace');
+    expect(chases).toEqual([]); // 2,478 short of Manning with six games left, and one season is no franchise record book
+  });
+
+  it('names a broken real record as the NFL record', () => {
+    const qb = player('Ace', 'U', { gamesPlayed: 16, passYards: 5480 });
+    const c = find(league([qb], 1), 'league-season')!;
+    expect(c).toMatchObject({ status: 'broken', real: true });
+    expect(chaseLine(c)).toBe('New NFL single-season record: 5,480 passing yards');
+    expect(breakHeadline(c)).toBe('Ace Player sets the NFL single-season record for passing yards');
+    expect(breakDetail(c)).toBe("He passed Peyton Manning's 5,477 and is at 5,480 passing yards.");
+  });
+
+  it('uses the record that stood in the league\'s own year', () => {
+    expect(realMark(REAL_SEASON_MARKS.passYards, 1994)).toMatchObject({ value: 5084, name: 'Dan Marino' });
+    expect(realMark(REAL_SEASON_MARKS.passYards, 2013)).toMatchObject({ value: 5476, name: 'Drew Brees' });
+    expect(realMark(REAL_SEASON_MARKS.passDeflections, 1994)).toBeUndefined();
+    const qb = player('Ace', 'U', { gamesPlayed: 13, passYards: 4600 });
+    expect(find(league([qb], 4, { season: 1994 }), 'league-season')).toBeUndefined(); // schedule is 2030's: no games left
+    const state = league([qb]);
+    const in1994 = { ...state, season: 1994, schedule: state.schedule.map(g => ({ ...g, season: 1994 })) };
+    expect(find(in1994, 'league-season')).toMatchObject({ target: 5084, holderName: 'Dan Marino', markYear: 1984 });
+  });
+
+  it('has only round numbers to chase when nobody is near a record', () => {
     const leader = player('Cpu', 'X', { gamesPlayed: 13, passYards: 3000 });
     const qb = player('Ace', 'U', { gamesPlayed: 13, passYards: 3900 }, { career: { passYards: 9700 } });
     const chases = recordChases(league([leader, qb]));
@@ -78,13 +123,13 @@ describe('recordChases', () => {
   });
 
   it('does not treat a season in progress as a record', () => {
-    const cpu = player('Cpu', 'X', { gamesPlayed: 13, passYards: 4000 });
-    const qb = player('Ace', 'U', { gamesPlayed: 13, passYards: 3900 });
-    expect(find(league([legend, cpu, qb]), 'league-season')).toMatchObject({ target: 4500 });
+    const cpu = player('Cpu', 'X', { gamesPlayed: 13, passYards: 5900 });
+    const qb = player('Ace', 'U', { gamesPlayed: 13, passYards: 5000 });
+    expect(find(league([legend, cpu, qb]), 'league-season')).toMatchObject({ target: 5600 });
   });
 
   it('never reports a CPU player', () => {
-    const cpu = player('Cpu', 'X', { gamesPlayed: 13, passYards: 4400 });
+    const cpu = player('Cpu', 'X', { gamesPlayed: 13, passYards: 5500 });
     expect(recordChases(league([legend, cpu]))).toEqual([]);
   });
 
@@ -96,23 +141,23 @@ describe('recordChases', () => {
   });
 
   it('marks a record broken once he is past it, with no games left needed', () => {
-    const qb = player('Ace', 'U', { gamesPlayed: 16, passYards: 4600 });
+    const qb = player('Ace', 'U', { gamesPlayed: 16, passYards: 5700 });
     const c = find(league([legend, qb], 1), 'league-season')!;
     expect(c).toMatchObject({ status: 'broken', needed: 0 });
-    expect(chaseLine(c)).toBe('New league single-season record: 4,600 passing yards');
+    expect(chaseLine(c)).toBe('New league single-season record: 5,700 passing yards');
     expect(breakHeadline(c)).toBe('Ace Player sets the league single-season record for passing yards');
-    expect(breakDetail(c)).toBe("He passed Legend Player's 4,500 and is at 4,600 passing yards.");
+    expect(breakDetail(c)).toBe("He passed Legend Player's 5,600 and is at 5,700 passing yards.");
   });
 
   it('tying a record does not break it', () => {
-    const qb = player('Ace', 'U', { gamesPlayed: 17, passYards: 4500 });
+    const qb = player('Ace', 'U', { gamesPlayed: 17, passYards: 5600 });
     expect(find(league([legend, qb], 0), 'league-season')).toBeUndefined();
   });
 
   it('lets a player chase his own earlier season', () => {
-    const qb = player('Ace', 'U', { gamesPlayed: 13, passYards: 3900 }, { log: [{ season: 2029, teamId: 'U', stats: { gamesPlayed: 17, passYards: 4700 } }] });
+    const qb = player('Ace', 'U', { gamesPlayed: 13, passYards: 5000 }, { log: [{ season: 2029, teamId: 'U', stats: { gamesPlayed: 17, passYards: 5800 } }] });
     const c = find(league([legend, qb]), 'league-season')!;
-    expect(c).toMatchObject({ target: 4700, holderName: 'Ace Player' });
+    expect(c).toMatchObject({ target: 5800, holderName: 'Ace Player' });
     expect(chaseLine(c)).toBe('801 yds to pass his own league single-season record');
   });
 
@@ -124,13 +169,15 @@ describe('recordChases', () => {
         { season: 2029, teamId: 'U', stats: { gamesPlayed: 17, passYards: 8000 } },
       ],
     });
-    const c = find(league([great, qb]), 'franchise-career')!;
+    const c = find(league([great, qb, DEPTH]), 'franchise-career')!;
     expect(c).toMatchObject({ current: 11600, target: 12000, needed: 401, status: 'in-reach' });
-    // League career: he was already past everyone when the season started, so it is not this season's story.
-    expect(find(league([great, qb]), 'league-career')).toBeUndefined();
+    // League career: the real record (Brady's 89,214) is a long way off.
+    expect(find(league([great, qb, DEPTH]), 'league-career')).toBeUndefined();
+    // Without ten seasons of history the save has no career record book of its own.
+    expect(find(league([great, qb]), 'franchise-career')).toBeUndefined();
   });
 
-  it('waits for three finished seasons before it calls anything a career record', () => {
+  it('waits for ten finished seasons before it calls anything a career record', () => {
     const other = player('Other', 'X', { gamesPlayed: 13, passYards: 3000 }, { log: [{ season: 2029, teamId: 'X', stats: { gamesPlayed: 17, passYards: 4100 } }] });
     const qb = player('Ace', 'U', { gamesPlayed: 13, passYards: 3600 }, { log: [{ season: 2029, teamId: 'U', stats: { gamesPlayed: 17, passYards: 3200 } }] });
     const scopes = recordChases(league([other, qb])).map(c => c.scope);
@@ -141,7 +188,7 @@ describe('recordChases', () => {
   it('skips a career record he already held when the season started', () => {
     const great = player('Great', null, {}, { retired: true, log: [{ season: 2017, teamId: 'U', stats: { gamesPlayed: 17, passYards: 1000 } }, { season: 2018, teamId: 'U', stats: { gamesPlayed: 17, passYards: 1000 } }, { season: 2019, teamId: 'U', stats: { gamesPlayed: 17, passYards: 3000 } }] });
     const qb = player('Ace', 'U', { gamesPlayed: 13, passYards: 3600 }, { log: [{ season: 2029, teamId: 'U', stats: { gamesPlayed: 17, passYards: 6000 } }] });
-    const chases = recordChases(league([great, qb]));
+    const chases = recordChases(league([great, qb, DEPTH]));
     expect(chases.filter(c => c.scope === 'franchise-career' || c.scope === 'league-career')).toEqual([]);
   });
 
@@ -159,10 +206,10 @@ describe('recordChases', () => {
   });
 
   it('passes a sack record by a half', () => {
-    const old = player('Old', null, {}, { retired: true, log: [{ season: 2020, teamId: 'U', stats: { gamesPlayed: 17, sacks: 15 } }] });
-    const rusher = player('Edge', 'U', { gamesPlayed: 13, sacks: 13.5 });
+    const old = player('Old', null, {}, { retired: true, log: [{ season: 2020, teamId: 'U', stats: { gamesPlayed: 17, sacks: 24 } }] });
+    const rusher = player('Edge', 'U', { gamesPlayed: 13, sacks: 22.5 });
     expect(find(league([old, rusher]), 'league-season', 'sacks')).toMatchObject({ needed: 2, status: 'in-reach' });
-    const tied = player('Edge', 'U', { gamesPlayed: 13, sacks: 14.5 });
+    const tied = player('Edge', 'U', { gamesPlayed: 13, sacks: 23.5 });
     const c = find(league([old, tied]), 'league-season', 'sacks')!;
     expect(c.needed).toBe(1);
     expect(chaseLine(c)).toBe("1 sack to pass Player's league single-season record");
@@ -181,39 +228,39 @@ describe('topChases', () => {
 });
 
 describe('recordBreaks', () => {
-  const legend = player('Legend', null, {}, { retired: true, log: [{ season: 2019, teamId: 'U', stats: { gamesPlayed: 17, passYards: 4400 } }, { season: 2020, teamId: 'U', stats: { gamesPlayed: 17, passYards: 4500 } }, { season: 2021, teamId: 'U', stats: { gamesPlayed: 17, passYards: 4300 } }] });
+  const legend = LEGEND;
   const at = (yards: number, games: number, left: number) => league([legend, player('Ace', 'U', { gamesPlayed: games, passYards: yards })], left);
 
   it('fires in the week the record falls, and only then', () => {
-    const before = at(4450, 15, 2);
-    const broke = at(4700, 16, 1);
-    const after = at(4950, 17, 0);
-    expect(recordBreaks(at(4200, 14, 3), before)).toEqual([]);
+    const before = at(5550, 15, 2);
+    const broke = at(5800, 16, 1);
+    const after = at(6050, 17, 0);
+    expect(recordBreaks(at(5300, 14, 3), before)).toEqual([]);
     expect(recordBreaks(before, broke).map(c => c.scope)).toEqual(['league-season']);
     expect(recordBreaks(broke, after)).toEqual([]);
   });
 
   it('tells one story when two marks fall together', () => {
-    const rival = player('Rival', 'X', {}, { log: [{ season: 2025, teamId: 'X', stats: { gamesPlayed: 17, passYards: 4600 } }] });
+    const rival = player('Rival', 'X', {}, { log: [{ season: 2025, teamId: 'X', stats: { gamesPlayed: 17, passYards: 5700 } }] });
     const state = (yards: number, games: number, left: number) => league([legend, rival, player('Ace', 'U', { gamesPlayed: games, passYards: yards })], left);
-    const breaks = recordBreaks(state(4450, 15, 2), state(4800, 16, 1));
+    const breaks = recordBreaks(state(5550, 15, 2), state(5900, 16, 1));
     expect(breaks).toHaveLength(1);
     expect(breaks[0].scope).toBe('league-season');
   });
 
   it('is silent across a season change or a different team', () => {
-    const before = at(4450, 15, 2);
-    expect(recordBreaks({ ...before, season: 2029 }, at(4700, 16, 1))).toEqual([]);
-    expect(recordBreaks({ ...before, userTeamId: 'X' }, at(4700, 16, 1))).toEqual([]);
+    const before = at(5550, 15, 2);
+    expect(recordBreaks({ ...before, season: 2029 }, at(5800, 16, 1))).toEqual([]);
+    expect(recordBreaks({ ...before, userTeamId: 'X' }, at(5800, 16, 1))).toEqual([]);
   });
 });
 
 describe('detectMoments: record', () => {
   it('adds a big record moment when a record falls in the sim', () => {
-    const legend = player('Legend', null, {}, { retired: true, log: [{ season: 2019, teamId: 'U', stats: { gamesPlayed: 17, passYards: 4400 } }, { season: 2020, teamId: 'U', stats: { gamesPlayed: 17, passYards: 4500 } }, { season: 2021, teamId: 'U', stats: { gamesPlayed: 17, passYards: 4300 } }] });
+    const legend = LEGEND;
     const base = { teams: [{ id: 'U', name: 'Us', record: { wins: 0, losses: 0, ties: 0 } }], playoffBracket: null, playoffSeeds: null, champions: [] };
-    const prev = { ...league([legend, player('Ace', 'U', { gamesPlayed: 15, passYards: 4450 })], 2), ...base };
-    const next = { ...league([legend, player('Ace', 'U', { gamesPlayed: 15, passYards: 4700 })], 2), ...base };
+    const prev = { ...league([legend, player('Ace', 'U', { gamesPlayed: 15, passYards: 5550 })], 2), ...base };
+    const next = { ...league([legend, player('Ace', 'U', { gamesPlayed: 15, passYards: 5800 })], 2), ...base };
     const moments = detectMoments(prev as never, next as never).filter(m => m.kind === 'record');
     expect(moments).toHaveLength(1);
     expect(moments[0]).toMatchObject({ size: 'big', tone: 'win', playerId: 'Ace', headline: 'Ace Player sets the league single-season record for passing yards' });

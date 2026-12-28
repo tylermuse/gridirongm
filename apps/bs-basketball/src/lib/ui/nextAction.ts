@@ -12,6 +12,7 @@ import { getBracket } from '../playoffs';
 import { isSeasonUnderway } from '../freeAgency';
 import { getTradeDeadlineDay, getMaxRoster } from '../rules/leagueRules';
 import { allStarBreakAhead, getAllStarDay } from '../allStar/allStar';
+import { scheduledDaysThrough } from '../sim/simRange';
 import type { BaseLeagueState } from '@bs/core/adapter';
 import type { BasketballRatings, BasketballStats } from '@bs/sport-basketball';
 
@@ -34,12 +35,43 @@ export function userExpiringCount(league: LeagueState, upcomingSeason: number): 
   return n;
 }
 
+export interface SecondaryAction {
+  label: string;
+  key: ActionKey;
+  /** Compact label for the phone thumb bar, where up to three buttons share
+   *  one row (football's "To Deadline" / "Sim Season"). */
+  short?: string;
+}
+
 export interface NextAction {
   /** Short phase label for the bar, e.g. "Regular Season", "Playoffs". */
   phaseLabel: string;
   label: string;
   primary: ActionKey;
-  secondary?: { label: string; key: ActionKey }[];
+  secondary?: SecondaryAction[];
+}
+
+/** The long regular-season sims that can take the thumb bar's third slot, in
+ *  order of preference: the trade deadline while it is still ahead, then the
+ *  rest of the season (football's "To Deadline" / "Sim Season"). */
+const THUMB_BAR_LONG_SIMS: readonly ActionKey[] = ['simDeadline', 'simSeason'];
+
+/**
+ * The actions for the phone's bottom thumb bar, in order: the first two of
+ * `visible` (the primary and its first alternative) plus, in the regular
+ * season, one long sim. `simDeadline` is only offered while the deadline is
+ * still ahead, so the third button reads "To Deadline" until then and
+ * "Sim Season" after. Every option stays in the header's "Sim ▾" menu.
+ */
+export function thumbBarActions<T extends { key: ActionKey }>(visible: readonly T[]): T[] {
+  const bar = visible.slice(0, 2);
+  for (const key of THUMB_BAR_LONG_SIMS) {
+    const long = visible.find(a => a.key === key);
+    if (!long) continue;
+    if (!bar.includes(long)) bar.push(long);
+    break;
+  }
+  return bar;
 }
 
 export function nextAction(league: LeagueState): NextAction {
@@ -160,18 +192,24 @@ export function nextAction(league: LeagueState): NextAction {
       // Whichever milestone comes first sits first (the break is ~day 85, the
       // stock deadline day 115, but leagues can move the deadline).
       ...allStarAndDeadline(league),
-      { label: 'Sim Rest of Season', key: 'simSeason' },
+      { label: 'Sim Rest of Season', short: 'Sim Season', key: 'simSeason' },
     ],
   };
 }
 
-function allStarAndDeadline(league: LeagueState): { label: string; key: ActionKey }[] {
-  const out: { label: string; key: ActionKey; day: number }[] = [];
+function allStarAndDeadline(league: LeagueState): SecondaryAction[] {
+  const out: (SecondaryAction & { day: number })[] = [];
   if (allStarBreakAhead(league)) {
-    out.push({ label: 'Sim to All-Star Break', key: 'simAllStar', day: getAllStarDay(league) ?? 0 });
+    out.push({ label: 'Sim to All-Star Break', short: 'To All-Star', key: 'simAllStar', day: getAllStarDay(league) ?? 0 });
   }
   const deadline = getTradeDeadlineDay(league);
-  if (league.currentTick <= deadline) out.push({ label: 'Sim to Trade Deadline', key: 'simDeadline', day: deadline });
-  return out.sort((a, b) => a.day - b.day).map(({ label, key }) => ({ label, key }));
+  // Offered only while it would sim something. `currentTick` is the last day
+  // played, so on deadline day itself (trades still open, every game through
+  // the deadline already played) nothing is left to sim "to": the option was
+  // a dead tap there ("No games left to sim in that range.").
+  if (league.currentTick <= deadline && scheduledDaysThrough(league, deadline) > 0) {
+    out.push({ label: 'Sim to Trade Deadline', short: 'To Deadline', key: 'simDeadline', day: deadline });
+  }
+  return out.sort((a, b) => a.day - b.day).map(({ label, short, key }) => ({ label, short, key }));
 }
 

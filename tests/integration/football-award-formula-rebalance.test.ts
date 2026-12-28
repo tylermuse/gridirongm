@@ -13,7 +13,8 @@
  * must still be able to win with dominant lines).
  */
 import { describe, it, expect } from 'vitest';
-import { opoyScore, dpoyScore } from '@/lib/engine/awards';
+import { opoyScore, dpoyScore, makeDpoyScorer, computeSeasonAwards, computeAwardRaces } from '@/lib/engine/awards';
+import type { LeagueState } from '@/types';
 import type { Player, Position, Team } from '@/types';
 
 function makePlayer(id: string, position: Position, stats: Partial<Player['stats']>, teamId = 't1'): Player {
@@ -117,5 +118,96 @@ describe('DPOY position-aware scoring', () => {
     const dl = makePlayer('dl', 'DL', bag);
     const cb = makePlayer('cb', 'CB', bag);
     expect(dpoyScore(dl, teams)).not.toBe(dpoyScore(cb, teams));
+  });
+});
+
+/**
+ * DPOY position-group balance (2026-12-24, in-game feedback via Commish).
+ *
+ * Reported: DPOY only ever goes to pass rushers; CBs, safeties and linebackers
+ * should be able to win it. Measured over 80 simulated seasons, a DL won all
+ * 80. makeDpoyScorer() now measures each position against the top 10 at that
+ * position in the same league and scales the lower-scoring groups up most of
+ * the way (see awards.ts). dpoyScore() on its own is still the plain formula.
+ */
+describe('DPOY position-group balance', () => {
+  // A league shaped like the sim's output: rushers pile up the most raw
+  // points, then corners, then safeties and linebackers.
+  const field = (): Player[] => {
+    const out: Player[] = [];
+    for (let i = 0; i < 12; i++) {
+      out.push(makePlayer(`dl${i}`, 'DL', { sacks: 13 - i * 0.5, tacklesForLoss: 17 - i * 0.5, tackles: 55, forcedFumbles: 1 }, 'avg'));
+      out.push(makePlayer(`lb${i}`, 'LB', { tackles: 120 - i * 4, sacks: 2, tacklesForLoss: 9, passDeflections: 2 }, 'avg'));
+      out.push(makePlayer(`cb${i}`, 'CB', { defensiveINTs: 4, passDeflections: 24 - i, tackles: 45 }, 'avg'));
+      out.push(makePlayer(`s${i}`, 'S', { defensiveINTs: 3, passDeflections: 11 - i * 0.5, tackles: 75 }, 'avg'));
+    }
+    return out;
+  };
+  const leagueTeams = [{ id: 'avg', record: { wins: 9 } }, { id: 't1', record: { wins: 9 } }] as unknown as Team[];
+  const winnerOf = (players: Player[]) => {
+    const score = makeDpoyScorer(players, leagueTeams);
+    return [...players].sort((a, b) => score(b) - score(a))[0].id;
+  };
+
+  it('a linebacker far ahead of the other linebackers beats a good-but-ordinary top rusher', () => {
+    const star = makePlayer('starLB', 'LB', { tackles: 165, sacks: 5, tacklesForLoss: 14, defensiveINTs: 2, passDeflections: 6, forcedFumbles: 3 });
+    const players = [...field(), star];
+    expect(winnerOf(players)).toBe('starLB');
+    // Without the balance the plain formula still hands it to a DL.
+    const plain = [...players].sort((a, b) => dpoyScore(b, leagueTeams) - dpoyScore(a, leagueTeams))[0];
+    expect(plain.position).toBe('DL');
+  });
+
+  it('a ball-hawk safety can win it', () => {
+    const star = makePlayer('starS', 'S', { defensiveINTs: 9, passDeflections: 14, tackles: 85, forcedFumbles: 1 });
+    expect(winnerOf([...field(), star])).toBe('starS');
+  });
+
+  it('a shutdown corner can win it', () => {
+    const star = makePlayer('starCB', 'CB', { defensiveINTs: 9, passDeflections: 30, tackles: 50 });
+    expect(winnerOf([...field(), star])).toBe('starCB');
+  });
+
+  it('a dominant pass rusher still beats merely good seasons everywhere else', () => {
+    const rusher = makePlayer('starDL', 'DL', { sacks: 19, tacklesForLoss: 24, tackles: 60, forcedFumbles: 4 });
+    const goodLb = makePlayer('goodLB', 'LB', { tackles: 135, sacks: 3, tacklesForLoss: 10, passDeflections: 3 });
+    const goodS = makePlayer('goodS', 'S', { defensiveINTs: 5, passDeflections: 12, tackles: 80 });
+    expect(winnerOf([...field(), rusher, goodLb, goodS])).toBe('starDL');
+  });
+
+  it('with no standout, the award still goes to a pass rusher', () => {
+    const top = winnerOf(field());
+    expect(top.startsWith('dl')).toBe(true);
+  });
+
+  it('a 17-sack DL still beats a 4-INT corner (the 2026-10-02 report)', () => {
+    const dl = makePlayer('dl17', 'DL', { sacks: 17, tackles: 50, tacklesForLoss: 15, forcedFumbles: 3 });
+    const cb = makePlayer('cb4', 'CB', { defensiveINTs: 4, passDeflections: 12, tackles: 50, forcedFumbles: 3 });
+    const score = makeDpoyScorer([...field(), dl, cb], leagueTeams);
+    expect(score(dl)).toBeGreaterThan(score(cb));
+  });
+
+  it('never scales a position with almost no stats into the lead', () => {
+    // A league whose safeties recorded next to nothing: the cap keeps a
+    // two-tackle safety from being multiplied past real production.
+    const players = field().filter(p => p.position !== 'S');
+    const emptyS = makePlayer('emptyS', 'S', { tackles: 2 });
+    const score = makeDpoyScorer([...players, emptyS], leagueTeams);
+    expect(score(emptyS)).toBeLessThan(score(players.find(p => p.id === 'dl11')!));
+    expect(Number.isFinite(score(emptyS))).toBe(true);
+  });
+
+  it('copes with an empty league', () => {
+    const lone = makePlayer('lone', 'LB', { tackles: 10 });
+    expect(makeDpoyScorer([], leagueTeams)(lone)).toBe(dpoyScore(lone, leagueTeams));
+  });
+
+  it('season award and award race agree on the leader', () => {
+    const star = makePlayer('starLB', 'LB', { tackles: 165, sacks: 5, tacklesForLoss: 14, defensiveINTs: 2, passDeflections: 6, forcedFumbles: 3, gamesPlayed: 17 });
+    const players = [...field().map(p => ({ ...p, stats: { ...p.stats, gamesPlayed: 17 } })), star];
+    const state = { players, teams: leagueTeams, season: 2026 } as unknown as LeagueState;
+    const won = computeSeasonAwards(state).find(a => a.award === 'Defensive POY');
+    expect(won?.playerId).toBe('starLB');
+    expect(computeAwardRaces(state).dpoy[0].playerId).toBe('starLB');
   });
 });

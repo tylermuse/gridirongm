@@ -122,7 +122,11 @@ export default function AwardsPage() {
           <div className="mb-4 rounded-lg border px-4 py-2.5 text-sm" style={{ borderColor: 'var(--accent)', background: 'color-mix(in srgb, var(--accent) 8%, transparent)' }}>
             🏁 <b>Award Race</b> — live leaders, updating as you sim. Finals MVP and the ceremony unlock once a champion is crowned.
           </div>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {/* grid-cols-1: without an explicit column the phone layout's one
+              implicit track is as wide as the widest card's unwrapped
+              "Finalists: …" line, so every card ran off the right edge of a
+              narrow phone instead of truncating. */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {AWARDS.filter(def => def.key !== 'finalsMvp').map(def => (
               <AwardCard
                 key={def.key}
@@ -147,7 +151,7 @@ export default function AwardsPage() {
               user actually has a team (skipped during a spectator save). */}
           {ownerMessage && <OwnerMessageCard message={ownerMessage} />}
 
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {AWARDS.map(def => (
               <AwardCard
                 key={def.key}

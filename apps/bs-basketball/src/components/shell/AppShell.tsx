@@ -21,7 +21,7 @@ import { ErrorBanner } from '@/components/ui/ErrorBanner';
 import { PlayerModalProvider } from '@/components/modals/PlayerModalProvider';
 import { WatchLiveProvider, useWatchLive } from '@/components/live/WatchLiveProvider';
 import { GameTicker } from '@/components/dashboard/GameTicker';
-import { nextAction, userExpiringCount, type ActionKey, type NextAction } from '@/lib/ui/nextAction';
+import { nextAction, thumbBarActions, userExpiringCount, type ActionKey, type NextAction } from '@/lib/ui/nextAction';
 import { getBracket } from '@/lib/playoffs';
 import { getDraft } from '@/lib/draft';
 import { getGmFired } from '@/lib/approval';
@@ -29,6 +29,8 @@ import { isGodMode } from '@/lib/godMode/godMode';
 import { capRoom } from '@/lib/freeAgency';
 import { getTradeDeadlineDay } from '@/lib/rules/leagueRules';
 import { setTeamLogos } from '@/lib/ui/teamLogos';
+import { afterPlayoffSim } from '@/lib/ui/seasonEnd';
+import { dropConfetti } from '@/lib/ui/confetti';
 import type { BasketballTeam } from '@bs/sport-basketball';
 
 type League = NonNullable<ReturnType<typeof useLeagueStore.getState>['league']>;
@@ -245,8 +247,9 @@ function navTransitionClass(prev: string | null, current: string): string {
 
 interface ShellActions {
   phaseLabel: string;
-  /** Primary first, then secondaries — already filtered for the current page. */
-  visible: { key: ActionKey; label: string; primary: boolean }[];
+  /** Primary first, then secondaries — already filtered for the current page.
+   *  `short` is the compact label for the phone thumb bar. */
+  visible: { key: ActionKey; label: string; short?: string; primary: boolean }[];
   running: ActionKey | null;
   run: (key: ActionKey) => void;
   banner: string | null;
@@ -285,11 +288,26 @@ function useShellActions(league: League, pathname: string): ShellActions {
     (key === 'goFreeAgency' && pathname === '/free-agency');
   const visible: ShellActions['visible'] = [];
   if (!onPickerPage && !redundant(action.primary)) visible.push({ key: action.primary, label: action.label, primary: true });
-  for (const s of action.secondary ?? []) if (!redundant(s.key)) visible.push({ key: s.key, label: s.label, primary: false });
+  for (const s of action.secondary ?? []) if (!redundant(s.key)) visible.push({ key: s.key, label: s.label, short: s.short, primary: false });
 
   const userTeam = league.userTeamId
     ? (league.teams.find(t => t.id === league.userTeamId) as BasketballTeam | undefined) ?? null
     : null;
+
+  /** A playoff sim from the shell. When it decides the title, do what the
+   *  playoffs page's own buttons do: confetti, then straight to the season
+   *  awards (football lands on its awards view the moment the title game is
+   *  simmed). These buttons are on every page and are the thumb bar on
+   *  phones, so without this the season ended wherever you happened to be.
+   *  Tied to the action's result rather than to league state, so a reload or
+   *  a later visit to /playoffs never bounces. */
+  async function playoffSim(sim: () => Promise<{ champion: string | null } | null>) {
+    const result = await sim();
+    if (!result?.champion) return;
+    dropConfetti();
+    const next = afterPlayoffSim(result, pathname);
+    if (next) router.push(next);
+  }
 
   async function exec(key: ActionKey) {
     switch (key) {
@@ -298,9 +316,9 @@ function useShellActions(league: League, pathname: string): ShellActions {
       case 'simDeadline': await store.simRange('deadline'); break;
       case 'simAllStar': await store.simRange('allstar'); break;
       case 'simSeason': await store.simRange('season'); break;
-      case 'simPlayoffDay': await store.simPlayoffDay(); break;
-      case 'simPlayoffRound': await store.simPlayoffRound(); break;
-      case 'simAllPlayoffs': await store.simAllPlayoffs(); break;
+      case 'simPlayoffDay': await playoffSim(store.simPlayoffDay); break;
+      case 'simPlayoffRound': await playoffSim(store.simPlayoffRound); break;
+      case 'simAllPlayoffs': await playoffSim(store.simAllPlayoffs); break;
       case 'simDraftToUser': await store.simDraftToUser(); break;
       case 'simDraftPick': await store.simDraftPick(); break;
       case 'simDraftAll': await store.simDraftAll(); break;
@@ -414,6 +432,14 @@ function actionLabel(a: ShellActions['visible'][number], running: ActionKey | nu
   return `${a.label} · ${progress.done}/${progress.total}`;
 }
 
+/** The thumb bar's version: the short label, and while a bulk sim runs just
+ *  the count ("12/55") beside the spinner (football's "7/18…"). Three buttons
+ *  share that row, so "Sim to Trade Deadline · 12/55" would not fit a phone. */
+function barLabel(a: ShellActions['visible'][number], running: ActionKey | null, progress: { done: number; total: number } | null): string {
+  if (running !== a.key || !progress || progress.total <= 0) return a.short ?? a.label;
+  return `${progress.done}/${progress.total}`;
+}
+
 /** Phase label on the left, the next-action buttons on the right (they wrap
  *  instead of crushing the ticker), then the phase-specific status line. */
 function TopBar({ league, actions }: { league: League; actions: ShellActions }) {
@@ -453,10 +479,11 @@ function TopBar({ league, actions }: { league: League; actions: ShellActions }) 
           </span>
         )}
         {visible.length > 0 && (
-          // ≥sm: every action inline. Phones: the primary + first alternative
-          // live in the thumb bar at the bottom, so repeating the primary up
-          // here was dead weight — instead the header holds a menu of the
-          // longer sims (to the deadline, rest of season, all playoffs…).
+          // ≥sm: every action inline. Phones: the primary, its first
+          // alternative and (regular season) one long sim live in the thumb
+          // bar at the bottom, so repeating the primary up here was dead
+          // weight — instead the header holds a menu of every alternative
+          // (to the All-Star break, the deadline, rest of season, all playoffs…).
           <>
             <div className="hidden sm:flex flex-wrap items-center justify-end gap-2">
               {visible.map(a => (
@@ -559,7 +586,9 @@ function ActionMenu({ actions, items, direction }: {
 }
 
 /** Football's thumb-reachable bottom bar on phones: the primary next action
- *  plus the first alternative, full width. Longer sims are in the header menu. */
+ *  and its first alternative, plus in the regular season one long sim ("To
+ *  Deadline" while the trade deadline is ahead, "Sim Season" after it), full
+ *  width. Every alternative is also in the header menu. */
 function MobileActionBar({ actions }: { actions: ShellActions }) {
   const store = useLeagueStore();
   const { visible, running, run } = actions;
@@ -570,7 +599,7 @@ function MobileActionBar({ actions }: { actions: ShellActions }) {
       className="fixed bottom-0 left-0 right-0 z-40 border-t px-3 py-2 flex items-center gap-2 sm:hidden"
       style={{ background: 'var(--surface)', borderColor: 'var(--border)', paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
     >
-      {visible.slice(0, 2).map(a => (
+      {thumbBarActions(visible).map(a => (
         <Button
           key={a.key}
           size="sm"
@@ -580,7 +609,7 @@ function MobileActionBar({ actions }: { actions: ShellActions }) {
           onClick={() => run(a.key)}
           className="flex-1 whitespace-nowrap"
         >
-          {actionLabel(a, running, progress)}
+          {barLabel(a, running, progress)}
         </Button>
       ))}
     </div>

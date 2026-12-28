@@ -485,6 +485,8 @@ export function BoothPanel({ fetchOpts, episode, weekKey, open, onClose, onAir, 
             ) : (
               <form onSubmit={e => { e.preventDefault(); send(); }} className="flex items-center gap-2">
                 <label htmlFor="booth-question" className="sr-only">Your question</label>
+                {/* 16px on phones, not text-sm: iOS Safari zooms the whole page when a
+                    focused field is under 16px, and stays zoomed, cutting off the panel. */}
                 <input
                   id="booth-question"
                   ref={inputRef}
@@ -493,7 +495,7 @@ export function BoothPanel({ fetchOpts, episode, weekKey, open, onClose, onAir, 
                   maxLength={500}
                   disabled={busy}
                   placeholder={isPremium ? `Ask Marcus & Tony anything about the ${fetchOpts.team.name}…` : `Ask your own question (${freeLeft} left this week)…`}
-                  className="flex-1 min-w-0 h-11 text-sm px-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] focus:outline-none focus:ring-2 focus:ring-blue-200"
+                  className="flex-1 min-w-0 h-11 text-base sm:text-sm px-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] focus:outline-none focus:ring-2 focus:ring-blue-200"
                 />
                 <button type="submit" disabled={busy || !input.trim()} className="h-11 px-4 rounded-lg bg-blue-600 text-white text-sm font-bold hover:bg-blue-700 disabled:opacity-40 transition-colors">
                   Ask

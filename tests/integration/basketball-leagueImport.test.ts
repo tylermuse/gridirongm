@@ -11,7 +11,9 @@ import { describe, it, expect } from 'vitest';
 import { computeOverall, type BasketballPlayer, type BasketballPosition } from '@bs/sport-basketball';
 import {
   convertBbgmLeague,
+  bbgmOverall,
   type BbgmLeagueFile,
+  type BbgmRatingSeason,
 } from '@/../apps/bs-basketball/src/lib/data/leagueImport';
 import { assembleLeague } from '@/../apps/bs-basketball/src/lib/league/createLeague';
 import { simNextDay } from '@/../apps/bs-basketball/src/lib/sim/runSimDay';
@@ -88,6 +90,44 @@ describe('convertBbgmLeague', () => {
     const median = ovr[Math.floor(ovr.length / 2)];
     expect(median).toBeGreaterThanOrEqual(68);
     expect(median).toBeLessThanOrEqual(80);
+  });
+
+  it('ranks players by the file\'s own overall, not by position archetype', () => {
+    // Overall used to be a position-weighted attribute average, which handed
+    // every rim-running center an elite number (Mitchell Robinson level with
+    // Jayson Tatum). It must follow the source file's position-neutral overall.
+    const imported = convertBbgmLeague(fixture);
+    const players = Object.values(imported.players as Record<string, BasketballPlayer>);
+    const raw = fixture.players as unknown as Array<{
+      name?: string; firstName?: string; lastName?: string; tid?: number;
+      ratings: BbgmRatingSeason[] | BbgmRatingSeason;
+    }>;
+    const sourceOvr = new Map<string, number | null>();
+    for (const p of raw) {
+      const name = (p.name ?? `${p.firstName ?? ''} ${p.lastName ?? ''}`).trim().replace(/\s+/g, ' ');
+      const r = Array.isArray(p.ratings) ? p.ratings[p.ratings.length - 1] : p.ratings;
+      // Same name twice → ambiguous, leave it out.
+      sourceOvr.set(name, sourceOvr.has(name) ? null : bbgmOverall(r));
+    }
+    const rostered = new Set(imported.teams.flatMap(t => t.playerIds));
+    const rows = players
+      .filter(p => rostered.has(p.id))
+      .map(p => ({ p, src: sourceOvr.get(`${p.firstName} ${p.lastName}`.trim()) }))
+      .filter((x): x is { p: BasketballPlayer; src: number } => typeof x.src === 'number')
+      .sort((a, b) => b.src - a.src);
+    expect(rows.length).toBeGreaterThan(300);
+
+    // Monotonic in the source overall (±1 for rounding at the attribute clamps).
+    let floor = Infinity;
+    for (const { p } of rows) {
+      expect(p.ratings.overall, `${p.firstName} ${p.lastName}`).toBeLessThanOrEqual(floor + 1);
+      floor = Math.min(floor, p.ratings.overall);
+    }
+
+    // And so no position is handed the top of the league: centers are ~1 in 6
+    // rostered players and should be roughly that share of the top 40.
+    const top40 = [...rows].sort((a, b) => b.p.ratings.overall - a.p.ratings.overall).slice(0, 40);
+    expect(top40.filter(x => x.p.sportData.position === 'C').length).toBeLessThanOrEqual(10);
   });
 
   it('routes free agents to the FA pool and excludes retired/draft-pool players', () => {

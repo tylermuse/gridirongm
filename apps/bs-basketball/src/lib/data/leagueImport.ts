@@ -31,7 +31,7 @@ import { realHeadCoachesFromFile, type RealHeadCoachEntry } from '../coaching/re
 // Source schema (loose — input is untrusted JSON)
 // ===========================================================================
 
-interface BbgmRatingSeason {
+export interface BbgmRatingSeason {
   season?: number;
   hgt: number; stre: number; spd: number; jmp: number; endu: number;
   ins: number; dnk: number; ft: number; fg: number; tp: number;
@@ -347,9 +347,10 @@ function ensurePositionCoverage(teamPlayers: BasketballPlayer[]): void {
     if (!cand) cand = [...teamPlayers].sort((a, b) => a.ratings.overall - b.ratings.overall)[0];
     if (cand) {
       cand.sportData = { ...cand.sportData, secondaryPosition: cand.sportData.position, position: pos };
-      // Overall is position-weighted — recompute for the new slot so it stays
+      // Overall is position-weighted — re-solve the attributes for the new slot
+      // so the player keeps the overall he was imported at and it stays
       // consistent with the attributes (the aging pass recomputes it too).
-      cand.ratings = { ...cand.ratings, overall: computeOverall(cand.ratings, pos) };
+      cand.ratings = calibrateToTarget(cand.ratings, pos, cand.ratings.overall);
       c = counts();
     }
   }
@@ -393,25 +394,45 @@ function mapRatings(
     basketballIQ: clamp(r.oiq),
     intangibles: clamp(0.5 * r.oiq + 0.5 * r.diq),
   };
-  // Recompute overall on the BS Hoops 40–99 scale (BBGM ovr is not carried).
   ratings.overall = computeOverall(ratings, primary);
-  // Veterans get calibrated up to NBA-realistic levels; draft prospects stay
-  // raw (calibration would inflate a raw teenager into an 80-OVR pro).
-  return calibrate ? calibrateToNba(ratings, primary) : ratings;
+  // Veterans are calibrated to the overall the source file itself implies;
+  // draft prospects stay raw here (the caller lifts them partway).
+  return calibrate ? calibrateToTarget(ratings, primary, nbaTargetOverall(bbgmOverall(r))) : ratings;
 }
 
 // ---------------------------------------------------------------------------
 // NBA-realistic overall calibration
 // ---------------------------------------------------------------------------
 //
-// Mapping BBGM's spread + blended-defense attributes straight through
-// computeOverall compresses the top end: even elite real players land ~78,
-// while generated fictional stars reach 85. That makes an imported league feel
-// star-less. We stretch each player's *skill* attributes (not height/wingspan)
-// by a single additive delta, solved so computeOverall lands on an NBA-shaped
-// target. Lifting the attributes — rather than just the overall number — means
+// A player's overall comes from the source file's own overall (BBGM's formula,
+// which is position-neutral), mapped onto the BS Hoops 40–99 scale. It used to
+// come from computeOverall on the mapped attributes, but that position-weighted
+// average rewards whatever a position's archetype already has: every rim-running
+// center scores high on rebounding / interior D / finishing, so Mitchell
+// Robinson landed level with Jayson Tatum and above most All-NBA guards.
+//
+// The target is reached by shifting each player's *skill* attributes (not
+// height/wingspan) by a single additive delta, solved so computeOverall lands
+// on it. Moving the attributes — rather than just the overall number — means
 // the calibration survives the offseason aging pass, which recomputes overall
 // from attributes (developmentSystem.approximateOverall, same weighted formula).
+
+/** BBGM's basketball overall (ovr.basketball.ts): a regression on the 15
+ *  ratings plus its top/bottom-end fudge. Position-neutral. Typical real-NBA
+ *  file: MVP ~75, All-Star ~66, starter ~56, median ~49, end of bench ~35. */
+export function bbgmOverall(r: BbgmRatingSeason): number {
+  const predicted = 48.5
+    + 0.159 * (r.hgt - 47.5) + 0.0777 * (r.stre - 50.2) + 0.123 * (r.spd - 50.8)
+    + 0.051 * (r.jmp - 48.7) + 0.0632 * (r.endu - 39.9) + 0.0126 * (r.ins - 42.4)
+    + 0.0286 * (r.dnk - 49.5) + 0.0202 * (r.ft - 47.0) + 0.0726 * (r.tp - 47.1)
+    + 0.133 * (r.oiq - 46.8) + 0.159 * (r.diq - 46.7) + 0.059 * (r.drb - 54.8)
+    + 0.062 * (r.pss - 51.3) + 0.01 * (r.fg - 47.0) + 0.01 * (r.reb - 51.4);
+  const fudge = predicted >= 68 ? 8
+    : predicted >= 50 ? 4 + (predicted - 50) * (4 / 18)
+    : predicted >= 42 ? -5 + (predicted - 42) * (9 / 8)
+    : -5;
+  return predicted + fudge;
+}
 
 /** Skill ratings that feed computeOverall (everything except height/wingspan/overall). */
 const OVR_SKILL_KEYS: (keyof BasketballRatings)[] = [
@@ -422,11 +443,22 @@ const OVR_SKILL_KEYS: (keyof BasketballRatings)[] = [
   'basketballIQ', 'intangibles',
 ];
 
-/** Raw computeOverall → NBA-shaped target. Tuned so the source distribution
- *  (~40 floor, ~52 median, ~78 ceiling) lands at role players in the low-70s,
- *  starters low-80s, and stars high-80s/90s. Monotonic, so order is preserved. */
-function nbaTargetOverall(raw: number): number {
-  return clamp(Math.round(0.92 * raw + 25), 40, 99);
+/** BBGM overall → BS Hoops overall. Piecewise-linear and monotonic, so the
+ *  file's ordering is preserved. Tuned to keep the league's shape where it was
+ *  (bench low-60s, median ~71, ~35 players at 85+) while spreading the top:
+ *  the best player in a real file lands ~97 and each BBGM point above
+ *  All-Star level is worth more than one below it. */
+function nbaTargetOverall(bbgmOvr: number): number {
+  const v = bbgmOvr <= 49 ? 71 - 0.55 * (49 - bbgmOvr)
+    : bbgmOvr <= 62 ? 71 + 0.75 * (bbgmOvr - 49)
+    : 80.75 + 1.25 * (bbgmOvr - 62);
+  return clamp(Math.round(v), 40, 99);
+}
+
+/** The un-calibrated level that an NBA-scale overall corresponds to — where a
+ *  raw teenager sits before development (inverse of the old 0.92·raw + 25). */
+function rawLevelFor(nbaOverall: number): number {
+  return (nbaOverall - 25) / 0.92;
 }
 
 /** Shift every skill key by a uniform delta so the recomputed overall hits
@@ -442,8 +474,8 @@ function calibrateToTarget(
     return computeOverall(probe, position);
   };
 
-  let lo = 0, hi = 60;
-  for (let i = 0; i < 16; i++) {
+  let lo = -60, hi = 60;
+  for (let i = 0; i < 17; i++) {
     const mid = (lo + hi) / 2;
     if (overallAtDelta(mid) < target) lo = mid; else hi = mid;
   }
@@ -453,10 +485,6 @@ function calibrateToTarget(
   for (const k of OVR_SKILL_KEYS) out[k] = clamp(base[k] + delta);
   out.overall = computeOverall(out, position);
   return out;
-}
-
-function calibrateToNba(base: BasketballRatings, position: BasketballPosition): BasketballRatings {
-  return calibrateToTarget(base, position, nbaTargetOverall(base.overall));
 }
 
 /** How far an imported prospect's CURRENT overall is lifted from its raw value
@@ -520,9 +548,9 @@ function convertPlayer(
   // (where calibration would put it) becomes the potential. Lift the CURRENT
   // overall partway to that ceiling so top picks crack rotations instead of
   // sitting at ~50 OVR and getting buried (BUG-10 follow-up, imported leagues).
-  const rawOverall = ratings.overall;
-  const prospectCeiling = nbaTargetOverall(rawOverall);
-  if (isProspect && prospectCeiling > rawOverall) {
+  const prospectCeiling = nbaTargetOverall(bbgmOverall(r));
+  if (isProspect) {
+    const rawOverall = rawLevelFor(prospectCeiling);
     const currentTarget = Math.round(rawOverall + PROSPECT_CURRENT_LIFT * (prospectCeiling - rawOverall));
     ratings = calibrateToTarget(ratings, primary, currentTarget);
   }
