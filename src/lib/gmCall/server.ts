@@ -8,7 +8,7 @@
  * no GM_CALL_FREE_PER_WEEK), and the model is the flagship only.
  */
 import type { CallContext, PacketPick, PacketPlayer, PacketTeam } from './context';
-import { GM_VOICES, type GmVoice } from './constants';
+import { GM_VOICES, GM_VOICE_SPEED, type GmVoice } from './constants';
 import { GM_ARCHETYPES, archetypeProfile, type GmArchetype, type GmPersona } from './persona';
 import { buildGmInstructions, type CallDirection } from './prompt';
 import { GM_CALL_TOOLS } from './tools';
@@ -240,7 +240,7 @@ export function buildRealtimeSession(req: GmCallRequest, model: string) {
   const base = {
     type: 'realtime',
     model,
-    instructions: buildGmInstructions(req.persona, req.context, req.openingOffer, req.direction),
+    instructions: buildGmInstructions(req.persona, req.context, req.openingOffer, req.direction, req.mode),
     tools: GM_CALL_TOOLS,
     tool_choice: 'auto',
     reasoning: { effort: 'low' },
@@ -253,9 +253,11 @@ export function buildRealtimeSession(req: GmCallRequest, model: string) {
       input: {
         // The transcript feeds the off-topic strike counter and the on-screen transcript.
         transcription: { model: 'gpt-4o-transcribe', language: 'en' },
-        turn_detection: { type: 'server_vad', threshold: 0.5, prefix_padding_ms: 300, silence_duration_ms: 500, create_response: true, interrupt_response: true },
+        // Waits until the caller sounds finished, not for 500 ms of silence, so the GM does
+        // not cut in while they pause mid-offer ("Castellano and, uh, my fourth").
+        turn_detection: { type: 'semantic_vad', eagerness: 'auto', create_response: true, interrupt_response: true },
       },
-      output: { voice: req.persona.voice },
+      output: { voice: req.persona.voice, speed: GM_VOICE_SPEED },
     },
   };
 }

@@ -3,6 +3,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { connect, type RealtimeConnection, type RealtimeServerEvent } from '@/lib/gmCall/realtimeClient';
+import { connectLive, liveFunctionCall } from '@/lib/gmCall/liveClient';
+import { GM_VOICE_SPEED, GM_VOICE_SPEEDS } from '@/lib/gmCall/constants';
+import {
+  DEFAULT_LIVE_VOICE,
+  LIVE_BACKEND_MODEL,
+  LIVE_MODEL,
+  LIVE_VOICES,
+  LIVE_VOICE_NOTES,
+  isLiveModel,
+  type LiveEagerness,
+  type LiveVoice,
+} from '@/lib/gmCall/liveSpike';
 import {
   GM_ASSETS,
   OPENING_OFFER,
@@ -93,9 +105,17 @@ interface CallStats {
   inputTokens: number;
   outputTokens: number;
   responses: number;
+  /** GPT-Live bills voice by the second; null on a Realtime call. */
+  voiceSeconds: number | null;
 }
 
-const EMPTY_STATS: CallStats = { connectMs: null, pickupMs: null, mintMs: null, inputTokens: 0, outputTokens: 0, responses: 0 };
+const EMPTY_STATS: CallStats = { connectMs: null, pickupMs: null, mintMs: null, inputTokens: 0, outputTokens: 0, responses: 0, voiceSeconds: null };
+
+/** GPT-Live has no end-of-speech event, so a reply is timed off the audio alone:
+ *  the GM starting to speak this soon after your last word counts as the reply to it. */
+const LIVE_REPLY_WINDOW_MS = 12_000;
+/** Your mic must have been quiet this long for the GM's next sound to count as a reply, not talk-over. */
+const LIVE_MIN_GAP_MS = 120;
 
 function rms(analyser: AnalyserNode, buf: Float32Array<ArrayBuffer>): number {
   analyser.getFloatTimeDomainData(buf);
@@ -126,8 +146,11 @@ export function GmCallSpike() {
   const [optsError, setOptsError] = useState<string | null>(null);
   const [model, setModel] = useState('');
   const [voice, setVoice] = useState('');
-  const [turnDetection, setTurnDetection] = useState<TurnDetectionMode>('server_vad');
+  const [turnDetection, setTurnDetection] = useState<TurnDetectionMode>('semantic_vad');
   const [reasoning, setReasoning] = useState<ReasoningEffort>('low');
+  const [speed, setSpeed] = useState<number>(GM_VOICE_SPEED);
+  const [liveVoice, setLiveVoice] = useState<LiveVoice>(DEFAULT_LIVE_VOICE);
+  const [eagerness, setEagerness] = useState<LiveEagerness>('medium');
 
   const [status, setStatus] = useState<CallStatus>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -169,6 +192,19 @@ export function GmCallSpike() {
   const anchorRef = useRef<TurnAnchor | null>(null);
   /** set_offer answered; waiting for the reply that carries the verdict to start playing. */
   const verdictWaitRef = useRef<(TurnAnchor & { toolResponseId: string }) | null>(null);
+  const liveLineRef = useRef<{ who: 'you' | 'gm' | null; n: number }>({ who: null, n: 0 });
+  /** The backend's pass after set_offer's result has completed. */
+  const liveResultSentRef = useRef(false);
+  const hangUpRef = useRef<(why?: string) => void>(() => {});
+  // GPT-Live timing, read off the audio (see LIVE_REPLY_WINDOW_MS).
+  const liveRef = useRef(false);
+  const remoteWasAudibleRef = useRef(false);
+  /** You have spoken since the GM last started a reply. */
+  const liveSpokeRef = useRef(false);
+  /** set_offer was called by this backend response; the verdict is the GM's first words after a later one completes. */
+  const liveVerdictRef = useRef<{ toolResponseId: string } | null>(null);
+  /** The backend response in flight (from its nested response.created). */
+  const liveResponseIdRef = useRef('');
 
   useEffect(() => {
     let cancelled = false;
@@ -193,7 +229,10 @@ export function GmCallSpike() {
     if (ev.type.endsWith('.delta')) return;
     const t = ((performance.now() - callStartRef.current) / 1000).toFixed(2);
     const rid = typeof ev.response_id === 'string' ? `  ${ev.response_id.slice(-6)}` : '';
-    setEventLog(prev => [`${t}s  ${ev.type}${rid}`, ...prev].slice(0, 300));
+    // GPT-Live wraps the backend model's events: show the inner type.
+    const inner = ev.type === 'response.event' ? (ev.event as { type?: string } | undefined)?.type ?? '' : '';
+    if (inner.endsWith('.delta')) return;
+    setEventLog(prev => [`${t}s  ${ev.type}${inner ? ` › ${inner}` : ''}${rid}`, ...prev].slice(0, 300));
   }, []);
 
   const upsertLine = useCallback((key: string, who: Line['who'], text: string, mode: 'set' | 'append' = 'set') => {
@@ -236,6 +275,7 @@ export function GmCallSpike() {
     setStatus('ended');
     if (why) upsertLine(`sys:end:${callNoRef.current}`, 'system', why);
   }, [teardown, upsertLine]);
+  useEffect(() => { hangUpRef.current = hangUp; }, [hangUp]);
 
   const finishTurn = useCallback((p: PendingTurn, now: number) => {
     const n = ++turnNoRef.current;
@@ -269,6 +309,25 @@ export function GmCallSpike() {
       setStats(s => ({ ...s, pickupMs }));
     }
 
+    if (liveRef.current) {
+      const micActive = now - lastVoiceAtRef.current < POLL_MS * 2;
+      if (micActive && !audible) liveSpokeRef.current = true;
+      const onset = audible && !remoteWasAudibleRef.current;
+      remoteWasAudibleRef.current = audible;
+      const gap = now - lastVoiceAtRef.current;
+      if (onset && liveSpokeRef.current && gap >= LIVE_MIN_GAP_MS && gap <= LIVE_REPLY_WINDOW_MS) {
+        liveSpokeRef.current = false;
+        const key = ++turnKeyRef.current;
+        anchorRef.current = { key, at: lastVoiceAtRef.current };
+        const n = ++turnNoRef.current;
+        setTurns(prev => [...prev, {
+          n, key, callNo: callNoRef.current, model: modelRef.current, kind: 'voice',
+          perceivedMs: Math.round(gap), vadMs: null, vadWaitMs: null, verdictMs: null, tool: false,
+        }]);
+      }
+      return;
+    }
+
     const p = pendingRef.current;
     if (!p) return;
     if (now - p.tStart > TURN_TIMEOUT_MS) {
@@ -291,7 +350,11 @@ export function GmCallSpike() {
     const anchor = anchorRef.current;
     if (pendingRef.current) pendingRef.current.tool = true;
     else if (anchor) setTurns(prev => prev.map(t => (t.key === anchor.key ? { ...t, tool: true } : t)));
-    if (anchor) verdictWaitRef.current = { ...anchor, toolResponseId: String(ev.response_id ?? '') };
+    if (anchor && !liveRef.current) verdictWaitRef.current = { ...anchor, toolResponseId: String(ev.response_id ?? '') };
+    if (liveRef.current) {
+      liveVerdictRef.current = { toolResponseId: liveResponseIdRef.current };
+      liveResultSentRef.current = false;
+    }
 
     if (ev.name !== 'set_offer') {
       connRef.current?.sendToolResult(callId, { error: `Unknown tool ${String(ev.name)}` });
@@ -346,6 +409,54 @@ export function GmCallSpike() {
       case 'response.function_call_arguments.done':
         handleToolCall(ev);
         break;
+      // ── GPT-Live ──
+      case 'session.input_transcript.delta':
+        // No turn ids on Live: a line runs until the other side speaks.
+        if (liveLineRef.current.who !== 'you') liveLineRef.current = { who: 'you', n: liveLineRef.current.n + 1 };
+        upsertLine(`lu:${callNoRef.current}:${liveLineRef.current.n}`, 'you', String(ev.delta ?? ''), 'append');
+        break;
+      case 'session.output_transcript.delta': {
+        if (liveLineRef.current.who !== 'gm') liveLineRef.current = { who: 'gm', n: liveLineRef.current.n + 1 };
+        upsertLine(`lg:${callNoRef.current}:${liveLineRef.current.n}`, 'gm', String(ev.delta ?? ''), 'append');
+        // The GM's first words after the front office answered: the verdict.
+        // Timed off the transcript, which can trail the audio a little: read it as approximate.
+        if (liveVerdictRef.current && liveResultSentRef.current) {
+          liveVerdictRef.current = null;
+          liveResultSentRef.current = false;
+          const key = turnKeyRef.current;
+          const gap = now - lastVoiceAtRef.current;
+          const ms = lastVoiceAtRef.current > 0 && gap < 30_000 ? Math.round(gap) : null;
+          setTurns(prev => prev.map(t => (t.key === key ? { ...t, tool: true, verdictMs: ms } : t)));
+        }
+        break;
+      }
+      case 'response.event': {
+        const call = liveFunctionCall(ev);
+        if (call) handleToolCall({ type: 'response.event', ...call });
+        const inner = ev.event as { type?: string; response?: { id?: string; usage?: { input_tokens?: number; output_tokens?: number } } } | undefined;
+        if (inner?.type === 'response.created') liveResponseIdRef.current = inner.response?.id ?? '';
+        if (inner?.type === 'response.completed') {
+          // The pass after the one that called set_offer carries the verdict to the voice model.
+          const w = liveVerdictRef.current;
+          if (w && inner.response?.id !== w.toolResponseId) liveResultSentRef.current = true;
+          const usage = inner.response?.usage;
+          setStats(s => ({
+            ...s,
+            responses: s.responses + 1,
+            inputTokens: s.inputTokens + (usage?.input_tokens ?? 0),
+            outputTokens: s.outputTokens + (usage?.output_tokens ?? 0),
+          }));
+        }
+        break;
+      }
+      case 'session.usage.updated': {
+        const seconds = (ev.usage as { seconds?: number } | undefined)?.seconds;
+        if (typeof seconds === 'number') setStats(s => ({ ...s, voiceSeconds: seconds }));
+        break;
+      }
+      case 'session.closed':
+        if (connRef.current) hangUpRef.current('The session closed.');
+        break;
       case 'output_audio_buffer.started': {
         // The server starts playing a response. The first one after a
         // set_offer result is the GM giving the verdict.
@@ -398,6 +509,14 @@ export function GmCallSpike() {
     lastVoiceAtRef.current = 0;
     callNoRef.current += 1;
     modelRef.current = model;
+    const useLive = isLiveModel(model);
+    liveRef.current = useLive;
+    remoteWasAudibleRef.current = false;
+    liveSpokeRef.current = false;
+    liveVerdictRef.current = null;
+    liveResultSentRef.current = false;
+    liveResponseIdRef.current = '';
+    liveLineRef.current = { who: null, n: 0 };
     callStartRef.current = performance.now();
 
     // AudioContext inside the click so it starts running.
@@ -420,31 +539,44 @@ export function GmCallSpike() {
     micStreamRef.current = mic;
 
     try {
-      const res = await fetch('/api/admin/gm-call-spike', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model, voice, turnDetection, reasoning }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.key) throw new Error(json.detail ? `${json.error}: ${json.detail}` : json.error ?? `Session failed (${res.status})`);
-      setStats(s => ({ ...s, mintMs: json.mintMs ?? null }));
+      const onRemoteStream = (stream: MediaStream) => {
+        if (audioElRef.current) {
+          audioElRef.current.srcObject = stream;
+          audioElRef.current.play().catch(() => {});
+        }
+        const an = ctx.createAnalyser();
+        an.fftSize = 512;
+        ctx.createMediaStreamSource(stream).connect(an);
+        remoteAnalyserRef.current = an;
+      };
+      const onDisconnect = (s: RTCPeerConnectionState) => hangUp(`Connection ${s}.`);
 
-      const conn = await connect({
-        key: json.key,
-        micStream: mic,
-        onEvent: handleEvent,
-        onRemoteStream: stream => {
-          if (audioElRef.current) {
-            audioElRef.current.srcObject = stream;
-            audioElRef.current.play().catch(() => {});
-          }
-          const an = ctx.createAnalyser();
-          an.fftSize = 512;
-          ctx.createMediaStreamSource(stream).connect(an);
-          remoteAnalyserRef.current = an;
-        },
-        onDisconnect: s => hangUp(`Connection ${s}.`),
-      });
+      let conn: RealtimeConnection;
+      if (useLive) {
+        if (!mic) throw new Error('GPT-Live needs a microphone. Allow mic access and call again.');
+        // The pickup clock starts before the session does: GPT-Live greets on its own.
+        pickupStartRef.current = performance.now();
+        const liveConn = await connectLive({
+          sessionUrl: '/api/admin/gm-call-live',
+          params: { voice: liveVoice, eagerness },
+          micStream: mic,
+          onEvent: handleEvent,
+          onRemoteStream,
+          onDisconnect,
+        });
+        setStats(s => ({ ...s, mintMs: liveConn.info.createMs, voiceSeconds: 0 }));
+        conn = liveConn;
+      } else {
+        const res = await fetch('/api/admin/gm-call-spike', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model, voice, turnDetection, reasoning, speed }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.key) throw new Error(json.detail ? `${json.error}: ${json.detail}` : json.error ?? `Session failed (${res.status})`);
+        setStats(s => ({ ...s, mintMs: json.mintMs ?? null }));
+        conn = await connect({ key: json.key, micStream: mic, onEvent: handleEvent, onRemoteStream, onDisconnect });
+      }
       connRef.current = conn;
       const connectMs = Math.round(performance.now() - callStartRef.current);
       setStats(s => ({ ...s, connectMs }));
@@ -454,15 +586,17 @@ export function GmCallSpike() {
       clockRef.current = setInterval(() => setElapsedMs(performance.now() - callStartRef.current), 250);
       limitRef.current = setTimeout(() => hangUp('Spike time limit reached (5 minutes).'), SPIKE_MAX_CALL_MS);
 
-      // The GM picks up.
-      pickupStartRef.current = performance.now();
-      conn.requestResponse();
+      // The GM picks up. (GPT-Live greets from its session config.)
+      if (!useLive) {
+        pickupStartRef.current = performance.now();
+        conn.requestResponse();
+      }
     } catch (err) {
       teardown();
       setStatus('error');
       setError(err instanceof Error ? err.message : 'Call failed');
     }
-  }, [status, model, voice, turnDetection, reasoning, handleEvent, poll, hangUp, teardown]);
+  }, [status, model, voice, turnDetection, reasoning, speed, liveVoice, eagerness, handleEvent, poll, hangUp, teardown]);
 
   const sendTyped = useCallback(() => {
     const text = typed.trim();
@@ -474,7 +608,7 @@ export function GmCallSpike() {
     const key = ++turnKeyRef.current;
     anchorRef.current = { key, at: now };
     verdictWaitRef.current = null;
-    pendingRef.current = {
+    if (!liveRef.current) pendingRef.current = {
       key,
       kind: 'typed',
       tStart: now,
@@ -483,6 +617,11 @@ export function GmCallSpike() {
       sawQuiet: false,
       verdictMs: null,
     };
+    if (liveRef.current) {
+      // Timed by ear only: typed turns on GPT-Live still get a transcript line and a verdict time.
+      const n = ++turnNoRef.current;
+      setTurns(prev => [...prev, { n, key, callNo: callNoRef.current, model: modelRef.current, kind: 'typed', perceivedMs: null, vadMs: null, vadWaitMs: null, verdictMs: null, tool: false }]);
+    }
     conn.sendText(text);
     setTyped('');
   }, [typed, upsertLine]);
@@ -516,7 +655,9 @@ export function GmCallSpike() {
   const allPerceived = median(turns.filter(t => t.kind === 'voice').map(t => t.perceivedMs).filter((x): x is number => x != null));
 
   const modelLabel = (m: string) =>
-    m === opts?.flagship ? `Flagship · ${m}` : m === opts?.mini ? `Mini · ${m}` : m;
+    m === opts?.flagship ? `Flagship · ${m}` : m === opts?.mini ? `Mini · ${m}` : isLiveModel(m) ? `GPT-Live · ${m}` : m;
+  const modelChoices = opts ? [...opts.options, LIVE_MODEL] : [];
+  const liveSelected = isLiveModel(model);
 
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
@@ -551,18 +692,42 @@ export function GmCallSpike() {
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <fieldset disabled={busy} className="space-y-2">
                 <legend className="text-xs font-semibold uppercase tracking-wide text-[var(--text-sec)] mb-1">Model</legend>
-                {opts?.options.map(m => (
+                {modelChoices.map(m => (
                   <label key={m} className="flex items-center gap-2 text-sm cursor-pointer">
                     <input type="radio" name="model" value={m} checked={model === m} onChange={() => setModel(m)} />
                     <span>{modelLabel(m)}</span>
-                    {m === opts.defaultModel && <span className="text-xs text-[var(--text-sec)]">(default)</span>}
+                    {m === opts?.defaultModel && <span className="text-xs text-[var(--text-sec)]">(default)</span>}
                   </label>
                 ))}
-                {opts && <p className="text-xs text-[var(--text-sec)]">The default comes from GM_CALL_REALTIME_MODEL.</p>}
+                {opts && <p className="text-xs text-[var(--text-sec)]">The default comes from GM_CALL_REALTIME_MODEL and is what players get.</p>}
+                {liveSelected && (
+                  <p className="text-xs text-[var(--text-sec)]">
+                    GPT-Live listens while it talks and has its own voices. A second model ({LIVE_BACKEND_MODEL}) judges the offer behind it, so the verdict may take longer. Voice only: allow the mic.
+                  </p>
+                )}
                 {!opts && !optsError && <div className="text-sm text-[var(--text-sec)]">Loading…</div>}
                 {optsError && <div className="text-sm text-red-600">{optsError}</div>}
               </fieldset>
               <fieldset disabled={busy} className="grid grid-cols-2 gap-3 content-start">
+                {liveSelected ? (
+                  <>
+                    <label className="text-sm col-span-2">
+                      <span className="block text-xs font-semibold uppercase tracking-wide text-[var(--text-sec)] mb-1">Voice</span>
+                      <select value={liveVoice} onChange={e => setLiveVoice(e.target.value as LiveVoice)} className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5">
+                        {LIVE_VOICES.map(v => <option key={v} value={v}>{v} ({LIVE_VOICE_NOTES[v]})</option>)}
+                      </select>
+                    </label>
+                    <label className="text-sm col-span-2">
+                      <span className="block text-xs font-semibold uppercase tracking-wide text-[var(--text-sec)] mb-1">How fast it jumps in</span>
+                      <select value={eagerness} onChange={e => setEagerness(e.target.value as LiveEagerness)} className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5">
+                        <option value="low">Patient (low)</option>
+                        <option value="medium">Normal (medium, default)</option>
+                        <option value="high">Quick (high)</option>
+                      </select>
+                    </label>
+                  </>
+                ) : (
+                  <>
                 <label className="text-sm">
                   <span className="block text-xs font-semibold uppercase tracking-wide text-[var(--text-sec)] mb-1">Voice</span>
                   <select value={voice} onChange={e => setVoice(e.target.value)} className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5">
@@ -577,12 +742,20 @@ export function GmCallSpike() {
                   </select>
                 </label>
                 <label className="text-sm col-span-2">
+                  <span className="block text-xs font-semibold uppercase tracking-wide text-[var(--text-sec)] mb-1">Speaking speed</span>
+                  <select value={speed} onChange={e => setSpeed(Number(e.target.value))} className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5">
+                    {GM_VOICE_SPEEDS.map(v => <option key={v} value={v}>{v.toFixed(1)}x{v === GM_VOICE_SPEED ? ' (what players get)' : v === 1 ? ' (the old speed)' : ''}</option>)}
+                  </select>
+                </label>
+                <label className="text-sm col-span-2">
                   <span className="block text-xs font-semibold uppercase tracking-wide text-[var(--text-sec)] mb-1">End of turn</span>
                   <select value={turnDetection} onChange={e => setTurnDetection(e.target.value as TurnDetectionMode)} className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5">
                     <option value="server_vad">Silence, 500 ms (server VAD)</option>
-                    <option value="semantic_vad">Sounds finished (semantic VAD)</option>
+                    <option value="semantic_vad">Sounds finished (semantic VAD, what players get)</option>
                   </select>
                 </label>
+                  </>
+                )}
               </fieldset>
             </div>
 
@@ -698,6 +871,12 @@ export function GmCallSpike() {
               <div>Click → connected: <span className="text-[var(--text)] tabular-nums whitespace-nowrap">{fmtMs(stats.connectMs)}</span></div>
               <div>Pickup line: <span className="text-[var(--text)] tabular-nums whitespace-nowrap">{fmtMs(stats.pickupMs)}</span></div>
               <div>Tokens in/out: <span className="text-[var(--text)] tabular-nums whitespace-nowrap">{stats.inputTokens.toLocaleString()} / {stats.outputTokens.toLocaleString()}</span></div>
+              {stats.voiceSeconds != null && (
+                <div className="col-span-2">
+                  Voice time billed: <span className="text-[var(--text)] tabular-nums whitespace-nowrap">{stats.voiceSeconds}s</span>
+                  {' '}(about ${(stats.voiceSeconds / 60 * 0.05).toFixed(2)} at $0.05 a minute; the tokens above are the backend model, billed on top)
+                </div>
+              )}
             </div>
 
             <div className="mt-4 max-h-[300px] overflow-y-auto">
@@ -739,7 +918,7 @@ export function GmCallSpike() {
               </table>
             </div>
             <p className="mt-3 text-xs text-[var(--text-sec)] leading-relaxed">
-              &ldquo;Last word&rdquo; is the last moment your mic was above speaking level before the provider&apos;s end-of-speech signal. &ldquo;GM sound&rdquo; is the first audible frame of the reply arriving in this tab. &ldquo;+ offer&rdquo; turns called set_offer; &ldquo;Verdict&rdquo; is when the server starts playing the reply that follows it, often after a short filler line.
+              &ldquo;Last word&rdquo; is the last moment your mic was above speaking level before the provider&apos;s end-of-speech signal. &ldquo;GM sound&rdquo; is the first audible frame of the reply arriving in this tab. &ldquo;+ offer&rdquo; turns called set_offer; &ldquo;Verdict&rdquo; is when the server starts playing the reply that follows it, often after a short filler line. GPT-Live sends no end-of-speech signal, so its times are read off the audio and the transcript and are approximate.
             </p>
           </section>
 

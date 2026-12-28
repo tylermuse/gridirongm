@@ -205,7 +205,7 @@ selA.value = 0; selB.value = 1;
 const BASE_SPEED = Math.min(3, Math.max(.5, +new URLSearchParams(location.search).get('speed') || 1));
 const RUN_RATE = Math.min(2, Math.max(.5, +new URLSearchParams(location.search).get('run') || 1));
 const G = { fieldPos:25, down:1, toGo:10, quarter:1, clock:900, score:[0,0], off:0, busy:false, speed:BASE_SPEED };
-const SIM_BUILD='b23f'; window.__SIM_BUILD=SIM_BUILD;
+const SIM_BUILD='b23g'; window.__SIM_BUILD=SIM_BUILD;
 const EMBED = new URLSearchParams(location.search).get('embed')==='1'; if(EMBED) document.body.classList.add('embed');
 const EMB_TEAMS = [null,null];
 let PLAY_OVR = [];   /* in-game: put the man the play-by-play names on the body that makes the play (set per play, cleared after) */
@@ -1190,6 +1190,12 @@ const KO_LANES = new URLSearchParams(location.search).get('kolanes') !== '0';
    roll-out). The man inside him on that side comes off his block and is a step late. Throws come about 4 s after the snap, as in the
    reference (4.3). (?paescape=0: as before) */
 const PA_ESCAPE = new URLSearchParams(location.search).get('paescape') !== '0';
+/* b23g: the overthrown deep ball (Tyler 12/28: "every time my quarterback scrambles and makes a deep pass, the receiver basically falls down
+   as the ball hits him on the hands"). Every deep roll-out that falls incomplete is this lay-out. It played the sideline-catch capture from
+   its first frame: he pulled up 0.7 s early, jumped straight up with his hands at 2.5 as the ball went by underneath, and went to the turf
+   0.6 s after the ball had landed. Now he stays in stride and dives as it comes down, flat out when it lands just past his hands.
+   (?laydive=0: as before) */
+const LAY_DIVE = new URLSearchParams(location.search).get('laydive') !== '0';
 const ESC_X = 8.6, ESC_DZ = 0;   /* where he throws from: yards out from the ball (outside the tackle's hip, clear of the block there), yards upfield of his drop */
 /* b22y: an inside run ends in a scrum (Tyler 12/5, reference: Texas vs Georgia, SEC Championship, a 3-yard run on 1st and 10). On a
    run between the tackles the blocks stayed spread across the field in five separate pairs, and one or two men finished the tackle while
@@ -2194,11 +2200,13 @@ function choreograph(res){
       ev(tCatch, ()=>{ D.all.forEach((d,i)=>{ if(d!==tackler && !(res.oob && d===cover) && d.behav?.type!=='lunge') d.behav = F(rec, tCatch+.1+(i%4)*.08, 6.4+(i%3)*.4); }); });
     } else if(res.kind==='incomplete' && layout){
       const r0 = routeKeys[0], th = Math.atan2(catchX-r0[1], cz-r0[2]), ux=Math.sin(th), uz=Math.cos(th);
-      const sx = catchX - ux*1.65, sz = cz - uz*1.65;   /* the capture reaches for the ball .7 s in, 1.65 m along the dive, then lays out — the ball is just past his fingertips */
-      rec.catchT = null; rec.jumpT = null;
-      rec.behav = P([r0[0],r0[1],r0[2]], [tCatch-.7, sx, sz], [tCatch+4, sx, sz]); rec.faceLock = {angle:th, until:tCatch+4};
-      rec.mocapAct = {clip:'mx_receiver_catch', t0:tCatch-.7, start:0, end:3.3};
       const over = R(1.3,2.1), bx = catchX + ux*over, bz = cz + uz*over;
+      /* LAY_DIVE: he runs through the catch point in stride and leaves his feet 0.22 s before the ball comes down, 2.5 yards short of where
+         it lands; only the capture's lay-out is played (from 0.95 s in), so he is flat out with his hands half a yard short as it goes by */
+      const tLay = LAY_DIVE? tCatch-.22 : tCatch-.7, sx = LAY_DIVE? bx - ux*2.5 : catchX - ux*1.65, sz = LAY_DIVE? bz - uz*2.5 : cz - uz*1.65;
+      rec.catchT = null; rec.jumpT = null;
+      rec.behav = P([r0[0],r0[1],r0[2]], [tLay, sx, sz], [tCatch+4, sx, sz]); rec.faceLock = {angle:th, until:tCatch+4};
+      rec.mocapAct = {clip:'mx_receiver_catch', t0:tLay, start: LAY_DIVE? .95 : 0, end:3.3};
       flightSeg.flight.x1 = bx; flightSeg.flight.z1 = bz; flightSeg.flight.y1 = .2;
       const kx = bx + ux*R(2.5,4) + R(-.8,.8), kz = bz + uz*R(2.5,4);
       ballPlan.push({t0:tCatch, t1:tCatch+.5, flight:{x0:bx,y0:.2,z0:bz, x1:kx,y1:.16,z1:kz, h:.45}});   /* skips once and dies */
@@ -2206,7 +2214,7 @@ function choreograph(res){
       /* the DB trails by a step on the inside and dives with him */
       cover.catchT = null; cover.jumpT = null;
       cover.behav = P([snap, cover.x, cover.z], [tCatch-.25, catchX + side*1.1 - ux*2.3, cz - uz*2.3]); cover.faceLock = {angle:th, until:tCatch+4};
-      ev(tCatch-.25, ()=>{ cover.down=playT; cover.fallDir=1; cover.behav=null; cover.mocapFall={clip:'football_tackle', t0:playT, start:(window.__tackStart??.58), side:-side}; });
+      ev(tCatch-.25, ()=>{ cover.down=playT; cover.fallDir=1; cover.behav=null; cover.mocapFall={clip:'football_tackle', t0:playT, start:(window.__tackStart??.58), side: LAY_DIVE? side : -side}; });   /* LAY_DIVE: he lands beside the receiver, not across his legs */
       ev(tCatch+.35, ()=>sndThump(.7,.4));
       ev(tCatch+1.3, ()=>{ D.all.forEach(d=>{ if(d!==cover) d.behav = {type:'coast', vx:(d.vx||0)*.5, vz:(d.vz||0)*.5, t0:playT}; }); });
       tEnd = tCatch+1.4; carrier=null; endPos=[kx,kz]; holdOn=rec;

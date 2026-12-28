@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createHash } from 'node:crypto';
 import { createClient as createSupabaseServer } from '@bs/core/supabase/server';
 import { getServiceClient, readCredits } from '@bs/core/podcast';
+import { GM_VOICE_SPEED, GM_VOICE_SPEEDS } from '@/lib/gmCall/constants';
 import {
   DEFAULT_VOICE,
   REALTIME_FLAGSHIP_MODEL,
@@ -81,6 +82,8 @@ export async function POST(request: Request) {
     ? (body.reasoning as ReasoningEffort)
     : 'low';
 
+  const speed = (GM_VOICE_SPEEDS as readonly number[]).includes(body.speed as number) ? (body.speed as number) : GM_VOICE_SPEED;
+
   const session = {
     type: 'realtime',
     model,
@@ -94,7 +97,7 @@ export async function POST(request: Request) {
         transcription: { model: 'gpt-4o-transcribe', language: 'en' },
         turn_detection: turnDetection(vad),
       },
-      output: { voice },
+      output: { voice, speed },
     },
   };
 
@@ -118,5 +121,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Could not start the call', detail }, { status: 502 });
   }
 
-  return NextResponse.json({ key: json.value, expiresAt: json.expires_at ?? null, model, voice, turnDetection: vad, reasoning: effort, mintMs });
+  return NextResponse.json({ key: json.value, expiresAt: json.expires_at ?? null, model, voice, speed, turnDetection: vad, reasoning: effort, mintMs });
 }

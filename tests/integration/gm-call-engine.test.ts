@@ -9,7 +9,7 @@ import { buildGmPersona, leagueCoachNames, type GmPersona } from '@/lib/gmCall/p
 import { buildCallContext, type CallContext } from '@/lib/gmCall/context';
 import { buildGmInstructions } from '@/lib/gmCall/prompt';
 import { GM_CALL_TOOLS } from '@/lib/gmCall/tools';
-import { GM_VOICES, OFF_TOPIC_STRIKE_LIMIT } from '@/lib/gmCall/constants';
+import { GM_VOICES, GM_VOICE_SPEED, OFF_TOPIC_STRIKE_LIMIT, spokenPosition } from '@/lib/gmCall/constants';
 import {
   createCallSession, handleToolCall, confirmableOffer, recordTradeResult, endCallByClient, noteCallerTurn,
   offerKey, isOnTopic, seedOffer, counterAsk, type CallSession, type CounterAsk,
@@ -86,6 +86,19 @@ describe('GM call engine', () => {
       expect(buildGmPersona(winNowOwner, 'k').archetype).toBe('impatient');
       for (const t of base.teams) expect(GM_VOICES).toContain(buildGmPersona(t, 'k').voice);
     });
+
+    it('gives each GM a voice that goes with their first name, from the four natural ones', () => {
+      const men = ['Walt', 'Dale', 'Marv', 'Glen', 'Russ', 'Hank', 'Lyle', 'Curt', 'Norm', 'Vern', 'Wade', 'Boyd'];
+      const seen = new Set<string>();
+      for (const seed of ['a', 'b', 'c']) {
+        for (const t of base.teams) {
+          const p = buildGmPersona(t, seed);
+          seen.add(p.voice);
+          expect(men.includes(p.name.split(' ')[0]) ? ['cedar', 'ash'] : ['marin', 'coral']).toContain(p.voice);
+        }
+      }
+      expect([...seen].sort()).toEqual(['ash', 'cedar', 'coral', 'marin']);
+    });
   });
 
   describe('context packet and prompt', () => {
@@ -114,6 +127,33 @@ describe('GM call engine', () => {
       expect(prompt).toContain('end_call with reason off_topic');
       expect(prompt).toMatch(/never claim to be, imitate or sound like any real person/);
       expect(GM_CALL_TOOLS.map(t => t.name)).toEqual(['set_offer', 'get_counter', 'request_confirmation', 'end_call']);
+    });
+
+    it('tells the GM how to sound, and hands it no stock line to repeat', () => {
+      const spoken = buildGmInstructions(persona, ctx, acceptedDeal());
+      expect(spoken).toContain('HOW YOU TALK:');
+      expect(spoken).toContain(`WHO YOU ARE: ${persona.style}`);
+      expect(spoken).toContain('never use the same opener, acknowledgment or phrasing twice');
+      // The old prompt's sample lines came back word for word on every offer.
+      expect(spoken).not.toMatch(/Hang on\.|Let me look\.|Jake Ferguson/);
+      // A long "let me look" line delays the verdict (measured 2026-12-28: 5-6 s against 3.7-4.7 s).
+      expect(spoken).toContain('two to five words and NO MORE');
+    });
+
+    it('gives the GM nothing abbreviated to read aloud, and asks for a quick pace', () => {
+      const spoken = buildGmInstructions(persona, ctx, acceptedDeal());
+      const notes = spoken.slice(spoken.indexOf('YOUR TEAM:'), spoken.indexOf('HOW THIS CALL WORKS')).replace(/\(id: [^)]*\)/g, '');
+      // Tyler heard "R B" on a call: positions, ratings, money and contract years are all written as said.
+      expect(notes).not.toMatch(/\b(QB|RB|WR|TE|OL|DL|LB|CB|OVR|yrs?)\b/);
+      expect(notes).not.toMatch(/\$|\d-\d/);
+      expect(notes).toMatch(/, (quarterback|running back|wide receiver|tight end|offensive lineman), age \d+, \d+ overall, [\d.]+ million dollars a year/);
+      expect(spoken).toContain('NEVER say an abbreviation');
+      expect(spoken).toContain('PACE: talk fast');
+      expect(GM_VOICE_SPEED).toBeGreaterThan(1);
+      const typed = buildGmInstructions(persona, ctx, acceptedDeal(), 'outgoing', 'text');
+      expect(typed).toContain('HOW YOU WRITE:');
+      expect(typed).not.toContain('HOW YOU TALK:');
+      expect(typed).toContain('trading messages with another GM');
     });
   });
 
@@ -273,7 +313,7 @@ describe('GM call engine', () => {
       for (const target of ctx.ai.players) {
         const offer: TradeOffer = { counterpartTeamId: ai.id, sendPlayerIds: [], sendPickIds: [], receivePlayerIds: [target.id], receivePickIds: [] };
         const c = counterAsk(st(), ctx, offer);
-        if (c && c.add_players.length === 1 && c.add_picks.length === 0 && c.add_players[0].position === need) return;
+        if (c && c.add_players.length === 1 && c.add_picks.length === 0 && c.add_players[0].position === spokenPosition(need)) return;
       }
       throw new Error(`no counter ever asked for a ${need}`);
     });
