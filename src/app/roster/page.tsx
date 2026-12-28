@@ -14,7 +14,10 @@ import { potentialLabel, potentialColor } from '@/lib/engine/development';
 import { calculateSchemeFit, schemeFitDot, schemeFitColor, OFFENSIVE_SCHEME_LABELS, DEFENSIVE_SCHEME_LABELS } from '@/lib/engine/coaching';
 import { calculateDeadCap, calculateCapSavings, getCapHit, getUnamortizedBonus, materializeContractYears } from '@/types';
 import { getSubPosition, deriveSubPosition } from '@/types';
-import { OFFENSE_SLOTS, defenseSlots as formationDefenseSlots, fillSlots, type LineupSlot } from '@/lib/engine/lineup';
+import { OFFENSE_SLOTS, defenseSlots as formationDefenseSlots, fillSlots, atDepthPositions, depthPositions, type AtDepthPosition, type LineupSlot } from '@/lib/engine/lineup';
+import { depthCandidates } from '@/lib/engine/depthChart';
+import { ChangePositionDialog } from '@/components/game/ChangePositionDialog';
+import { Modal } from '@/components/ui/Modal';
 import type { Player, Position, SubPosition, ContractYear } from '@/types';
 import { POSITIONS, ROSTER_LIMITS, PRACTICE_SQUAD_LIMIT, isPracticeSquadEligible } from '@/types';
 import { TeamQuickNav } from '@/components/game/TeamQuickNav';
@@ -157,7 +160,7 @@ export default function RosterPage() {
     releasePlayer, placeOnIR, activateFromIR,
     togglePlayingThroughInjury,
     setBaseFormation,
-    reorderDepthChart, resetDepthChart, restructureContract, extendPlayer,
+    reorderDepthChart, resetDepthChart, setDepthPosition, restructureContract, extendPlayer,
     solicitTradingBlockProposals, createPlayer,
     autoSettleUserRoster, renameTeam,
     demoteToPracticeSquad, promoteFromPracticeSquad, cutFromPracticeSquad,
@@ -259,6 +262,10 @@ export default function RosterPage() {
   const [dragSubPos, setDragSubPos] = useState<SubPosition | null>(null);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  // Depth chart: the position whose "+ Add Player" picker is open, and the
+  // player whose Change Position dialog is open.
+  const [addToPos, setAddToPos] = useState<Position | null>(null);
+  const [changePositionId, setChangePositionId] = useState<string | null>(null);
 
   const isSpectator = useGameStore(s => s.isSpectator ?? false);
   const activeTeamId = viewingTeamId ?? userTeamId;
@@ -282,16 +289,23 @@ export default function RosterPage() {
   // active-roster slot, so the 53-man count and position counts skip them.
   const activeCount = roster.filter(p => !p.onIR).length;
 
+  // Where each player lines up. The depth chart may have him at another
+  // position than his listed one; `depthRoster` is the roster as it lines up,
+  // each such player carrying that position and his rating there.
+  const depthPosOf = depthPositions(viewingTeam?.depthChart, roster);
+  const depthRoster: AtDepthPosition<Player>[] = atDepthPositions(viewingTeam, roster);
+  const playsAt = (player: Player): Position => depthPosOf.get(player.id) ?? player.position;
+
   // Depth position for each player
   function getDepthLabel(player: Player): string {
-    const dc = viewingTeam?.depthChart[player.position];
+    const dc = viewingTeam?.depthChart[playsAt(player)];
     if (!dc) return '';
     const idx = dc.indexOf(player.id);
     return idx >= 0 ? (DEPTH_LABELS[idx] ?? `${idx + 1}th`) : '';
   }
 
   function getDepthIndex(player: Player): number {
-    const dc = viewingTeam?.depthChart[player.position];
+    const dc = viewingTeam?.depthChart[playsAt(player)];
     if (!dc) return 999;
     const idx = dc.indexOf(player.id);
     return idx >= 0 ? idx : 999;
@@ -349,11 +363,13 @@ export default function RosterPage() {
   const deadCapTotal = (userTeam?.deadCap ?? []).filter(dc => !dc.isCoaching).reduce((sum, dc) => sum + dc.amount, 0);
 
   // Depth chart helpers
-  function getDepthGroup(position: Position): Player[] {
-    const depthOrder = userTeam?.depthChart[position];
-    const posPlayers = roster.filter(p => p.position === position);
+  function getDepthGroup(position: Position): AtDepthPosition<Player>[] {
+    const depthOrder = viewingTeam?.depthChart[position];
+    // Everyone lined up here, whatever his listed position; `ratings.overall`
+    // on these is the rating at this position.
+    const posPlayers = depthRoster.filter(p => p.position === position);
     if (depthOrder && depthOrder.length > 0) {
-      const ordered: Player[] = [];
+      const ordered: AtDepthPosition<Player>[] = [];
       for (const pid of depthOrder) {
         const p = posPlayers.find(pl => pl.id === pid);
         if (p) ordered.push(p);
@@ -372,7 +388,7 @@ export default function RosterPage() {
     if (position === 'OL') {
       // No saved depth — slot by olSlot first, then OVR for backups
       const slotOrder: Array<'LT' | 'LG' | 'C' | 'RG' | 'RT'> = ['LT', 'LG', 'C', 'RG', 'RT'];
-      const starters: Player[] = [];
+      const starters: AtDepthPosition<Player>[] = [];
       for (const slot of slotOrder) {
         const p = posPlayers.find(pl => pl.olSlot === slot);
         if (p) starters.push(p);
@@ -467,7 +483,7 @@ export default function RosterPage() {
   // against the full depthChart array); a non-null subPos → sub-position sub-row
   // (reorders only within that sub-position's slots). `rowPlayers`/`idx` are the
   // row-local ordering used for drag + ▲▼.
-  const renderDepthTile = (pos: Position, subPos: SubPosition | null, rowPlayers: Player[], player: Player, idx: number, label?: string) => {
+  const renderDepthTile = (pos: Position, subPos: SubPosition | null, rowPlayers: Player[], player: AtDepthPosition<Player>, idx: number, label?: string) => {
     const rowLen = rowPlayers.length;
     const isAllPro = allProPlayerIds.has(player.id);
     const isDragging = dragPosition === pos && dragSubPos === subPos && dragIndex === idx;
@@ -575,6 +591,25 @@ export default function RosterPage() {
           </div>
         )}
         {player.onIR && <div className="text-[10px] text-amber-600">IR</div>}
+        {player.listedPosition && (
+          <div className="flex items-center justify-between gap-1 mt-0.5">
+            <span
+              className="text-[10px] font-semibold text-purple-700 dark:text-purple-300"
+              title={`Listed at ${player.listedPosition} (${player.listedOverall} OVR). The rating shown is his rating at ${pos}.`}
+            >
+              Listed {player.listedPosition} {player.listedOverall}
+            </span>
+            {isViewingOwnTeam && (
+              <button
+                onClick={(e) => { e.stopPropagation(); setDepthPosition(player.id, player.listedPosition!); }}
+                className="text-[9px] font-bold uppercase px-1 py-0.5 rounded border border-[var(--border)] text-[var(--text-sec)] hover:text-[var(--text)] hover:border-blue-500"
+                title={`Send him back to ${player.listedPosition}`}
+              >
+                ↩ {player.listedPosition}
+              </button>
+            )}
+          </div>
+        )}
       </div>
     );
   };
@@ -637,13 +672,22 @@ export default function RosterPage() {
   const ResetButton = ({ pos }: { pos: Position }) => {
     if (!isViewingOwnTeam) return null;
     return (
-      <button
-        onClick={() => resetDepthChart(pos)}
-        className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded border border-[var(--border)] text-[var(--text-sec)] hover:text-[var(--text)] hover:border-blue-500 transition-colors shrink-0"
-        title={`Reset ${pos} depth chart to default order (${pos === 'OL' ? 'by line slot' : 'by rating'})`}
-      >
-        ↺ Reset
-      </button>
+      <div className="flex sm:flex-wrap items-center gap-1 shrink-0">
+        <button
+          onClick={() => setAddToPos(pos)}
+          className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded border border-[var(--border)] text-blue-600 hover:border-blue-500 transition-colors shrink-0"
+          title={`Line up any player on your roster at ${pos}`}
+        >
+          + Add Player
+        </button>
+        <button
+          onClick={() => resetDepthChart(pos)}
+          className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded border border-[var(--border)] text-[var(--text-sec)] hover:text-[var(--text)] hover:border-blue-500 transition-colors shrink-0"
+          title={`Reset ${pos} depth chart to default order (${pos === 'OL' ? 'by line slot' : 'by rating'}), sending anyone borrowed from another position back`}
+        >
+          ↺ Reset
+        </button>
+      </div>
     );
   };
 
@@ -1241,7 +1285,7 @@ export default function RosterPage() {
                     // takes the next player at the position not already starting.
                     const offenseSlots = OFFENSE_SLOTS;
                     const defenseSlots = formationDefenseSlots(formation);
-                    const slotFill = new Map<LineupSlot, Player | undefined>();
+                    const slotFill = new Map<LineupSlot, AtDepthPosition<Player> | undefined>();
                     for (const slots of [offenseSlots, defenseSlots]) {
                       for (const pos of new Set(slots.map(sl => sl.pos))) {
                         const posSlots = slots.filter(sl => sl.pos === pos);
@@ -1263,6 +1307,7 @@ export default function RosterPage() {
                                 {player.firstName[0]}. {player.lastName}
                               </button>
                               <span className={`text-[10px] font-bold ${ratingColor(player.ratings.overall)} shrink-0`}>
+                                {player.listedPosition && <span className="mr-1 font-semibold text-purple-700 dark:text-purple-300">{player.listedPosition}</span>}
                                 {player.ratings.overall}
                               </span>
                             </div>
@@ -1296,9 +1341,11 @@ export default function RosterPage() {
 
             <p className="text-xs text-[var(--text-sec)] hidden sm:block">
               Drag players to reorder the depth chart. Use ▲▼ buttons on mobile. ★ = All-League selection.
+              {isViewingOwnTeam && ' “+ Add Player” lines up anyone on your roster at a position; he plays there at his rating for that spot.'}
             </p>
             <p className="text-xs text-[var(--text-sec)] sm:hidden">
               Use ▲▼ to reorder. ★ = All-League selection.
+              {isViewingOwnTeam && ' “+ Add Player” lines up anyone at a position, at his rating for that spot.'}
             </p>
             {positionGroups.map(group => (
               <Card key={group.label}>
@@ -1337,7 +1384,7 @@ export default function RosterPage() {
                     return (
                       <div key={pos} className="border-t border-[var(--border)] first:border-t-0">
                         <div className="flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-2 py-2 px-2">
-                          <div className="flex sm:flex-col items-center sm:items-start gap-1 shrink-0 sm:w-12">
+                          <div className="flex sm:flex-col items-center sm:items-start gap-1 shrink-0 sm:w-24">
                             <span className="text-xs font-bold text-[var(--text)]">{pos}</span>
                             <ResetButton pos={pos} />
                           </div>
@@ -1620,6 +1667,45 @@ export default function RosterPage() {
         })()}
       </div>
       <PlayerModal playerId={selectedPlayerId} onClose={() => setSelectedPlayerId(null)} />
+      <ChangePositionDialog playerId={changePositionId} onClose={() => setChangePositionId(null)} />
+
+      {/* Depth chart: line up any player at a position. Candidates are everyone
+          not already there, best first by their rating AT that position, so
+          the out-of-position options (a safety for the CB list) surface on
+          their own. */}
+      {addToPos && isViewingOwnTeam && (() => {
+        const pos = addToPos;
+        const candidates = depthCandidates(viewingTeam?.depthChart, roster, pos);
+        return (
+          <Modal isOpen onClose={() => setAddToPos(null)} title={`Add a player at ${pos}`} maxWidth="sm">
+            <div className="p-4">
+              <p className="text-xs text-[var(--text-sec)] mb-3">
+                Sorted by rating at {pos}. Only the depth chart changes: his listed position, contract and trade value stay the same.
+              </p>
+              <div className="divide-y divide-[var(--border)]">
+                {candidates.map(({ player: p, rating: at }) => (
+                  <button
+                    key={p.id}
+                    onClick={() => { setDepthPosition(p.id, pos); setAddToPos(null); }}
+                    className="w-full flex items-center justify-between gap-3 py-2 px-1 text-left hover:bg-[var(--surface-2)] transition-colors"
+                  >
+                    <span className="min-w-0">
+                      <span className="text-sm font-semibold block truncate">{p.firstName} {p.lastName}</span>
+                      <span className="text-[11px] text-[var(--text-sec)]">
+                        Listed {p.position} {p.ratings.overall}
+                        {playsAt(p) !== p.position && ` · now at ${playsAt(p)}`}
+                        {p.injury && p.injury.weeksLeft > 0 && ` · ${p.injury.type} (${p.injury.weeksLeft}w)`}
+                      </span>
+                    </span>
+                    <span className={`text-sm font-black shrink-0 ${ratingColor(at)}`}>{pos} {at}</span>
+                  </button>
+                ))}
+                {candidates.length === 0 && <div className="text-sm text-[var(--text-sec)] py-4 text-center">No one else to add.</div>}
+              </div>
+            </div>
+          </Modal>
+        );
+      })()}
 
       {/* God Mode: Create Player Dialog */}
       {showCreatePlayer && (
@@ -1703,6 +1789,20 @@ export default function RosterPage() {
                 Save ${Math.max(0, actionMenu.capSav)}M{actionMenu.deadCap > 0 ? ` · $${actionMenu.deadCap}M dead cap` : ''}
               </span>
             </button>
+            {isViewingOwnTeam && (
+              <>
+                <div className="border-t border-[var(--border)] mx-3 my-0.5" />
+                <button
+                  onClick={() => { setChangePositionId(p.id); setActionMenu(null); }}
+                  className="w-full text-left px-4 py-2.5 text-sm hover:bg-black/5 transition-colors text-blue-600 font-medium"
+                >
+                  Change Position
+                  <span className="block text-[11px] text-[var(--text-sec)] font-normal mt-0.5">
+                    Re-rated for the new position
+                  </span>
+                </button>
+              </>
+            )}
             {p.contract.yearsLeft >= 2 && p.lastRestructuredSeason !== season && (
               <>
                 <div className="border-t border-[var(--border)] mx-3 my-0.5" />

@@ -4,7 +4,9 @@ import { useSyncExternalStore } from 'react';
 import { rankProspects, teamContextFromRoster, mockFollowChance } from './draftAI';
 import { draftCallOffer, withinCallersOffer, type DraftCall } from './draftCalls';
 import { hasDraftableProspect } from './draftStatus';
-import { lineupDepthChart } from './lineup';
+import { atDepthPositions, depthPositions, lineupDepthChart } from './lineup';
+import { carryDepthMoves, placeAtDepthPosition, removeFromDepthChart } from './depthChart';
+import { changeToPosition, ratingAtPosition } from '@bs/sport-football/players/positionFit';
 import { livePracticeSquad, returnInjuredReserveToRoster } from './roster';
 import { getItem as idbGetItem, setItem as idbSetItem, removeItem as idbRemoveItem, queueWrite, flushPendingWrites, getWriteFailure, onWriteResult, type WriteFailure } from '@bs/core/storage';
 import { isCloudSyncEnabled } from '@bs/core/supabase/cloud-saves';
@@ -423,6 +425,15 @@ interface GameStore extends LeagueState {
   // PRD-13: Depth chart
   reorderDepthChart: (position: Position, playerIds: string[]) => void;
   resetDepthChart: (position: Position) => void;
+  /** Line a player on the user's active roster up at any position on the depth
+   *  chart (his own position sends him back). Only the chart changes: his listed
+   *  position, contract and trade value stay. Returns false when not allowed. */
+  setDepthPosition: (playerId: string, position: Position) => boolean;
+  /** Permanently change the listed position of a player on the user's team.
+   *  His overall and potential are recomputed from his ratings for the new
+   *  position (previewPositionChange shows the result first), and with them
+   *  everything valued from position + overall: trade value, market salary. */
+  changePlayerPosition: (playerId: string, position: Position) => boolean;
   simAllStarGame: () => void;
   commitLiveGame: (result: GameResult, matchupId?: string) => void;
   /** Pre-simulate the non-user games of the current week and stash them for the
@@ -497,11 +508,13 @@ function insertIntoDepthChart(
   const newChart = { ...chart };
   const existing = [...(newChart[position] ?? []), playerId];
   // Sort by OVR descending
-  newChart[position] = existing.sort((a, b) => {
-    const pa = allPlayers.find(p => p.id === a);
-    const pb = allPlayers.find(p => p.id === b);
-    return (pb?.ratings.overall ?? 0) - (pa?.ratings.overall ?? 0);
-  });
+  // Rated at this position: the list may hold a player the owner lined up here
+  // from another position, and his own-position overall says nothing about it.
+  const at = (id: string) => {
+    const p = allPlayers.find(pl => pl.id === id);
+    return p ? ratingAtPosition(p, position) : 0;
+  };
+  newChart[position] = existing.sort((a, b) => at(b) - at(a));
   return newChart;
 }
 
@@ -526,8 +539,12 @@ function sortRosterByDepthChart(
  *  formation card shows (see lineup.ts). */
 function gameLineup(team: Team | undefined, roster: Player[]): { roster: Player[]; depthChart?: Record<Position, string[]> } {
   if (!team?.depthChart) return { roster };
-  const depthChart = lineupDepthChart(team, roster);
-  return { roster: sortRosterByDepthChart(roster, depthChart), depthChart };
+  // Anyone the chart lines up away from his listed position plays there, at
+  // his rating for that spot (atDepthPositions). Stats are keyed by id, so
+  // they still land on the real player.
+  const lined = atDepthPositions(team, roster);
+  const depthChart = lineupDepthChart(team, lined);
+  return { roster: sortRosterByDepthChart(lined, depthChart), depthChart };
 }
 
 // ---------------------------------------------------------------------------
@@ -2893,8 +2910,10 @@ function simulateOneWeek(state: LeagueState): { patch: Record<string, unknown>; 
       QB: 1, RB: 1, WR: 3, TE: 1, OL: 5,
       DL: 4, LB: 3, CB: 2, S: 2, K: 1, P: 1,
     };
-    const slots = starterSlots[p.position] ?? 1;
-    const depthPos = team.depthChart[p.position]?.indexOf(p.id) ?? -1;
+    // A player lined up at another position is judged on his role there.
+    const playsAt = (POSITIONS.find(pos => pos !== p.position && team.depthChart[pos]?.includes(p.id))) ?? p.position;
+    const slots = starterSlots[playsAt] ?? 1;
+    const depthPos = team.depthChart[playsAt]?.indexOf(p.id) ?? -1;
     const isStarterRole = depthPos >= 0 && depthPos < slots;
     if (isStarterRole) moodDelta += 1;
     else if (depthPos >= 0 && depthPos < slots * 2) { /* backup — no change */ }
@@ -3805,8 +3824,9 @@ export const useGameStore = create<GameStore>()(
 
         // Sim preseason games at ~70% OVR (starters rest, backups play more)
         const simmedGames = weekGames.map(game => {
-          const homeRoster = state.players.filter(p => p.teamId === game.homeTeamId && !p.retired && !isPlayerSuspended(p));
-          const awayRoster = state.players.filter(p => p.teamId === game.awayTeamId && !p.retired && !isPlayerSuspended(p));
+          const teamOf = (id: string) => state.teams.find(t => t.id === id);
+          const homeRoster = atDepthPositions(teamOf(game.homeTeamId), state.players.filter(p => p.teamId === game.homeTeamId && !p.retired && !isPlayerSuspended(p)));
+          const awayRoster = atDepthPositions(teamOf(game.awayTeamId), state.players.filter(p => p.teamId === game.awayTeamId && !p.retired && !isPlayerSuspended(p)));
 
           // Reduce OVR by ~30% for preseason (starters play limited snaps)
           const preseasonRoster = (roster: Player[]) => roster.map(p => ({
@@ -6810,8 +6830,8 @@ export const useGameStore = create<GameStore>()(
 
         const updatedTeams = state.teams.map(t => {
           if (t.id !== state.userTeamId) return t;
-          const chart = { ...t.depthChart };
-          chart[player.position] = (chart[player.position] ?? []).filter(id => id !== playerId);
+          // Every list: he may be lined up away from his listed position.
+          const chart = removeFromDepthChart(t.depthChart, [playerId]);
 
           // Dead cap: remove full salary but add dead cap charge
           const actualSavings = Math.max(0, capSavings);
@@ -7316,8 +7336,7 @@ export const useGameStore = create<GameStore>()(
           teams: state.teams.map(t => {
             if (t.id !== state.userTeamId) return t;
             // Remove from active roster + depth chart, add to PS.
-            const chart = { ...t.depthChart };
-            chart[player.position] = (chart[player.position] ?? []).filter(id => id !== playerId);
+            const chart = removeFromDepthChart(t.depthChart, [playerId]);
             return {
               ...t,
               roster: t.roster.filter(id => id !== playerId),
@@ -7975,7 +7994,8 @@ export const useGameStore = create<GameStore>()(
               practiceSquad: (t.practiceSquad ?? []).filter(id => !offeredPlayerIdsSet.has(id)),
               draftPicks: newPicks,
               totalPayroll: t.totalPayroll - offeredSalary + receivedSalary + userDeadCapTotal,
-              depthChart: buildDefaultDepthChart(allPlayers),
+              // Rebuilt by overall, keeping anyone lined up away from his listed position there.
+              depthChart: carryDepthMoves(t.depthChart, buildDefaultDepthChart(allPlayers), allPlayers),
               deadCap: [...(t.deadCap ?? []), ...userDeadCapEntries],
             };
           }
@@ -9341,12 +9361,78 @@ export const useGameStore = create<GameStore>()(
           } else {
             ordered = [...posPlayers].sort((a, b) => b.ratings.overall - a.ratings.overall);
           }
-          return {
-            ...t,
-            depthChart: { ...t.depthChart, [position]: ordered.map(p => p.id) },
-          };
+          // The default is the position's own players, so a reset also undoes
+          // out-of-position moves: its players lined up elsewhere come home,
+          // and anyone borrowed from another position goes back to his own list.
+          const active = new Set(t.roster);
+          const mine = state.players.filter(p => p.teamId === t.id && !p.retired);
+          const visitors = (t.depthChart[position] ?? [])
+            .map(id => mine.find(p => p.id === id))
+            .filter((p): p is Player => !!p && p.position !== position);
+          let chart = removeFromDepthChart(t.depthChart, [...ordered.map(p => p.id), ...visitors.map(p => p.id)]);
+          chart = { ...chart, [position]: ordered.map(p => p.id) };
+          for (const v of visitors) {
+            if (active.has(v.id)) chart = placeAtDepthPosition(chart, v, v.position, mine);
+          }
+          return { ...t, depthChart: chart };
         });
         set({ teams: updatedTeams });
+      },
+
+      setDepthPosition: (playerId: string, position: Position): boolean => {
+        const state = get();
+        if (state.isSpectator || !POSITIONS.includes(position)) return false;
+        const team = state.teams.find(t => t.id === state.userTeamId);
+        const player = state.players.find(p => p.id === playerId);
+        // Active roster only: practice-squad and IR players are not on the chart.
+        if (!team || !player || player.retired || player.teamId !== team.id || !team.roster.includes(playerId)) return false;
+        const mine = state.players.filter(p => p.teamId === team.id && !p.retired);
+        const depthChart = placeAtDepthPosition(team.depthChart, player, position, mine);
+        set({ teams: state.teams.map(t => (t.id === team.id ? { ...t, depthChart } : t)) });
+        return true;
+      },
+
+      changePlayerPosition: (playerId: string, position: Position): boolean => {
+        const state = get();
+        if (state.isSpectator || !POSITIONS.includes(position)) return false;
+        const team = state.teams.find(t => t.id === state.userTeamId);
+        const player = state.players.find(p => p.id === playerId);
+        if (!team || !player || player.retired || player.teamId !== team.id || player.position === position) return false;
+
+        // Re-rate him from his ratings at the new position. Trade value and
+        // market salary are computed from position + overall + potential when
+        // asked for, so they follow from this one write: the AI prices the
+        // player he now is, not the one he was listed as.
+        const moved = changeToPosition(player, position);
+        const newPlayers = state.players.map(p => {
+          if (p.id === playerId) return moved;
+          return p.teamId === team.id ? { ...p } : p;
+        });
+        // Re-balance the team's sub-position labels around its new member.
+        backfillTeamSubPositions(newPlayers.filter(p => p.teamId === team.id), true);
+
+        // His old spot on the chart (wherever he was lined up) no longer
+        // applies. On the active roster he joins his new position's list.
+        const after = newPlayers.find(p => p.id === playerId)!;
+        const mine = newPlayers.filter(p => p.teamId === team.id && !p.retired);
+        const depthChart = team.roster.includes(playerId)
+          ? placeAtDepthPosition(team.depthChart, after, position, mine)
+          : removeFromDepthChart(team.depthChart, [playerId]);
+
+        set({
+          players: newPlayers,
+          teams: state.teams.map(t => (t.id === team.id ? { ...t, depthChart } : t)),
+          newsItems: [...state.newsItems, makeNews({
+            season: state.season,
+            week: state.week,
+            type: 'system',
+            teamId: team.id,
+            playerIds: [playerId],
+            headline: `${team.city} move ${player.firstName} ${player.lastName} from ${player.position} to ${position} (${player.ratings.overall} → ${after.ratings.overall} OVR).`,
+            isUserTeam: true,
+          })],
+        });
+        return true;
       },
 
       // All-Pro Game — played between conference championships and the big game
@@ -9987,11 +10073,11 @@ export const useGameStore = create<GameStore>()(
           const newDepthChart = POSITIONS.reduce<Record<Position, string[]>>((acc, pos) => {
             const active = (t.depthChart[pos] ?? []).filter(pid => !removedIds.has(pid));
             // Re-sort by OVR descending so best players are starters
-            acc[pos] = active.sort((a, b) => {
-              const pa = afterVoidPlayers.find(p => p.id === a);
-              const pb = afterVoidPlayers.find(p => p.id === b);
-              return (pb?.ratings.overall ?? 0) - (pa?.ratings.overall ?? 0);
-            });
+            const at = (id: string) => {
+              const pl = afterVoidPlayers.find(p => p.id === id);
+              return pl ? ratingAtPosition(pl, pos) : 0;
+            };
+            acc[pos] = active.sort((a, b) => at(b) - at(a));
             return acc;
           }, {} as Record<Position, string[]>);
           // Expire dead cap entries (decrement years, remove expired)

@@ -333,15 +333,9 @@ export function detectMoments(prev: MomentState, next: MomentState): Moment[] {
           extra: { streak },
         });
       }
-      const divisionRival =
-        !!opponent && opponent.conference === userTeam.conference && opponent.division === userTeam.division;
-      if (!isPlayoff && divisionRival) {
-        found.push({
-          kind: 'rivalry',
-          headline: `RIVALRY WIN over the ${teamLabel(opponent)}`,
-          detail: `${scoreLine} in the division.`,
-        });
-      }
+      // A win over a division rival is no longer a moment of its own (Tyler
+      // 12/28: not worth a call-out). The 'rivalry' kind stays in the type so
+      // moments already saved in a league still render.
     } else if (lost) {
       const dagger = decidingLastPlay(game, opponentId);
       if (isPlayoff) {
