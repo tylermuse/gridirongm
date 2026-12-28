@@ -233,6 +233,11 @@ self.addEventListener('activate', (event) => {
 
 const serwist = new Serwist({
   precacheEntries: PRECACHE_MANIFEST,
+  // Vercel adds ?dpl=<deployment id> to every script and style URL in the
+  // page (skew protection). The precache stores those files without it, so
+  // without this the lookup misses and offline pages cannot load their JS.
+  // The files are content-hashed, so the copy is the same either way.
+  precacheOptions: { ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^dpl$/] },
   // Same update policy as BS Football: a new SW activates immediately. The
   // client (ServiceWorkerRegister) then does a full reload on the next route
   // change so the page never runs old JS against a new precache.
