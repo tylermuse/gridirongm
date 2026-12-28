@@ -149,7 +149,7 @@ export function normalizeTtsText(text: string): string {
   t = t.replace(/\bOVR\b/gi, 'overall');
 
   // Negative point differential: "-13" at start or after space
-  t = t.replace(/(?<=\s|^)-(\d+)/g, 'negative $1');
+  t = t.replace(/(^|\s)-(\d+)/g, '$1negative $2');
 
   // Ensure "vs" reads as "versus"
   t = t.replace(/\bvs\b\.?/gi, 'versus');

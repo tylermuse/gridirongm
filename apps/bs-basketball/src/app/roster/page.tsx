@@ -100,10 +100,11 @@ export default function RosterPage() {
     const t = setTimeout(() => setAutoFillNote(null), 4000);
     return () => clearTimeout(t);
   }, [autoFillNote]);
-  // Mobile lineup editing: HTML5 drag-and-drop doesn't fire on touch screens, so
-  // on touch devices we offer a tap-to-select / tap-to-swap fallback. `isTouch`
-  // gates it (desktop drag is untouched); `selectedForSwap` holds the first-tapped
-  // player id while we wait for the second tap.
+  // Lineup editing without drag: HTML5 drag-and-drop doesn't fire on touch
+  // screens, and a desktop player reported he couldn't move anyone either, so
+  // tap/click-to-select then tap/click-to-swap works for every pointer (desktop
+  // drag is untouched). `isTouch` only picks the wording; `selectedForSwap`
+  // holds the first-picked player id while we wait for the second one.
   const [isTouch, setIsTouch] = useState(false);
   const [selectedForSwap, setSelectedForSwap] = useState<string | null>(null);
   // Detect a touch/coarse pointer so we can light up the tap-to-swap fallback.
@@ -650,7 +651,7 @@ export default function RosterPage() {
                 {isTouch ? (
                   <span><b>Tap a player&apos;s row</b> (not his name), then tap who he swaps with. Or use <b>Start</b> / <b>Bench</b>. Then save.</span>
                 ) : (
-                  <span><b>Drag a player</b> onto another to swap them or move him up the bench. Or use <b>Start</b> / <b>Bench</b>. Then save.</span>
+                  <span><b>Drag a player</b> onto another to swap them or move him up the bench. No drag? <b>Click a player&apos;s row</b> (not his name), then click who he swaps with. Or use <b>Start</b> / <b>Bench</b>. Then save.</span>
                 )}
               </p>
               <Button variant="ghost" onClick={autoFill}>Auto-fill</Button>
@@ -666,10 +667,10 @@ export default function RosterPage() {
             </div>
           )}
 
-          {isTouch && !isReadOnly && selectedForSwap && (
+          {!isReadOnly && selectedForSwap && (
             <div role="status" className="flex items-center gap-2 mb-2 rounded-lg border px-3 py-2 text-xs" style={{ borderColor: 'var(--accent)', background: tint('var(--accent)', 10), color: 'var(--text)' }}>
               <span className="mr-auto">
-                Selected <b>{playerById[selectedForSwap]?.firstName} {playerById[selectedForSwap]?.lastName}</b> — tap a slot or another player to swap.
+                Selected <b>{playerById[selectedForSwap]?.firstName} {playerById[selectedForSwap]?.lastName}</b> — {isTouch ? 'tap' : 'click'} a slot or another player to swap.
               </span>
               <button type="button" className="font-semibold underline" style={{ color: 'var(--accent)' }} onClick={() => setSelectedForSwap(null)}>Cancel</button>
             </div>
@@ -698,10 +699,10 @@ export default function RosterPage() {
                   onDragOver={isReadOnly ? undefined : e => { e.preventDefault(); setDragOverSlot(slot); }}
                   onDragLeave={isReadOnly ? undefined : () => setDragOverSlot(s => (s === slot ? null : s))}
                   onDrop={isReadOnly ? undefined : e => onDropSlot(slot, e)}
-                  onClick={!isReadOnly && isTouch ? e => { if (!(e.target as HTMLElement).closest('button,a,input,select,[role="menu"]')) tapSwap({ type: 'slot', slot }); } : undefined}
+                  onClick={!isReadOnly ? e => { if (!(e.target as HTMLElement).closest('button,a,input,select,[role="menu"]')) tapSwap({ type: 'slot', slot }); } : undefined}
                   className={`${ROW_GRID} border-t`}
-                  style={{ borderColor: 'var(--border)', background: isTouch && selectedForSwap ? tint('var(--accent)', 12) : dragOverSlot === slot ? tint('var(--accent)', 14) : tint('var(--accent)', 5), ...(dragOverSlot === slot && draggingId ? { boxShadow: 'inset 0 0 0 2px var(--accent)' } : null) }}
-                  title={isTouch && selectedForSwap ? `Tap to move the selected player into the ${pos} slot` : `Open starting slot (${pos})`}
+                  style={{ borderColor: 'var(--border)', background: selectedForSwap ? tint('var(--accent)', 12) : dragOverSlot === slot ? tint('var(--accent)', 14) : tint('var(--accent)', 5), ...(dragOverSlot === slot && draggingId ? { boxShadow: 'inset 0 0 0 2px var(--accent)' } : null) }}
+                  title={selectedForSwap ? `${isTouch ? 'Tap' : 'Click'} to move the selected player into the ${pos} slot` : `Open starting slot (${pos})`}
                 >
                   <span className={`${PIN_MIN} text-[10px] font-black`} style={{ ...INHERIT_BG, color: POS_COLORS[pos] }} title={`Starting ${pos}`}>{pos}</span>
                   <EmptyStarter />
@@ -721,7 +722,7 @@ export default function RosterPage() {
                 const dragData = isStarter ? { id: p.id, from: 'starter', slot } : { id: p.id, from: 'bench', slot: -1 };
                 const starterBg = dragOverSlot === slot ? tint('var(--accent)', 14) : tint('var(--accent)', 5);
                 const benchDragBg = !isStarter && dragOverBenchId === p.id ? tint('var(--accent)', 14) : null;
-                const isSwapSelected = isTouch && selectedForSwap === p.id;
+                const isSwapSelected = selectedForSwap === p.id;
                 // null = a plain bench row: solid surface with a hover lift.
                 const rowBg = isSwapSelected ? tint('var(--accent)', 22) : isPending ? tint('#f59e0b', 12) : isStarter ? starterBg : benchDragBg;
                 // Where a drop would land, ringed so the target is unmistakable.
@@ -746,7 +747,7 @@ Bench{!isReadOnly && <span className="font-semibold normal-case tracking-normal 
                       onDragOver={isReadOnly ? undefined : isStarter ? e => { e.preventDefault(); setDragOverSlot(slot); } : e => { e.preventDefault(); setDragOverBenchId(p.id); }}
                       onDragLeave={isReadOnly ? undefined : isStarter ? () => setDragOverSlot(s => (s === slot ? null : s)) : () => setDragOverBenchId(cur => (cur === p.id ? null : cur))}
                       onDrop={isReadOnly ? undefined : isStarter ? e => onDropSlot(slot, e) : e => onDropBench(p.id, e)}
-                      onClick={!isReadOnly && isTouch ? e => { if (!(e.target as HTMLElement).closest('button,a,input,select,[role="menu"]')) tapSwap(isStarter ? { type: 'slot', slot } : { type: 'bench', id: p.id }); } : undefined}
+                      onClick={!isReadOnly ? e => { if (!(e.target as HTMLElement).closest('button,a,input,select,[role="menu"]')) tapSwap(isStarter ? { type: 'slot', slot } : { type: 'bench', id: p.id }); } : undefined}
                       className={`group ${ROW_GRID} border-t ${rowBg ? '' : 'bg-[var(--surface)] hover:bg-[var(--surface-2)] transition-colors'} ${!isReadOnly ? 'cursor-grab active:cursor-grabbing' : ''} ${draggingId === p.id ? 'opacity-40' : ''}`}
                       style={{ borderColor: 'var(--border)', ...(rowBg ? { background: rowBg } : null), ...(isSwapSelected || isDropTarget ? { boxShadow: 'inset 0 0 0 2px var(--accent)' } : null) }}
                       title={isPending ? 'Expiring contract — re-sign or this player walks at season start' : isReadOnly ? undefined : isStarter ? 'Drag onto another player to swap' : 'Drag onto a starter to swap in, or onto a bench player to take his spot in the rotation'}

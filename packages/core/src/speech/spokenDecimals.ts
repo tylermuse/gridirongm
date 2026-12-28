@@ -23,11 +23,13 @@ function twoDigitWords(n: number): string {
 }
 
 export function speakRateDecimals(text: string): string {
-  return text.replace(/(?<![\w.$])0?\.([1-9])(\d)(\d)(?![\d%])/g, (_m, h: string, t: string, o: string) => {
+  // The character before the value is captured and put back, not checked with
+  // a lookbehind: Safari before 16.4 can't parse one.
+  return text.replace(/(^|[^\w.$])0?\.([1-9])(\d)(\d)(?![\d%])/g, (_m, pre: string, h: string, t: string, o: string) => {
     const hundreds = ONES[Number(h)];
     const rest = Number(t + o);
-    if (rest === 0) return `${hundreds} hundred`;
-    if (rest < 10) return `${hundreds} oh ${ONES[rest]}`;
-    return `${hundreds} ${twoDigitWords(rest)}`;
+    if (rest === 0) return `${pre}${hundreds} hundred`;
+    if (rest < 10) return `${pre}${hundreds} oh ${ONES[rest]}`;
+    return `${pre}${hundreds} ${twoDigitWords(rest)}`;
   });
 }

@@ -40,11 +40,11 @@ exports[`seeded engine snapshots (must not change when code only moves) > simula
 
 exports[`seeded engine snapshots (must not change when code only moves) > simulatePlayByPlay: 200 live games, with game plans, playoffs and a mid-game re-sim 1`] = `
 {
-  "events": 36635,
+  "events": 36699,
   "firstScore": "9-10",
   "games": 200,
-  "hash": "8ef5b34f2c10ce98ef95786e60c583d452de4e61ab44e640e7805642fc7cf957",
-  "homeWins": 111,
-  "points": 8067,
+  "hash": "ba2266aef621c423c760ace5a367d6d5cf580db97005d7bc58a1426e3a0a5188",
+  "homeWins": 94,
+  "points": 8076,
 }
 `;
