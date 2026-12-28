@@ -16,7 +16,8 @@
  * Last checked against the code: 2026-11-15 (guest backup banner line added 2026-12-19;
  * celebration cards, trade grade reveal and arrival note lines added 2026-12-20;
  * condensed to fit the size budget 2026-12-20; playoff bracket line added 2026-12-25;
- * late-career shot cap line added and four lines shortened for the size budget 2026-12-26).
+ * late-career shot cap line added and four lines shortened for the size budget 2026-12-26;
+ * click-to-swap on desktop added to the lineup line 2026-12-28).
  */
 
 const IN_SEASON = `
@@ -40,7 +41,7 @@ CUTTING / RELEASING PLAYERS
 - Not in the game: a waiver wire or claim period, buyouts, contract restructures, and an undo for a release.
 
 LINEUP AND ROTATION
-- Set starters: "Roster & Lineup", "Lineup" tab; drag a player onto another to swap, or use "Start" / "Bench" (phone: tap his row, then who he swaps with). Nothing changes until "Save Lineup", which needs all five slots filled. Anyone can start at any slot; out of position only shows a "⚠" warning.
+- Set starters: "Roster & Lineup", "Lineup" tab; drag a player onto another to swap, click (phone: tap) his row then who he swaps with, or use "Start" / "Bench". Nothing changes until "Save Lineup", which needs all five slots filled. Anyone can start at any slot; out of position only shows a "⚠" warning.
 - Bench order is your rotation: drag a bench player onto another, or "Actions ▾", "▲ Move Up". The first five get minutes; the rest: "Out of rotation · projected DNP". The "Depth" tab is view only.
 - "Auto-fill" sets the best lineup and bench order by rating (then "Save Lineup"); with no saved lineup the game uses that default.
 - "Min" is projected minutes from lineup order. Not in the game: setting minutes by hand; closest is the Game Plan's "Rotation" ("Ride starters", "Balanced", "Develop bench").

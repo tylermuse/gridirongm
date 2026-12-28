@@ -308,8 +308,10 @@ const DID_TO = /\b(let|lets|letting|held|hold|holds|holding|allow(ed|s|ing)?|gav
 function teamsAbout(text: string, others: Team[]): Team[] {
   return others.filter(t => {
     const words = [t.city, t.name, t.abbreviation].filter(Boolean).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-    const hits = [...text.matchAll(new RegExp(`(?<![A-Za-z])(${words.join('|')})(?![A-Za-z])`, 'g'))];
-    return !hits.length || hits.some(m => !DID_TO.test(text.slice(0, m.index)));
+    // No lookbehind (Safari before 16.4 can't parse one): the character before
+    // the name is captured instead and skipped when slicing.
+    const hits = [...text.matchAll(new RegExp(`(^|[^A-Za-z])(${words.join('|')})(?![A-Za-z])`, 'g'))];
+    return !hits.length || hits.some(m => !DID_TO.test(text.slice(0, (m.index ?? 0) + m[1].length)));
   });
 }
 

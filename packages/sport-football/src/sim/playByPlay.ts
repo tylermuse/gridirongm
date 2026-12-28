@@ -2,7 +2,7 @@ import type { SimPlayer as Player, PlayerStats, GameResult, SimTeam as Team } fr
 import { computeQBTier, getQBTierModifier } from './qbTierPyramid';
 import { fieldGoalMakeProbability, stripSackLossChance, catchFumbleLossChance, playerAvailable } from './simulate';
 import { getBestReturner } from './specialTeams';
-import { inTwoMinuteDrill, lateGameMaxRunChance } from './lateGame';
+import { hailMaryOdds, inTwoMinuteDrill, isHailMarySituation, lateGameMaxRunChance } from './lateGame';
 import { lineupDepthChart } from './lineup';
 import { DEEP_PICK_SHARE, resolveReturn, returnNote, returnSpotLabel, rollPickAirYards, rollReturn, type ReturnOutcome } from './returns';
 import {
@@ -1449,6 +1449,53 @@ export function simulatePlayByPlay(
         }
         doFieldGoal(fgDist);
         advanceClock(5);
+        return true;
+      }
+    }
+
+    // ── Hail Mary: the last play of a half, too far out for anything else (lateGame.ts) ──
+    // After the field-goal check above, so a team in range that needs three still kicks.
+    {
+      const hmDiff = state.possession === 'home' ? state.homeScore - state.awayScore : state.awayScore - state.homeScore;
+      if (isHailMarySituation({ quarter: state.quarter, timeSecs: state.timeSecs, overtime: state.overtime, scoreDiff: hmDiff, fieldPos: state.fieldPos })) {
+        const toGoal = 100 - state.fieldPos;
+        const odds = hailMaryOdds(rating(ok.qb, 'throwing', 70), toGoal);
+        const qbName = playerTag(ok.qb, 'the quarterback');
+        const receiver = pickReceiver(ok.wrs, ok.tes, []);
+        const hmRoll = Math.random();
+        ob.passAttempts += 1;
+        if (hmRoll < odds.touchdown) {
+          ob.passCompletions += 1;
+          ob.passYards += toGoal;
+          ob.receivingTargets += 1;
+          ob.receptions += 1;
+          ob.receivingYards += toGoal;
+          if (receiver) creditReceiver(ob, receiver.id, { targets: 1, receptions: 1, yards: toGoal });
+          const tdAt = events.length;
+          doTouchdown(false, receiver, toGoal);
+          // doTouchdown writes the scoring line; say what kind of throw it was.
+          events[tdAt].description = `🙏 HAIL MARY! ${events[tdAt].description.replace(/^🏈 /, '')}`;
+        } else if (hmRoll < odds.touchdown + odds.interception) {
+          const interceptor = pickInterceptor(dk.cbs, dk.safeties, []) ?? dk.cb1;
+          ob.interceptions += 1;
+          db.defensiveINTs += 1;
+          if (interceptor) db.perInterceptor[interceptor.id] = (db.perInterceptor[interceptor.id] ?? 0) + 1;
+          const pickEv = addEvent('interception', `🙏 Hail Mary! ${qbName} heaves it deep for the end zone — 🚨 intercepted by ${playerTag(interceptor, 'the defender')}!`, 0, false);
+          shiftMomentum(-20);
+          // Caught in the end zone, a few yards deep.
+          turnoverReturn('interception', pickEv, 100 + 1 + Math.floor(Math.random() * 6));
+        } else {
+          ob.receivingTargets += 1;
+          if (receiver) creditReceiver(ob, receiver.id, { targets: 1 });
+          const recName = playerTag(receiver, 'the receiver');
+          const cover = Math.random() < 0.7 ? pickPassDefender(dk) : null;
+          if (cover) creditDefender(db, cover.id, { pds: 1 });
+          const base = `🙏 Hail Mary! ${qbName} heaves it deep for ${recName} in the end zone`;
+          const note = cover ? ` — ${playerTag(cover, 'the defender')} knocks it away. Incomplete.` : '';
+          addEvent('pass_incomplete', cover ? base + note : `${base} — it falls incomplete in a crowd.`, 0, false).defNote = note || undefined;
+        }
+        // The clock runs out while the ball is in the air: this was the last play of the half.
+        state.timeSecs = 0;
         return true;
       }
     }
