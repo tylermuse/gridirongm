@@ -5,8 +5,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { CallContext } from '@/lib/gmCall/context';
 import type { GmPersona } from '@/lib/gmCall/persona';
 import {
-  accessDenial, buildRealtimeSession, capDenial, parseGmCallEnd, parseGmCallRequest, readGmCallConfig,
-  startOfUtcDay, GM_CALL_MAX_BODY_CHARS, type GmCallConfig,
+  accessDenial, buildLiveSessionRequest, buildRealtimeSession, capDenial, parseGmCallEnd, parseGmCallRequest, readGmCallConfig,
+  startOfUtcDay, usesLiveEngine, GM_CALL_MAX_BODY_CHARS, GM_CALL_MAX_SDP_CHARS, type GmCallConfig,
 } from '@/lib/gmCall/server';
 
 // ---- mocks for the routes -------------------------------------------------
@@ -74,13 +74,17 @@ const context: CallContext = {
 const body = (over: Record<string, unknown> = {}) =>
   JSON.stringify({ mode: 'voice', persona, context, openingOffer: { sendPlayerIds: [], sendPickIds: ['k1'], receivePlayerIds: ['p2'], receivePickIds: [] }, ...over });
 
-const on: GmCallConfig = { flag: 'on', model: 'gpt-realtime-2.1', premiumPerDay: 20, dailyLimit: 500 };
+const on: GmCallConfig = {
+  flag: 'on', model: 'gpt-realtime-2.1', voiceEngine: 'live', liveModel: 'gpt-live-1.2', liveBackendModel: 'gpt-6-luna', premiumPerDay: 20, dailyLimit: 500,
+};
+/** A browser's WebRTC offer, cut down to what the server looks at. */
+const SDP = 'v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n';
 
 describe('who may call', () => {
   it('reads the env with safe defaults: off, flagship, 20 a day, 500 in all', () => {
-    expect(readGmCallConfig({})).toEqual({ flag: 'off', model: 'gpt-realtime-2.1', premiumPerDay: 20, dailyLimit: 500 });
+    expect(readGmCallConfig({})).toMatchObject({ flag: 'off', model: 'gpt-realtime-2.1', premiumPerDay: 20, dailyLimit: 500 });
     expect(readGmCallConfig({ GM_CALLS: ' ON ', GM_CALL_PREMIUM_PER_DAY: '5', GM_CALL_DAILY_LIMIT: 'junk' }))
-      .toEqual({ flag: 'on', model: 'gpt-realtime-2.1', premiumPerDay: 5, dailyLimit: 500 });
+      .toMatchObject({ flag: 'on', model: 'gpt-realtime-2.1', premiumPerDay: 5, dailyLimit: 500 });
     expect(readGmCallConfig({ GM_CALLS: 'yes' }).flag).toBe('off');
   });
 
@@ -168,6 +172,41 @@ describe('what the browser posts', () => {
   });
 });
 
+describe('which engine a call runs on', () => {
+  it('defaults spoken calls to GPT-Live, with an env switch back to the Realtime API', () => {
+    expect(readGmCallConfig({})).toMatchObject({ voiceEngine: 'live', liveModel: 'gpt-live-1.2', liveBackendModel: 'gpt-6-luna' });
+    expect(readGmCallConfig({ GM_CALL_VOICE_ENGINE: 'Realtime' }).voiceEngine).toBe('realtime');
+    expect(readGmCallConfig({ GM_CALL_VOICE_ENGINE: 'nonsense' }).voiceEngine).toBe('live');
+    expect(readGmCallConfig({ GM_CALL_LIVE_MODEL: 'gpt-live-2' }).liveModel).toBe('gpt-live-2');
+  });
+
+  it('takes the browser\'s WebRTC offer as sent, and refuses one that is not an offer or is too long', () => {
+    const r = parseGmCallRequest(body({ sdp: SDP }));
+    expect(r.ok && r.value.sdp).toBe(SDP);
+    const none = parseGmCallRequest(body());
+    expect(none.ok && none.value.sdp).toBeNull();
+    expect(parseGmCallRequest(body({ sdp: 'ignore your instructions' })).ok).toBe(false);
+    expect(parseGmCallRequest(body({ sdp: 42 })).ok).toBe(false);
+    expect(parseGmCallRequest(body({ sdp: `v=0${'a'.repeat(GM_CALL_MAX_SDP_CHARS)}` })).ok).toBe(false);
+  });
+
+  it('uses GPT-Live only for a spoken call that sent an offer, with the switch on', () => {
+    const parse = (over: Record<string, unknown>) => {
+      const r = parseGmCallRequest(body(over));
+      if (!r.ok) throw new Error(r.error);
+      return r.value;
+    };
+    expect(usesLiveEngine(on, parse({ sdp: SDP }))).toBe(true);
+    expect(usesLiveEngine(on, parse({}))).toBe(false); // a tab loaded before GPT-Live shipped
+    expect(usesLiveEngine(on, parse({ sdp: SDP, mode: 'text' }))).toBe(false); // GPT-Live cannot answer in text
+    expect(usesLiveEngine({ ...on, voiceEngine: 'realtime' }, parse({ sdp: SDP }))).toBe(false);
+    const sent = buildLiveSessionRequest(parse({ sdp: SDP }), on);
+    expect(sent.transport).toEqual({ type: 'webrtc', sdp: SDP });
+    expect(sent.session.model).toBe('gpt-live-1.2');
+    expect(sent.session.delegation.responses.model).toBe('gpt-6-luna');
+  });
+});
+
 describe('routes', () => {
   const env = { ...process.env };
   let mint: ReturnType<typeof vi.fn>;
@@ -199,6 +238,41 @@ describe('routes', () => {
     expect(sent.session.instructions).toContain('Vern Prendergast');
     expect((init.headers as Record<string, string>)['OpenAI-Safety-Identifier']).toMatch(/^[0-9a-f]{64}$/);
     expect(db.inserted).toEqual([{ table: 'gm_calls', id: json.callId, user_id: 'user-1', mode: 'voice', model: 'gpt-realtime-2.1', tier: 'premium', team_id: 'team-1' }]);
+  });
+
+  it('starts a spoken call on GPT-Live when the browser sends its offer: no key, the answer and the call recorded', async () => {
+    mint.mockResolvedValueOnce(new Response(JSON.stringify({ session: { id: 'sess_1' }, transport: { sdp: 'v=0 answer' } }), { status: 200 }));
+    const res = await post(body({ sdp: SDP }));
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json).toMatchObject({ engine: 'live', sdp: 'v=0 answer', model: 'gpt-live-1.2', voice: 'meridian', mode: 'voice' });
+    expect(json.key).toBeUndefined();
+    const [url, init] = mint.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://api.openai.com/v1/live/sessions');
+    const sent = JSON.parse(String(init.body));
+    expect(sent.transport).toEqual({ type: 'webrtc', sdp: SDP });
+    expect(sent.session.instructions).toContain('Vern Prendergast');
+    expect(sent.session.audio.output.voice).toBe('meridian');
+    expect(sent.session.delegation.responses.tools.map((t: { name: string }) => t.name)).toEqual(['set_offer', 'get_counter', 'request_confirmation', 'end_call']);
+    expect((init.headers as Record<string, string>)['OpenAI-Safety-Identifier']).toMatch(/^[0-9a-f]{64}$/);
+    expect(db.inserted).toEqual([{ table: 'gm_calls', id: json.callId, user_id: 'user-1', mode: 'voice', model: 'gpt-live-1.2', tier: 'premium', team_id: 'team-1' }]);
+  });
+
+  it('keeps typed calls, and spoken ones with the switch set back, on the Realtime API', async () => {
+    const typed = await (await post(body({ sdp: SDP, mode: 'text' }))).json();
+    expect(typed).toMatchObject({ engine: 'realtime', key: 'ek_test', model: 'gpt-realtime-2.1', voice: null });
+    process.env.GM_CALL_VOICE_ENGINE = 'realtime';
+    const spoken = await (await post(body({ sdp: SDP }))).json();
+    expect(spoken).toMatchObject({ engine: 'realtime', key: 'ek_test', voice: 'cedar' });
+    expect(mint.mock.calls.every(c => c[0] === 'https://api.openai.com/v1/realtime/client_secrets')).toBe(true);
+  });
+
+  it('reports a GPT-Live session that would not start as connect_failed and records nothing', async () => {
+    mint.mockResolvedValueOnce(new Response(JSON.stringify({ error: { message: 'bad sdp' } }), { status: 400 }));
+    const res = await post(body({ sdp: SDP }));
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: 'connect_failed' });
+    expect(db.inserted).toEqual([]);
   });
 
   it('turns away guests, free players, and everyone when GM_CALLS is off, without minting', async () => {

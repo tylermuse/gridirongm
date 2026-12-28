@@ -6,6 +6,8 @@ import { trackEvent } from '@bs/core/analytics/track';
 import { useGameStore } from '@/lib/engine/store';
 import type { TradeOffer } from '@/lib/engine/tradeEvaluator';
 import { connect, type RealtimeConnection, type RealtimeServerEvent } from '@/lib/gmCall/realtimeClient';
+import { LiveSessionError, connectLive, liveFunctionCall } from '@/lib/gmCall/liveClient';
+import { LIVE_QUIET_MS, LiveTurnTracker, type LiveTurn } from '@/lib/gmCall/live';
 import { buildGmPersona, leagueCoachNames, type GmPersona } from '@/lib/gmCall/persona';
 import { buildCallContext, type CallContext } from '@/lib/gmCall/context';
 import { SIGN_OFF_INSTRUCTIONS, type CallDirection } from '@/lib/gmCall/prompt';
@@ -30,6 +32,11 @@ import { loginHref } from '@bs/core/analytics/signup';
  * The model talks; the engine decides. Every offer goes through set_offer →
  * evaluateTradeOffer in this tab, and a trade only executes when the player
  * taps Confirm on the card, through the page's own executeTrade.
+ *
+ * Two engines sit behind one panel. A spoken call runs on GPT-Live
+ * (src/lib/gmCall/live.ts); a typed call, and a spoken one when the server
+ * says so, runs on the Realtime API. GPT-Live sends no turn events, so its
+ * path reads "the GM has finished" off the transcript on a short timer.
  */
 
 /** The GM of `teamId` in the current league. One place, so the offer card and the panel agree on the name. */
@@ -47,6 +54,12 @@ export const GM_CALL_WRAP_UP_MS = 3.5 * 60_000;
 const HIDDEN_HANG_UP_MS = 30_000;
 /** After a sign-off starts, the call closes on its own after this long even if no goodbye arrives. */
 const SIGN_OFF_GRACE_MS = 10_000;
+/** GPT-Live: how often the transcript is checked for a finished turn or a finished goodbye. */
+const LIVE_POLL_MS = 300;
+/** GPT-Live: transcript that arrives this soon after a goodbye was asked for is still the line before it. */
+const LIVE_GOODBYE_LEAD_MS = 700;
+
+type Engine = 'live' | 'realtime';
 
 type Mode = 'voice' | 'text';
 type Status = 'ready' | 'connecting' | 'live' | 'ended' | 'error';
@@ -142,6 +155,18 @@ export function GmCallPanel({ counterpartTeamId, openingOffer, direction = 'outg
   const usageRef = useRef({ input: 0, output: 0 });
   const typedNoRef = useRef(0);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  // GPT-Live only.
+  const engineRef = useRef<Engine>('realtime');
+  const liveTurnsRef = useRef(new LiveTurnTracker());
+  const liveLineRef = useRef<{ who: 'you' | 'gm' | null; n: number }>({ who: null, n: 0 });
+  const livePollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const liveGmSpokeAtRef = useRef(0);
+  /** The front office (backend model) is mid-pass, or a tool result is on its way back to it. */
+  const liveToolSentRef = useRef(false);
+  const liveBusyRef = useRef(false);
+  /** Set when the call is ending: when, and whether one more line from the GM is still expected. */
+  const liveClosingRef = useRef<{ at: number; needsLine: boolean; sawLine: boolean } | null>(null);
+  const voiceSecondsRef = useRef<number | null>(null);
 
   const setSession = useCallback((s: CallSession) => {
     sessionRef.current = s;
@@ -149,7 +174,7 @@ export function GmCallPanel({ counterpartTeamId, openingOffer, direction = 'outg
   }, []);
 
   const track = useCallback((event: string, props: Record<string, unknown> = {}) => {
-    trackEvent(event, { mode: modeRef.current, tier, call_id: callIdRef.current, team_id: counterpartTeamId, direction, ...props });
+    trackEvent(event, { mode: modeRef.current, engine: engineRef.current, tier, call_id: callIdRef.current, team_id: counterpartTeamId, direction, ...props });
   }, [tier, counterpartTeamId, direction]);
 
   const upsertLine = useCallback((key: string, who: Line['who'], text: string, how: 'set' | 'append' = 'set') => {
@@ -171,6 +196,8 @@ export function GmCallPanel({ counterpartTeamId, openingOffer, direction = 'outg
     timersRef.current = [];
     if (clockRef.current) clearInterval(clockRef.current);
     clockRef.current = null;
+    if (livePollRef.current) clearInterval(livePollRef.current);
+    livePollRef.current = null;
     connRef.current?.close();
     connRef.current = null;
     micRef.current?.getTracks().forEach(t => t.stop());
@@ -196,24 +223,36 @@ export function GmCallPanel({ counterpartTeamId, openingOffer, direction = 'outg
       });
       const sent = typeof navigator !== 'undefined' && navigator.sendBeacon?.('/api/gm-call/end', body);
       if (!sent) fetch('/api/gm-call/end', { method: 'POST', body, keepalive: true }).catch(() => {});
-      track('gm_call_end', { outcome, duration_s: durationS, offers, latency_ms_p50: median(latenciesRef.current) });
+      track('gm_call_end', { outcome, duration_s: durationS, offers, latency_ms_p50: median(latenciesRef.current), voice_s: voiceSecondsRef.current });
     }
     if (outcome === 'gm_hung_up') markTeamHungUp(counterpartTeamId, weekKey);
     setStatus('ended');
   }, [teardown, setSession, track, counterpartTeamId, weekKey]);
 
-  /** Asks the GM for one last line, then closes after it (or after a grace period). */
-  const signOff = useCallback((instructions: string) => {
+  /** Gives the GM a line to say right now, outside the caller's turn. */
+  const tellGm = useCallback((instructions: string, noTools = false) => {
     const conn = connRef.current;
-    closingRef.current = true;
-    if (!conn) { finish('gm'); return; }
+    if (!conn) return;
+    if (engineRef.current === 'live') {
+      // GPT-Live: trusted instructions added mid-call. It speaks when told to speak now.
+      conn.send({ type: 'session.instructions.append', delegation_id: null, content: `Say this now, without waiting for the caller. ${instructions}` });
+      return;
+    }
     conn.send({
       type: 'conversation.item.create',
       item: { type: 'message', role: 'system', content: [{ type: 'input_text', text: instructions }] },
     });
-    conn.send({ type: 'response.create', response: { tool_choice: 'none' } });
+    conn.send({ type: 'response.create', ...(noTools ? { response: { tool_choice: 'none' } } : {}) });
+  }, []);
+
+  /** Asks the GM for one last line, then closes after it (or after a grace period). */
+  const signOff = useCallback((instructions: string) => {
+    closingRef.current = true;
+    if (!connRef.current) { finish('gm'); return; }
+    liveClosingRef.current = { at: performance.now(), needsLine: true, sawLine: false };
+    tellGm(instructions, true);
     timersRef.current.push(setTimeout(() => finish('gm'), SIGN_OFF_GRACE_MS));
-  }, [finish]);
+  }, [finish, tellGm]);
 
   // A caller turn is judged for the off-topic count once both its transcript
   // and the GM's final reply are in (they arrive in either order).
@@ -231,6 +270,27 @@ export function GmCallPanel({ counterpartTeamId, openingOffer, direction = 'outg
     turnRef.current = { transcript, usedTradeTool: false, answered: false, judged: false };
   }, []);
 
+  /** GPT-Live: one finished caller turn, read off the transcript, goes to the off-topic count. */
+  const judgeLiveTurn = useCallback((turn: LiveTurn) => {
+    const s = sessionRef.current;
+    if (!s || !ctx) return;
+    const { session: next, action } = noteCallerTurn(s, turn, ctx);
+    setSession(next);
+    if (action === 'hang_up' && !closingRef.current) signOff(SIGN_OFF_INSTRUCTIONS.off_topic);
+  }, [ctx, setSession, signOff]);
+
+  /** GPT-Live: runs on a timer, because nothing tells us a turn or a goodbye has finished. */
+  const pollLive = useCallback(() => {
+    const now = performance.now();
+    const turn = liveTurnsRef.current.poll(now);
+    if (turn) judgeLiveTurn(turn);
+    const c = liveClosingRef.current;
+    if (!c || liveBusyRef.current) return;
+    const quietFor = now - Math.max(liveGmSpokeAtRef.current, c.at);
+    // Asked for a goodbye: wait for it to be said and to finish. Otherwise the goodbye came first; just let the line go quiet.
+    if (c.needsLine ? c.sawLine && quietFor >= LIVE_QUIET_MS : quietFor >= LIVE_QUIET_MS + LIVE_GOODBYE_LEAD_MS) finish('gm');
+  }, [judgeLiveTurn, finish]);
+
   const runTool = useCallback((ev: RealtimeServerEvent) => {
     const callId = String(ev.call_id ?? '');
     const name = String(ev.name ?? '');
@@ -238,12 +298,34 @@ export function GmCallPanel({ counterpartTeamId, openingOffer, direction = 'outg
     const s = sessionRef.current;
     if (!callId || !conn || !s || !ctx || handledCallIdsRef.current.has(callId)) return;
     handledCallIdsRef.current.add(callId);
+    const live = engineRef.current === 'live';
     if (turnRef.current && name !== 'end_call') turnRef.current.usedTradeTool = true;
+    if (live && name !== 'end_call') liveTurnsRef.current.onTradeTool();
 
-    const { session: next, output } = handleToolCall(s, name, ev.arguments, useGameStore.getState(), ctx);
+    const result = handleToolCall(s, name, ev.arguments, useGameStore.getState(), ctx);
+    let next = result.session;
+    const output = result.output;
+    if (live && name === 'set_offer' && output.verdict === 'accept') {
+      // GPT-Live's voice cannot call a tool and a second trip to the front office is slow,
+      // so the engine puts an accepted offer up for confirmation itself.
+      const shown = handleToolCall(next, 'request_confirmation', {}, useGameStore.getState(), ctx);
+      if (shown.output.result === 'shown') {
+        next = shown.session;
+        output.confirmation = "The trade is now on the caller's screen. Tell them to confirm it there.";
+        track('gm_call_confirm_shown', { offer_number: next.offersMade });
+      }
+    }
     setSession(next);
-    conn.send({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: callId, output: JSON.stringify(output) } });
-    pendingToolOutputsRef.current += 1;
+    if (live) {
+      // The result goes back to the front office, which then reports to the voice.
+      liveToolSentRef.current = true;
+      liveBusyRef.current = true;
+      liveTurnsRef.current.setBusy(true);
+      conn.sendToolResult(callId, output);
+    } else {
+      conn.send({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: callId, output: JSON.stringify(output) } });
+      pendingToolOutputsRef.current += 1;
+    }
 
     if (name === 'set_offer' && typeof output.verdict === 'string') {
       track('gm_call_offer', { verdict: output.verdict, offer_number: next.offersMade });
@@ -251,8 +333,15 @@ export function GmCallPanel({ counterpartTeamId, openingOffer, direction = 'outg
     }
     if (name === 'request_confirmation' && output.result === 'shown') track('gm_call_confirm_shown', { offer_number: next.offersMade });
     // The GM ended it (end_call, or set_offer ran out of patience): the reply to this result is the goodbye.
-    if (next.outcome && !s.outcome) closingRef.current = true;
-  }, [ctx, setSession, track]);
+    if (next.outcome && !s.outcome) {
+      closingRef.current = true;
+      if (live) {
+        // end_call comes after the goodbye; running out of patience comes before it.
+        liveClosingRef.current = { at: performance.now(), needsLine: name !== 'end_call', sawLine: false };
+        timersRef.current.push(setTimeout(() => finish('gm'), SIGN_OFF_GRACE_MS + 2000));
+      }
+    }
+  }, [ctx, setSession, track, finish]);
 
   const handleEvent = useCallback((ev: RealtimeServerEvent) => {
     const now = performance.now();
@@ -322,13 +411,63 @@ export function GmCallPanel({ counterpartTeamId, openingOffer, direction = 'outg
         }
         break;
       }
+      // ── GPT-Live ──
+      case 'session.input_transcript.delta': {
+        const text = String(ev.delta ?? '');
+        // No turn ids on GPT-Live: a line runs until the other side speaks.
+        if (liveLineRef.current.who !== 'you') liveLineRef.current = { who: 'you', n: liveLineRef.current.n + 1 };
+        upsertLine(`lu:${liveLineRef.current.n}`, 'you', text, 'append');
+        const done = liveTurnsRef.current.onCaller(text);
+        if (done) judgeLiveTurn(done);
+        break;
+      }
+      case 'session.output_transcript.delta': {
+        const text = String(ev.delta ?? '');
+        if (liveLineRef.current.who !== 'gm') liveLineRef.current = { who: 'gm', n: liveLineRef.current.n + 1 };
+        upsertLine(`lg:${liveLineRef.current.n}`, 'gm', text, 'append');
+        liveGmSpokeAtRef.current = now;
+        liveTurnsRef.current.onGm(text, now);
+        const c = liveClosingRef.current;
+        if (c && now - c.at > LIVE_GOODBYE_LEAD_MS) c.sawLine = true;
+        break;
+      }
+      case 'response.event': {
+        // The front office (backend model): its tool calls, and its passes starting and finishing.
+        const call = liveFunctionCall(ev);
+        if (call) runTool({ type: ev.type, ...call });
+        const inner = ev.event as { type?: string; response?: { usage?: { input_tokens?: number; output_tokens?: number } } } | undefined;
+        if (inner?.type === 'response.created') {
+          liveToolSentRef.current = false;
+          liveBusyRef.current = true;
+          liveTurnsRef.current.setBusy(true);
+        } else if (inner?.type === 'response.completed') {
+          usageRef.current.input += inner.response?.usage?.input_tokens ?? 0;
+          usageRef.current.output += inner.response?.usage?.output_tokens ?? 0;
+          // A pass that called a tool is followed by another once the result is in.
+          liveBusyRef.current = liveToolSentRef.current;
+          liveTurnsRef.current.setBusy(liveToolSentRef.current);
+        }
+        break;
+      }
+      case 'session.usage.updated': {
+        const seconds = (ev.usage as { seconds?: number } | undefined)?.seconds;
+        if (typeof seconds === 'number') voiceSecondsRef.current = seconds;
+        break;
+      }
+      case 'session.closed':
+        // OpenAI ended the session. Our own hang-up has already finished the call by the time this arrives.
+        finish(closingRef.current ? 'gm' : 'error');
+        break;
       case 'error': {
         const msg = (ev.error as { message?: string } | undefined)?.message ?? 'Unknown error';
         console.warn('[gm-call] provider error:', msg);
         break;
       }
     }
-  }, [finish, maybeJudgeTurn, runTool, startCallerTurn, upsertLine]);
+  }, [finish, maybeJudgeTurn, runTool, startCallerTurn, upsertLine, judgeLiveTurn]);
+
+  const pollLiveRef = useRef(pollLive);
+  pollLiveRef.current = pollLive;
 
   const startCall = useCallback(async (wanted: Mode) => {
     if (!persona || !ctx || status === 'connecting' || status === 'live') return;
@@ -347,6 +486,14 @@ export function GmCallPanel({ counterpartTeamId, openingOffer, direction = 'outg
     usageRef.current = { input: 0, output: 0 };
     turnRef.current = null;
     callIdRef.current = null;
+    engineRef.current = 'realtime';
+    liveTurnsRef.current = new LiveTurnTracker();
+    liveLineRef.current = { who: null, n: 0 };
+    liveGmSpokeAtRef.current = 0;
+    liveToolSentRef.current = false;
+    liveBusyRef.current = false;
+    liveClosingRef.current = null;
+    voiceSecondsRef.current = null;
     const fresh = createCallSession(persona, counterpartTeamId);
     setSession(incoming && openingOffer ? seedOffer(fresh, openingOffer, useGameStore.getState()) : fresh);
 
@@ -367,37 +514,61 @@ export function GmCallPanel({ counterpartTeamId, openingOffer, direction = 'outg
     micRef.current = mic;
 
     try {
-      const res = await fetch('/api/gm-call/session', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: callMode, persona, context: ctx, openingOffer, direction: incoming ? 'incoming' : 'outgoing' }),
-      });
-      const json = await res.json().catch(() => ({})) as { key?: string; callId?: string; error?: string };
-      if (!res.ok || !json.key || !json.callId) {
-        const code = json.error ?? 'connect_failed';
+      const packet = { mode: callMode, persona, context: ctx, openingOffer, direction: incoming ? 'incoming' : 'outgoing' };
+      const refuse = (code: string) => {
         if (code === 'daily_limit' || code === 'phones_busy') track('gm_call_cap_hit', { reason: code });
         else track('gm_call_connect_failed', { reason: code });
         teardown();
         setErrorCode(code);
         setError(ERROR_TEXT[code] ?? "Couldn't reach the GM. Try again in a moment.");
         setStatus('error');
-        return;
-      }
-      callIdRef.current = json.callId;
+      };
+      const onRemoteStream = (stream: MediaStream) => {
+        if (audioElRef.current) {
+          audioElRef.current.srcObject = stream;
+          audioElRef.current.play().catch(() => {});
+        }
+      };
+      const onDisconnect = () => finish('error');
 
-      const conn = await connect({
-        key: json.key,
-        micStream: mic,
-        onEvent: handleEvent,
-        onRemoteStream: stream => {
-          if (audioElRef.current) {
-            audioElRef.current.srcObject = stream;
-            audioElRef.current.play().catch(() => {});
-          }
-        },
-        onDisconnect: () => finish('error'),
-      });
+      let conn: RealtimeConnection | null = null;
+      // Set when the server has already answered with a Realtime key, so it is not asked twice.
+      let session: { key?: string; callId?: string; error?: string } | null = null;
+      if (callMode === 'voice' && mic) {
+        // A spoken call offers its WebRTC connection up front, so the server can start it on GPT-Live.
+        try {
+          engineRef.current = 'live';
+          conn = await connectLive({
+            sessionUrl: '/api/gm-call/session',
+            params: packet,
+            micStream: mic,
+            onSession: r => { callIdRef.current = typeof r.callId === 'string' ? r.callId : null; },
+            onEvent: handleEvent,
+            onRemoteStream,
+            onDisconnect,
+          });
+        } catch (err) {
+          if (!(err instanceof LiveSessionError)) throw err;
+          // The server chose the Realtime API for this call (a key, no SDP answer), or refused the call.
+          engineRef.current = 'realtime';
+          session = err.response as { key?: string; callId?: string; error?: string };
+          if (!session.key || !session.callId) { refuse(session.error ?? 'connect_failed'); return; }
+          // connectLive stopped the mic tracks it was given when it gave up; open the mic again.
+          mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+          micRef.current = mic;
+        }
+      }
+      if (!conn) {
+        if (!session) {
+          const res = await fetch('/api/gm-call/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(packet) });
+          session = await res.json().catch(() => ({})) as { key?: string; callId?: string; error?: string };
+          if (!res.ok || !session.key || !session.callId) { refuse(session.error ?? 'connect_failed'); return; }
+        }
+        callIdRef.current = session.callId!;
+        conn = await connect({ key: session.key!, micStream: mic, onEvent: handleEvent, onRemoteStream, onDisconnect });
+      }
       connRef.current = conn;
+      if (engineRef.current === 'live') livePollRef.current = setInterval(() => pollLiveRef.current(), LIVE_POLL_MS);
       startedAtRef.current = performance.now();
       setElapsedMs(0);
       setStatus('live');
@@ -455,11 +626,17 @@ export function GmCallPanel({ counterpartTeamId, openingOffer, direction = 'outg
     const conn = connRef.current;
     if (!text || !conn || closingRef.current) return;
     upsertLine(`t:${++typedNoRef.current}`, 'you', text);
-    startCallerTurn(text);
+    if (engineRef.current === 'live') {
+      liveLineRef.current = { who: 'you', n: liveLineRef.current.n + 1 };
+      const done = liveTurnsRef.current.onCaller(`${text} `);
+      if (done) judgeLiveTurn(done);
+    } else {
+      startCallerTurn(text);
+    }
     speechStoppedAtRef.current = null;
     conn.sendText(text);
     setTyped('');
-  }, [typed, upsertLine, startCallerTurn]);
+  }, [typed, upsertLine, startCallerTurn, judgeLiveTurn]);
 
   const toggleMute = useCallback(() => {
     const next = !muted;
@@ -481,13 +658,9 @@ export function GmCallPanel({ counterpartTeamId, openingOffer, direction = 'outg
       else finish('user');
     } else {
       setTradeNote(result.reason ?? 'The league office blocked this trade.');
-      conn?.send({
-        type: 'conversation.item.create',
-        item: { type: 'message', role: 'system', content: [{ type: 'input_text', text: `The league office blocked the trade: ${result.reason ?? 'it is not allowed'}. Tell the caller in one line and keep negotiating.` }] },
-      });
-      conn?.send({ type: 'response.create' });
+      tellGm(`The league office blocked the trade: ${result.reason ?? 'it is not allowed'}. Tell the caller in one line and keep negotiating.`);
     }
-  }, [onConfirmTrade, setSession, track, signOff, finish]);
+  }, [onConfirmTrade, setSession, track, signOff, finish, tellGm]);
 
   const dismissConfirm = useCallback(() => {
     const s = sessionRef.current;

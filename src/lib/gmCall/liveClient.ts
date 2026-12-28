@@ -1,6 +1,7 @@
 /**
- * Browser-side client for a GPT-Live call (admin test page only). The same
- * shape as ./realtimeClient.ts's connection, so the page drives both.
+ * Browser-side client for a GPT-Live call: the players' spoken call
+ * (GmCallPanel) and the admin test page. The same shape as
+ * ./realtimeClient.ts's connection, so one panel drives both.
  *
  * Differences from the Realtime client, from OpenAI's docs on 2026-12-28:
  *  - The SDP offer goes to our own route, which posts it to
@@ -23,8 +24,10 @@ const CLOSE_GRACE_MS = 1_500;
 export interface LiveConnectOptions {
   /** Our session route. */
   sessionUrl: string;
-  /** Extra fields for the route (voice, eagerness). */
+  /** Extra fields for the route (the admin page's voice and eagerness, or the players' call packet). */
   params: Record<string, unknown>;
+  /** Called with the route's answer as soon as it accepts the call, before the session has started. */
+  onSession?: (response: Record<string, unknown>) => void;
   /** GPT-Live needs an input audio track: a typed-only call is not offered. */
   micStream: MediaStream;
   onEvent: (event: RealtimeServerEvent) => void;
@@ -35,6 +38,14 @@ export interface LiveConnectOptions {
 export interface LiveSessionInfo {
   sessionId: string | null;
   createMs: number | null;
+}
+
+/** The route did not start a GPT-Live session. `response` is its JSON: an `error` code, or a Realtime `key` to use instead. */
+export class LiveSessionError extends Error {
+  constructor(message: string, public status: number, public response: Record<string, unknown>) {
+    super(message);
+    this.name = 'LiveSessionError';
+  }
 }
 
 /** A finished function call from the backend model, if `ev` carries one. */
@@ -112,7 +123,10 @@ export async function connectLive(opts: LiveConnectOptions): Promise<RealtimeCon
       body: JSON.stringify({ ...opts.params, sdp: pc.localDescription?.sdp ?? '' }),
     });
     const json = (await res.json().catch(() => ({}))) as { sdp?: string; sessionId?: string | null; createMs?: number; error?: string; detail?: string };
-    if (!res.ok || !json.sdp) throw new Error(json.detail ? `${json.error}: ${json.detail}` : json.error ?? `Session failed (${res.status})`);
+    if (!res.ok || !json.sdp) {
+      throw new LiveSessionError(json.detail ? `${json.error}: ${json.detail}` : json.error ?? `Session failed (${res.status})`, res.status, json);
+    }
+    opts.onSession?.(json);
     info.sessionId = json.sessionId ?? null;
     info.createMs = json.createMs ?? null;
     await pc.setRemoteDescription({ type: 'answer', sdp: json.sdp });

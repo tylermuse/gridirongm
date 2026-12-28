@@ -20,19 +20,20 @@ import { spokenPosition } from './constants';
 import type { TradeOffer } from '@/lib/engine/tradeEvaluator';
 
 // Everything here is read aloud, so it is written the way it is said: no "RB", "OVR", "$6.0M" or "yrs".
-const playerLine = (p: PacketPlayer) =>
-  `- ${p.name}, ${spokenPosition(p.position)}, age ${p.age}, ${p.overall} overall, ${millions(p.salary)} a year, ${p.yearsLeft} year${p.yearsLeft === 1 ? '' : 's'} left (id: ${p.id})`;
+const playerLine = (p: PacketPlayer, withIds: boolean) =>
+  `- ${p.name}, ${spokenPosition(p.position)}, age ${p.age}, ${p.overall} overall, ${millions(p.salary)} a year, ${p.yearsLeft} year${p.yearsLeft === 1 ? '' : 's'} left${withIds ? ` (id: ${p.id})` : ''}`;
 const millions = (m: number) => `${Number(m.toFixed(1))} million dollars`;
-const positionList = (codes: string[]) => codes.map(c => `${spokenPosition(c)}s`.replace('mans', 'men').replace('safetys', 'safeties')).join(', ');
-const pickLine = (p: PacketPick) => `- ${p.label} (id: ${p.id})`;
+export const positionList = (codes: string[]) => codes.map(c => `${spokenPosition(c)}s`.replace('mans', 'men').replace('safetys', 'safeties')).join(', ');
+const pickLine = (p: PacketPick, withIds: boolean) => `- ${p.label}${withIds ? ` (id: ${p.id})` : ''}`;
 
-function assets(team: PacketTeam): string {
-  const players = team.players.length ? team.players.map(playerLine).join('\n') : '- none';
-  const picks = team.picks.length ? team.picks.map(pickLine).join('\n') : '- none';
+/** A team's tradeable players and picks. `withIds` false is for a model that only talks (GPT-Live's voice). */
+export function assets(team: PacketTeam, withIds = true): string {
+  const players = team.players.length ? team.players.map(p => playerLine(p, withIds)).join('\n') : '- none';
+  const picks = team.picks.length ? team.picks.map(p => pickLine(p, withIds)).join('\n') : '- none';
   return `Players:\n${players}\nDraft picks:\n${picks}`;
 }
 
-function describeOffer(ctx: CallContext, offer: TradeOffer): string | null {
+export function describeOffer(ctx: CallContext, offer: TradeOffer): string | null {
   const name = (id: string) =>
     [...ctx.user.players, ...ctx.ai.players].find(p => p.id === id)?.name ??
     [...ctx.user.picks, ...ctx.ai.picks].find(p => p.id === id)?.label;
@@ -42,8 +43,8 @@ function describeOffer(ctx: CallContext, offer: TradeOffer): string | null {
   return `The caller sends ${send.length ? send.join(', ') : 'nothing yet'} for ${receive.join(', ')}.`;
 }
 
-const money = (m: number) => (m >= 0 ? `${millions(m)} under the cap` : `${millions(-m)} over the cap`);
-const record = (r: string) => r.replace(/-/g, ' and ');
+export const money = (m: number) => (m >= 0 ? `${millions(m)} under the cap` : `${millions(-m)} over the cap`);
+export const record = (r: string) => r.replace(/-/g, ' and ');
 
 /** Who placed the call: the player from the trade builder, or the GM about the trade offer their team sent. */
 export type CallDirection = 'outgoing' | 'incoming';
