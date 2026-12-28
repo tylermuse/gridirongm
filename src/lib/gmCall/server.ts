@@ -12,6 +12,7 @@ import { GM_VOICES, GM_VOICE_SPEED, type GmVoice } from './constants';
 import { GM_ARCHETYPES, archetypeProfile, type GmArchetype, type GmPersona } from './persona';
 import { buildGmInstructions, type CallDirection } from './prompt';
 import { GM_CALL_TOOLS } from './tools';
+import { GM_CALL_LIVE_BACKEND_MODEL, GM_CALL_LIVE_MODEL, buildLiveCallSession } from './live';
 import type { TradeOffer } from '@/lib/engine/tradeEvaluator';
 import type { TeamStrategy } from '@/lib/engine/teamStrategy';
 import { POSITIONS, type Position } from '@/types';
@@ -19,15 +20,23 @@ import { POSITIONS, type Position } from '@/types';
 export const GM_CALL_FLAGSHIP_MODEL = 'gpt-realtime-2.1';
 /** The client secret only has to live until the browser posts its SDP offer. */
 export const GM_CALL_SECRET_TTL_S = 60;
-/** Largest packet the session route accepts, in characters of JSON. */
-export const GM_CALL_MAX_BODY_CHARS = 80_000;
+/** Largest SDP offer accepted with a call. One audio track and a data channel is a few thousand characters. */
+export const GM_CALL_MAX_SDP_CHARS = 20_000;
+/** Largest packet the session route accepts, in characters of JSON: the packet plus the SDP offer. */
+export const GM_CALL_MAX_BODY_CHARS = 80_000 + GM_CALL_MAX_SDP_CHARS;
 
 export type GmCallsFlag = 'off' | 'admin' | 'on';
 export type GmCallMode = 'voice' | 'text';
+/** What a spoken call runs on. 'live' is GPT-Live (./live.ts); 'realtime' is the Realtime API, kept as the way back. */
+export type GmCallVoiceEngine = 'live' | 'realtime';
 
 export interface GmCallConfig {
   flag: GmCallsFlag;
+  /** The Realtime model: typed calls, and spoken ones when voiceEngine is 'realtime'. */
   model: string;
+  voiceEngine: GmCallVoiceEngine;
+  liveModel: string;
+  liveBackendModel: string;
   premiumPerDay: number;
   dailyLimit: number;
 }
@@ -37,12 +46,16 @@ const intEnv = (v: string | undefined, fallback: number) => {
   return Number.isFinite(n) && n >= 0 ? n : fallback;
 };
 
-/** Reads the env vars Tyler sets in Vercel. Defaults: off, flagship, 20 per Premium user per day, 500 per day in all. */
+/** Reads the env vars Tyler sets in Vercel. Defaults: off, flagship, spoken calls on GPT-Live
+ *  (GM_CALL_VOICE_ENGINE=realtime switches them back without a deploy), 20 per Premium user per day, 500 per day in all. */
 export function readGmCallConfig(env: Record<string, string | undefined> = process.env): GmCallConfig {
   const raw = env.GM_CALLS?.trim().toLowerCase();
   return {
     flag: raw === 'on' || raw === 'admin' ? raw : 'off',
     model: env.GM_CALL_REALTIME_MODEL?.trim() || GM_CALL_FLAGSHIP_MODEL,
+    voiceEngine: env.GM_CALL_VOICE_ENGINE?.trim().toLowerCase() === 'realtime' ? 'realtime' : 'live',
+    liveModel: env.GM_CALL_LIVE_MODEL?.trim() || GM_CALL_LIVE_MODEL,
+    liveBackendModel: env.GM_CALL_LIVE_BACKEND_MODEL?.trim() || GM_CALL_LIVE_BACKEND_MODEL,
     premiumPerDay: intEnv(env.GM_CALL_PREMIUM_PER_DAY, 20),
     dailyLimit: intEnv(env.GM_CALL_DAILY_LIMIT, 500),
   };
@@ -98,6 +111,8 @@ export interface GmCallRequest {
   openingOffer: TradeOffer | null;
   /** 'incoming': the GM called about their own trade offer, which is then `openingOffer`. */
   direction: CallDirection;
+  /** The browser's WebRTC offer, sent with a spoken call so it can run on GPT-Live. Null from a typed call. */
+  sdp: string | null;
 }
 
 class Invalid extends Error {}
@@ -220,7 +235,13 @@ export function parseGmCallRequest(raw: string): { ok: true; value: GmCallReques
     const direction: CallDirection = b.direction == null || b.direction === 'outgoing' ? 'outgoing'
       : b.direction === 'incoming' ? 'incoming' : fail('direction');
     if (direction === 'incoming' && !openingOffer) fail('openingOffer');
-    return { ok: true, value: { mode, persona, context, openingOffer, direction } };
+    let sdp: string | null = null;
+    if (b.sdp != null) {
+      // Kept as sent, line breaks and all: it goes to OpenAI as the WebRTC offer, never into a prompt.
+      if (typeof b.sdp !== 'string' || !b.sdp.startsWith('v=0') || b.sdp.length > GM_CALL_MAX_SDP_CHARS) fail('sdp');
+      sdp = b.sdp as string;
+    }
+    return { ok: true, value: { mode, persona, context, openingOffer, direction, sdp } };
   } catch (e) {
     if (e instanceof Invalid) return { ok: false, error: `invalid: ${e.message}` };
     throw e;
@@ -259,6 +280,19 @@ export function buildRealtimeSession(req: GmCallRequest, model: string) {
       },
       output: { voice: req.persona.voice, speed: GM_VOICE_SPEED },
     },
+  };
+}
+
+/** Whether this call runs on GPT-Live: a spoken call, the engine switched to it, and a browser new enough to send its offer. */
+export function usesLiveEngine(config: GmCallConfig, req: GmCallRequest): boolean {
+  return req.mode === 'voice' && config.voiceEngine === 'live' && !!req.sdp;
+}
+
+/** The body for POST /v1/live/sessions: the GPT-Live session plus the browser's WebRTC offer. */
+export function buildLiveSessionRequest(req: GmCallRequest, config: GmCallConfig) {
+  return {
+    session: buildLiveCallSession(req, { voice: config.liveModel, backend: config.liveBackendModel }),
+    transport: { type: 'webrtc', sdp: req.sdp },
   };
 }
 
