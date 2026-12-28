@@ -14,7 +14,7 @@ import { create } from 'zustand';
 import type { PaywallSource } from '@bs/core/analytics/paywall';
 
 /** What the player ran into, which picks the offer's headline. */
-export type OfferKind = 'scout' | 'intel' | 'audio';
+export type OfferKind = 'scout' | 'intel' | 'audio' | 'champion' | 'clinch' | 'season';
 
 const KIND_BY_SOURCE: Partial<Record<PaywallSource, OfferKind>> = {
   draft_scout_out: 'scout',
@@ -24,6 +24,9 @@ const KIND_BY_SOURCE: Partial<Record<PaywallSource, OfferKind>> = {
   broadcast: 'audio',
   pregame_show: 'audio',
   halftime_report: 'audio',
+  moment_champion: 'champion',
+  moment_clinch: 'clinch',
+  season_complete: 'season',
 };
 
 /** The offer for a paywall slug, or null when that wall has no in-place offer. */
