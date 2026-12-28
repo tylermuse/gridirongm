@@ -88,6 +88,8 @@ export default function RosterPage() {
   const [releaseId, setReleaseId] = useState<string | null>(null);
   const [dragOverSlot, setDragOverSlot] = useState<number | null>(null);
   const [dragOverBenchId, setDragOverBenchId] = useState<string | null>(null);
+  // The row being dragged: it dims, so a drag visibly "picks him up".
+  const [draggingId, setDraggingId] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   // Auto-fill's result line. It used to change state silently, and when the
   // lineup already matched the default nothing on screen moved, so it was the
@@ -268,7 +270,10 @@ export default function RosterPage() {
     const demoted = starters[slot];
     next[slot] = playerId;
     setStarters(next);
+    // A true swap: the starter coming out takes the incoming player's rung of
+    // the rotation, not the end of the bench (which dropped a star to DNP).
     setBench(prev => {
+      if (demoted && prev.includes(playerId)) return prev.map(id => (id === playerId ? demoted : id));
       const without = prev.filter(id => id !== playerId);
       return demoted ? [...without, demoted] : without;
     });
@@ -311,17 +316,19 @@ export default function RosterPage() {
   }
 
   // Reorder the bench by dropping one bench player onto another — he takes that
-  // rung of the rotation (earlier = more minutes), pushing the rest down. Only
-  // bench→bench moves reorder; a starter dropped here promotes nothing (use his
-  // Bench button instead).
+  // rung of the rotation (earlier = more minutes), pushing the rest down. A
+  // starter dropped here swaps with that bench player (same as the tap flow);
+  // it used to do nothing, which read as "players can't be moved".
   function onDropBench(targetId: string, e: React.DragEvent) {
     e.preventDefault();
     setDragOverBenchId(null);
     const raw = e.dataTransfer.getData('application/json');
     if (!raw) return;
     try {
-      const { id, from } = JSON.parse(raw) as { id: string; from?: string };
-      if (from !== 'bench' || !id || id === targetId) return;
+      const { id } = JSON.parse(raw) as { id: string };
+      if (!id || id === targetId) return;
+      const starterSlot = starters.indexOf(id);
+      if (starterSlot !== -1) { setStarter(starterSlot, targetId); return; }
       setSaved(false);
       setBench(prev => {
         const without = prev.filter(x => x !== id);
@@ -331,6 +338,19 @@ export default function RosterPage() {
         return without;
       });
     } catch { /* ignore */ }
+  }
+
+  // No-drag way to reorder the rotation (Actions menu): one rung up or down.
+  function moveBench(id: string, dir: -1 | 1) {
+    setMenu(null);
+    setSaved(false);
+    setBench(prev => {
+      const i = prev.indexOf(id), j = i + dir;
+      if (i < 0 || j < 0 || j >= prev.length) return prev;
+      const next = [...prev];
+      [next[i], next[j]] = [next[j], next[i]];
+      return next;
+    });
   }
 
   // Touch fallback for drag-and-drop: first tap selects a player (highlight),
@@ -434,7 +454,7 @@ export default function RosterPage() {
     setMoodPop(null);
     setMenu({
       id,
-      top: Math.max(8, Math.min(r.bottom + 4, window.innerHeight - 260)),
+      top: Math.max(8, Math.min(r.bottom + 4, window.innerHeight - (bench.includes(id) ? 370 : 260))),
       left: Math.max(8, Math.min(r.right - MENU_W, window.innerWidth - MENU_W - 8)),
     });
   }
@@ -625,9 +645,13 @@ export default function RosterPage() {
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-2 mb-3">
-              <p className="basis-full sm:basis-auto text-xs text-[var(--text-sec)] sm:mr-auto">
-                <span className="hidden sm:inline">Drag a player onto a starting slot, or use <b>Start</b> / <b>Bench</b>, then save.</span>
-                <span className="sm:hidden">{isTouch ? <>Tap a player, then tap a slot or another player to swap — or use <b>Start</b> / <b>Bench</b>. Then save.</> : <>Use <b>Start</b> / <b>Bench</b>, then save.</>}</span>
+              <p className="basis-full sm:basis-auto flex items-start gap-1.5 text-xs text-[var(--text)] sm:mr-auto">
+                <span className="mt-0.5 shrink-0" style={{ color: 'var(--accent)' }}><GripIcon /></span>
+                {isTouch ? (
+                  <span><b>Tap a player&apos;s row</b> (not his name), then tap who he swaps with. Or use <b>Start</b> / <b>Bench</b>. Then save.</span>
+                ) : (
+                  <span><b>Drag a player</b> onto another to swap them or move him up the bench. Or use <b>Start</b> / <b>Bench</b>. Then save.</span>
+                )}
               </p>
               <Button variant="ghost" onClick={autoFill}>Auto-fill</Button>
               <Button variant="primary" disabled={!validation.valid || store.loading} onClick={() => void save()}>
@@ -676,7 +700,7 @@ export default function RosterPage() {
                   onDrop={isReadOnly ? undefined : e => onDropSlot(slot, e)}
                   onClick={!isReadOnly && isTouch ? e => { if (!(e.target as HTMLElement).closest('button,a,input,select,[role="menu"]')) tapSwap({ type: 'slot', slot }); } : undefined}
                   className={`${ROW_GRID} border-t`}
-                  style={{ borderColor: 'var(--border)', background: isTouch && selectedForSwap ? tint('var(--accent)', 12) : dragOverSlot === slot ? tint('var(--accent)', 14) : tint('var(--accent)', 5) }}
+                  style={{ borderColor: 'var(--border)', background: isTouch && selectedForSwap ? tint('var(--accent)', 12) : dragOverSlot === slot ? tint('var(--accent)', 14) : tint('var(--accent)', 5), ...(dragOverSlot === slot && draggingId ? { boxShadow: 'inset 0 0 0 2px var(--accent)' } : null) }}
                   title={isTouch && selectedForSwap ? `Tap to move the selected player into the ${pos} slot` : `Open starting slot (${pos})`}
                 >
                   <span className={`${PIN_MIN} text-[10px] font-black`} style={{ ...INHERIT_BG, color: POS_COLORS[pos] }} title={`Starting ${pos}`}>{pos}</span>
@@ -700,12 +724,14 @@ export default function RosterPage() {
                 const isSwapSelected = isTouch && selectedForSwap === p.id;
                 // null = a plain bench row: solid surface with a hover lift.
                 const rowBg = isSwapSelected ? tint('var(--accent)', 22) : isPending ? tint('#f59e0b', 12) : isStarter ? starterBg : benchDragBg;
+                // Where a drop would land, ringed so the target is unmistakable.
+                const isDropTarget = draggingId !== null && draggingId !== p.id && (isStarter ? dragOverSlot === slot : dragOverBenchId === p.id);
                 const dnp = min <= 0;
                 return (
                   <Fragment key={p.id}>
                     {idx === firstBench && idx > 0 && (
                       <div className="sticky left-0 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest" style={{ color: 'var(--text-sec)', background: 'var(--surface-2)', borderTop: '2px solid var(--accent)' }}>
-                        Bench <span className="font-semibold normal-case tracking-normal opacity-70">— drag a player up onto another to move him up the rotation</span>
+Bench{!isReadOnly && <span className="font-semibold normal-case tracking-normal opacity-70"> — order is your rotation. {isTouch ? 'Tap a row, then the player whose spot he takes' : 'Drag a player onto another to take his spot'}</span>}
                       </div>
                     )}
                     {idx === firstDnp && firstDnp !== firstBench && (
@@ -715,14 +741,15 @@ export default function RosterPage() {
                     )}
                     <div
                       draggable={!isReadOnly}
-                      onDragStart={isReadOnly ? undefined : e => { e.dataTransfer.setData('application/json', JSON.stringify(dragData)); e.dataTransfer.effectAllowed = 'move'; }}
+                      onDragStart={isReadOnly ? undefined : e => { e.dataTransfer.setData('application/json', JSON.stringify(dragData)); e.dataTransfer.effectAllowed = 'move'; setDraggingId(p.id); }}
+                      onDragEnd={isReadOnly ? undefined : () => { setDraggingId(null); setDragOverSlot(null); setDragOverBenchId(null); }}
                       onDragOver={isReadOnly ? undefined : isStarter ? e => { e.preventDefault(); setDragOverSlot(slot); } : e => { e.preventDefault(); setDragOverBenchId(p.id); }}
                       onDragLeave={isReadOnly ? undefined : isStarter ? () => setDragOverSlot(s => (s === slot ? null : s)) : () => setDragOverBenchId(cur => (cur === p.id ? null : cur))}
                       onDrop={isReadOnly ? undefined : isStarter ? e => onDropSlot(slot, e) : e => onDropBench(p.id, e)}
                       onClick={!isReadOnly && isTouch ? e => { if (!(e.target as HTMLElement).closest('button,a,input,select,[role="menu"]')) tapSwap(isStarter ? { type: 'slot', slot } : { type: 'bench', id: p.id }); } : undefined}
-                      className={`${ROW_GRID} border-t ${rowBg ? '' : 'bg-[var(--surface)] hover:bg-[var(--surface-2)] transition-colors'} ${!isReadOnly ? 'cursor-grab' : ''}`}
-                      style={{ borderColor: 'var(--border)', ...(rowBg ? { background: rowBg } : null), ...(isSwapSelected ? { boxShadow: 'inset 0 0 0 2px var(--accent)' } : null) }}
-                      title={isPending ? 'Expiring contract — re-sign or this player walks at season start' : (!isStarter && !isReadOnly ? 'Drag up onto another bench player to move up the rotation (more minutes)' : undefined)}
+                      className={`group ${ROW_GRID} border-t ${rowBg ? '' : 'bg-[var(--surface)] hover:bg-[var(--surface-2)] transition-colors'} ${!isReadOnly ? 'cursor-grab active:cursor-grabbing' : ''} ${draggingId === p.id ? 'opacity-40' : ''}`}
+                      style={{ borderColor: 'var(--border)', ...(rowBg ? { background: rowBg } : null), ...(isSwapSelected || isDropTarget ? { boxShadow: 'inset 0 0 0 2px var(--accent)' } : null) }}
+                      title={isPending ? 'Expiring contract — re-sign or this player walks at season start' : isReadOnly ? undefined : isStarter ? 'Drag onto another player to swap' : 'Drag onto a starter to swap in, or onto a bench player to take his spot in the rotation'}
                     >
                       <span
                         className={`${PIN_MIN} text-[11px] font-bold tabular-nums`}
@@ -854,7 +881,7 @@ export default function RosterPage() {
       )}
 
       {/* ── DEPTH ── */}
-      {tab === 'depth' && <DepthChart roster={roster} starterIds={starters} onName={setModalPlayerId} />}
+      {tab === 'depth' && <DepthChart roster={roster} starterIds={starters} onName={setModalPlayerId} onEditLineup={isReadOnly ? undefined : () => changeTab('lineup')} />}
 
       {/* ── INJURIES ── */}
       {tab === 'injuries' && (
@@ -921,6 +948,8 @@ export default function RosterPage() {
           onDetails={() => onDetails(menu.id)}
           onTrade={() => onTrade(menu.id)}
           onRelease={() => onRelease(menu.id)}
+          onMoveUp={!isReadOnly && bench.indexOf(menu.id) > 0 ? () => moveBench(menu.id, -1) : undefined}
+          onMoveDown={!isReadOnly && bench.includes(menu.id) && bench.indexOf(menu.id) < bench.length - 1 ? () => moveBench(menu.id, 1) : undefined}
         />
       )}
 
@@ -981,7 +1010,7 @@ function useDismiss(ref: React.RefObject<HTMLElement | null>, onClose: () => voi
 }
 
 function ActionsMenu({
-  player, season, top, left, onClose, onExtend, onDetails, onTrade, onRelease,
+  player, season, top, left, onClose, onExtend, onDetails, onTrade, onRelease, onMoveUp, onMoveDown,
 }: {
   player: BasketballPlayer;
   season: number;
@@ -992,6 +1021,9 @@ function ActionsMenu({
   onDetails: () => void;
   onTrade: () => void;
   onRelease: () => void;
+  /** Bench players only: one rung up / down the rotation. */
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useDismiss(ref, onClose, `[data-menu-trigger="${player.id}"]`);
@@ -1004,6 +1036,13 @@ function ActionsMenu({
       className="fixed z-50 rounded-lg border bg-[var(--surface)] py-1.5 max-h-[80vh] overflow-y-auto"
       style={{ top, left, width: MENU_W, borderColor: 'var(--border)', boxShadow: '0 8px 32px rgba(0,0,0,0.18), 0 0 0 1px rgba(0,0,0,0.04)' }}
     >
+      {(onMoveUp || onMoveDown) && (
+        <>
+          {onMoveUp && <MenuItem label="▲ Move Up" sub="Earlier in the rotation, more minutes" onClick={onMoveUp} />}
+          {onMoveDown && <MenuItem label="▼ Move Down" sub="Later in the rotation" onClick={onMoveDown} />}
+          <div className="my-1 mx-3 border-t" style={{ borderColor: 'var(--border)' }} />
+        </>
+      )}
       <MenuItem label="Extend Contract" sub="Lock in a new long-term deal" className="text-green-600" onClick={onExtend} />
       <MenuItem label="View Details" onClick={onDetails} />
       <MenuItem label="Add to Trade Block" sub="Solicit offers from other teams" className="text-blue-600" onClick={onTrade} />
@@ -1102,13 +1141,21 @@ function PlayerCells({
   return (
     <>
       {/* Pinned on phones (sticky) so the name stays put while the grid scrolls. */}
+      <span className={`${PIN_NAME} flex items-center gap-1.5 min-w-0`} style={INHERIT_BG}>
+      {/* Grab handle: the visible cue that rows move. Not a button, so on touch a
+          tap on it falls through to the row's tap-to-swap. Tablet/desktop only —
+          the phone name column has no room for it. */}
+      {draggable && (
+        <span aria-hidden className="hidden sm:inline-flex shrink-0 text-[var(--text-sec)] opacity-50 group-hover:opacity-100 group-hover:text-[var(--accent)] transition-colors">
+          <GripIcon />
+        </span>
+      )}
       <button
         draggable={draggable}
         onDragStart={draggable ? e => { e.dataTransfer.setData('application/json', JSON.stringify(dragData)); e.dataTransfer.effectAllowed = 'move'; } : undefined}
         onClick={() => onName(p.id)}
-        className={`${PIN_NAME} ${NAME_CLS} text-left flex items-center gap-1.5 min-w-0 ${draggable ? 'cursor-grab' : 'cursor-pointer'}`}
-        style={INHERIT_BG}
-        title={draggable ? 'Drag to a starting slot, or click for details' : 'Click for details'}
+        className={`${NAME_CLS} text-left flex items-center gap-1.5 min-w-0 ${draggable ? 'cursor-grab' : 'cursor-pointer'}`}
+        title={draggable ? 'Drag to move him, or click for details' : 'Click for details'}
       >
         {fit && (
           <span
@@ -1120,6 +1167,7 @@ function PlayerCells({
         <span className="truncate"><ResponsiveName firstName={p.firstName} lastName={p.lastName} /></span>
         <TwoWayChip player={p} />
       </button>
+      </span>
       <span className="text-xs font-mono" style={{ color: POS_COLORS[p.sportData.position] }}>{p.sportData.position}</span>
       <span className="text-right tabular-nums text-sm">{p.age}</span>
       <span className="inline-flex items-center justify-end gap-0.5">
@@ -1271,6 +1319,15 @@ function ActionCell({
         </button>
       )}
     </span>
+  );
+}
+
+/** Six-dot grab handle. */
+function GripIcon() {
+  return (
+    <svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor" aria-hidden>
+      {[2, 7, 12].map(y => [2, 8].map(x => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.5" />))}
+    </svg>
   );
 }
 
