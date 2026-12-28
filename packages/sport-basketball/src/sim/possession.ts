@@ -463,7 +463,7 @@ export function shotCreationWeight(r: BasketballRatings): number {
  *
  * shotCreationWeight leans on perimeter skills (three-point shooting and handles
  * are 40% of it). A perimeter star's weight sits at or above his overall; the
- * best big men's sat 4 to 8 points under theirs, so they took a second option's
+ * best big men's sat 4 to 6 points under theirs, so they took a second option's
  * shots however good they were.
  *
  * From STAR_USAGE_FULL_OVERALL up, a weight under overall + STAR_USAGE_LEAD is
