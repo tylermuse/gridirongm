@@ -5,6 +5,7 @@ import { openFeedback, setFeedbackContext } from '@bs/core/feedback/client';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLeagueStore } from '@/lib/store/leagueStore';
+import { useOfflineShells } from '@/components/providers/useOfflineShells';
 import { Button } from '@/components/ui/Button';
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import { Sidebar } from './Sidebar';
@@ -51,6 +52,8 @@ type League = NonNullable<ReturnType<typeof useLeagueStore.getState>['league']>;
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const { league, loading, continueLatest } = useLeagueStore();
+  // Save every game screen to the device so the league plays with no connection.
+  useOfflineShells(!!league);
   const pathname = usePathname() ?? '/';
   // True until the first restore attempt settles. The store's `loading` only
   // flips once the effect runs, so without this a deep link rendered one
