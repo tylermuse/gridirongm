@@ -36,6 +36,10 @@ export type PaywallSource =
   | 'fa_points'
   | 'pregame_show'
   | 'halftime_report'
+  // Football high points (UpgradeOffer after a celebration, see upgradeMoments.ts)
+  | 'moment_champion'
+  | 'moment_clinch'
+  | 'season_complete'
   | 'gm_call'
   | 'trades_gm_call'
   // Football 3D live sim (game page), from its upsell reason

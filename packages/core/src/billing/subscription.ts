@@ -89,6 +89,65 @@ export const PREMIUM_PRICE_ID: string =
   process.env.NEXT_PUBLIC_STRIPE_PREMIUM_PRICE_ID ?? '';
 
 /**
+ * Stripe price ID for Premium billed yearly. Empty until the price exists in
+ * the Stripe dashboard and NEXT_PUBLIC_STRIPE_PREMIUM_ANNUAL_PRICE_ID is set;
+ * while it is empty no annual option is shown anywhere.
+ */
+export const PREMIUM_ANNUAL_PRICE_ID: string =
+  process.env.NEXT_PUBLIC_STRIPE_PREMIUM_ANNUAL_PRICE_ID ?? '';
+
+function envInt(raw: string | undefined, fallback: number): number {
+  const n = Number.parseInt(raw ?? '', 10);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+}
+
+/** What the plans cost, in cents. Display only: Stripe charges what the price says. */
+export const PREMIUM_MONTHLY_CENTS = 499;
+export const PREMIUM_ANNUAL_CENTS = envInt(process.env.NEXT_PUBLIC_PREMIUM_ANNUAL_PRICE_CENTS, 3999);
+
+/**
+ * Free trial for a first subscription, in days. 0 (the default) means no
+ * trial. Set NEXT_PUBLIC_PREMIUM_TRIAL_DAYS to turn it on. Checkout still
+ * takes a card, and only a player who has never subscribed gets it.
+ */
+export const PREMIUM_TRIAL_DAYS = Math.min(30, envInt(process.env.NEXT_PUBLIC_PREMIUM_TRIAL_DAYS, 0));
+
+export type PlanInterval = 'monthly' | 'annual';
+
+export interface PremiumPlan {
+  interval: PlanInterval;
+  priceId: string;
+  /** "$4.99/mo", "$39.99/yr" */
+  label: string;
+  /** Whole percent saved against twelve monthly payments; 0 for monthly. */
+  savePercent: number;
+}
+
+const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+
+/** The plans on sale: monthly always, annual once its price is configured. */
+export function premiumPlans(): PremiumPlan[] {
+  const plans: PremiumPlan[] = [
+    { interval: 'monthly', priceId: PREMIUM_PRICE_ID, label: `${dollars(PREMIUM_MONTHLY_CENTS)}/mo`, savePercent: 0 },
+  ];
+  if (PREMIUM_ANNUAL_PRICE_ID) {
+    plans.push({
+      interval: 'annual',
+      priceId: PREMIUM_ANNUAL_PRICE_ID,
+      label: `${dollars(PREMIUM_ANNUAL_CENTS)}/yr`,
+      savePercent: Math.max(0, Math.round((1 - PREMIUM_ANNUAL_CENTS / (PREMIUM_MONTHLY_CENTS * 12)) * 100)),
+    });
+  }
+  return plans;
+}
+
+/** The plan for `?plan=`, falling back to monthly. */
+export function premiumPlan(interval: string | null | undefined): PremiumPlan {
+  const plans = premiumPlans();
+  return plans.find(p => p.interval === interval) ?? plans[0];
+}
+
+/**
  * Legacy Pro/Elite price IDs from the previous three-tier model.
  * These are still recognized so existing subscribers map up to 'premium'
  * instead of being downgraded by the tier collapse.
@@ -119,6 +178,7 @@ export type PriceId = (typeof PRICE_IDS)[keyof typeof PRICE_IDS];
 export function tierFromPriceId(priceId: string): Tier {
   if (!priceId) return 'free';
   if (PREMIUM_PRICE_ID && priceId === PREMIUM_PRICE_ID) return 'premium';
+  if (PREMIUM_ANNUAL_PRICE_ID && priceId === PREMIUM_ANNUAL_PRICE_ID) return 'premium';
   if ((LEGACY_PAID_PRICE_IDS as readonly string[]).includes(priceId)) {
     return 'premium';
   }

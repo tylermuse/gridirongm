@@ -179,3 +179,19 @@ export async function hasLiveSubscription(userId: string): Promise<boolean> {
   }
   return false;
 }
+
+/**
+ * True when the user has had any subscription before, live or ended, in
+ * Supabase or in Stripe. A free trial is for a first subscription only.
+ */
+export async function hasEverSubscribed(userId: string): Promise<boolean> {
+  const { data } = await getServiceClient().from('subscriptions').select('id').eq('user_id', userId).limit(1);
+  if (data && data.length > 0) return true;
+
+  const stripe = getStripe();
+  for (const c of await findCustomersForUser(userId)) {
+    const subs = await stripe.subscriptions.list({ customer: c.id, status: 'all', limit: 1 });
+    if (subs.data.length > 0) return true;
+  }
+  return false;
+}

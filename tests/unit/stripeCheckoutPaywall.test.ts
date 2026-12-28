@@ -6,10 +6,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const sessionsCreate = vi.fn(async (args: Record<string, unknown>) => ({ url: 'https://stripe.test/c/1', mode: args.mode }));
 const inserted: Record<string, unknown>[] = [];
+const trial = { days: 0, everSubscribed: false };
 
 vi.mock('@bs/core/billing', () => ({
   getStripe: () => ({ checkout: { sessions: { create: sessionsCreate } } }),
   PREMIUM_PRICE_ID: 'price_premium',
+  PREMIUM_ANNUAL_PRICE_ID: 'price_annual',
+  get PREMIUM_TRIAL_DAYS() { return trial.days; },
   LEGACY_PAID_PRICE_IDS: [],
   EPISODE_PACK: { priceId: 'price_pack', credits: 5 },
 }));
@@ -26,6 +29,7 @@ vi.mock('@bs/core/analytics/attribution', () => ({ attributionMetadata: async ()
 vi.mock('@/lib/server/stripeSync', () => ({
   getOrCreateCustomerId: async () => 'cus_1',
   hasLiveSubscription: async () => false,
+  hasEverSubscribed: async () => trial.everSubscribed,
 }));
 
 import { POST } from '@/app/api/stripe/checkout/route';
@@ -35,7 +39,7 @@ function post(body: Record<string, unknown>) {
 }
 
 describe('checkout route paywall attribution', () => {
-  beforeEach(() => { sessionsCreate.mockClear(); inserted.length = 0; });
+  beforeEach(() => { sessionsCreate.mockClear(); inserted.length = 0; trial.days = 0; trial.everSubscribed = false; });
 
   it('puts paywall_from on the session and the subscription, and logs checkout_started', async () => {
     const res = await post({ priceId: 'price_premium', from: 'sim3d_q1' });
@@ -72,5 +76,24 @@ describe('checkout route paywall attribution', () => {
       expect(args.success_url).toMatch(/\/settings\?subscription=success&session_id=/);
       expect(args.cancel_url).toMatch(/\/pricing\?subscription=canceled$/);
     }
+  });
+
+  it('sells the annual price, and no trial unless one is configured', async () => {
+    const res = await post({ priceId: 'price_annual', from: 'sidebar' });
+    expect((await res.json()).url).toBe('https://stripe.test/c/1');
+    const args = sessionsCreate.mock.calls[0][0] as { line_items: { price: string }[]; subscription_data: Record<string, unknown> };
+    expect(args.line_items[0].price).toBe('price_annual');
+    expect(args.subscription_data).not.toHaveProperty('trial_period_days');
+  });
+
+  it('gives the trial to a first-time subscriber only', async () => {
+    trial.days = 7;
+    await post({ priceId: 'price_premium', from: 'sidebar' });
+    trial.everSubscribed = true;
+    await post({ priceId: 'price_premium', from: 'sidebar' });
+    const subs = sessionsCreate.mock.calls.map(c => (c[0] as { subscription_data: Record<string, unknown> }).subscription_data);
+    expect(subs[0].trial_period_days).toBe(7);
+    expect(subs[1]).not.toHaveProperty('trial_period_days');
+    expect(subs[1].metadata).toMatchObject({ paywall_from: 'sidebar' });
   });
 });
