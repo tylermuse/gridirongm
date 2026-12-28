@@ -9,6 +9,7 @@ import { playedForTeam } from '@/lib/engine/farewell';
 import { trackEvent } from '@bs/core/analytics/track';
 import { ArcPills } from '@/components/game/ArcPills';
 import { Modal } from '@/components/ui/Modal';
+import { ChangePositionDialog } from '@/components/game/ChangePositionDialog';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -86,6 +87,7 @@ export function PlayerModal({ playerId, onClose }: PlayerModalProps) {
   const router = useRouter();
   const [confirmRelease, setConfirmRelease] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [changingPosition, setChangingPosition] = useState(false);
   const [showRestructure, setShowRestructure] = useState(false);
   const godMode = leagueSettings?.godMode ?? false;
   const [extensionNeg, setExtensionNeg] = useState<NegotiationState | null>(null);
@@ -338,7 +340,8 @@ export function PlayerModal({ playerId, onClose }: PlayerModalProps) {
                   else if (wp <= 0.35) reasons.push('Losing record');
                   if (team.record.streak >= 3) reasons.push(`${team.record.streak}-game win streak`);
                   else if (team.record.streak <= -3) reasons.push(`${Math.abs(team.record.streak)}-game losing streak`);
-                  const dc = team.depthChart[player.position as import('@/types').Position] ?? [];
+                  // His list is his own position's unless the depth chart has him lined up elsewhere.
+                  const dc = Object.values(team.depthChart).find(ids => ids.includes(player.id)) ?? [];
                   const depthIdx = dc.indexOf(player.id);
                   if (depthIdx === 0) reasons.push('Starting');
                   else if (depthIdx > 2) reasons.push('Wants more playing time');
@@ -390,6 +393,11 @@ export function PlayerModal({ playerId, onClose }: PlayerModalProps) {
             {isOnUserTeam && !player.retired && (
               <div className="mt-3">
                 <div className="flex items-center gap-2 flex-wrap">
+                  {!confirmRelease && (
+                    <Button size="sm" variant="secondary" onClick={() => setChangingPosition(true)}>
+                      Change Position
+                    </Button>
+                  )}
                   {isTradeOpen && !confirmRelease && (
                     <Button
                       size="sm"
@@ -931,6 +939,7 @@ export function PlayerModal({ playerId, onClose }: PlayerModalProps) {
           </Card>
         )}
       </div>
+      <ChangePositionDialog playerId={changingPosition ? player.id : null} onClose={() => setChangingPosition(false)} />
     </Modal>
   );
 }

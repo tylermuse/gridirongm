@@ -165,10 +165,8 @@ describe('upset', () => {
 });
 
 describe('rivalry win', () => {
-  it('fires on a win over a division rival', () => {
-    const ms = simmed(game('g1', 6, RIVAL, PLAIN_WIN));
-    expect(kinds(ms)).toEqual(['rivalry']);
-    expect(ms[0].size).toBe('small');
+  it('is not a moment: a plain win over a division rival gets no card', () => {
+    expect(simmed(game('g1', 6, RIVAL, PLAIN_WIN))).toEqual([]);
   });
   it('does not fire on a loss to a division rival', () => {
     expect(simmed(game('g1', 6, RIVAL, [[1, '9:00', 'o', 14], [3, '9:00', 'u', 7]]))).toEqual([]);
@@ -369,16 +367,16 @@ describe('one moment per game, ordering and the cap', () => {
     );
     expect(ms).toHaveLength(1);
     expect(ms[0].kind).toBe('walkoff');
-    expect(ms[0].also).toEqual(['comeback', 'upset', 'rivalry']);
+    expect(ms[0].also).toEqual(['comeback', 'upset']);
     expect(ms[0].deficit).toBe(14);
   });
 
   it('orders by size, then by when it happened', () => {
-    const rivalry = game('g1', 5, RIVAL, PLAIN_WIN);
+    const divisionWin = game('g1', 5, RIVAL, PLAIN_WIN); // no moment of its own
     const walkoff = game('g2', 6, OTHER, [[4, '0:02', 'u', 3]]);
     const comeback = game('g3', 7, OTHER, [[1, '9:00', 'o', 14], [3, '9:00', 'u', 7], [4, '9:00', 'u', 8]]);
-    const ms = detectMoments(state(), state({ schedule: [comeback, rivalry, walkoff] }));
-    expect(ms.map(m => m.gameId)).toEqual(['g2', 'g3', 'g1']);
+    const ms = detectMoments(state(), state({ schedule: [comeback, divisionWin, walkoff] }));
+    expect(ms.map(m => m.gameId)).toEqual(['g2', 'g3']);
   });
 
   it('caps a sim at 3 cards, folding the extras into one "also" card', () => {
