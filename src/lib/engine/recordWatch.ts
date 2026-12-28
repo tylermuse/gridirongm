@@ -174,6 +174,10 @@ const SCOPE_RANK: Record<RecordScope, number> = {
 };
 const STATUS_RANK: Record<RecordChase['status'], number> = { 'next-game': 3, 'in-reach': 2, broken: 1 };
 
+/** Stats that stay on the Records page but are never chased, announced or celebrated
+ *  (Tyler 12/28: nothing to do with pass deflections is worth a call-out). */
+const NO_CALLOUT = new Set<string>(['passDeflections']);
+
 /* ─── Helpers ─── */
 
 const fullName = (p: Player) => `${p.firstName} ${p.lastName}`;
@@ -238,7 +242,7 @@ export function recordChases(state: RecordWatchState): RecordChase[] {
   // marks come from finished seasons only (a season in progress is not a
   // record yet), and a player's own earlier seasons count: he can chase his
   // own record.
-  const cats = RECORD_CATEGORIES;
+  const cats = RECORD_CATEGORIES.filter(c => !NO_CALLOUT.has(c.key));
   const leagueSeason: (Best | undefined)[] = cats.map(() => undefined);
   const franchiseSeason: (Best | undefined)[] = cats.map(() => undefined);
   const leagueCareer: TopTwo[] = cats.map(() => ({}));
