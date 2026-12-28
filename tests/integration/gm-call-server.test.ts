@@ -148,6 +148,7 @@ describe('what the browser posts', () => {
     expect(String(voice.instructions)).toContain('Kyle Pitts');
     expect((voice.tools as { name: string }[]).map(t => t.name)).toEqual(['set_offer', 'get_counter', 'request_confirmation', 'end_call']);
     expect((voice.audio as { output: { voice: string } }).output.voice).toBe('cedar');
+    expect((voice.audio as { output: { speed: number } }).output.speed).toBeGreaterThan(1);
     // Waits for the caller to sound finished, so a pause mid-offer does not get cut off.
     expect((voice.audio as { input: { turn_detection: { type: string } } }).input.turn_detection.type).toBe('semantic_vad');
     expect(String(voice.instructions)).toContain('HOW YOU TALK:');
