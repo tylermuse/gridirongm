@@ -20,6 +20,7 @@ const KIND_BY_SOURCE: Partial<Record<PaywallSource, OfferKind>> = {
   draft_scout_out: 'scout',
   draft_points: 'scout',
   fa_intel: 'intel',
+  fa_last_report: 'intel',
   fa_points: 'intel',
   broadcast: 'audio',
   pregame_show: 'audio',
