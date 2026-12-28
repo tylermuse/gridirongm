@@ -164,25 +164,48 @@ describe('Live Coach — the drive after a return starts where the return ended'
     expect(toSimResult(ev)).toEqual({ kind: 'int', depth: 'short', catchAt: 54, endAt: 54 });
   });
 
-  it('pick-six: the defense scores, then kicks off', () => {
+  it('pick-six: the defense scores six, then the user calls the try before the kickoff', () => {
     dice.air = 20; dice.ret = 99;
-    const { ev, events, after } = snapUntil('interception', { fieldPos: 50, homeScore: 0, awayScore: 0 }, 'pass_deep');
+    const { engine, ev, events, after } = snapUntil('interception', { fieldPos: 50, homeScore: 0, awayScore: 0 }, 'pass_deep');
     expect(ev).toMatchObject({ isScoring: true, returnFrom: 30, returnYards: 70, returnTo: 100 });
     expect(ev.description).toMatch(/PICK-SIX! Returned 70 yards for a TOUCHDOWN!$/);
-    // 7 to the team that made the pick (home), on the play's own line
-    expect([ev.homeScore, ev.awayScore]).toEqual([7, 0]);
-    expect([after.homeScore, after.awayScore]).toEqual([7, 0]);
-    // …then a kickoff, and the team that threw it has the ball again
+    // 6 to the team that made the pick (home, the user), on the play's own line
+    expect([ev.homeScore, ev.awayScore]).toEqual([6, 0]);
+    expect([after.homeScore, after.awayScore]).toEqual([6, 0]);
+    // …and the game waits for the user's XP / 2-pt call: no kickoff yet (Tyler 12/23: a pick-six never offered the choice)
     const idx = events.indexOf(ev);
-    expect(events.slice(idx + 1).map(e => e.type)).toContain('kickoff');
-    expect(events[idx + 1].possession).toBe('home');   // the scoring team kicks
-    expect(after.possession).toBe('away');
+    expect(events.slice(idx + 1).map(e => e.type)).not.toContain('kickoff');
+    expect(after.awaitingXpChoice).toBe(true);
+    expect(after.possession).toBe('home');
     expect(after.down).toBe(1);
     // the sim is told the engine scored it, and shows the score from before the play going in
     expect(toSimResult(ev)).toMatchObject({ kind: 'int', catchAt: 30, td: true });
     expect(toSimPlay(ev)!.pre).toMatchObject({ homeScore: 0, awayScore: 0 });
     // the box score's scoring summary itemizes it for the defense
-    expect(deriveScoringPlaysFromEvents(events, 'HOM', 'AWY')).toEqual([expect.objectContaining({ teamId: 'HOM', points: 7 })]);
+    expect(deriveScoringPlaysFromEvents(events, 'HOM', 'AWY')).toEqual([expect.objectContaining({ teamId: 'HOM', points: 6 })]);
+    // the kick: the try, then the scoring team kicks off and the team that threw it has the ball again
+    const tryEvents = engine.runOnePlay('extra_point' as never);
+    expect(tryEvents[0].type).toBe('extra_point');
+    expect(tryEvents[1]).toMatchObject({ type: 'kickoff', possession: 'home' });
+    const done = engine.getState();
+    expect(done.awaitingXpChoice).toBe(false);
+    expect([6, 7]).toContain(done.homeScore);
+    // a made kick is folded into the return's line in the scoring summary, like any touchdown's
+    expect(deriveScoringPlaysFromEvents([...events, ...tryEvents], 'HOM', 'AWY')).toEqual([expect.objectContaining({ teamId: 'HOM', points: done.homeScore, description: ev.description })]);
+    expect(done.possession).toBe('away');
+  });
+
+  it('pick-six: the user can go for two instead', () => {
+    dice.air = 20; dice.ret = 99;
+    const { engine } = snapUntil('interception', { fieldPos: 50, homeScore: 0, awayScore: 0 }, 'pass_deep');
+    expect(engine.runOnePlay('two_point' as never)).toEqual([]);
+    expect(engine.getState()).toMatchObject({ awaitingXpChoice: false, awaitingTwoPointCall: true, possession: 'home', fieldPos: 97 });
+    const tryEvents = engine.runOnePlay('run');
+    expect(tryEvents.map(e => e.type)).toContain('kickoff');
+    const done = engine.getState();
+    expect([6, 8]).toContain(done.homeScore);
+    expect(done.awayScore).toBe(0);
+    expect(done.possession).toBe('away');
   });
 
   it('a pick in the end zone that is not brought out is a touchback at the 20', () => {
@@ -213,14 +236,17 @@ describe('Live Coach — the drive after a return starts where the return ended'
     expect(ev.description).toMatch(/no return\.$/);
   });
 
-  it('scoop-and-score: the defense scores, then kicks off', () => {
+  it('scoop-and-score: the defense scores six, then the user calls the try', () => {
     dice.ret = 99;
-    const { ev, events, after } = snapUntil('fumble', { fieldPos: 40 }, 'run');
+    const { engine, ev, events, after } = snapUntil('fumble', { fieldPos: 40 }, 'run');
     expect(ev).toMatchObject({ isScoring: true, returnTo: 100 });
     expect(ev.description).toMatch(/SCOOP AND SCORE! Returned \d+ yards? for a TOUCHDOWN!$/);
-    expect([after.homeScore, after.awayScore]).toEqual([14, 7]);
-    expect(events.slice(events.indexOf(ev) + 1).map(e => e.type)).toContain('kickoff');
-    expect(after.possession).toBe('away');
+    // six for the user's defense, then the user's try, then the kickoff
+    expect([after.homeScore, after.awayScore]).toEqual([13, 7]);
+    expect(after.awaitingXpChoice).toBe(true);
+    expect(events.slice(events.indexOf(ev) + 1).map(e => e.type)).not.toContain('kickoff');
+    expect(engine.runOnePlay('extra_point' as never).map(e => e.type)).toContain('kickoff');
+    expect(engine.getState().possession).toBe('away');
   });
 
   it('punt return: fielded where the punt came down, the drive starts where the return ended', () => {
@@ -255,8 +281,11 @@ describe('Live Coach — the drive after a return starts where the return ended'
     const after = engine.getState();
     expect(ev).toMatchObject({ isScoring: true, returnTo: 100 });
     expect(ev.description).toMatch(/punt return TOUCHDOWN!$/);
-    expect([after.homeScore, after.awayScore]).toEqual([7, 14]);
-    expect(events.slice(events.indexOf(ev) + 1).map(e => e.type)).toContain('kickoff');
+    // the CPU scored: six, its own try (up 6, so it kicks), and the kickoff, with nothing for the user to call
+    expect(after.homeScore).toBe(7);
+    expect([13, 14]).toContain(after.awayScore);
+    expect(events.slice(events.indexOf(ev) + 1).map(e => e.type).slice(0, 2)).toEqual(['extra_point', 'kickoff']);
+    expect(after.awaitingXpChoice).toBe(false);
     expect(after.possession).toBe('home');   // the punting team gets the kickoff
   });
 

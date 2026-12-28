@@ -532,22 +532,21 @@ export function createLiveCoachEngine(
     applyReturn(events, ev, resolveReturn({ spot: 100, returnYards: spot }));
   }
 
-  /** A return that reached the end zone: 7 to the team that did NOT have the ball when the play was logged (the same
-   *  convention as every return touchdown here: the try is taken as good), and that team then kicks off.
+  /** A return that reached the end zone: 6 to the team that did NOT have the ball when the play was logged, and then
+   *  that team's try, exactly as after an offensive touchdown — the user picks the kick or the two-point play, the CPU
+   *  decides by the score (Tyler 12/23: a pick-six went straight to 7 and the kickoff, with no XP / 2-pt choice).
    *  Overtime: a return that puts its team ahead of a team that has already had the ball wins the game there and then —
    *  6, no try, no kickoff. Only the kickoff that opens overtime can be run back without ending it (the kicking team
    *  hasn't had the ball yet); that return is the scoring team's possession, and the other team gets its own. */
   function scoreReturnTouchdown(events: PlayEvent[], ev: PlayEvent) {
     switchPossession(35);   // the ball is now the scoring team's (overtime: this is what counts the possession that just ended)
-    const mine = () => (state.possession === 'home' ? state.homeScore : state.awayScore);
-    const theirs = () => (state.possession === 'home' ? state.awayScore : state.homeScore);
-    const walkOff = state.overtime && (state.otPossessionsCompleted ?? 0) >= 1 && mine() + 6 > theirs();
-    addScore(walkOff ? 6 : 7);
-    ev.isScoring = true;
-    ev.homeScore = state.homeScore;   // the play's line shows the score it made
-    ev.awayScore = state.awayScore;
     markOtSnap();
-    kickoffOrEndGame(events);
+    ev.isScoring = true;
+    ev.returnPoints = 6;
+    // the play's line shows the score the return itself made: the six, not the try that follows it
+    ev.homeScore = state.homeScore + (state.possession === 'home' ? 6 : 0);
+    ev.awayScore = state.awayScore + (state.possession === 'away' ? 6 : 0);
+    handleTouchdown(events, state.possession === userSide);
   }
 
   /** Stamp a return on the event that tells it, then hand the ball over at the spot returns.ts gave — or score it. */

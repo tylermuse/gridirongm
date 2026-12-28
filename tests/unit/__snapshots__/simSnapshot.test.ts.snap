@@ -2,12 +2,12 @@
 
 exports[`seeded engine snapshots (must not change when code only moves) > Live Coach engine: 60 full games called by a scripted coach 1`] = `
 {
-  "calls": 10060,
-  "events": 11450,
+  "calls": 10034,
+  "events": 11426,
   "firstScore": "24-21",
   "games": 60,
-  "hash": "725f6d5f6f6a52a4285e1a3d6650133e12d36c9cbf91fcce622aae694c2651d8",
-  "points": 3382,
+  "hash": "ec76807ba5eb4df63d3d8daad09636d518d40d3c16579a97e6a7c4c3341830da",
+  "points": 3455,
 }
 `;
 

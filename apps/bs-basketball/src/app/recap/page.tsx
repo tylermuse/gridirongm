@@ -89,10 +89,15 @@ export default function RecapPage() {
             </div>
             <ul className="space-y-1.5">
               {grades.map(g => (
-                <li key={g.id} className="flex items-center gap-2 text-sm">
+                <li key={g.id} className="flex items-baseline gap-2 text-sm">
                   <span className="text-[10px] font-black uppercase tracking-wide px-1.5 py-0.5 rounded shrink-0" style={{ background: `color-mix(in srgb, ${color(g.grade)} 14%, transparent)`, color: color(g.grade) }}>{g.grade}</span>
-                  <span className="flex-1 min-w-0 truncate">{g.description}</span>
-                  <span className="text-xs text-[var(--text-sec)] tabular-nums shrink-0">{g.detail}</span>
+                  {/* Same rows as the awards page's owner card: the objective
+                      wraps instead of truncating, and a long result drops
+                      under it. */}
+                  <span className="flex-1 min-w-0 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                    <span>{g.description}</span>
+                    <span className="text-xs text-[var(--text-sec)] tabular-nums">{g.detail}</span>
+                  </span>
                 </li>
               ))}
             </ul>

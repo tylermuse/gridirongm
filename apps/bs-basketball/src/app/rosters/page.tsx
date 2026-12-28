@@ -41,7 +41,7 @@ const nbaVanillaUrl = `${NBA_VANILLA_FILE}?v=${CACHE_BUST}`;
 // season from scratch. Built once; the weekly refresh does not touch it.
 const NBA_OPENING_FILE = '/rosters/BBGM_NBA_Roster_2026_OpeningNight.json';
 const nbaOpeningUrl = `${NBA_OPENING_FILE}?v=2`;
-const LAST_UPDATED = 'December 23, 2026';
+const LAST_UPDATED = 'December 25, 2026';
 const DISCORD_INVITE = 'https://discord.gg/RMtusS2GKW';
 
 /** Collapsible "How to use this roster" panel — BS Hoops + Basketball GM paths. */
