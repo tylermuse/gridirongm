@@ -4,6 +4,25 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { connect, type RealtimeConnection, type RealtimeServerEvent } from '@/lib/gmCall/realtimeClient';
 import { connectLive, liveFunctionCall } from '@/lib/gmCall/liveClient';
+import { connectEleven, elevenToolCall, stripAudioTags } from '@/lib/gmCall/elevenClient';
+import {
+  DEFAULT_ELEVEN_LLM,
+  DEFAULT_ELEVEN_SPEED,
+  DEFAULT_ELEVEN_TTS,
+  DEFAULT_ELEVEN_VOICE,
+  ELEVEN_LLMS,
+  ELEVEN_MODEL,
+  ELEVEN_SPEEDS,
+  ELEVEN_TTS_MODELS,
+  ELEVEN_TTS_NOTES,
+  ELEVEN_USD_PER_MINUTE,
+  ELEVEN_VOICES,
+  elevenTakesSpeed,
+  isElevenModel,
+  type ElevenLlm,
+  type ElevenTtsModel,
+  type ElevenVoiceId,
+} from '@/lib/gmCall/elevenSpike';
 import { GM_VOICE_SPEED, GM_VOICE_SPEEDS } from '@/lib/gmCall/constants';
 import {
   DEFAULT_LIVE_VOICE,
@@ -105,11 +124,15 @@ interface CallStats {
   inputTokens: number;
   outputTokens: number;
   responses: number;
-  /** GPT-Live bills voice by the second; null on a Realtime call. */
+  /** GPT-Live and ElevenLabs bill the call by time; null on a Realtime call. */
   voiceSeconds: number | null;
+  /** What a minute of that time costs. */
+  usdPerMinute: number | null;
 }
 
-const EMPTY_STATS: CallStats = { connectMs: null, pickupMs: null, mintMs: null, inputTokens: 0, outputTokens: 0, responses: 0, voiceSeconds: null };
+const EMPTY_STATS: CallStats = { connectMs: null, pickupMs: null, mintMs: null, inputTokens: 0, outputTokens: 0, responses: 0, voiceSeconds: null, usdPerMinute: null };
+/** GPT-Live's listed rate for active voice time. */
+const LIVE_USD_PER_MINUTE = 0.05;
 
 /** GPT-Live has no end-of-speech event, so a reply is timed off the audio alone:
  *  the GM starting to speak this soon after your last word counts as the reply to it. */
@@ -151,6 +174,10 @@ export function GmCallSpike() {
   const [speed, setSpeed] = useState<number>(GM_VOICE_SPEED);
   const [liveVoice, setLiveVoice] = useState<LiveVoice>(DEFAULT_LIVE_VOICE);
   const [eagerness, setEagerness] = useState<LiveEagerness>('medium');
+  const [elVoice, setElVoice] = useState<ElevenVoiceId>(DEFAULT_ELEVEN_VOICE);
+  const [elTts, setElTts] = useState<ElevenTtsModel>(DEFAULT_ELEVEN_TTS);
+  const [elSpeed, setElSpeed] = useState<number>(DEFAULT_ELEVEN_SPEED);
+  const [elLlm, setElLlm] = useState<ElevenLlm>(DEFAULT_ELEVEN_LLM);
 
   const [status, setStatus] = useState<CallStatus>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -205,6 +232,9 @@ export function GmCallSpike() {
   const liveVerdictRef = useRef<{ toolResponseId: string } | null>(null);
   /** The backend response in flight (from its nested response.created). */
   const liveResponseIdRef = useRef('');
+  // ElevenLabs: replies are timed off the audio like GPT-Live (liveRef is set for both).
+  const elevenRef = useRef(false);
+  const elevenLineRef = useRef({ n: 0, gmKey: '' });
 
   useEffect(() => {
     let cancelled = false;
@@ -349,7 +379,8 @@ export function GmCallSpike() {
     handledCallsRef.current.add(callId);
     const anchor = anchorRef.current;
     if (pendingRef.current) pendingRef.current.tool = true;
-    else if (anchor) setTurns(prev => prev.map(t => (t.key === anchor.key ? { ...t, tool: true } : t)));
+    // ElevenLabs can call the tool before the turn has a row: it is marked when the verdict plays.
+    else if (anchor && !elevenRef.current) setTurns(prev => prev.map(t => (t.key === anchor.key ? { ...t, tool: true } : t)));
     if (anchor && !liveRef.current) verdictWaitRef.current = { ...anchor, toolResponseId: String(ev.response_id ?? '') };
     if (liveRef.current) {
       liveVerdictRef.current = { toolResponseId: liveResponseIdRef.current };
@@ -457,6 +488,48 @@ export function GmCallSpike() {
       case 'session.closed':
         if (connRef.current) hangUpRef.current('The session closed.');
         break;
+      // ── ElevenLabs ──
+      case 'eleven.user_transcript': {
+        const text = String((ev.user_transcription_event as { user_transcript?: string } | undefined)?.user_transcript ?? '').trim();
+        if (text) upsertLine(`eu:${callNoRef.current}:${++elevenLineRef.current.n}`, 'you', text);
+        break;
+      }
+      case 'eleven.agent_response': {
+        const text = stripAudioTags(String((ev.agent_response_event as { agent_response?: string } | undefined)?.agent_response ?? ''));
+        if (!text) break;
+        const key = `eg:${callNoRef.current}:${++elevenLineRef.current.n}`;
+        elevenLineRef.current.gmKey = key;
+        upsertLine(key, 'gm', text);
+        break;
+      }
+      case 'eleven.agent_response_correction': {
+        // You talked over the GM: this is the part of the line that was actually said.
+        const said = stripAudioTags(String((ev.agent_response_correction_event as { corrected_agent_response?: string } | undefined)?.corrected_agent_response ?? ''));
+        if (said && elevenLineRef.current.gmKey) upsertLine(elevenLineRef.current.gmKey, 'gm', `${said} …`);
+        break;
+      }
+      case 'eleven.client_tool_call': {
+        const call = elevenToolCall(ev);
+        if (!call) break;
+        handleToolCall({ type: ev.type, call_id: call.call_id, name: call.name, arguments: call.arguments });
+        break;
+      }
+      case 'eleven.closed':
+        // ElevenLabs ended the call. Its reason is the useful part (a refused voice or model, the time limit, no credits).
+        if (connRef.current) hangUpRef.current(`ElevenLabs ended the call${ev.reason ? `: ${String(ev.reason)}` : ` (code ${String(ev.code)})`}.`);
+        break;
+      case 'eleven.verdict_audio': {
+        // The first audio queued after set_offer was answered: the GM giving the verdict.
+        const at = Number(ev.at);
+        const gap = at - lastVoiceAtRef.current;
+        const ms = lastVoiceAtRef.current > 0 && gap > 0 && gap < 30_000 ? Math.round(gap) : null;
+        // Applied once the audio is out, so the turn's row (made when the GM is first heard) exists.
+        setTimeout(() => {
+          const key = turnKeyRef.current;
+          setTurns(prev => prev.map(t => (t.key === key ? { ...t, tool: true, verdictMs: ms } : t)));
+        }, Math.max(0, at - performance.now()) + 250);
+        break;
+      }
       case 'output_audio_buffer.started': {
         // The server starts playing a response. The first one after a
         // set_offer result is the GM giving the verdict.
@@ -510,7 +583,10 @@ export function GmCallSpike() {
     callNoRef.current += 1;
     modelRef.current = model;
     const useLive = isLiveModel(model);
-    liveRef.current = useLive;
+    const useEleven = isElevenModel(model);
+    liveRef.current = useLive || useEleven;
+    elevenRef.current = useEleven;
+    elevenLineRef.current = { n: 0, gmKey: '' };
     remoteWasAudibleRef.current = false;
     liveSpokeRef.current = false;
     liveVerdictRef.current = null;
@@ -564,8 +640,24 @@ export function GmCallSpike() {
           onRemoteStream,
           onDisconnect,
         });
-        setStats(s => ({ ...s, mintMs: liveConn.info.createMs, voiceSeconds: 0 }));
+        setStats(s => ({ ...s, mintMs: liveConn.info.createMs, voiceSeconds: 0, usdPerMinute: LIVE_USD_PER_MINUTE }));
         conn = liveConn;
+      } else if (useEleven) {
+        // The pickup line is the agent's saved first message: it plays as soon as the call opens.
+        pickupStartRef.current = performance.now();
+        const elConn = await connectEleven({
+          sessionUrl: '/api/admin/gm-call-eleven',
+          params: { voiceId: elVoice, tts: elTts, speed: elSpeed, llm: elLlm },
+          micStream: mic,
+          onEvent: handleEvent,
+          onRemoteStream,
+          onDisconnect,
+        });
+        setStats(s => ({ ...s, mintMs: elConn.info.setupMs, voiceSeconds: 0, usdPerMinute: ELEVEN_USD_PER_MINUTE }));
+        if (elConn.info.saved) {
+          upsertLine(`sys:setup:${callNoRef.current}`, 'system', elConn.info.saved === 'created' ? 'Set the GM up on ElevenLabs (first call).' : 'Updated the GM on ElevenLabs to the current prompt.');
+        }
+        conn = elConn;
       } else {
         const res = await fetch('/api/admin/gm-call-spike', {
           method: 'POST',
@@ -583,11 +675,19 @@ export function GmCallSpike() {
       setStatus('live');
 
       pollRef.current = setInterval(poll, POLL_MS);
-      clockRef.current = setInterval(() => setElapsedMs(performance.now() - callStartRef.current), 250);
+      const connectedAt = performance.now();
+      clockRef.current = setInterval(() => {
+        setElapsedMs(performance.now() - callStartRef.current);
+        // ElevenLabs sends no usage: the call is billed for as long as it is open.
+        if (useEleven) {
+          const seconds = Math.round((performance.now() - connectedAt) / 1000);
+          setStats(s => (s.voiceSeconds === seconds ? s : { ...s, voiceSeconds: seconds }));
+        }
+      }, 250);
       limitRef.current = setTimeout(() => hangUp('Spike time limit reached (5 minutes).'), SPIKE_MAX_CALL_MS);
 
-      // The GM picks up. (GPT-Live greets from its session config.)
-      if (!useLive) {
+      // The GM picks up. (GPT-Live and ElevenLabs greet on their own.)
+      if (!useLive && !useEleven) {
         pickupStartRef.current = performance.now();
         conn.requestResponse();
       }
@@ -596,7 +696,7 @@ export function GmCallSpike() {
       setStatus('error');
       setError(err instanceof Error ? err.message : 'Call failed');
     }
-  }, [status, model, voice, turnDetection, reasoning, speed, liveVoice, eagerness, handleEvent, poll, hangUp, teardown]);
+  }, [status, model, voice, turnDetection, reasoning, speed, liveVoice, eagerness, elVoice, elTts, elSpeed, elLlm, handleEvent, poll, hangUp, teardown, upsertLine]);
 
   const sendTyped = useCallback(() => {
     const text = typed.trim();
@@ -655,9 +755,10 @@ export function GmCallSpike() {
   const allPerceived = median(turns.filter(t => t.kind === 'voice').map(t => t.perceivedMs).filter((x): x is number => x != null));
 
   const modelLabel = (m: string) =>
-    m === opts?.flagship ? `Flagship · ${m}` : m === opts?.mini ? `Mini · ${m}` : isLiveModel(m) ? `GPT-Live · ${m}` : m;
-  const modelChoices = opts ? [...opts.options, LIVE_MODEL] : [];
+    m === opts?.flagship ? `Flagship · ${m}` : m === opts?.mini ? `Mini · ${m}` : isLiveModel(m) ? `GPT-Live · ${m}` : isElevenModel(m) ? 'ElevenLabs · their voices, a text model behind' : m;
+  const modelChoices = opts ? [...opts.options, LIVE_MODEL, ELEVEN_MODEL] : [];
   const liveSelected = isLiveModel(model);
+  const elevenSelected = isElevenModel(model);
 
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
@@ -705,11 +806,45 @@ export function GmCallSpike() {
                     GPT-Live listens while it talks and has its own voices. A second model ({LIVE_BACKEND_MODEL}) judges the offer behind it, so the verdict may take longer. Voice only: allow the mic.
                   </p>
                 )}
+                {elevenSelected && (
+                  <p className="text-xs text-[var(--text-sec)]">
+                    ElevenLabs is a chain: it writes down what you say, a text model plays the GM and judges the offer, and an ElevenLabs voice reads the reply. Calls bill the shared ElevenLabs account.
+                  </p>
+                )}
                 {!opts && !optsError && <div className="text-sm text-[var(--text-sec)]">Loading…</div>}
                 {optsError && <div className="text-sm text-red-600">{optsError}</div>}
               </fieldset>
               <fieldset disabled={busy} className="grid grid-cols-2 gap-3 content-start">
-                {liveSelected ? (
+                {elevenSelected ? (
+                  <>
+                    <label className="text-sm col-span-2">
+                      <span className="block text-xs font-semibold uppercase tracking-wide text-[var(--text-sec)] mb-1">Voice</span>
+                      <select value={elVoice} onChange={e => setElVoice(e.target.value as ElevenVoiceId)} className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5">
+                        {ELEVEN_VOICES.map(v => <option key={v.id} value={v.id}>{v.name} ({v.note})</option>)}
+                      </select>
+                    </label>
+                    <label className="text-sm col-span-2">
+                      <span className="block text-xs font-semibold uppercase tracking-wide text-[var(--text-sec)] mb-1">Voice engine</span>
+                      <select value={elTts} onChange={e => setElTts(e.target.value as ElevenTtsModel)} className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5">
+                        {ELEVEN_TTS_MODELS.map(m => <option key={m} value={m}>{ELEVEN_TTS_NOTES[m]}</option>)}
+                      </select>
+                    </label>
+                    <label className="text-sm">
+                      <span className="block text-xs font-semibold uppercase tracking-wide text-[var(--text-sec)] mb-1">Speaking speed</span>
+                      <select value={elSpeed} disabled={!elevenTakesSpeed(elTts)} onChange={e => setElSpeed(Number(e.target.value))} className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5 disabled:opacity-50">
+                        {elevenTakesSpeed(elTts)
+                          ? ELEVEN_SPEEDS.map(v => <option key={v} value={v}>{v.toFixed(1)}x</option>)
+                          : <option value={elSpeed}>Flash only</option>}
+                      </select>
+                    </label>
+                    <label className="text-sm">
+                      <span className="block text-xs font-semibold uppercase tracking-wide text-[var(--text-sec)] mb-1">Text model</span>
+                      <select value={elLlm} onChange={e => setElLlm(e.target.value as ElevenLlm)} className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5">
+                        {ELEVEN_LLMS.map(m => <option key={m} value={m}>{m}</option>)}
+                      </select>
+                    </label>
+                  </>
+                ) : liveSelected ? (
                   <>
                     <label className="text-sm col-span-2">
                       <span className="block text-xs font-semibold uppercase tracking-wide text-[var(--text-sec)] mb-1">Voice</span>
@@ -873,8 +1008,10 @@ export function GmCallSpike() {
               <div>Tokens in/out: <span className="text-[var(--text)] tabular-nums whitespace-nowrap">{stats.inputTokens.toLocaleString()} / {stats.outputTokens.toLocaleString()}</span></div>
               {stats.voiceSeconds != null && (
                 <div className="col-span-2">
-                  Voice time billed: <span className="text-[var(--text)] tabular-nums whitespace-nowrap">{stats.voiceSeconds}s</span>
-                  {' '}(about ${(stats.voiceSeconds / 60 * 0.05).toFixed(2)} at $0.05 a minute; the tokens above are the backend model, billed on top)
+                  {stats.usdPerMinute === ELEVEN_USD_PER_MINUTE ? 'Call time' : 'Voice time billed'}: <span className="text-[var(--text)] tabular-nums whitespace-nowrap">{stats.voiceSeconds}s</span>
+                  {' '}(about ${(stats.voiceSeconds / 60 * (stats.usdPerMinute ?? 0)).toFixed(2)} at ${(stats.usdPerMinute ?? 0).toFixed(2)} a minute; {stats.usdPerMinute === ELEVEN_USD_PER_MINUTE
+                    ? 'ElevenLabs reports no usage to the page, so the text model, billed on top, is not counted'
+                    : 'the tokens above are the backend model, billed on top'})
                 </div>
               )}
             </div>
@@ -918,7 +1055,7 @@ export function GmCallSpike() {
               </table>
             </div>
             <p className="mt-3 text-xs text-[var(--text-sec)] leading-relaxed">
-              &ldquo;Last word&rdquo; is the last moment your mic was above speaking level before the provider&apos;s end-of-speech signal. &ldquo;GM sound&rdquo; is the first audible frame of the reply arriving in this tab. &ldquo;+ offer&rdquo; turns called set_offer; &ldquo;Verdict&rdquo; is when the server starts playing the reply that follows it, often after a short filler line. GPT-Live sends no end-of-speech signal, so its times are read off the audio and the transcript and are approximate.
+              &ldquo;Last word&rdquo; is the last moment your mic was above speaking level before the provider&apos;s end-of-speech signal. &ldquo;GM sound&rdquo; is the first audible frame of the reply arriving in this tab. &ldquo;+ offer&rdquo; turns called set_offer; &ldquo;Verdict&rdquo; is when the server starts playing the reply that follows it, often after a short filler line. GPT-Live and ElevenLabs send no end-of-speech signal, so their times are read off the audio (and, for GPT-Live, the transcript) and are approximate.
             </p>
           </section>
 
