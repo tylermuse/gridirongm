@@ -174,6 +174,22 @@ export function buildLiveCallSession(call: LiveCall, models: { voice?: string; b
 // Reading turns off the transcript
 // ---------------------------------------------------------------------------
 
+/**
+ * A transcript line as shown in the call panel. GPT-Live marks sounds in its
+ * own words ("[sigh]"): the voice performs them, the caller should not read
+ * them. Its fragments also arrive with the space on the wrong side of a
+ * comma or full stop ("Lawson ,one", "up .I am").
+ */
+export function tidyTranscript(text: string): string {
+  return text
+    .replace(/\s*\[[a-z][a-z ,'-]{0,30}\]\s*/gi, ' ')
+    .replace(/\s*\[[a-z ,'-]{0,30}$/i, '') // a sound tag still arriving
+    .replace(/\s+([,.!?])/g, '$1')
+    .replace(/([a-z][,.!?])(?=[A-Za-z])/g, '$1 ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 /** The GM must have said at least this many words for it to count as a reply, not "mm-hm" over the caller. */
 export const LIVE_REPLY_MIN_WORDS = 4;
 /** The GM has stopped talking when no transcript fragment arrived for this long. */

@@ -14,6 +14,7 @@ import {
   buildLiveVoiceInstructions,
   liveGreeting,
   liveVoiceFor,
+  tidyTranscript,
 } from '@/lib/gmCall/live';
 
 const persona: GmPersona = {
@@ -137,3 +138,16 @@ describe('GPT-Live call: caller turns read off the transcript', () => {
     expect(t.poll(6_000 + LIVE_QUIET_MS)).toEqual({ transcript: 'My first for Pitts.', usedTradeTool: true });
   });
 });
+
+describe('GPT-Live call: transcript lines as shown', () => {
+  it('drops sound tags and repairs spacing around punctuation', () => {
+    expect(tidyTranscript("Hang on, pulling it up. [sigh] No, that's a lowball. Diggs for Mason ? You'd need more."))
+      .toBe("Hang on, pulling it up. No, that's a lowball. Diggs for Mason? You'd need more.");
+    expect(tidyTranscript('Hey, thanks for picking up .I am interested')).toBe('Hey, thanks for picking up. I am interested');
+    expect(tidyTranscript('Dexter Mosley for TJ Lawson ,one for one')).toBe('Dexter Mosley for TJ Lawson, one for one');
+    // A tag still arriving is hidden, and numbers and initials are left alone.
+    expect(tidyTranscript('Hang on. [si')).toBe('Hang on.');
+    expect(tidyTranscript('He makes 35.3 million. The U.S. market is thin.')).toBe('He makes 35.3 million. The U.S. market is thin.');
+  });
+});
+

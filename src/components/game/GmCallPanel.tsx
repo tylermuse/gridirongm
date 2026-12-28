@@ -7,7 +7,7 @@ import { useGameStore } from '@/lib/engine/store';
 import type { TradeOffer } from '@/lib/engine/tradeEvaluator';
 import { connect, type RealtimeConnection, type RealtimeServerEvent } from '@/lib/gmCall/realtimeClient';
 import { LiveSessionError, connectLive, liveFunctionCall } from '@/lib/gmCall/liveClient';
-import { LIVE_QUIET_MS, LiveTurnTracker, type LiveTurn } from '@/lib/gmCall/live';
+import { LIVE_QUIET_MS, LiveTurnTracker, tidyTranscript, type LiveTurn } from '@/lib/gmCall/live';
 import { buildGmPersona, leagueCoachNames, type GmPersona } from '@/lib/gmCall/persona';
 import { buildCallContext, type CallContext } from '@/lib/gmCall/context';
 import { SIGN_OFF_INSTRUCTIONS, type CallDirection } from '@/lib/gmCall/prompt';
@@ -59,7 +59,25 @@ const LIVE_POLL_MS = 300;
 /** GPT-Live: transcript that arrives this soon after a goodbye was asked for is still the line before it. */
 const LIVE_GOODBYE_LEAD_MS = 700;
 
+/** GPT-Live: a speaker's line stays open across the other side's words for this long. */
+const LIVE_LINE_GAP_MS = 1_500;
+
 type Engine = 'live' | 'realtime';
+
+/**
+ * GPT-Live sends no turn ids, and the caller's words are written down a beat
+ * late, so the two sides' fragments interleave. Each speaker keeps one open
+ * line; it closes once the other side has spoken and this one has paused.
+ */
+interface LiveLines { count: number; you: { n: number; at: number }; gm: { n: number; at: number } }
+const newLiveLines = (): LiveLines => ({ count: 0, you: { n: 0, at: 0 }, gm: { n: 0, at: 0 } });
+function liveLineKey(lines: LiveLines, who: 'you' | 'gm', now: number): string {
+  const mine = lines[who];
+  const theirs = lines[who === 'you' ? 'gm' : 'you'];
+  if (!mine.n || !mine.at || (theirs.at > mine.at && now - mine.at > LIVE_LINE_GAP_MS)) mine.n = ++lines.count;
+  mine.at = now;
+  return `l${who[0]}:${mine.n}`;
+}
 
 type Mode = 'voice' | 'text';
 type Status = 'ready' | 'connecting' | 'live' | 'ended' | 'error';
@@ -158,7 +176,7 @@ export function GmCallPanel({ counterpartTeamId, openingOffer, direction = 'outg
   // GPT-Live only.
   const engineRef = useRef<Engine>('realtime');
   const liveTurnsRef = useRef(new LiveTurnTracker());
-  const liveLineRef = useRef<{ who: 'you' | 'gm' | null; n: number }>({ who: null, n: 0 });
+  const liveLineRef = useRef(newLiveLines());
   const livePollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const liveGmSpokeAtRef = useRef(0);
   /** The front office (backend model) is mid-pass, or a tool result is on its way back to it. */
@@ -414,17 +432,14 @@ export function GmCallPanel({ counterpartTeamId, openingOffer, direction = 'outg
       // ── GPT-Live ──
       case 'session.input_transcript.delta': {
         const text = String(ev.delta ?? '');
-        // No turn ids on GPT-Live: a line runs until the other side speaks.
-        if (liveLineRef.current.who !== 'you') liveLineRef.current = { who: 'you', n: liveLineRef.current.n + 1 };
-        upsertLine(`lu:${liveLineRef.current.n}`, 'you', text, 'append');
+        upsertLine(liveLineKey(liveLineRef.current, 'you', now), 'you', text, 'append');
         const done = liveTurnsRef.current.onCaller(text);
         if (done) judgeLiveTurn(done);
         break;
       }
       case 'session.output_transcript.delta': {
         const text = String(ev.delta ?? '');
-        if (liveLineRef.current.who !== 'gm') liveLineRef.current = { who: 'gm', n: liveLineRef.current.n + 1 };
-        upsertLine(`lg:${liveLineRef.current.n}`, 'gm', text, 'append');
+        upsertLine(liveLineKey(liveLineRef.current, 'gm', now), 'gm', text, 'append');
         liveGmSpokeAtRef.current = now;
         liveTurnsRef.current.onGm(text, now);
         const c = liveClosingRef.current;
@@ -488,7 +503,7 @@ export function GmCallPanel({ counterpartTeamId, openingOffer, direction = 'outg
     callIdRef.current = null;
     engineRef.current = 'realtime';
     liveTurnsRef.current = new LiveTurnTracker();
-    liveLineRef.current = { who: null, n: 0 };
+    liveLineRef.current = newLiveLines();
     liveGmSpokeAtRef.current = 0;
     liveToolSentRef.current = false;
     liveBusyRef.current = false;
@@ -627,7 +642,7 @@ export function GmCallPanel({ counterpartTeamId, openingOffer, direction = 'outg
     if (!text || !conn || closingRef.current) return;
     upsertLine(`t:${++typedNoRef.current}`, 'you', text);
     if (engineRef.current === 'live') {
-      liveLineRef.current = { who: 'you', n: liveLineRef.current.n + 1 };
+      liveLineRef.current.you.at = 0; // what the caller says next is a new line, after the typed one
       const done = liveTurnsRef.current.onCaller(`${text} `);
       if (done) judgeLiveTurn(done);
     } else {
@@ -770,7 +785,7 @@ export function GmCallPanel({ counterpartTeamId, openingOffer, direction = 'outg
               <span className="text-[11px] text-[var(--text-sec)]">{l.text}</span>
             ) : (
               <span className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${l.who === 'you' ? 'bg-blue-600 text-white' : 'bg-[var(--bg)] border border-[var(--border)]'}`}>
-                {l.text}
+                {tidyTranscript(l.text)}
               </span>
             )}
           </div>
