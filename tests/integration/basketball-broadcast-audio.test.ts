@@ -123,6 +123,46 @@ describe('broadcast audio', () => {
       expect(audio.every(l => l.speaker === 'marcus' || l.speaker === 'tony')).toBe(true);
     });
 
+    describe('a season that opened with real results (scores, no player lines)', () => {
+      const day = (g: GameResult) => (g.sportData as { dayOfSeason: number }).dayOfSeason;
+      /** The same schedule with the box scores before `cut` emptied, as importSeason leaves them. */
+      const factsWithImportedUntil = (cut: number) => buildPregameFacts({
+        game, teams, players, games: games.map(g => (g.id !== game.id && day(g) < cut ? { ...g, boxScores: {} } : g)),
+      })!;
+      const text = (f: typeof facts) => generateTemplatedPregame(f).exchanges.map(e => e.text).join('\n');
+
+      it('never says a star has not played, or that there are no box scores yet', () => {
+        const f = factsWithImportedUntil(day(game));
+        expect(f.home.stars[0].statLine).toBeNull();
+        expect(f.home.gamesPlayed).toBeGreaterThan(0);
+        expect(f.home.scoreOnlyGames).toBe(f.home.gamesPlayed);
+        const t = text(f);
+        expect(t).not.toMatch(/hasn't played|No box scores yet/);
+        expect(t).toContain(f.home.stars[0].name);
+        expect(t).toContain(f.away.stars[0].name);
+      });
+
+      it('calls a partial stat line his last games, not his season', () => {
+        const days = [...new Set(games.filter(g => g.status === 'played' && day(g) < day(game)).map(day))].sort((a, b) => a - b);
+        const f = factsWithImportedUntil(days[Math.floor(days.length / 2)]);
+        expect(f.home.stars[0].statLine).toBeTruthy();
+        expect(f.home.scoreOnlyGames).toBeGreaterThan(0);
+        expect(f.home.scoreOnlyGames).toBeLessThan(f.home.gamesPlayed);
+        const t = text(f);
+        expect(t).toMatch(/over his last \d+ games|going by his last game/);
+        expect(t).not.toMatch(/ through \d+ games?\./);
+      });
+
+      it('leaves a normal season as it was', () => {
+        expect(facts.home).not.toHaveProperty('scoreOnlyGames');
+        expect(text(facts)).toMatch(/ through \d+ games?\./);
+        const opener = games.filter(g => g.status === 'played').sort((a, b) => day(a) - day(b))[0];
+        const t = text(buildPregameFacts({ game: opener, games, teams, players })!);
+        expect(t).toContain('No box scores yet');
+        expect(t).toContain("hasn't played a game yet this season");
+      });
+    });
+
     it('validates an untrusted AI payload, falling back on bad picks', () => {
       expect(parseAiPregame({ exchanges: [] }, facts)).toBeNull();
       const show = parseAiPregame({
