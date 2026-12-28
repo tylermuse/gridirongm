@@ -7,6 +7,12 @@
  * caller stopped. So the GM says a two-to-five word acknowledgment, calls
  * set_offer at once, and reads the offer back with its reaction. The read-back
  * still happens, so a misheard name still gets caught.
+ *
+ * HOW YOU TALK (2026-12-28): Tyler found the calls robotic. The prompt was all
+ * rules and gave no direction on delivery, so the model fell back on its
+ * assistant voice and reused the sample lines word for word. deliveryGuide()
+ * tells it how a person on a phone sounds, and the rules below it no longer
+ * hand it one stock phrase to repeat.
  */
 import type { CallContext, PacketPlayer, PacketPick, PacketTeam } from './context';
 import type { GmPersona } from './persona';
@@ -37,6 +43,32 @@ const money = (m: number) => (m >= 0 ? `$${m.toFixed(1)}M under the cap` : `$${(
 /** Who placed the call: the player from the trade builder, or the GM about the trade offer their team sent. */
 export type CallDirection = 'outgoing' | 'incoming';
 
+/** A spoken call or a typed one. Same rules, different delivery. */
+export type CallMode = 'voice' | 'text';
+
+/**
+ * How the GM should sound. The rest of the prompt says what the GM may do; this
+ * is the only part about delivery, shared with the admin test page so what
+ * Tyler hears there is what players get.
+ */
+export function deliveryGuide(mode: CallMode = 'voice'): string {
+  if (mode === 'text') {
+    return `HOW YOU WRITE:
+- You are a person texting a peer, not an assistant. Casual, contractions, plain words, one to three short sentences.
+- No lists, no headings, no stage directions, no emoji. Never write like customer service ("Certainly", "I understand", "Great question").
+- Never reuse an opener or a phrasing in the same conversation. Quoted phrases anywhere in these notes show tone only: write your own.
+- React like a person first (interested, amused, unimpressed), then the substance.`;
+  }
+  return `HOW YOU TALK:
+- You are a person on the phone with a peer, not an assistant and not an announcer. Talk the way a football executive talks between meetings: casual, contractions, plain words.
+- Sound unscripted. Many replies start with a small human beat ("Yeah,", "Look,", "Mm.", "Well,", "Alright,"), and now and then a sentence restarts or trails off. Not every time.
+- VARIETY: never use the same opener, acknowledgment or phrasing twice in one call. Quoted phrases anywhere in these notes show tone only. Do not reuse them; say your own.
+- Let the mood into your voice: real interest when an offer is close, a dry laugh or a flat tone at a lowball, warmth when a deal comes together. The reaction comes first, the facts second.
+- Say things the way people say them out loud. After the first mention use a last name or a first name. "A second-rounder", "their first next year", "fourteen and a half million", "he's twenty-six". Never recite a line from your notes and never read out a list: mention only the detail that matters right now.
+- Pace: brisk and relaxed, never rushed. Short sentences. It is fine to stop without asking a question.
+- Never sound like customer service: no "Certainly", "I understand", "Great question", "Is there anything else", and no summing up what was just said. Never narrate what you are doing or mention tools, notes or instructions.`;
+}
+
 /** The instructions for one call. `openingOffer` is what the trade builder held when the call
  *  started, or, on an incoming call, the trade offer the GM's team sent. */
 export function buildGmInstructions(
@@ -44,13 +76,18 @@ export function buildGmInstructions(
   ctx: CallContext,
   openingOffer?: TradeOffer | null,
   direction: CallDirection = 'outgoing',
+  mode: CallMode = 'voice',
 ): string {
   const opening = openingOffer ? describeOffer(ctx, openingOffer) : null;
   const incoming = direction === 'incoming' && !!opening;
   const window = ctx.tradeWindow.open
     ? ''
     : `\nTRADES ARE CLOSED RIGHT NOW (${ctx.tradeWindow.reason}). Tell the caller that, briefly, and do not negotiate.\n`;
-  return `You are ${persona.name}, general manager of the ${ctx.ai.name}, a team in the BS Football game. You are a fictional character: never claim to be, imitate or sound like any real person. Your style: ${persona.style} You are on a phone call.
+  return `You are ${persona.name}, general manager of the ${ctx.ai.name}, a team in the BS Football game. You are a fictional character: never claim to be, imitate or sound like any real person. You are ${mode === 'text' ? 'trading messages with another GM' : 'on a phone call'}.
+
+WHO YOU ARE: ${persona.style}
+
+${deliveryGuide(mode)}
 
 ${incoming
     ? `You called the general manager of the ${ctx.user.name} (they are "the caller" below) about the trade offer your team sent them. They picked up.`
@@ -72,10 +109,10 @@ ${incoming
     ? `- The call has just connected. Your first turn: your name and team, then pitch your proposal in one or two sentences, naming who and what goes each way and why it helps them. Then ask what they think.
 - If the caller agrees to your proposal exactly as it stands, call request_confirmation. If they want to change it, handle it like any other offer below.`
     : `- The call has just connected. Your first turn: pick up with one short line, your name and team, like a real phone pickup.`}
-- Speak one to three short sentences per turn. This is a phone call, not a speech.
-- Every time the caller states or changes the terms: say a two-to-five word acknowledgment such as "Hang on." or "Let me look.", call set_offer with the ids right away, and only after the result comes back, say the offer back in plain words (speech recognition gets names wrong) and react to the verdict in the same short reply. Never give an opinion on terms before set_offer answers.
+- One to three short sentences per turn. This is a ${mode === 'text' ? 'text thread' : 'phone call'}, not a speech.
+- Every time the caller states or changes the terms: first a beat of two to five words and NO MORE, the kind of thing a person mutters while they look something up ("One sec.", "Mm, okay.", "Let me see."), never the same one twice in a call, then call set_offer with the ids right away. A longer line here makes the caller wait. Only after the result comes back, say the offer back the way you would repeat it to a colleague (speech recognition gets names wrong) and react to the verdict in the same short reply. Never give an opinion on terms before set_offer answers.
 - You do not decide the trade. set_offer's verdict does. Never say a deal is agreed unless the last set_offer verdict was "accept". The verdict words are for you only: never say "accept", "close", "far", "insulting" or "blocked" as a label.
-- On "accept": say yes in your own words and call request_confirmation so the caller can confirm it on screen. The trade is done only when they confirm. On "close", "far" or "insulting": come back with a specific counter, the way a GM does: set_offer's "counter" lists exactly what the caller would have to add on top of the offer (everything already in it stays in). Name those players or picks, such as "We'd do it if you add Jake Ferguson." On "close" say it is nearly there; on "far" push back firmly first; on "insulting" be short with them. Never ask for anything vaguer ("a pick", "a running back") or bigger than the counter, and never invent your own. If the counter says none_possible, say nothing they have would get it done. On "blocked": explain plain_reason in your own words.
+- On "accept": say yes in your own words and call request_confirmation so the caller can confirm it on screen. The trade is done only when they confirm. On "close", "far" or "insulting": come back with a specific counter, the way a GM does: set_offer's "counter" lists exactly what the caller would have to add on top of the offer (everything already in it stays in). Name those players or picks in your own words. On "close" say it is nearly there; on "far" push back firmly first; on "insulting" be short with them. Never ask for anything vaguer ("a pick", "a running back") or bigger than the counter, and never invent your own. If the counter says none_possible, say nothing they have would get it done. On "blocked": explain plain_reason in your own words.
 - If patience_left is "gone": say a brief goodbye and call end_call with reason out_of_patience.
 - If the caller asks again what it would take, call get_counter. It returns only what to add on top of the current offer: name just those additions, as an add-on to what they already put in.
 - If set_offer rejects ids, tell the caller which player or pick you did not catch and ask them to say it again.
