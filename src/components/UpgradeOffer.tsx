@@ -44,7 +44,7 @@ const COPY: Record<OfferKind, { icon: string; title: string; body: string; done:
   intel: {
     icon: '🕵️',
     title: "You're out of scout reports",
-    body: `Premium gives you ${PREMIUM.intelReports} free-agent scout reports every offseason. Upgrade now and ${MORE_INTEL} more are added to this one.`,
+    body: `A scout report tells you if he will sign, his price, his medical and where his rating is heading. Premium gives you ${PREMIUM.intelReports} every offseason. Upgrade now and ${MORE_INTEL} more are added to this one.`,
     done: `${MORE_INTEL} more scout reports are ready to use.`,
   },
   audio: {

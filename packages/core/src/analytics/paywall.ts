@@ -33,6 +33,7 @@ export type PaywallSource =
   | 'draft_points'
   | 'draft_scout_out'
   | 'fa_intel'
+  | 'fa_last_report'
   | 'fa_points'
   | 'pregame_show'
   | 'halftime_report'
