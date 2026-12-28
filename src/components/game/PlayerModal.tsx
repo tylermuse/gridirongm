@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { potentialLabel, potentialColor } from '@/lib/engine/development';
 import { calculateSchemeFit } from '@/lib/engine/coaching';
+import { moralePoints } from '@/lib/engine/gameDay';
 import { calculateDeadCap, calculateCapSavings, SUB_POSITION_PIN_OPTIONS } from '@/types';
 import { PlayerAvatar } from '@/components/ui/PlayerAvatar';
 import { HallOfFameBadge } from '@/components/awards/AwardWinnerBadge';
@@ -373,8 +374,23 @@ export function PlayerModal({ playerId, onClose }: PlayerModalProps) {
                   <span className={`w-2.5 h-2.5 rounded-full ${fit === 'great' ? 'bg-green-500' : fit === 'poor' ? 'bg-red-500' : 'bg-yellow-500'}`} />
                   <span className="text-xs text-[var(--text-sec)]">
                     {fit === 'great' ? 'Great' : fit === 'poor' ? 'Poor' : 'Neutral'} Scheme Fit
-                    {fit === 'great' && <span className="ml-1 font-bold text-green-600">(+2 OVR)</span>}
-                    {fit === 'poor' && <span className="ml-1 font-bold text-red-600">(-1 OVR)</span>}
+                    {fit === 'great' && <span className="ml-1 font-bold text-green-600">(+2 in games)</span>}
+                    {fit === 'poor' && <span className="ml-1 font-bold text-red-600">(-1 in games)</span>}
+                  </span>
+                </div>
+              );
+            })()}
+
+            {/* Morale: what his mood does to him on game day */}
+            {(() => {
+              const pts = moralePoints(player.mood);
+              if (pts === 0 || player.teamId === null) return null;
+              return (
+                <div className="flex items-center gap-2 mt-1">
+                  <span className={`w-2.5 h-2.5 rounded-full ${pts > 0 ? 'bg-green-500' : 'bg-red-500'}`} />
+                  <span className="text-xs text-[var(--text-sec)]">
+                    {pts > 0 ? 'High morale' : pts <= -4 ? 'Miserable' : 'Unhappy'}
+                    <span className={`ml-1 font-bold ${pts > 0 ? 'text-green-600' : 'text-red-600'}`}>({pts > 0 ? '+' : ''}{pts} in games)</span>
                   </span>
                 </div>
               );
