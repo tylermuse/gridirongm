@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 const COMPANY = 'BS Sports GM LLC';
 const STATE = 'Texas';
 const CONTACT_EMAIL = 'support@bs-football.com';
-const LAST_UPDATED = 'August 28, 2026';
+const LAST_UPDATED = 'December 28, 2026';
 
 export default function PrivacyPage() {
   return (
@@ -67,6 +67,18 @@ export default function PrivacyPage() {
           <li>To display advertising that helps keep the core game free.</li>
         </ul>
 
+        <h2>Analytics</h2>
+        <p>
+          We use Google Analytics to understand how many people visit the Service and which pages they use. Google
+          Analytics sets cookies and collects usage data such as pages viewed, approximate location, and device and
+          browser type. For visitors in the European Economic Area, the United Kingdom, and Switzerland, Google
+          Analytics runs without cookies. You can opt out with the{' '}
+          <a href="https://tools.google.com/dlpage/gaoptout" target="_blank" rel="noopener noreferrer">
+            Google Analytics opt-out browser add-on
+          </a>
+          .
+        </p>
+
         <h2>Advertising and Google AdSense</h2>
         <p>
           We use Google AdSense to display advertisements. Third-party vendors, including Google, use cookies to
@@ -100,7 +112,7 @@ export default function PrivacyPage() {
           <li><strong>Supabase</strong> — authentication and database storage.</li>
           <li><strong>Stripe</strong> — payment processing.</li>
           <li><strong>Vercel</strong> — website hosting and delivery.</li>
-          <li><strong>Google</strong> — AdSense advertising and AI content generation.</li>
+          <li><strong>Google</strong> — Google Analytics, AdSense advertising, and AI content generation.</li>
           <li><strong>OpenAI</strong> — AI content generation.</li>
         </ul>
 

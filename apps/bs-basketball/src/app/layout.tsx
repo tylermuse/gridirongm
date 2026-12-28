@@ -4,6 +4,7 @@ import { Barlow_Condensed, Inter } from 'next/font/google';
 import { Providers } from '@/components/providers/Providers';
 import { FeedbackWidget } from '@/components/shell/FeedbackWidget';
 import { AppShell } from '@/components/shell/AppShell';
+import { GoogleAnalytics } from '@/components/providers/GoogleAnalytics';
 import './globals.css';
 
 const barlow = Barlow_Condensed({
@@ -80,6 +81,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* Vercel Web Analytics (cookieless) — same as BS Football. Requires Web
             Analytics enabled on the Vercel project; 404s harmlessly otherwise. */}
         <Script src="/_vercel/insights/script.js" strategy="afterInteractive" />
+        {/* Google Analytics 4 — the traffic record ad networks ask for. Production host only. */}
+        <GoogleAnalytics />
       </body>
     </html>
   );

@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   alternates: { canonical: `${SITE}/privacy` },
 };
 
-const LAST_UPDATED = 'October 18, 2026';
+const LAST_UPDATED = 'December 28, 2026';
 
 export default function PrivacyPage() {
   return (
@@ -40,6 +40,16 @@ export default function PrivacyPage() {
           secure, and improve the Service. We use Vercel Web Analytics, which does not use cookies.
         </li>
         <li>
+          <strong>Google Analytics.</strong> We use Google Analytics to understand how many people visit the Service
+          and which pages they use. It sets cookies and collects usage data such as pages viewed, approximate location,
+          and device and browser type. For visitors in the European Economic Area, the United Kingdom, and Switzerland,
+          Google Analytics runs without cookies. You can opt out with the{' '}
+          <a href="https://tools.google.com/dlpage/gaoptout" target="_blank" rel="noopener noreferrer">
+            Google Analytics opt-out browser add-on
+          </a>
+          .
+        </li>
+        <li>
           <strong>Local storage.</strong> We use your browser&rsquo;s local storage and IndexedDB for saves and
           preferences such as theme and sound.
         </li>
@@ -64,6 +74,7 @@ export default function PrivacyPage() {
         <li><strong>Stripe</strong> — payment processing.</li>
         <li><strong>Vercel</strong> — hosting, delivery, and privacy-friendly analytics.</li>
         <li><strong>OpenAI</strong> and <strong>Google</strong> — AI content generation.</li>
+        <li><strong>Google Analytics</strong> — visitor analytics.</li>
       </ul>
 
       <h2>Data Retention and Deletion</h2>
