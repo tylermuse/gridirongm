@@ -21,6 +21,7 @@
  */
 import { deriveSubPosition } from '../types';
 import type { SimPlayer as Player, Position, SubPosition } from '../types';
+import { changeToPosition } from '../players/positionFit';
 
 export type BaseFormation = '4-3' | '3-4' | 'Nickel';
 
@@ -114,6 +115,58 @@ export function startersFirst<P extends LineupPlayer>(group: P[], slots: LineupS
   const starters = fillSlots(group, slots).filter((p): p is P => !!p);
   const ids = new Set(starters.map(p => p.id));
   return [...starters, ...group.filter(p => !ids.has(p.id))];
+}
+
+/* ─── Playing out of position ─── */
+
+/**
+ * Where each player lines up. A depth chart list may hold anyone on the team:
+ * a player whose id is in another position's list plays that position (a
+ * safety in the CB list is a corner, and the third one is the nickel in a
+ * Nickel front). Everyone else plays his listed position, in the list or not.
+ * Old saves need nothing: their lists only ever held players of the position.
+ */
+export function depthPositions(
+  depthChart: Partial<Record<Position, string[]>> | undefined,
+  roster: readonly { id: string; position: Position }[],
+): Map<string, Position> {
+  const listed = new Map(roster.map(p => [p.id, p.position]));
+  const out = new Map(listed);
+  if (!depthChart) return out;
+  for (const pos of Object.keys(depthChart) as Position[]) {
+    for (const id of depthChart[pos] ?? []) {
+      const own = listed.get(id);
+      if (own !== undefined && own !== pos && out.get(id) === own) out.set(id, pos);
+    }
+  }
+  return out;
+}
+
+/** A player as he lines up: his depth-chart position and his rating there.
+ *  `listedPosition` / `listedOverall` are set only when that differs from his own. */
+export type AtDepthPosition<P> = P & { listedPosition?: Position; listedOverall?: number };
+
+/**
+ * The team's players as they line up: anyone the depth chart has at another
+ * position is given that position and his overall there (positionFit.ts), so
+ * every engine and every screen that reads `position` and `ratings.overall`
+ * fields him where the chart says, at an honest rating. Ids never change, so
+ * stats still land on the real player; his listed position, contract and trade
+ * value are untouched because this is a copy for one game or one render.
+ * Players of other teams pass through as they are.
+ */
+export function atDepthPositions<P extends Pick<Player, 'id' | 'position' | 'ratings' | 'teamId'>>(
+  team: { id: string; depthChart?: Partial<Record<Position, string[]>> } | null | undefined,
+  roster: readonly P[],
+): AtDepthPosition<P>[] {
+  if (!team?.depthChart) return [...roster];
+  const mine = roster.filter(p => p.teamId === team.id);
+  const where = depthPositions(team.depthChart, mine);
+  return roster.map(p => {
+    const pos = p.teamId === team.id ? where.get(p.id) : undefined;
+    if (!pos || pos === p.position) return p;
+    return { ...changeToPosition(p, pos), listedPosition: p.position, listedOverall: p.ratings.overall };
+  });
 }
 
 type LineupRosterPlayer = LineupPlayer & Pick<Player, 'teamId' | 'injury' | 'playingThroughInjury' | 'onIR' | 'retired'>;

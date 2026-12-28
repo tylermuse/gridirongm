@@ -15,6 +15,7 @@ import { TeamLogo } from '@/components/ui/TeamLogo';
 import { getSubPosition, calcPasserRating, SUB_POSITION_PIN_OPTIONS } from '@/types';
 import type { Position, PlayerRatings } from '@/types';
 import { getCapHit, getUnamortizedBonus } from '@/types';
+import { ChangePositionDialog } from '@/components/game/ChangePositionDialog';
 
 function ratingColor(val: number) {
   if (val >= 85) return 'text-green-600';
@@ -56,6 +57,7 @@ export default function PlayerPage({ params }: { params: Promise<{ id: string }>
   const { id } = use(params);
   const { players, teams, userTeamId, releasePlayer, seasonHistory, restructureContract, phase, setPlayerJerseyNumber, setSubPositionOverride } = useGameStore();
   const [confirmRelease, setConfirmRelease] = useState(false);
+  const [changingPosition, setChangingPosition] = useState(false);
   // 5/25 (its_camare07 msg 1508330204924215357): inline jersey-number edit.
   // Only owners of the user's team can edit (consistent with releasePlayer,
   // restructureContract gating below).
@@ -338,6 +340,9 @@ export default function PlayerPage({ params }: { params: Promise<{ id: string }>
               {/* Actions */}
               {isOnUserTeam && !player.retired && (
                 <div className="flex gap-2 mt-3 flex-wrap">
+                  <Button size="sm" variant="secondary" onClick={() => setChangingPosition(true)}>
+                    Change Position
+                  </Button>
                   <Button
                     size="sm"
                     variant={confirmRelease ? 'danger' : 'secondary'}
@@ -828,6 +833,7 @@ export default function PlayerPage({ params }: { params: Promise<{ id: string }>
           </div>
         </Card>
       </div>
+      <ChangePositionDialog playerId={changingPosition ? player.id : null} onClose={() => setChangingPosition(false)} />
     </GameShell>
   );
 }
