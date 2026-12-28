@@ -163,6 +163,20 @@ const LATE_CAREER_ONSET_AGE = 36;
 const LATE_CAREER_FIRST_CEILING = 90;
 const LATE_CAREER_CEILING_STEP = 4;
 const LATE_CAREER_CEILING_FLOOR = 78;
+/** Star usage (starUsageWeight): the overall above which a player's shot weight
+ *  starts to be pulled up toward his overall, the overall from which the pull is
+ *  complete (the 'star' tier of playerGen's deriveStarTier), how far above his
+ *  overall the anchor sits, and the top of the ratings scale, which the anchor
+ *  never passes. The lead is 2 because perimeter stars' own weights sit about 3
+ *  above their overall, and because with it the best big men take the shots their
+ *  real counterparts do. Measured on the real NBA roster over 36 leagues: the
+ *  three best big men (97, 95 and 93 overall) went from 14.5-17.0 shots per 36
+ *  minutes and 22.3-23.4 points a game to 18.6-20.1 and 27.3-27.8 (real: 19.1-
+ *  20.7 shots), with team scoring unchanged (121.1 and 121.3 a game). */
+const STAR_USAGE_ONSET_OVERALL = 84;
+const STAR_USAGE_FULL_OVERALL = 88;
+const STAR_USAGE_LEAD = 2;
+const STAR_USAGE_MAX_WEIGHT = 100;
 /** Same idea for assists (passing + IQ) and rebounds (rebounding + size). */
 const ASSIST_EXPONENT = 3.3;
 const REBOUND_EXPONENT = 1.8;
@@ -443,10 +457,44 @@ export function shotCreationWeight(r: BasketballRatings): number {
   );
 }
 
-/** Weight a player's offensive usage: his shot-creation weight, held under the
+/**
+ * Star usage: a star's share of his team's shots follows how good he is, not
+ * only his mix of scoring skills.
+ *
+ * shotCreationWeight leans on perimeter skills (three-point shooting and handles
+ * are 40% of it). A perimeter star's weight sits at or above his overall; the
+ * best big men's sat 4 to 8 points under theirs, so they took a second option's
+ * shots however good they were.
+ *
+ * From STAR_USAGE_FULL_OVERALL up, a weight under overall + STAR_USAGE_LEAD is
+ * raised to it. The pull fades in from STAR_USAGE_ONSET_OVERALL, so a player's
+ * shots do not jump when his overall crosses a line. A weight already at or above
+ * the anchor comes back unchanged: this only ever raises a weight, and only a
+ * good player's. A missing or broken overall leaves the weight alone. Like the
+ * late-career ceiling it moves shots between teammates; whether a shot goes in
+ * is still judged on the shooter's own ratings.
+ */
+export function starUsageWeight(skillWeight: number, overall: number | undefined): number {
+  if (typeof overall !== 'number' || !(overall > STAR_USAGE_ONSET_OVERALL)) return skillWeight;
+  const pull = Math.min(1, (overall - STAR_USAGE_ONSET_OVERALL) / (STAR_USAGE_FULL_OVERALL - STAR_USAGE_ONSET_OVERALL));
+  const anchor = Math.min(STAR_USAGE_MAX_WEIGHT, overall + STAR_USAGE_LEAD);
+  return skillWeight + Math.max(0, anchor - skillWeight) * pull;
+}
+
+/** A player's scoring skills alone as a share of the offense, held under the
  *  ceiling for his age late in a career (lateCareerLoadCeiling). */
-function usageWeight(p: BasketballPlayer): number {
+function skillUsageWeight(p: BasketballPlayer): number {
   return Math.min(shotCreationWeight(p.ratings), lateCareerLoadCeiling(p.age));
+}
+
+/** Weight a player's offensive usage: his shot-creation weight, raised toward
+ *  his overall if he is a star (starUsageWeight), then held under the ceiling
+ *  for his age late in a career (lateCareerLoadCeiling). */
+function usageWeight(p: BasketballPlayer): number {
+  return Math.min(
+    starUsageWeight(shotCreationWeight(p.ratings), p.ratings.overall),
+    lateCareerLoadCeiling(p.age),
+  );
 }
 
 /** Raise weights to a power relative to their mean (keeps magnitudes sane). */
@@ -460,8 +508,10 @@ function selectShooter(lineup: SimLineup, rng: Rng): BasketballPlayer {
   return rng.pickWeighted(lineup.players, weights);
 }
 
+/** Who takes a three the offense has to take. Read from scoring skills alone:
+ *  star usage gives a great player more of the ball, not a better jump shot. */
 function selectThreeShooter(lineup: SimLineup, rng: Rng): BasketballPlayer {
-  return rng.pickWeighted(lineup.players, sharpen(lineup.players.map(p => p.ratings.threePoint + usageWeight(p) / 2), 6));
+  return rng.pickWeighted(lineup.players, sharpen(lineup.players.map(p => p.ratings.threePoint + skillUsageWeight(p) / 2), 6));
 }
 
 /**
