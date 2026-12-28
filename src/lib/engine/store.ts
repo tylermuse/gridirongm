@@ -5,6 +5,7 @@ import { rankProspects, teamContextFromRoster, mockFollowChance } from './draftA
 import { draftCallOffer, withinCallersOffer, type DraftCall } from './draftCalls';
 import { hasDraftableProspect } from './draftStatus';
 import { atDepthPositions, depthPositions, lineupDepthChart } from './lineup';
+import { gameDayRoster } from './gameDay';
 import { carryDepthMoves, placeAtDepthPosition, removeFromDepthChart } from './depthChart';
 import { changeToPosition, ratingAtPosition } from '@bs/sport-football/players/positionFit';
 import { livePracticeSquad, returnInjuredReserveToRoster } from './roster';
@@ -541,6 +542,8 @@ function sortRosterByDepthChart(
  *  each formation slot's player starts — the same players the roster page's
  *  formation card shows (see lineup.ts). */
 function gameLineup(team: Team | undefined, roster: Player[]): { roster: Player[]; depthChart?: Record<Position, string[]> } {
+  // Scheme fit and morale first: every game engine sees game-day ratings.
+  roster = gameDayRoster(team, roster);
   if (!team?.depthChart) return { roster };
   // Anyone the chart lines up away from his listed position plays there, at
   // his rating for that spot (atDepthPositions). Stats are keyed by id, so
@@ -3860,8 +3863,8 @@ export const useGameStore = create<GameStore>()(
         // Sim preseason games at ~70% OVR (starters rest, backups play more)
         const simmedGames = weekGames.map(game => {
           const teamOf = (id: string) => state.teams.find(t => t.id === id);
-          const homeRoster = atDepthPositions(teamOf(game.homeTeamId), state.players.filter(p => p.teamId === game.homeTeamId && !p.retired && !isPlayerSuspended(p)));
-          const awayRoster = atDepthPositions(teamOf(game.awayTeamId), state.players.filter(p => p.teamId === game.awayTeamId && !p.retired && !isPlayerSuspended(p)));
+          const homeRoster = atDepthPositions(teamOf(game.homeTeamId), gameDayRoster(teamOf(game.homeTeamId), state.players.filter(p => p.teamId === game.homeTeamId && !p.retired && !isPlayerSuspended(p))));
+          const awayRoster = atDepthPositions(teamOf(game.awayTeamId), gameDayRoster(teamOf(game.awayTeamId), state.players.filter(p => p.teamId === game.awayTeamId && !p.retired && !isPlayerSuspended(p))));
 
           // Reduce OVR by ~30% for preseason (starters play limited snaps)
           const preseasonRoster = (roster: Player[]) => roster.map(p => ({
