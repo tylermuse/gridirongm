@@ -60,7 +60,8 @@ function pickLabel(pick: DraftPick, teams: Team[]): string {
   const base = `${pick.year} ${ordinal(pick.round)} round`;
   if (pick.originalTeamId === pick.ownerTeamId) return base;
   const from = teams.find(t => t.id === pick.originalTeamId);
-  return `${base} (via ${from?.abbreviation ?? 'another team'})`;
+  // Read aloud by the GM: the team's name, not its letters.
+  return `${base} (from the ${from?.name ?? 'other team'})`;
 }
 
 function packetTeam(state: TradeEvalState, team: Team): PacketTeam {

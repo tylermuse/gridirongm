@@ -51,25 +51,25 @@ export const SPIKE_GM = {
   name: 'Walt Brannigan',
   team: 'Cascade City Timberjacks',
   archetype: 'friendly but firm',
-  record: '7-5',
-  situation: 'in the playoff hunt, thin at running back, deep at wide receiver, about $11M of cap room',
+  record: '7 and 5',
+  situation: 'in the playoff hunt, thin at running back, deep at wide receiver, about 11 million in cap room',
 } as const;
 
 export const SPIKE_USER_TEAM = 'Harbor Bay Mariners';
 
 /** The GM's tradeable assets (the player receives these). */
 export const GM_ASSETS: SpikeAsset[] = [
-  { id: 'cct_wr_oyelaran', label: 'WR Marcus Oyelaran', detail: 'age 26, 88 overall, $14.5M a year, 3 years left', points: 55 },
-  { id: 'cct_cb_whitlock', label: 'CB Trey Whitlock', detail: 'age 29, 81 overall, $9M a year, 2 years left', points: 25 },
+  { id: 'cct_wr_oyelaran', label: 'wide receiver Marcus Oyelaran', detail: 'age 26, 88 overall, 14.5 million a year, 3 years left', points: 55 },
+  { id: 'cct_cb_whitlock', label: 'cornerback Trey Whitlock', detail: 'age 29, 81 overall, 9 million a year, 2 years left', points: 25 },
   { id: 'cct_2027_r1', label: "Timberjacks' 2027 1st-round pick", detail: 'projected mid first round', points: 40 },
   { id: 'cct_2027_r3', label: "Timberjacks' 2027 3rd-round pick", detail: '', points: 10 },
 ];
 
 /** The player's tradeable assets (the player sends these). */
 export const USER_ASSETS: SpikeAsset[] = [
-  { id: 'hbm_rb_castellano', label: 'RB Devin Castellano', detail: 'age 24, 84 overall, $6M a year, 2 years left', points: 30 },
-  { id: 'hbm_te_halvorsen', label: 'TE Brody Halvorsen', detail: 'age 30, 79 overall, $7.5M a year, 1 year left', points: 15 },
-  { id: 'hbm_lb_marchetti', label: 'LB Isaiah Marchetti', detail: 'age 27, 80 overall, $8M a year, 3 years left', points: 20 },
+  { id: 'hbm_rb_castellano', label: 'running back Devin Castellano', detail: 'age 24, 84 overall, 6 million a year, 2 years left', points: 30 },
+  { id: 'hbm_te_halvorsen', label: 'tight end Brody Halvorsen', detail: 'age 30, 79 overall, 7.5 million a year, 1 year left', points: 15 },
+  { id: 'hbm_lb_marchetti', label: 'linebacker Isaiah Marchetti', detail: 'age 27, 80 overall, 8 million a year, 3 years left', points: 20 },
   { id: 'hbm_2027_r2', label: "Mariners' 2027 2nd-round pick", detail: '', points: 20 },
   { id: 'hbm_2027_r4', label: "Mariners' 2027 4th-round pick", detail: '', points: 5 },
   { id: 'hbm_2028_r1', label: "Mariners' 2028 1st-round pick", detail: '', points: 45 },

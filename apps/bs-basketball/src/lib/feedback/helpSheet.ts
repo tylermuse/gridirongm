@@ -13,11 +13,12 @@
  * - This is the Hoops sheet. BS Football has its own (src/lib/feedback at the
  *   repo root) and the two games differ, so never copy a line across unchecked.
  *
- * Last checked against the code: 2026-11-15 (guest backup banner line added 2026-12-19;
+ * Last checked against the code: 2026-12-28 (guest backup banner line added 2026-12-19;
  * celebration cards, trade grade reveal and arrival note lines added 2026-12-20;
  * condensed to fit the size budget 2026-12-20; playoff bracket line added 2026-12-25;
  * late-career shot cap line added and four lines shortened for the size budget 2026-12-26;
- * click-to-swap on desktop added to the lineup line 2026-12-28).
+ * click-to-swap on desktop added to the lineup line 2026-12-28;
+ * Discord sign-in removed (the button is hidden) and the repeated "Depth" tab note merged into one line and tap-to-reorder added to the bench line 2026-12-28).
  */
 
 const IN_SEASON = `
@@ -42,12 +43,12 @@ CUTTING / RELEASING PLAYERS
 
 LINEUP AND ROTATION
 - Set starters: "Roster & Lineup", "Lineup" tab; drag a player onto another to swap, click (phone: tap) his row then who he swaps with, or use "Start" / "Bench". Nothing changes until "Save Lineup", which needs all five slots filled. Anyone can start at any slot; out of position only shows a "⚠" warning.
-- Bench order is your rotation: drag a bench player onto another, or "Actions ▾", "▲ Move Up". The first five get minutes; the rest: "Out of rotation · projected DNP". The "Depth" tab is view only.
+- Bench order is your rotation: drag a bench player onto another (phone: tap his row, then whose spot he takes), or "Actions ▾", "▲ Move Up". The first five get minutes; the rest: "Out of rotation · projected DNP".
 - "Auto-fill" sets the best lineup and bench order by rating (then "Save Lineup"); with no saved lineup the game uses that default.
 - "Min" is projected minutes from lineup order. Not in the game: setting minutes by hand; closest is the Game Plan's "Rotation" ("Ride starters", "Balanced", "Develop bench").
-- Injured and suspended players sit out automatically and the next in your bench order fills in; no need to bench them.
+- Injured and suspended players sit out automatically and the next in your bench order fills in.
 - After a trade, signing or the draft, check the "Lineup" tab: new players join the end of the bench and may get no minutes until moved up and saved.
-- The "Depth" tab only shows depth by position; you cannot reorder players there.
+- The "Depth" tab only shows depth by position; you cannot reorder players there (reorder on the "Lineup" tab).
 - Changing position: only with God Mode on (the card's "🛠️ God Mode" editor, "Position", "Apply changes").
 
 GAME PLAN (COACHING STRATEGY)
@@ -176,7 +177,7 @@ STARTING A LEAGUE
 - Expansion: "Expansion" in the sidebar (offseason, after the draft) or Settings, "League Expansion", "Open expansion →". Up to 2 new teams per offseason, 32 max. No God Mode needed; cannot be undone.
 
 ACCOUNT AND PREMIUM
-- You do not need an account to play. Sign in ("Sign In" in the sidebar: Google, Discord, or email and password) for Premium, cloud saves and the Global GM Board.
+- You do not need an account to play. Sign in ("Sign In" in the sidebar: Google, or email and password) for Premium, cloud saves and the Global GM Board.
 - Free has the whole game. Premium: 30 scout points per draft (free 5), 9 free-agent intel reports (free 3), 15 Team Spotlight episodes a month, open questions in the Booth (free 3 a week). Full list and price: the Pricing page.
 - Subscribe: "⚡ Upgrade to Premium" in the sidebar, or "Upgrade to Premium" on the Pricing page or Settings, "Account". Manage or cancel: Settings, "Account", "Manage subscription".
 - One Premium subscription covers both BS Hoops and BS Football.

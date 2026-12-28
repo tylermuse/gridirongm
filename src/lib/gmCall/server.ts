@@ -8,7 +8,7 @@
  * no GM_CALL_FREE_PER_WEEK), and the model is the flagship only.
  */
 import type { CallContext, PacketPick, PacketPlayer, PacketTeam } from './context';
-import { GM_VOICES, type GmVoice } from './constants';
+import { GM_VOICES, GM_VOICE_SPEED, type GmVoice } from './constants';
 import { GM_ARCHETYPES, archetypeProfile, type GmArchetype, type GmPersona } from './persona';
 import { buildGmInstructions, type CallDirection } from './prompt';
 import { GM_CALL_TOOLS } from './tools';
@@ -257,7 +257,7 @@ export function buildRealtimeSession(req: GmCallRequest, model: string) {
         // not cut in while they pause mid-offer ("Castellano and, uh, my fourth").
         turn_detection: { type: 'semantic_vad', eagerness: 'auto', create_response: true, interrupt_response: true },
       },
-      output: { voice: req.persona.voice },
+      output: { voice: req.persona.voice, speed: GM_VOICE_SPEED },
     },
   };
 }
