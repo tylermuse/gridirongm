@@ -1,5 +1,6 @@
 import type { Player, PlayerRatings, Position } from '@/types';
 import { POSITION_WEIGHTS } from './playerGen';
+import { wearMultiplier } from './injuryHistory';
 
 // ---------------------------------------------------------------------------
 // Internal utilities (mirrors playerGen helpers)
@@ -104,10 +105,12 @@ export function developPlayers(
   players: Player[],
   completedSeason: number,
   progressionMult = 1.0,
-  regressionMult = 1.0,
+  leagueRegressionMult = 1.0,
   coachDevMultipliers?: Map<string, number>,
 ): Player[] {
   return players.map(p => {
+    // Major injuries behind him make a player age faster once he starts declining.
+    const regressionMult = leagueRegressionMult * wearMultiplier(p);
     // Record this season's ending OVR before any development changes
     const ratingHistory = [
       ...(p.ratingHistory ?? []),

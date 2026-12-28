@@ -13,6 +13,7 @@ import { isSittingOut } from '@/lib/engine/sitOuts';
 import { pushSimTelemetryRecord, meanStarterOvr } from '@/lib/engine/simTelemetry';
 import { createLiveCoachEngine, type LiveCoachEngine } from '@/lib/engine/liveCoachEngine';
 import { atDepthPositions, lineupDepthChart } from '@/lib/engine/lineup';
+import { gameDayRoster } from '@/lib/engine/gameDay';
 import { qbOutNotice } from '@/lib/engine/qbStatus';
 import { playerAvailable } from '@/lib/engine/simulate';
 import { Confetti } from '@/components/ui/Confetti';
@@ -833,7 +834,7 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
     // appear in the Watch Live box score after a discipline event fires.
     // Lined up as the depth chart has them: a player placed at another
     // position plays it, at his rating there (same as the quick sim).
-    const roster = atDepthPositions(homeTeam, players.filter(p => p.teamId === game.homeTeamId && !isPlayerSuspended(p) && !(sitOutsApply && isSittingOut(p, season, game.week))));
+    const roster = atDepthPositions(homeTeam, gameDayRoster(homeTeam, players.filter(p => p.teamId === game.homeTeamId && !isPlayerSuspended(p) && !(sitOutsApply && isSittingOut(p, season, game.week)))));
     if (!homeTeam?.depthChart) return roster.sort((a, b) => b.ratings.overall - a.ratings.overall);
     // Lined up so each formation slot's player starts — the 3D lineup reads
     // the first N at each position (lineup.ts).
@@ -846,7 +847,7 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
   }, [game, players, homeTeam, season, sitOutsApply]);
   const awayPlayers = useMemo(() => {
     if (!game) return [];
-    const roster = atDepthPositions(awayTeam, players.filter(p => p.teamId === game.awayTeamId && !isPlayerSuspended(p) && !(sitOutsApply && isSittingOut(p, season, game.week))));
+    const roster = atDepthPositions(awayTeam, gameDayRoster(awayTeam, players.filter(p => p.teamId === game.awayTeamId && !isPlayerSuspended(p) && !(sitOutsApply && isSittingOut(p, season, game.week)))));
     if (!awayTeam?.depthChart) return roster.sort((a, b) => b.ratings.overall - a.ratings.overall);
     // Lined up so each formation slot's player starts — the 3D lineup reads
     // the first N at each position (lineup.ts).

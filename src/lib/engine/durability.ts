@@ -1,4 +1,5 @@
 import type { Player } from '@/types';
+import { INJURY_LOG_MAX, injuryLabel, injuryOutlook, type BodyPart } from './injuryHistory';
 
 /**
  * Durability: a hidden, permanent trait that scales a player's injury chance.
@@ -56,15 +57,15 @@ export function durabilityInjuryMult(p: Pick<Player, 'id' | 'scoutingLabel'>): n
 // Injury log
 // ---------------------------------------------------------------------------
 
-export const INJURY_LOG_MAX = 10;
+export { INJURY_LOG_MAX };
 
 /** Record a new injury on the player's log (newest last, capped). */
 export function withInjuryLogged<T extends Pick<Player, 'injuryLog'>>(
   p: T,
-  injury: { type: string; weeksLeft: number },
+  injury: { type: string; weeksLeft: number; part?: BodyPart },
   season: number,
 ): T {
-  const log = [...(p.injuryLog ?? []), { season, type: injury.type, weeks: injury.weeksLeft }];
+  const log = [...(p.injuryLog ?? []), { season, type: injury.type, weeks: injury.weeksLeft, ...(injury.part ? { part: injury.part } : {}) }];
   return { ...p, injuryLog: log.slice(-INJURY_LOG_MAX) };
 }
 
@@ -80,10 +81,12 @@ export interface MedicalRead {
   riskDetail: string;
   /** What the injury log shows for the last two seasons. */
   history: string;
+  /** What his history means going forward: recurring parts, faster decline. */
+  outlook?: string[];
 }
 
 export function medicalRead(
-  p: Pick<Player, 'id' | 'scoutingLabel' | 'injuryLog' | 'injury'>,
+  p: Pick<Player, 'id' | 'scoutingLabel' | 'injuryLog' | 'injury'> & Partial<Pick<Player, 'position'>>,
   season: number,
 ): MedicalRead {
   const tier = durabilityTier(p);
@@ -101,17 +104,18 @@ export function medicalRead(
     history = 'No injuries on record over the last two seasons.';
   } else {
     const worst = recent.reduce((a, b) => (b.weeks > a.weeks ? b : a));
-    history = `${recent.length} injur${recent.length === 1 ? 'y' : 'ies'} and ${weeks} week${weeks === 1 ? '' : 's'} missed over the last two seasons (worst: ${worst.type}, ${worst.season}).`;
+    history = `${recent.length} injur${recent.length === 1 ? 'y' : 'ies'} and ${weeks} week${weeks === 1 ? '' : 's'} missed over the last two seasons (worst: ${injuryLabel(worst.type, worst.part)}, ${worst.season}).`;
   }
   if (p.injury && p.injury.weeksLeft > 0) {
-    history += ` Currently out with a ${p.injury.type} (${p.injury.weeksLeft} week${p.injury.weeksLeft === 1 ? '' : 's'} left).`;
+    history += ` Currently out with a ${injuryLabel(p.injury.type, p.injury.part)} (${p.injury.weeksLeft} week${p.injury.weeksLeft === 1 ? '' : 's'} left).`;
   }
 
+  const outlook = p.position ? injuryOutlook({ injuryLog: p.injuryLog, position: p.position }, season) : [];
   const grade: MedicalRead['grade'] =
     tier === 'fragile' ? 'red_flag'
     : tier === 'nagging' ? 'flagged'
-    : weeks >= 8 ? 'minor'
+    : weeks >= 8 || outlook.length > 0 ? 'minor'
     : 'clean';
 
-  return { grade, label: info.label, riskDetail, history };
+  return { grade, label: info.label, riskDetail, history, ...(outlook.length ? { outlook } : {}) };
 }
