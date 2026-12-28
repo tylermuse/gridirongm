@@ -19,7 +19,7 @@ import { pickRusher, pickInterceptor, pickReceiver, pickSacker, pickTackler, pic
 import type { PlayCallType } from './playCall';
 import { playerAvailable, fieldGoalMakeProbability, stripSackLossChance, catchFumbleLossChance } from './simulate';
 import { getBestReturner } from './specialTeams';
-import { lateGameDeepShare, lateGameMaxRunChance } from './lateGame';
+import { hailMaryOdds, isHailMarySituation, lateGameDeepShare, lateGameMaxRunChance } from './lateGame';
 import {
   CLOCK_STOPPED_TAIL, catchOutOfBoundsNote, oobRunoffSecs, oobStopsClockUntilSnap, rollCatchOutOfBounds, rollRunOutOfBounds,
   runOutOfBoundsNote, type OobSituation,
@@ -848,6 +848,51 @@ export function createLiveCoachEngine(
     }
   }
 
+  /**
+   * A Hail Mary: the last play of a half, heaved to the end zone from 30 to 60 yards out (lateGame.ts, shared with
+   * the watch-live engine). Rarely caught, sometimes picked; an incompletion or a pick runs the clock out. A touchdown
+   * is scored like any other here (the try and the kickoff follow).
+   */
+  function runHailMary(events: PlayEvent[]) {
+    const ok = offKey();
+    const dk = defKey();
+    const toGoal = 100 - state.fieldPos;
+    const odds = hailMaryOdds(rating(ok.qb, 'throwing', 70), toGoal);
+    const target = pickReceiver(ok.wrs, ok.tes, []) ?? ok.wr1;
+    const qbName = nameOrFallback(ok.qb, 'the QB');
+    const recName = nameOrFallback(target, 'the receiver');
+    const roll = Math.random();
+    if (roll < odds.touchdown) {
+      events.push(makeEvent('pass_complete', `🙏 HAIL MARY! ${qbName} heaves it deep to the end zone and ${recName} comes down with it — a ${toGoal}-yard TOUCHDOWN!`, toGoal, true));
+      bump(ok.qb, { passAttempts: 1, passCompletions: 1, passYards: toGoal, passTDs: 1 });
+      bump(target, { targets: 1, receptions: 1, receivingYards: toGoal, receivingTDs: 1 });
+      handleTouchdown(events, state.possession === userSide);
+      return;
+    }
+    if (roll < odds.touchdown + odds.interception) {
+      const interceptor = pickInterceptor(dk.cbs, dk.safeties, []) ?? dk.cb1;
+      const ev = makeEvent('interception', `🙏 Hail Mary! ${qbName} heaves it deep for the end zone — INTERCEPTED by ${nameOrFallback(interceptor, 'the corner')}.`, 0, false);
+      events.push(ev);
+      bump(ok.qb, { passAttempts: 1, interceptions: 1 });
+      bump(interceptor, { defensiveINTs: 1 });
+      // Caught in the end zone, a few yards deep.
+      turnoverReturn(events, 'interception', ev, 100 + 1 + Math.floor(Math.random() * 6));
+    } else {
+      const breaker = Math.random() < 0.7 ? pickPassDefender(dk) : null;
+      const breakLine = breaker ? ` is knocked away by ${nameOrFallback(breaker, 'the defender')}.` : '';
+      events.push({
+        ...makeEvent('pass_incomplete', `🙏 Hail Mary! ${qbName} heaves it deep for ${recName} in the end zone — the pass${breakLine || ' falls incomplete.'}`, 0, false),
+        ...(breakLine ? { defNote: breakLine } : {}),
+      });
+      bump(ok.qb, { passAttempts: 1 });
+      bump(target, { targets: 1 });
+      bump(breaker, { passDeflections: 1 });
+    }
+    // The clock ran out while the ball was in the air.
+    state.timeSecs = 0;
+    state.pendingRunoff = 0;
+  }
+
   function handleTouchdown(events: PlayEvent[], isUserTd = false) {
     if (twoPointTry) { twoPointTry = false; twoPointResolved = true;
       addScore(2);
@@ -1361,9 +1406,13 @@ export function createLiveCoachEngine(
     }
 
     // No call from the user: the offense decides for itself whether to kick, punt or run a play (autoDecision).
+    // Last play of a half, too far out for a normal throw: an offense with no call heaves it (a team in range that
+    // needs three still kicks; a punt here would only end the half).
+    const scoreDiffNow = state.possession === 'home' ? state.homeScore - state.awayScore : state.awayScore - state.homeScore;
+    const hailMary = !userCall && isHailMarySituation({ quarter: state.quarter, timeSecs: state.timeSecs, overtime: state.overtime, scoreDiff: scoreDiffNow, fieldPos: state.fieldPos });
     if (!userCall) {
       const decision = autoDecision(state.timeSecs);
-      if (decision !== 'play') {
+      if (decision !== 'play' && !(hailMary && decision === 'punt')) {
         markOtSnap();
         if (decision === 'field_goal') runFieldGoal(events);
         else runPunt(events);
@@ -1425,7 +1474,8 @@ export function createLiveCoachEngine(
     if (userCall) { recentCalls.push(playType); if (recentCalls.length > TENDENCY_WINDOW) recentCalls.shift(); }
     const snapIdx = events.length;
     markOtSnap();
-    if (playType === 'run') runRunPlay(events, userCall === 'run' ? 'rb' : undefined, callPrefix, mod);
+    if (hailMary) runHailMary(events);
+    else if (playType === 'run') runRunPlay(events, userCall === 'run' ? 'rb' : undefined, callPrefix, mod);
     else if (playType === 'qb_run') runRunPlay(events, 'qb', callPrefix, mod);
     else if (playType === 'pass_short') runPassPlay(events, 'short', callPrefix, mod);
     else if (playType === 'pass_deep') runPassPlay(events, 'deep', callPrefix, mod);
