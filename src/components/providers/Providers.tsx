@@ -3,6 +3,7 @@
 import { type ReactNode } from 'react';
 import { SubscriptionProvider } from './SubscriptionProvider';
 import { PendingMockSaver } from '@/components/mock/PendingMockSaver';
+import { UpgradeOffer } from '@/components/UpgradeOffer';
 import { useInteractionTracking, usePageView } from '@bs/core/analytics';
 
 function PageViewTracker() {
@@ -17,6 +18,7 @@ export function Providers({ children }: { children: ReactNode }) {
       <PageViewTracker />
       <PendingMockSaver />
       {children}
+      <UpgradeOffer />
     </SubscriptionProvider>
   );
 }

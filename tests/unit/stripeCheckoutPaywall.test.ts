@@ -55,4 +55,22 @@ describe('checkout route paywall attribution', () => {
     const froms = sessionsCreate.mock.calls.map(c => (c[0] as { metadata: Record<string, string> }).metadata.paywall_from);
     expect(froms).toEqual(['unknown', 'unknown']);
   });
+
+  it('sends an in-place buyer back to the page they were on', async () => {
+    await post({ priceId: 'price_premium', from: 'draft_scout_out', returnTo: '/draft' });
+    const args = sessionsCreate.mock.calls[0][0] as { success_url: string; cancel_url: string };
+    expect(args.success_url).toMatch(/\/draft\?subscription=success&offer=draft_scout_out&session_id=\{CHECKOUT_SESSION_ID\}$/);
+    expect(args.cancel_url).toMatch(/\/draft\?upgrade=canceled&offer=draft_scout_out$/);
+  });
+
+  it('ignores a returnTo that is not a plain path on this site', async () => {
+    for (const returnTo of ['//evil.test', 'https://evil.test', '/draft?x=1', '/a/../b', 42]) {
+      await post({ priceId: 'price_premium', from: 'sidebar', returnTo });
+    }
+    for (const call of sessionsCreate.mock.calls) {
+      const args = call[0] as { success_url: string; cancel_url: string };
+      expect(args.success_url).toMatch(/\/settings\?subscription=success&session_id=/);
+      expect(args.cancel_url).toMatch(/\/pricing\?subscription=canceled$/);
+    }
+  });
 });

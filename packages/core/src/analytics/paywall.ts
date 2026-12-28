@@ -2,7 +2,8 @@
  * @bs/core/analytics/paywall — which upsell sent a player to /pricing.
  *
  * Every in-app link to /pricing carries `?from=<source>`. The pricing page
- * fires `pricing_viewed { from }`, passes the source to checkout, and checkout
+ * fires `pricing_viewed { from }` (so does the in-place offer, UpgradeOffer,
+ * with `inline: true`: the same funnel step without leaving the page), passes the source to checkout, and checkout
  * stamps it on the Stripe subscription (`paywall_from`) and on the
  * `checkout_started` / `checkout_completed` rows. /admin/analytics then ranks
  * paywalls by how many views they turn into paid subscriptions.
@@ -30,7 +31,11 @@ export type PaywallSource =
   | 'spotlight_callin'
   | 'draft_intel'
   | 'draft_points'
+  | 'draft_scout_out'
   | 'fa_intel'
+  | 'fa_points'
+  | 'pregame_show'
+  | 'halftime_report'
   | 'gm_call'
   | 'trades_gm_call'
   // Football 3D live sim (game page), from its upsell reason
@@ -70,4 +75,15 @@ export function pricingHref(from: PaywallSource | (string & {}), extra?: Record<
   const slug = from.toLowerCase().replace(/[^a-z0-9_]+/g, '_').slice(0, 40) || 'unknown';
   const params = new URLSearchParams({ from: slug, ...(extra ?? {}) });
   return `/pricing?${params.toString()}`;
+}
+
+/**
+ * Where checkout should send a player back to when they bought from an
+ * in-place offer (UpgradeOffer) instead of the pricing page: a plain path on
+ * this site, or null. No query, hash, scheme or `//`, so it can be appended to
+ * the app URL without becoming a redirect somewhere else.
+ */
+export function safeReturnPath(raw: unknown): string | null {
+  if (typeof raw !== 'string' || raw.length > 200) return null;
+  return /^\/(?!\/)[A-Za-z0-9_\-./~%]*$/.test(raw) && !raw.includes('..') ? raw : null;
 }

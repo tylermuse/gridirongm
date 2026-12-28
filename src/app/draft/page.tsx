@@ -29,6 +29,7 @@ import { FullEvalContent } from '@/components/draft/FullEvalContent';
 import { TradePickModal } from '@/components/draft/TradePickModal';
 import { DraftCallCards } from '@/components/draft/DraftCallCards';
 import { pricingHref } from '@bs/core/analytics/paywall';
+import { openUpgradeOffer } from '@/lib/upgradeOffer';
 
 function ratingColor(val: number): string {
   if (val >= 80) return 'text-green-600';
@@ -1838,9 +1839,9 @@ export default function DraftPage() {
                       </div>
                       <span className="text-xs font-bold">{ss.scoutPoints ?? 0}/{ss.maxScoutPoints ?? 0}</span>
                       {(ss.scoutPoints ?? 0) === 0 && tier === 'free' && (
-                        <Link href={pricingHref('draft_points')} className="ml-1 text-[10px] font-bold text-blue-600 hover:underline">
+                        <button onClick={() => openUpgradeOffer('draft_points')} className="ml-1 text-[10px] font-bold text-blue-600 hover:underline">
                           Need more? →
-                        </Link>
+                        </button>
                       )}
                     </>
                   )}
@@ -2058,7 +2059,7 @@ export default function DraftPage() {
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
-                                if (outOfPoints) { router.push(pricingHref('draft_scout_out')); return; }
+                                if (outOfPoints) { openUpgradeOffer('draft_scout_out'); return; }
                                 const ok = scoutPlayer(player.id);
                                 if (ok) setExpandedProspectId(player.id);
                               }}
