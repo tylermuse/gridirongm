@@ -86,6 +86,19 @@ describe('GM call engine', () => {
       expect(buildGmPersona(winNowOwner, 'k').archetype).toBe('impatient');
       for (const t of base.teams) expect(GM_VOICES).toContain(buildGmPersona(t, 'k').voice);
     });
+
+    it('gives each GM a voice that goes with their first name, from the four natural ones', () => {
+      const men = ['Walt', 'Dale', 'Marv', 'Glen', 'Russ', 'Hank', 'Lyle', 'Curt', 'Norm', 'Vern', 'Wade', 'Boyd'];
+      const seen = new Set<string>();
+      for (const seed of ['a', 'b', 'c']) {
+        for (const t of base.teams) {
+          const p = buildGmPersona(t, seed);
+          seen.add(p.voice);
+          expect(men.includes(p.name.split(' ')[0]) ? ['cedar', 'ash'] : ['marin', 'coral']).toContain(p.voice);
+        }
+      }
+      expect([...seen].sort()).toEqual(['ash', 'cedar', 'coral', 'marin']);
+    });
   });
 
   describe('context packet and prompt', () => {
@@ -114,6 +127,21 @@ describe('GM call engine', () => {
       expect(prompt).toContain('end_call with reason off_topic');
       expect(prompt).toMatch(/never claim to be, imitate or sound like any real person/);
       expect(GM_CALL_TOOLS.map(t => t.name)).toEqual(['set_offer', 'get_counter', 'request_confirmation', 'end_call']);
+    });
+
+    it('tells the GM how to sound, and hands it no stock line to repeat', () => {
+      const spoken = buildGmInstructions(persona, ctx, acceptedDeal());
+      expect(spoken).toContain('HOW YOU TALK:');
+      expect(spoken).toContain(`WHO YOU ARE: ${persona.style}`);
+      expect(spoken).toContain('never use the same opener, acknowledgment or phrasing twice');
+      // The old prompt's sample lines came back word for word on every offer.
+      expect(spoken).not.toMatch(/Hang on\.|Let me look\.|Jake Ferguson/);
+      // A long "let me look" line delays the verdict (measured 2026-12-28: 5-6 s against 3.7-4.7 s).
+      expect(spoken).toContain('two to five words and NO MORE');
+      const typed = buildGmInstructions(persona, ctx, acceptedDeal(), 'outgoing', 'text');
+      expect(typed).toContain('HOW YOU WRITE:');
+      expect(typed).not.toContain('HOW YOU TALK:');
+      expect(typed).toContain('trading messages with another GM');
     });
   });
 

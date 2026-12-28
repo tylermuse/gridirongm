@@ -148,9 +148,13 @@ describe('what the browser posts', () => {
     expect(String(voice.instructions)).toContain('Kyle Pitts');
     expect((voice.tools as { name: string }[]).map(t => t.name)).toEqual(['set_offer', 'get_counter', 'request_confirmation', 'end_call']);
     expect((voice.audio as { output: { voice: string } }).output.voice).toBe('cedar');
+    // Waits for the caller to sound finished, so a pause mid-offer does not get cut off.
+    expect((voice.audio as { input: { turn_detection: { type: string } } }).input.turn_detection.type).toBe('semantic_vad');
+    expect(String(voice.instructions)).toContain('HOW YOU TALK:');
     const text = buildRealtimeSession({ ...r.value, mode: 'text' }, 'gpt-realtime-2.1') as Record<string, unknown>;
     expect(text.output_modalities).toEqual(['text']);
     expect(text.audio).toBeUndefined();
+    expect(String(text.instructions)).toContain('HOW YOU WRITE:');
   });
 
   it('parses a call end, clamping numbers and defaulting an unknown outcome to error', () => {

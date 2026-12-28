@@ -25,36 +25,31 @@ export interface GmPersona {
   strategy: TeamStrategy;
 }
 
-const ARCHETYPES: Record<GmArchetype, { label: string; style: string; patience: number; voices: GmVoice[] }> = {
+const ARCHETYPES: Record<GmArchetype, { label: string; style: string; patience: number }> = {
   shark: {
     label: 'shark',
-    style: 'Sharp and competitive. Enjoys the haggle, pokes at weak offers, never sounds desperate.',
+    style: 'Sharp and competitive. Enjoys the haggle, pokes at weak offers, never sounds desperate. Talks quick and confident, teases a little, and goes quiet and amused when an offer is bad.',
     patience: 3,
-    voices: ['ash', 'cedar'],
   },
   by_the_book: {
     label: 'by the book',
-    style: 'Measured and procedural. Talks about fit, contracts and the cap. Polite, never rushed, never flashy.',
+    style: 'Measured and procedural. Talks about fit, contracts and the cap. Polite, never rushed, never flashy. Thinks out loud before answering, chooses words with care, and rarely raises the temperature.',
     patience: 4,
-    voices: ['sage', 'verse'],
   },
   friendly_firm: {
     label: 'friendly but firm',
-    style: 'Warm and easygoing with a bit of humor, but does not give ground on value.',
+    style: 'Warm and easygoing with a bit of humor, but does not give ground on value. Chatty, laughs easily, sounds glad you called, and says no like a friend would.',
     patience: 4,
-    voices: ['marin', 'coral'],
   },
   impatient: {
     label: 'impatient',
-    style: 'Busy and clipped. Wants a real offer fast and says so. Short sentences.',
+    style: 'Busy and clipped. Wants a real offer fast and says so. Short sentences. Sounds like someone with another call waiting: blunt, a little gruff, sighs at time-wasting.',
     patience: 2,
-    voices: ['ballad', 'echo'],
   },
   rebuilding_realist: {
     label: 'rebuilding realist',
-    style: 'Plain-spoken about where the team is. Likes young players and picks, open to moving veterans.',
+    style: 'Plain-spoken about where the team is. Likes young players and picks, open to moving veterans. Unhurried and candid, a bit wry about the losing, with no ego about it.',
     patience: 3,
-    voices: ['cedar', 'alloy'],
   },
 };
 
@@ -66,6 +61,18 @@ export function archetypeProfile(archetype: GmArchetype): { label: string; style
   const { label, style, patience } = ARCHETYPES[archetype];
   return { label, style, patience };
 }
+
+/**
+ * The voice goes with the first name, so "Joan" never answers in a man's voice.
+ * Only the four most natural built-in voices are used (2026-12-28): cedar and
+ * marin are the two OpenAI recommends, with ash and coral for variety. alloy,
+ * echo, sage, verse and ballad are no longer assigned; the admin test page
+ * (/admin/gm-call) still lists every voice for a listen.
+ */
+const MALE_VOICES: GmVoice[] = ['cedar', 'ash'];
+const FEMALE_VOICES: GmVoice[] = ['marin', 'coral'];
+/** FIRST_NAMES holds the men's names first, then the women's. */
+const MALE_NAME_COUNT = 12;
 
 // Invented combinations. Checked against the league's coaches at build time,
 // and rerolled on a match, so a real-roster league never gets a real name.
@@ -118,11 +125,14 @@ export function buildGmPersona(
 
   const reserved = new Set((opts.reservedNames ?? []).map(normalize));
   let name = '';
+  let firstNameIndex = 0;
   for (let k = 0; k < FIRST_NAMES.length * LAST_NAMES.length; k++) {
     const hk = hash(`${leagueSeed}|${team.id}|${k}`);
     const candidate = `${FIRST_NAMES[hk % FIRST_NAMES.length]} ${LAST_NAMES[(hk >>> 8) % LAST_NAMES.length]}`;
-    if (!reserved.has(normalize(candidate))) { name = candidate; break; }
+    if (!reserved.has(normalize(candidate))) { name = candidate; firstNameIndex = hk % FIRST_NAMES.length; break; }
   }
+
+  const voices = firstNameIndex < MALE_NAME_COUNT ? MALE_VOICES : FEMALE_VOICES;
 
   return {
     teamId: team.id,
@@ -131,7 +141,7 @@ export function buildGmPersona(
     archetypeLabel: spec.label,
     style: spec.style,
     startingPatience: spec.patience,
-    voice: spec.voices[(h >>> 4) % spec.voices.length],
+    voice: voices[(h >>> 4) % voices.length],
     strategy,
   };
 }
