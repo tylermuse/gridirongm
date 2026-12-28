@@ -112,8 +112,8 @@ FREE AGENCY
 - Why an offer fails: it is too far below his asking price (he may counter a few times, then walk away), you do not have the cap space, or he shows a red "Refuses" badge and will not talk to your team (some of those soften later in free agency).
 - If you are over the salary cap you can only sign players at the league minimum.
 - You can also sign free agents during the regular season on the same page (titled "Sign Free Agents"). The page is closed during the playoffs, re-signing and the draft.
-- Intel Reports (offseason free agency): expand a player's row and click "Run Intel Report (1 pt)" to see his true asking price and who else is interested. Free accounts get 3 per free agency, Premium 9.
-- The "Fit" column in the free agent table (hidden on a phone) is your front office's read on how well he fits your roster: 🎯 Must Sign, ✅ Strong Target, 🤔 Worth Considering, 📋 Depth Only, ❌ Pass. It costs no intel points; hover the icon for his fit score. The full evaluation is inside his Intel Report.
+- Scout Reports (offseason free agency, formerly Intel Reports): expand a player's row and click "Scout (1 pt)" to see if he will sign, his asking price, a medical read (how injury-prone he is) and his rating outlook. "More detail" has the market and agent. Free accounts get 3 per free agency, Premium 9.
+- The "Fit" column in the free agent table (hidden on a phone) is your front office's read on how well he fits your roster: 🎯 Must Sign, ✅ Strong Target, 🤔 Worth Considering, 📋 Depth Only, ❌ Pass. It costs no scout points; hover the icon for his fit score. The full evaluation is under "More detail" in his Scout Report.
 - Retired players: Free Agency page, "Retired Players" tab, "Bring Back". It is a 1-year minimum deal, limited to one player per season.
 
 DRAFT
@@ -160,7 +160,7 @@ STARTING A LEAGUE
 ACCOUNT AND PREMIUM
 - You do not need an account to play. Sign in (Google, or email and password) for Premium, cloud saves and GM Rankings.
 - Signing up with email and password sends a confirmation link you must click before you can sign in. If it does not arrive, check spam, then click "Resend email" under the message on the sign-in page (one a minute). Signing in before confirming shows the same "Resend email" link.
-- Free includes the whole game. Premium removes ads (including the commercial breaks in 3D games) and adds more scout points and intel reports, AI-written Spotlight and weekly recaps, Team Spotlight episodes, and open questions in the Booth. Current price and details are on the Pricing page.
+- Free includes the whole game. Premium removes ads (including the commercial breaks in 3D games) and adds more scout points and free-agent scout reports, AI-written Spotlight and weekly recaps, Team Spotlight episodes, and open questions in the Booth. Current price and details are on the Pricing page.
 - Subscribe with "⚡ Upgrade to Premium" in the sidebar or on the Pricing page. Manage or cancel under Settings, "Account", "Manage subscription".
 - One Premium subscription covers both BS Football and BS Hoops.
 

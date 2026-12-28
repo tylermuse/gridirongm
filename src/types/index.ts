@@ -171,6 +171,9 @@ export interface Player {
   playingThroughInjury?: boolean;
   /** Currently on Injured Reserve */
   onIR: boolean;
+  /** Past injuries, newest last (capped). Optional: saves from before the
+   *  log existed simply start with no history. */
+  injuryLog?: { season: number; type: string; weeks: number }[];
   /** Projected draft rank (noisy media perception, set at draft class creation) */
   projectedRank?: number;
   /** Whether the player is holding out for a new contract */
@@ -1065,6 +1068,12 @@ export interface LeagueState {
       salaryDiscount: number;
       patienceBonus: number;
       overridesRefusal: boolean;
+      /** Rating outlook + medical read. Optional: reports run before these
+       *  existed (mid-free-agency saves) don't have them. */
+      outlook?: import('@/lib/engine/devOutlook').DevOutlook;
+      medical?: import('@/lib/engine/durability').MedicalRead;
+      /** One-line pass/pursue call. */
+      verdict?: { call: 'pursue' | 'fair_price' | 'short_deal' | 'pass'; text: string };
     }>;
   };
 }
