@@ -33,6 +33,8 @@ import { resetUsedNames } from '../data/names';
 import { generateSchedule } from './schedule';
 import { simulateGame, generateBettingLine } from './simulate';
 import { developPlayers, POSITION_AGING } from './development';
+import { durabilityInjuryMult, withInjuryLogged, medicalRead } from './durability';
+import { projectDevelopment } from './devOutlook';
 import { generateWeeklyRecap } from './recap';
 import { checkAchievements } from './achievements';
 import { estimateSalary, LEAGUE_MINIMUM_SALARY, capInflationFactor, maxReasonableAAV, accoladePremium, accoladeFloor, askCeiling } from './salary';
@@ -764,11 +766,8 @@ function rollReInjuries(
       body: `${p.firstName} ${p.lastName} aggravated an existing ${p.injury.type} in ${gameLabel} and now has a ${nextTier.type}. Expected to miss ${newWeeks} week${newWeeks > 1 ? 's' : ''}.`,
       isUserTeam: p.teamId === userTeamId,
     }));
-    return {
-      ...p,
-      injury: { type: nextTier.type, weeksLeft: newWeeks },
-      playingThroughInjury: false,
-    };
+    const reInjury = { type: nextTier.type, weeksLeft: newWeeks };
+    return withInjuryLogged({ ...p, injury: reInjury, playingThroughInjury: false }, reInjury, season);
   });
   return { players: newPlayers, news };
 }
@@ -805,8 +804,9 @@ function generateInjuries(
     let chance = 0.0085;
     if (p.age >= 30) chance *= 1.3;
     if (p.ratings.stamina < 60) chance *= 1.2;
-    // PRD-07: injury history label → 20% higher first-year chance
-    if (p.scoutingLabel === 'Injury history' && p.experience <= 1) chance *= 1.2;
+    // Hidden durability trait (0.6×–1.8×, league average ~1.0). Also covers
+    // the "Injury history" draft label, which pins a player to a bad tier.
+    chance *= durabilityInjuryMult(p);
     if (Math.random() < chance) {
       injuries.set(p.id, rollInjuryType());
     }
@@ -2820,7 +2820,9 @@ function simulateOneWeek(state: LeagueState): { patch: Record<string, unknown>; 
       }
     }
     const newInj = newInjuries.get(p.id);
-    if (newInj && !injury) injury = newInj;
+    if (newInj && !injury) {
+      return withInjuryLogged({ ...p, injury: newInj, playingThroughInjury }, newInj, state.season);
+    }
     return { ...p, injury, playingThroughInjury };
   });
 
@@ -3859,7 +3861,7 @@ export const useGameStore = create<GameStore>()(
         }
         const injuredPlayers = state.players.map(p => {
           const newInj = filteredInjuries.get(p.id);
-          if (newInj && !p.injury) return { ...p, injury: newInj };
+          if (newInj && !p.injury) return withInjuryLogged({ ...p, injury: newInj }, newInj, state.season);
           return p;
         });
 
@@ -9148,9 +9150,42 @@ export const useGameStore = create<GameStore>()(
         };
         const dealPathDetail = pickBySeed(dealPathDetails[dealPath], seed + 7);
 
+        // ── Rating outlook: the real development roll, run many times ──
+        const outlookSettings = state.leagueSettings ?? DEFAULT_LEAGUE_SETTINGS;
+        const outlook = projectDevelopment(player, {
+          progressionMult: outlookSettings.progressionRate / 100,
+          regressionMult: outlookSettings.regressionRate / 100,
+          coachMult: positionCoachDevMultiplier(userTeam.coaches, player.position),
+        });
+
+        // ── Medical: hidden durability tier + injury log ──
+        const medical = medicalRead(player, state.season);
+        const medicalRisk = medical.grade === 'flagged' || medical.grade === 'red_flag';
+
+        // ── Verdict: one line on the risk of signing him ──
+        let verdict: { call: 'pursue' | 'fair_price' | 'short_deal' | 'pass'; text: string };
+        if (willingness === 'not_interested') {
+          verdict = { call: 'pass', text: 'Pass. He has no interest in signing here.' };
+        } else if (outlook.trend === 'cliff' && medicalRisk) {
+          verdict = { call: 'pass', text: 'Pass. Declining fast and a medical risk on top of it.' };
+        } else if (outlook.retireRisk >= 0.5) {
+          verdict = { call: 'short_deal', text: `One-year deal only. About a ${Math.round(outlook.retireRisk * 100)}% chance he retires within three seasons.` };
+        } else if (outlook.trend === 'cliff') {
+          verdict = { call: 'short_deal', text: `One-year deal only. Expected to lose about ${Math.max(1, player.ratings.overall - outlook.threeYearOvr)} OVR over three seasons.` };
+        } else if (medical.grade === 'red_flag') {
+          verdict = { call: 'short_deal', text: 'Keep the deal short and carry a backup. He gets hurt a lot.' };
+        } else if (outlook.trend === 'declining' || medical.grade === 'flagged') {
+          verdict = { call: 'fair_price', text: 'Fine at market price. Do not overpay or add years.' };
+        } else if (outlook.trend === 'rising') {
+          verdict = { call: 'pursue', text: 'Pursue. Still improving and healthy, so extra years are a plus.' };
+        } else {
+          verdict = { call: 'pursue', text: 'Pursue. Steady and healthy, a safe signing at the closing offer.' };
+        }
+
         // ── Concerns ──
         const concerns: string[] = [];
-        if (player.ratings.stamina < 60) concerns.push('Durability concerns — low stamina rating may lead to injuries.');
+        if (medicalRisk) concerns.push(`${medical.label}. ${medical.riskDetail}`);
+        if (outlook.retireRisk >= 0.25) concerns.push(`About a ${Math.round(outlook.retireRisk * 100)}% chance he retires within three seasons.`);
         if (player.age >= 32) concerns.push('Age-related decline is a real risk at ' + player.age + ' years old.');
         if (player.age >= 35) concerns.push('Retirement could come at any time. Short-term investment only.');
         if (mood < 40) concerns.push('Locker room red flag — low morale could spread to teammates.');
@@ -9164,7 +9199,7 @@ export const useGameStore = create<GameStore>()(
         const pName = `${player.firstName} ${player.lastName}`;
         const blurbTemplates = [
           `${pName} is a ${willingness} target with a ${marketHeat.replace('_', ' ')} market. His priority is ${priority}${priorityAligned ? ' (aligned with your team)' : ''}. Best path: offer ~$${closingSalary}M/yr.`,
-          `Intel summary on ${pName}: ${willingness} to sign, ${marketHeat.replace('_', ' ')} demand, ${agentStyle} agent. ${priorityAligned ? 'Your team fits his priorities.' : 'Priority mismatch — may need to overpay.'} Target: $${closingSalary}M.`,
+          `Scout summary on ${pName}: ${willingness} to sign, ${marketHeat.replace('_', ' ')} demand, ${agentStyle} agent. ${priorityAligned ? 'Your team fits his priorities.' : 'Priority mismatch — may need to overpay.'} Target: $${closingSalary}M.`,
           `${pName} (${player.position}, ${ovr} OVR): ${dealPath} deal path. ${competingTeams.length > 0 ? 'Competing with ' + competingTeams.join(', ') + '.' : 'No known competition.'} ${priorityAligned ? 'Strong fit.' : 'Fit concerns.'}`,
         ];
         const intelBlurb = pickBySeed(blurbTemplates, seed + 8);
@@ -9200,6 +9235,9 @@ export const useGameStore = create<GameStore>()(
           salaryDiscount,
           patienceBonus,
           overridesRefusal,
+          outlook,
+          medical,
+          verdict,
         };
 
         // Remove from faRefusals if intel overrides

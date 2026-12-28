@@ -43,9 +43,9 @@ const COPY: Record<OfferKind, { icon: string; title: string; body: string; done:
   },
   intel: {
     icon: '🕵️',
-    title: "You're out of intel reports",
-    body: `Premium gives you ${PREMIUM.intelReports} intel reports every offseason. Upgrade now and ${MORE_INTEL} more are added to this one.`,
-    done: `${MORE_INTEL} more intel reports are ready to use.`,
+    title: "You're out of scout reports",
+    body: `Premium gives you ${PREMIUM.intelReports} free-agent scout reports every offseason. Upgrade now and ${MORE_INTEL} more are added to this one.`,
+    done: `${MORE_INTEL} more scout reports are ready to use.`,
   },
   audio: {
     icon: '🔊',
@@ -68,7 +68,7 @@ const COPY: Record<OfferKind, { icon: string; title: string; body: string; done:
   season: {
     icon: '📅',
     title: 'One season down. Make the next one bigger.',
-    body: `Premium gives you ${PREMIUM.scoutPoints} scout points for the draft, ${PREMIUM.intelReports} intel reports in free agency and the live audio broadcast all season.`,
+    body: `Premium gives you ${PREMIUM.scoutPoints} scout points for the draft, ${PREMIUM.intelReports} scout reports in free agency and the live audio broadcast all season.`,
     done: 'Premium is on for the new season.',
   },
 };
@@ -86,7 +86,7 @@ function alsoIncluded(kind: OfferKind): string[] {
     'No ads',
     !covered.includes('audio') && 'Live audio broadcast of every game',
     !covered.includes('scout') && `${PREMIUM.scoutPoints} scout points every draft`,
-    !covered.includes('intel') && `${PREMIUM.intelReports} free-agent intel reports`,
+    !covered.includes('intel') && `${PREMIUM.intelReports} free-agent scout reports`,
     'AI commentary on every game',
     `${PODCAST_CREDITS_PER_MONTH.premium} Team Spotlight episodes a month`,
   ].filter((x): x is string => !!x);

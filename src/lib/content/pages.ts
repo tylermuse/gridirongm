@@ -1240,7 +1240,7 @@ export const seoPages: SEOPage[] = [
 <p>BS Football trades some of that raw configurability for speed and clarity. The information you need is surfaced on cards instead of tables, the draft has real uncertainty because scout points are limited, and you can be making your first pick within a minute of opening the page. For many players, that difference decides whether they actually stick with a franchise past the first season.</p>
 
 <h2>Price and Platform</h2>
-<p>Front Office Football Nine is a paid Windows game ($29.99 on Steam at the time of writing; the previous version, Front Office Football Eight, is $19.99). BS Football is free in any modern browser, including on phones and tablets, with an optional Premium tier that removes ads and adds extra scouting points, free-agent intel reports, and Team Spotlight show episodes. Mac, Chromebook, and mobile players can play BS Football without workarounds.</p>
+<p>Front Office Football Nine is a paid Windows game ($29.99 on Steam at the time of writing; the previous version, Front Office Football Eight, is $19.99). BS Football is free in any modern browser, including on phones and tablets, with an optional Premium tier that removes ads and adds extra scouting points, free-agent scout reports, and Team Spotlight show episodes. Mac, Chromebook, and mobile players can play BS Football without workarounds.</p>
 
 <h2>Multiplayer</h2>
 <p>If running a league against friends is the main thing you want, Front Office Football wins outright: its commissioner-run leagues support up to 32 human GMs. BS Football is a single-player franchise game today.</p>

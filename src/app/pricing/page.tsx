@@ -13,7 +13,7 @@ const PREMIUM_FEATURES = [
   'AI commentary on every game',
   `${PODCAST_CREDITS_PER_MONTH.premium} Team Spotlight episodes a month (video show or podcast) — need more? ${EPISODE_PACK.credits} extra for ${EPISODE_PACK.priceLabel}, anytime`,
   '30 scout points per draft (3× the free allotment)',
-  '9 free-agent intel reports (3× the free allotment)',
+  '9 free-agent scout reports (3× the free allotment)',
   'Cancel anytime — Stripe Customer Portal',
 ];
 
@@ -25,7 +25,7 @@ const FREE_FEATURES = [
   'Custom league settings',
   'Multiple leagues & unlimited saves',
   '10 scout points per draft',
-  '3 free-agent intel reports',
+  '3 free-agent scout reports',
 ];
 
 const FREE_LIMITATIONS = [

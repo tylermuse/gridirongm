@@ -458,11 +458,11 @@ export default function FreeAgencyPage() {
     setNegotiation(null);
   }
 
-  /** A free agent's intel report (or the button to run one): under his table
+  /** A free agent's scout report (or the button to run one): under his table
    *  row, and inside the phone offer sheet. */
   const renderAgentDetails = (p: Player, salary: number) => (
     <>
-                            {/* Intel Report — no report yet. */}
+                            {/* Scout report — not run yet. */}
                             {effectivePursuitState && !effectivePursuitState.intelReports[p.id] && (() => {
                               const points = effectivePursuitState.pursuitPoints ?? 0;
                               const outOfPoints = points < 1;
@@ -470,25 +470,28 @@ export default function FreeAgencyPage() {
                               return (
                                 <div className="mt-3 border-t border-[var(--border)] pt-3">
                                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                                    <span className="text-xs font-bold text-[var(--text-sec)] uppercase tracking-wider">Intel Report</span>
+                                    <span className="text-xs text-[var(--text-sec)]">
+                                      <span className="font-bold uppercase tracking-wider">Scout him</span>
+                                      <span className="hidden sm:inline"> · will he sign, his price, medical and rating outlook</span>
+                                    </span>
                                     {!outOfPoints ? (
                                       <button
                                         onClick={(e) => { e.stopPropagation(); intelReportFA(p.id); }}
                                         className="px-3 py-1.5 text-xs font-bold text-white bg-purple-600 rounded-lg hover:bg-purple-700"
                                       >
-                                        Run Intel Report (1 pt)
+                                        Scout (1 pt)
                                       </button>
                                     ) : isFreeTier ? (
                                       <button
                                         onClick={(e) => { e.stopPropagation(); openUpgradeOffer('fa_intel'); }}
                                         className="px-3 py-1.5 text-xs font-bold text-white bg-purple-600 rounded-lg hover:bg-purple-700 inline-flex items-center gap-1"
-                                        title="You've used all 3 free intel reports. Upgrade to get 9 per period."
+                                        title="You've used all 3 free scout reports. Upgrade to get 9 per period."
                                       >
-                                        Upgrade for 9 intel reports →
+                                        Upgrade for 9 scout reports →
                                       </button>
                                     ) : (
                                       <span className="px-3 py-1.5 text-xs font-bold text-[var(--text-sec)] bg-[var(--surface-2)] rounded-lg cursor-not-allowed">
-                                        Out of intel reports
+                                        Out of scout reports
                                       </span>
                                     )}
                                   </div>
@@ -496,32 +499,73 @@ export default function FreeAgencyPage() {
                               );
                             })()}
 
-                            {/* Intel Report — full content. Only renders for premium since
-                                free users can never trigger intelReportFA. */}
+                            {/* Scout report. The four things that decide pass-or-pursue stay
+                                on the card; negotiation detail sits behind "More detail". */}
                             {effectivePursuitState?.intelReports[p.id] && (() => {
                               const report = effectivePursuitState.intelReports[p.id];
                               const priorityIcons: Record<string, string> = { money: '💰', winning: '🏆', role: '🎯', loyalty: '🏠' };
+                              const { outlook, medical, verdict } = report;
+                              const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
+                              const threeYearDelta = outlook ? outlook.threeYearOvr - p.ratings.overall : 0;
+                              const trendLabel = { rising: '↗ Rising', steady: '→ Steady', declining: '↘ Declining', cliff: '⤵ Cliff risk' };
+                              const trendColor = { rising: 'text-green-600', steady: 'text-[var(--text)]', declining: 'text-amber-600', cliff: 'text-red-600' };
+                              const medicalColor = { clean: 'text-green-600', minor: 'text-amber-600', flagged: 'text-amber-600', red_flag: 'text-red-600' };
+                              const verdictStyle = {
+                                pursue: 'bg-green-50 border-green-200 text-green-800',
+                                fair_price: 'bg-amber-50 border-amber-200 text-amber-800',
+                                short_deal: 'bg-amber-50 border-amber-200 text-amber-800',
+                                pass: 'bg-red-50 border-red-200 text-red-800',
+                              };
                               return (
                                 <div className="mt-3 border-t border-[var(--border)] pt-3 space-y-3">
                                   <div className="flex items-center gap-2">
-                                    <span className="text-xs font-bold text-[var(--text-sec)] uppercase tracking-wider">Intel Report</span>
+                                    <span className="text-xs font-bold text-[var(--text-sec)] uppercase tracking-wider">Scout Report</span>
                                     <span className="text-green-600 text-xs">✅</span>
                                   </div>
 
-                                  {/* Front Office Evaluation — top of report */}
-                                  <FAEvaluationPanel player={p} roster={roster} capSpace={capSpace} marketSalary={salary} />
+                                  {verdict && (
+                                    <div className={`border rounded-lg px-3 py-2 text-sm font-bold ${verdictStyle[verdict.call]}`}>
+                                      {verdict.text}
+                                    </div>
+                                  )}
 
-                                  {/* Priority */}
-                                  <div className="border-t border-[var(--border)] pt-3">
-                                    <span className="text-sm font-bold">{priorityIcons[report.priority]} {report.priorityLabel}</span>
-                                    <p className="text-xs text-[var(--text-sec)] mt-0.5 italic">{report.priorityDetail}</p>
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                                    <div>
+                                      <div className="text-[10px] font-bold text-[var(--text-sec)] uppercase">Will he sign with you?</div>
+                                      <div className={`font-bold capitalize ${report.willingness === 'eager' ? 'text-green-600' : report.willingness === 'open' ? 'text-amber-600' : 'text-red-600'}`}>
+                                        {report.willingness === 'eager' ? '🟢' : report.willingness === 'open' ? '🟡' : report.willingness === 'reluctant' ? '🟠' : '🔴'} {report.willingness.replace('_', ' ')}
+                                      </div>
+                                      <div className="text-[var(--text-sec)] mt-0.5">{report.willingnessReason}</div>
+                                    </div>
+                                    <div>
+                                      <div className="text-[10px] font-bold text-[var(--text-sec)] uppercase">What he wants</div>
+                                      <div className="font-bold">{priorityIcons[report.priority]} {report.priorityLabel}</div>
+                                      <div className="text-[var(--text-sec)] mt-0.5">Asking ${Math.round(report.trueAskingSalary * 10) / 10}M/yr for {report.trueAskingYears}yr</div>
+                                    </div>
+                                    {medical && (
+                                      <div>
+                                        <div className="text-[10px] font-bold text-[var(--text-sec)] uppercase">Medical</div>
+                                        <div className={`font-bold ${medicalColor[medical.grade]}`}>{medical.label}</div>
+                                        <div className="text-[var(--text-sec)] mt-0.5">{medical.riskDetail} {medical.history}</div>
+                                      </div>
+                                    )}
+                                    {outlook && (
+                                      <div>
+                                        <div className="text-[10px] font-bold text-[var(--text-sec)] uppercase">Rating outlook</div>
+                                        <div className={`font-bold ${trendColor[outlook.trend]}`}>{trendLabel[outlook.trend]}</div>
+                                        <div className="text-[var(--text-sec)] mt-0.5">
+                                          After 1 season: {outlook.low === outlook.high ? signed(outlook.low) : `${signed(outlook.low)} to ${signed(outlook.high)}`} OVR.
+                                          {' '}After 3: about {signed(threeYearDelta)}.
+                                          {outlook.retireRisk >= 0.1 && ` ${Math.round(outlook.retireRisk * 100)}% chance he retires by then.`}
+                                        </div>
+                                      </div>
+                                    )}
                                   </div>
 
                                   {/* Closing Offer — the golden payoff */}
                                   <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
                                     <div className="text-[10px] font-bold text-amber-700 uppercase mb-1">Closing Offer</div>
                                     <div className="text-lg font-black">${report.closingOffer.salary}M/yr · {report.closingOffer.years}yr</div>
-                                    <p className="text-xs text-amber-700 italic mt-1">{report.closingOfferDetail}</p>
                                     <div className="flex gap-2 mt-2">
                                       <button
                                         onClick={(e) => { e.stopPropagation(); signFreeAgent(p.id, report.closingOffer.salary, report.closingOffer.years); }}
@@ -538,70 +582,56 @@ export default function FreeAgencyPage() {
                                     </div>
                                   </div>
 
-                                  {/* Two-column grid: asking price + willingness, market + competing teams */}
-                                  <div className="grid grid-cols-2 gap-3 text-xs">
-                                    <div>
-                                      <div className="text-[10px] font-bold text-[var(--text-sec)] uppercase">True Asking Price</div>
-                                      <div className="font-bold">${Math.round(report.trueAskingSalary * 10) / 10}M/yr, {report.trueAskingYears}yr</div>
-                                    </div>
-                                    <div>
-                                      <div className="text-[10px] font-bold text-[var(--text-sec)] uppercase">Willingness</div>
-                                      <div className={`font-bold ${report.willingness === 'eager' ? 'text-green-600' : report.willingness === 'open' ? 'text-amber-600' : 'text-red-600'}`}>
-                                        {report.willingness === 'eager' ? '🟢' : report.willingness === 'open' ? '🟡' : report.willingness === 'reluctant' ? '🟠' : '🔴'} {report.willingness.replace('_', ' ')}
+                                  <details className="group" onClick={(e) => e.stopPropagation()}>
+                                    <summary className="cursor-pointer select-none text-xs font-bold text-blue-600 hover:underline">
+                                      More detail: roster fit, market, agent
+                                    </summary>
+                                    <div className="mt-3 space-y-3">
+                                      <FAEvaluationPanel player={p} roster={roster} capSpace={capSpace} marketSalary={salary} />
+
+                                      <div className="grid grid-cols-2 gap-3 text-xs">
+                                        <div>
+                                          <div className="text-[10px] font-bold text-[var(--text-sec)] uppercase">Market Heat</div>
+                                          <div className="font-bold">{report.marketHeat === 'bidding_war' ? '⚡ Bidding War' : report.marketHeat === 'hot' ? '🔥 Hot' : report.marketHeat === 'moderate' ? '📊 Moderate' : '❄️ Cold'}</div>
+                                          <div className="text-[var(--text-sec)] italic mt-0.5">{report.marketHeatDetail}</div>
+                                        </div>
+                                        <div>
+                                          <div className="text-[10px] font-bold text-[var(--text-sec)] uppercase">Also Interested</div>
+                                          <div className="font-bold">{report.competingTeams.length > 0 ? report.competingTeams.join(', ') : 'None identified'}</div>
+                                        </div>
                                       </div>
-                                      <div className="text-[var(--text-sec)] italic mt-0.5">{report.willingnessReason}</div>
+
+                                      <div className="bg-[var(--surface-2)] rounded-lg p-2.5">
+                                        <div className="text-[10px] font-bold text-[var(--text-sec)] uppercase">Agent: {report.agentStyle.replace('_', ' ')}</div>
+                                        <p className="text-xs text-[var(--text)] mt-0.5">{report.agentStyleDetail}</p>
+                                        <p className="text-xs text-blue-600 mt-1">💡 {report.agentTip}</p>
+                                      </div>
+
+                                      <div className="grid grid-cols-2 gap-3 text-xs">
+                                        <div>
+                                          <div className="text-[10px] font-bold text-[var(--text-sec)] uppercase">Fit Assessment</div>
+                                          <p className="text-[var(--text)]">{report.fitAssessment}</p>
+                                        </div>
+                                        <div>
+                                          <div className="text-[10px] font-bold text-[var(--text-sec)] uppercase">Path to a Deal: {report.dealPath}</div>
+                                          <p className="text-[var(--text)]">{report.dealPathDetail}</p>
+                                        </div>
+                                      </div>
+
+                                      {report.concerns.length > 0 && (
+                                        <div>
+                                          <div className="text-[10px] font-bold text-amber-600 uppercase">⚠ Concerns</div>
+                                          {report.concerns.map((c: string, i: number) => <p key={i} className="text-xs text-amber-700 mt-0.5">• {c}</p>)}
+                                        </div>
+                                      )}
+
+                                      <div className="text-[10px] text-[var(--text-sec)] space-y-0.5">
+                                        <div>✅ Asking price reduced 12%</div>
+                                        <div>✅ +1 negotiation round</div>
+                                        {report.overridesRefusal && <div>✅ Refusal overridden</div>}
+                                      </div>
                                     </div>
-                                  </div>
-
-                                  <div className="grid grid-cols-2 gap-3 text-xs">
-                                    <div>
-                                      <div className="text-[10px] font-bold text-[var(--text-sec)] uppercase">Market Heat</div>
-                                      <div className="font-bold">{report.marketHeat === 'bidding_war' ? '⚡ Bidding War' : report.marketHeat === 'hot' ? '🔥 Hot' : report.marketHeat === 'moderate' ? '📊 Moderate' : '❄️ Cold'}</div>
-                                      <div className="text-[var(--text-sec)] italic mt-0.5">{report.marketHeatDetail}</div>
-                                    </div>
-                                    <div>
-                                      <div className="text-[10px] font-bold text-[var(--text-sec)] uppercase">Also Interested</div>
-                                      <div className="font-bold">{report.competingTeams.length > 0 ? report.competingTeams.join(', ') : 'None identified'}</div>
-                                    </div>
-                                  </div>
-
-                                  {/* Agent profile */}
-                                  <div className="bg-[var(--surface-2)] rounded-lg p-2.5">
-                                    <div className="text-[10px] font-bold text-[var(--text-sec)] uppercase">Agent: {report.agentStyle.replace('_', ' ')}</div>
-                                    <p className="text-xs text-[var(--text)] mt-0.5">{report.agentStyleDetail}</p>
-                                    <p className="text-xs text-blue-600 mt-1">💡 {report.agentTip}</p>
-                                  </div>
-
-                                  {/* Fit + Deal Path */}
-                                  <div className="grid grid-cols-2 gap-3 text-xs">
-                                    <div>
-                                      <div className="text-[10px] font-bold text-[var(--text-sec)] uppercase">Fit Assessment</div>
-                                      <p className="text-[var(--text)]">{report.fitAssessment}</p>
-                                    </div>
-                                    <div>
-                                      <div className="text-[10px] font-bold text-[var(--text-sec)] uppercase">Path to a Deal: {report.dealPath}</div>
-                                      <p className="text-[var(--text)]">{report.dealPathDetail}</p>
-                                    </div>
-                                  </div>
-
-                                  {/* Concerns */}
-                                  {report.concerns.length > 0 && (
-                                    <div>
-                                      <div className="text-[10px] font-bold text-amber-600 uppercase">⚠ Concerns</div>
-                                      {report.concerns.map((c: string, i: number) => <p key={i} className="text-xs text-amber-700 mt-0.5">• {c}</p>)}
-                                    </div>
-                                  )}
-
-                                  {/* Negotiation edge */}
-                                  <div className="text-[10px] text-[var(--text-sec)] space-y-0.5">
-                                    <div>✅ Asking price reduced 12%</div>
-                                    <div>✅ +1 negotiation round</div>
-                                    {report.overridesRefusal && <div>✅ Refusal overridden</div>}
-                                  </div>
-
-                                  {/* Front office blurb */}
-                                  <p className="text-xs italic text-[var(--text)]">&ldquo;{report.intelBlurb}&rdquo; — Front Office</p>
-
+                                  </details>
                                 </div>
                               );
                             })()}
@@ -614,7 +644,7 @@ export default function FreeAgencyPage() {
         {!hasScouting && (
           <div className="mb-4 p-3 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-between gap-3">
             <div className="text-xs text-blue-800">
-              🔒 <strong>Premium</strong> reveals exact OVR, potential, contract estimates, and pursuit intel for every free agent. Free shows name, position, age, and a coarse OVR bucket.
+              🔒 <strong>Premium</strong> reveals exact OVR, potential, contract estimates, and more scout reports on free agents. Free shows name, position, age, and a coarse OVR bucket.
             </div>
             <Link href={pricingHref('fa_banner')} className="text-xs font-bold text-blue-700 hover:underline whitespace-nowrap">
               Upgrade →
@@ -661,7 +691,7 @@ export default function FreeAgencyPage() {
             )}
             {effectivePursuitState && (
               <div className="flex items-center gap-1.5">
-                <span className="text-xs text-[var(--text-sec)]">Intel:</span>
+                <span className="text-xs text-[var(--text-sec)]">Scout reports:</span>
                 {scoutingAllocations.isUnlimited ? (
                   <span className="text-sm font-bold text-purple-700">∞</span>
                 ) : (
@@ -1033,7 +1063,7 @@ export default function FreeAgencyPage() {
                     <th className="text-center pb-3 cursor-pointer select-none hover:text-[var(--text)] hidden sm:table-cell" onClick={() => toggleSort('pot')} title="Potential — a player's ceiling. Young players show as Elite/High/Average/Low until 3+ seasons played. A declining player's POT may be lower than their OVR.">POT <span className="inline-block w-3 h-3 text-[10px] rounded-full bg-[var(--surface-2)] text-[var(--text-sec)]">?</span>{sortArrow('pot')}</th>
                     <th className="text-left pb-3 hidden md:table-cell">Last Season</th>
                     {hasScouting && (
-                      <th className="text-center pb-3 hidden sm:table-cell" title="Your front office's read on how well he fits your roster: 🎯 Must Sign, ✅ Strong Target, 🤔 Worth Considering, 📋 Depth Only, ❌ Pass. The full evaluation is in his Intel Report.">Fit <span className="inline-block w-3 h-3 text-[10px] rounded-full bg-[var(--surface-2)] text-[var(--text-sec)]">?</span></th>
+                      <th className="text-center pb-3 hidden sm:table-cell" title="Your front office's read on how well he fits your roster: 🎯 Must Sign, ✅ Strong Target, 🤔 Worth Considering, 📋 Depth Only, ❌ Pass. The full evaluation is in his Scout Report.">Fit <span className="inline-block w-3 h-3 text-[10px] rounded-full bg-[var(--surface-2)] text-[var(--text-sec)]">?</span></th>
                     )}
                     <th className="text-right pb-3 cursor-pointer select-none hover:text-[var(--text)]" onClick={() => toggleSort('salary')}>Market{sortArrow('salary')}</th>
                     <th className="text-right pb-3 pr-2">Action</th>
@@ -1045,7 +1075,7 @@ export default function FreeAgencyPage() {
                     const salary = Math.round(baseSal * decay * 10) / 10;
                     const isRefused = faRefusals.includes(p.id);
                     const isExpanded = expandedPlayerId === p.id;
-                    // Same call the Intel Report's evaluation makes, so the
+                    // Same call the Scout Report's evaluation makes, so the
                     // badge always agrees with the report once it is run.
                     const fit = hasScouting ? generateFAEvaluation(p, roster, capSpace, salary) : null;
                     return (
@@ -1292,7 +1322,7 @@ export default function FreeAgencyPage() {
             {np && effectivePursuitState && (
               <details className="mt-1 border-t border-[var(--border)] pt-2">
                 <summary className="offer-label cursor-pointer py-1.5 list-none [&::-webkit-details-marker]:hidden flex items-center justify-between">
-                  <span>Intel report{report ? ' ✅' : ''}</span>
+                  <span>Scout report{report ? ' ✅' : ''}</span>
                   <span aria-hidden="true">›</span>
                 </summary>
                 {renderAgentDetails(np, Math.round(estimateSalary(np.ratings.overall, np.position, np.age, np.potential, ci, np.subPosition) * decay * 10) / 10)}
