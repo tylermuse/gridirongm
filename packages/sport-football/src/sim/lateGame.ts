@@ -48,3 +48,36 @@ export function lateGameDeepShare(s: LateGameSituation, base: number): number {
   if (toGoal <= 20) return Math.min(base, 0.15);
   return s.timeSecs <= 40 && toGoal > 40 ? 0.50 : Math.max(base, 0.35);
 }
+
+/** A Hail Mary is thrown from this far out (yards to the goal line). Closer in it is an ordinary throw to the end
+ *  zone; farther out the ball can't get there. */
+export const HAIL_MARY_MIN_TO_GOAL = 30;
+export const HAIL_MARY_MAX_TO_GOAL = 60;
+/** Seconds left at the snap for it to be the last play of the half: no throw leaves time for another. */
+export const HAIL_MARY_MAX_SECS = 8;
+
+/**
+ * Whether the offense heaves one to the end zone: the final play of the second or fourth quarter, too far out to
+ * throw a normal pass or (for the caller, who checks first) to kick.
+ *  - end of the first half: any score, there is nothing to lose;
+ *  - end of the game: only when a touchdown ties or wins it (down 1 to 8). Tied games go to overtime and a team
+ *    that is ahead kneels.
+ */
+export function isHailMarySituation(s: LateGameSituation): boolean {
+  if (s.overtime || s.timeSecs <= 0 || s.timeSecs > HAIL_MARY_MAX_SECS) return false;
+  const toGoal = 100 - s.fieldPos;
+  if (toGoal < HAIL_MARY_MIN_TO_GOAL || toGoal > HAIL_MARY_MAX_TO_GOAL) return false;
+  if (s.quarter === 2) return true;
+  return s.quarter === 4 && s.scoreDiff < 0 && s.scoreDiff >= -8;
+}
+
+/**
+ * How a Hail Mary comes down. It is rarely caught: about 3% to 9% for a touchdown depending on the quarterback's arm
+ * and how far he has to throw it (NFL Hail Marys land somewhere under one in ten), about one in eight is picked off,
+ * and the rest fall incomplete.
+ */
+export function hailMaryOdds(qbThrowing: number, toGoal: number): { touchdown: number; interception: number } {
+  const arm = (qbThrowing - 70) / 100 * 0.08;
+  const distance = (HAIL_MARY_MAX_TO_GOAL - toGoal) / (HAIL_MARY_MAX_TO_GOAL - HAIL_MARY_MIN_TO_GOAL) * 0.03;
+  return { touchdown: Math.min(0.09, Math.max(0.03, 0.04 + arm + distance)), interception: 0.12 };
+}
