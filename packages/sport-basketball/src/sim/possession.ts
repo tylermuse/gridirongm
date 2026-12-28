@@ -22,7 +22,7 @@
  * per-player game lines.
  */
 
-import type { BasketballPlayer, BasketballGamePlan } from '../types';
+import type { BasketballPlayer, BasketballGamePlan, BasketballRatings } from '../types';
 import type { CoachSchemeEffect } from '../coachingSystem';
 import type { PlayerId } from '@bs/core/adapter';
 import type { Rng } from './rng';
@@ -423,18 +423,30 @@ export function lateCareerLoadCeiling(age: number | undefined): number {
   );
 }
 
-/** Weight a player's offensive usage: scoring + shot creation, held under the
- *  ceiling for his age late in a career (lateCareerLoadCeiling). */
-function usageWeight(p: BasketballPlayer): number {
-  const r = p.ratings;
-  const weight =
+/** The skills shotCreationWeight reads, for code that has to move that weight
+ *  (the roster import holds it near a player's overall). */
+export const SHOT_CREATION_SKILLS = [
+  'threePoint', 'midRange', 'finishing', 'postScoring', 'handles', 'basketballIQ',
+] as const satisfies readonly (keyof BasketballRatings)[];
+
+/** How much of the offense a player's ratings ask for: scoring + shot creation,
+ *  on the ratings' own 0-100 scale. A lineup's shots are shared out by this
+ *  number (see usageWeight and selectShooter). */
+export function shotCreationWeight(r: BasketballRatings): number {
+  return (
     r.threePoint * 0.25 +
     r.midRange * 0.15 +
     r.finishing * 0.20 +
     r.postScoring * 0.10 +
     r.handles * 0.15 +
-    r.basketballIQ * 0.15;
-  return Math.min(weight, lateCareerLoadCeiling(p.age));
+    r.basketballIQ * 0.15
+  );
+}
+
+/** Weight a player's offensive usage: his shot-creation weight, held under the
+ *  ceiling for his age late in a career (lateCareerLoadCeiling). */
+function usageWeight(p: BasketballPlayer): number {
+  return Math.min(shotCreationWeight(p.ratings), lateCareerLoadCeiling(p.age));
 }
 
 /** Raise weights to a power relative to their mean (keeps magnitudes sane). */
