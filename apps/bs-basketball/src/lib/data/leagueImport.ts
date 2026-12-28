@@ -16,6 +16,8 @@
 import {
   computeOverall,
   emptyBasketballStats,
+  shotCreationWeight,
+  SHOT_CREATION_SKILLS,
   type BasketballPlayer,
   type BasketballTeam,
   type BasketballRatings,
@@ -461,8 +463,27 @@ function rawLevelFor(nbaOverall: number): number {
   return (nbaOverall - 25) / 0.92;
 }
 
+/** The most an imported player's shot-creation weight (shotCreationWeight, the
+ *  number the sim shares a lineup's shots by) may sit above his overall.
+ *
+ *  The uniform shift in calibrateToTarget is large (+21 for the median rostered
+ *  player of the 2026 file, +36 to +44 for its four best), and the file's skills
+ *  sit on different scales, so it pins mid-range, finishing, post play and IQ at
+ *  100 for the stars and leaves three-point shooting and handles as the only
+ *  shot-creation skills that still tell players apart. The best players lose
+ *  their edge at that ceiling: none of the file's 90+ players gets more than 5
+ *  or so above his overall. A shooter or ball-handler in the mid-80s had room
+ *  to run 10 or 11 above his, which gave him one of the league's highest
+ *  weights and a top-five scoring average. This holds everyone to the lead the
+ *  ceiling already allows the best. */
+const MAX_SHOT_CREATION_LEAD = 5;
+
+const SHOT_CREATION_KEYS = new Set<keyof BasketballRatings>(SHOT_CREATION_SKILLS);
+
 /** Shift every skill key by a uniform delta so the recomputed overall hits
- *  `target`. computeOverall is monotonic in the shift, so bisect for the delta. */
+ *  `target`. computeOverall is monotonic in the shift, so bisect for the delta.
+ *  A player whose shot-creation weight then leads his overall by more than
+ *  MAX_SHOT_CREATION_LEAD is re-solved by holdShotCreationToOverall. */
 function calibrateToTarget(
   base: BasketballRatings,
   position: BasketballPosition,
@@ -483,6 +504,54 @@ function calibrateToTarget(
 
   const out = { ...base };
   for (const k of OVR_SKILL_KEYS) out[k] = clamp(base[k] + delta);
+  out.overall = computeOverall(out, position);
+  if (shotCreationWeight(out) <= out.overall + MAX_SHOT_CREATION_LEAD) return out;
+  return holdShotCreationToOverall(base, position, out.overall, delta);
+}
+
+/** Re-solve a player whose uniform shift (`delta`, which gave him `overall`)
+ *  left his shot-creation weight more than MAX_SHOT_CREATION_LEAD above that
+ *  overall. His six shot-creation skills take a smaller shift, the largest
+ *  that stays on the line, and his other skills take a larger one, the
+ *  smallest that brings him back to the same overall. So the overall he
+ *  imports at does not change, only the mix behind it.
+ *
+ *  His free-throw rating does neither: it stays where the uniform shift put
+ *  it. It is no part of creating shots, so there is nothing to trim, and it is
+ *  the one rating that reads straight off a stat line as a percentage, so
+ *  raising it to make up his overall would show (a 98 for an 85% shooter).
+ *
+ *  Ratings are whole numbers, so both shifts move a whole point at a time from
+ *  the uniform one. They start from the same ratings it did, so a skill the
+ *  file has far ahead of the rest (one the uniform shift pinned at 100) is the
+ *  last to give ground. */
+function holdShotCreationToOverall(
+  base: BasketballRatings,
+  position: BasketballPosition,
+  overall: number,
+  delta: number,
+): BasketballRatings {
+  const withShifts = (shot: number, rest: number): BasketballRatings => {
+    const r = { ...base };
+    for (const k of OVR_SKILL_KEYS) {
+      const shift = SHOT_CREATION_KEYS.has(k) ? shot : k === 'freeThrow' ? delta : rest;
+      r[k] = clamp(base[k] + shift);
+    }
+    return r;
+  };
+  const ceiling = overall + MAX_SHOT_CREATION_LEAD;
+
+  // Down a point at a time until the weight is on the line. Every skill is 0
+  // by a shift of -100, so this ends.
+  let shot = delta - 1;
+  while (shot > -100 && shotCreationWeight(withShifts(shot, delta)) > ceiling) shot -= 1;
+
+  // Up a point at a time until the overall is back. Every skill that moves is
+  // 100 by a shift of +100: an overall still short there is one nothing can lift.
+  let rest = delta;
+  while (rest < 100 && computeOverall(withShifts(shot, rest), position) < overall) rest += 1;
+
+  const out = withShifts(shot, rest);
   out.overall = computeOverall(out, position);
   return out;
 }

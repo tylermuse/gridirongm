@@ -23,10 +23,12 @@ import { useSubscription } from '@/components/providers/SubscriptionProvider';
 import { trackEvent } from '@bs/core/analytics/track';
 import { pricingHref, sanitizePaywallFrom, type PaywallSource } from '@bs/core/analytics/paywall';
 import { loginHref } from '@bs/core/analytics/signup';
-import { PREMIUM_PRICE_ID, PODCAST_CREDITS_PER_MONTH, getScoutingAllocations } from '@bs/core/billing';
+import { PODCAST_CREDITS_PER_MONTH, PREMIUM_TRIAL_DAYS, getScoutingAllocations, premiumPlan, premiumPlans, type PlanInterval } from '@bs/core/billing';
+import { useGameStore, whenSaveLoadSettles } from '@/lib/engine/store';
+import { useMomentQueue } from '@/lib/engine/momentQueue';
+import { claimHighPoint, highPointInRun, seasonCompleted, type HighPoint } from '@/lib/upgradeMoments';
 import { offerKind, useUpgradeOffer, type OfferKind } from '@/lib/upgradeOffer';
 
-const PRICE = '$4.99/mo';
 const FREE = getScoutingAllocations('free', false);
 const PREMIUM = getScoutingAllocations('premium', false);
 const MORE_SCOUT = PREMIUM.scoutPoints - FREE.scoutPoints;
@@ -51,15 +53,41 @@ const COPY: Record<OfferKind, { icon: string; title: string; body: string; done:
     body: 'Premium turns on the live audio broadcast, the pregame show and the halftime breakdown for every game.',
     done: 'The live broadcast, pregame show and halftime breakdown are unlocked.',
   },
+  champion: {
+    icon: '🏆',
+    title: 'Champions. Now go for two.',
+    body: `The draft is next. Premium gives you ${PREMIUM.scoutPoints} scout points to find the next piece, and Marcus & Tony calling every game of the title defense.`,
+    done: 'Premium is on for the title defense.',
+  },
+  clinch: {
+    icon: '🎟️',
+    title: "You're in. Hear the playoff run live.",
+    body: 'Premium turns on the live audio broadcast, with Marcus & Tony on every play of every playoff game.',
+    done: 'The live broadcast is unlocked for the playoff run.',
+  },
+  season: {
+    icon: '📅',
+    title: 'One season down. Make the next one bigger.',
+    body: `Premium gives you ${PREMIUM.scoutPoints} scout points for the draft, ${PREMIUM.intelReports} intel reports in free agency and the live audio broadcast all season.`,
+    done: 'Premium is on for the new season.',
+  },
+};
+
+/** High points sell the whole plan, so their headline items are not repeated in the list. */
+const HEADLINE_COVERS: Record<OfferKind, ('audio' | 'scout' | 'intel')[]> = {
+  scout: ['scout'], intel: ['intel'], audio: ['audio'],
+  champion: ['scout', 'audio'], clinch: ['audio'], season: ['scout', 'intel', 'audio'],
 };
 
 /** What else comes with Premium, minus the thing the headline already sold. */
 function alsoIncluded(kind: OfferKind): string[] {
+  const covered = HEADLINE_COVERS[kind];
   return [
     'No ads',
-    kind !== 'audio' && 'Live audio broadcast of every game',
-    kind !== 'scout' && `${PREMIUM.scoutPoints} scout points every draft`,
-    kind !== 'intel' && `${PREMIUM.intelReports} free-agent intel reports`,
+    !covered.includes('audio') && 'Live audio broadcast of every game',
+    !covered.includes('scout') && `${PREMIUM.scoutPoints} scout points every draft`,
+    !covered.includes('intel') && `${PREMIUM.intelReports} free-agent intel reports`,
+    'AI commentary on every game',
     `${PODCAST_CREDITS_PER_MONTH.premium} Team Spotlight episodes a month`,
   ].filter((x): x is string => !!x);
 }
@@ -81,20 +109,23 @@ export function UpgradeOffer() {
   const error = useUpgradeOffer(s => s.error);
   const confirm = useUpgradeOffer(s => s.confirm);
   const [slow, setSlow] = useState(false);
+  const plans = premiumPlans();
+  const [interval, setIntervalChoice] = useState<PlanInterval>('monthly');
+  const plan = premiumPlan(interval);
 
   const kind = offerKind(source);
   const isPremium = tier === 'premium';
 
-  const startCheckout = useCallback(async (from: string) => {
+  const startCheckout = useCallback(async (from: string, priceId: string) => {
     const { setBusy, setError } = useUpgradeOffer.getState();
-    if (!PREMIUM_PRICE_ID) { setError('Premium is not set up yet. Please try again later.'); return; }
+    if (!priceId) { setError('Premium is not set up yet. Please try again later.'); return; }
     setError(null);
     setBusy(true);
     try {
       const res = await fetch('/api/stripe/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ priceId: PREMIUM_PRICE_ID, from, returnTo: window.location.pathname }),
+        body: JSON.stringify({ priceId, from, returnTo: window.location.pathname }),
       });
       const data = await res.json();
       if (data.url) { window.location.href = data.url; return; }
@@ -137,11 +168,12 @@ export function UpgradeOffer() {
       return;
     }
     if (params.get('intent') === 'checkout') {
-      stripParams(['intent', 'offer']);
+      const chosen = premiumPlan(params.get('plan'));
+      stripParams(['intent', 'offer', 'plan']);
       // Signed in to an account that already has Premium: nothing to sell.
       if (user && !isPremium && offered) {
         useUpgradeOffer.getState().open(from as PaywallSource);
-        void startCheckout(from);
+        void startCheckout(from, chosen.priceId);
       }
     }
   }, [subLoading, user, isPremium, startCheckout]);
@@ -162,6 +194,38 @@ export function UpgradeOffer() {
     if (source) trackEvent('upgrade_offer_dismissed', { from: source });
     close();
   }, [source, close]);
+
+  // High points: a title or a playoff berth (once its celebration has played)
+  // and a finished season. Free players only; claimHighPoint keeps it rare.
+  const freeRef = useRef(false);
+  useEffect(() => { freeRef.current = !subLoading && !isPremium; }, [subLoading, isPremium]);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const offer = (source: HighPoint, season: number, tries = 0) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const queue = useMomentQueue.getState();
+        // Let a celebration that is still playing finish first.
+        if (queue.run || queue.pending.length) { if (tries < 40) offer(source, season, tries + 1); return; }
+        if (!freeRef.current || useUpgradeOffer.getState().source) return;
+        if (claimHighPoint(source, season)) useUpgradeOffer.getState().open(source);
+      }, 1200);
+    };
+    const unsubMoments = useMomentQueue.subscribe((next, prev) => {
+      if (!prev.run || next.run) return;
+      const high = highPointInRun(prev.run.cards);
+      if (high) offer(high.source, high.season);
+    });
+    let unsubSeason = () => {};
+    let gone = false;
+    void whenSaveLoadSettles().then(() => {
+      if (gone) return;
+      unsubSeason = useGameStore.subscribe((next, prev) => {
+        if (next.season !== prev.season && seasonCompleted(prev, next)) offer('season_complete', prev.season);
+      });
+    });
+    return () => { gone = true; clearTimeout(timer); unsubMoments(); unsubSeason(); };
+  }, []);
 
   // Bought on another tab, or the tier resolved late: no offer to show.
   useEffect(() => {
@@ -184,16 +248,16 @@ export function UpgradeOffer() {
 
   const onUpgrade = () => {
     if (!source) return;
-    trackEvent('upgrade_offer_cta', { from: source, signed_in: !!user });
+    trackEvent('upgrade_offer_cta', { from: source, signed_in: !!user, plan: plan.interval });
     if (!user) {
       // Keep the purchase going through sign-in: they land back on this page
       // and effect 2 above sends them on to checkout.
       trackEvent('pricing_signup_required', { from: source, inline: true });
-      router.push(loginHref('upgrade_offer', { next: `${window.location.pathname}?intent=checkout&offer=${source}` }));
+      router.push(loginHref('upgrade_offer', { next: `${window.location.pathname}?intent=checkout&offer=${source}&plan=${plan.interval}` }));
       close();
       return;
     }
-    void startCheckout(source);
+    void startCheckout(source, plan.priceId);
   };
 
   const copy = COPY[confirm ?? kind!];
@@ -257,6 +321,29 @@ export function UpgradeOffer() {
               </ul>
             </div>
 
+            {plans.length > 1 && (
+              <div role="radiogroup" aria-label="Billing" className="mt-4 grid grid-cols-2 gap-2">
+                {plans.map(p => {
+                  const on = p.interval === plan.interval;
+                  return (
+                    <button
+                      key={p.interval}
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => { setIntervalChoice(p.interval); trackEvent('upgrade_offer_plan_picked', { from: source, plan: p.interval }); }}
+                      className={`relative rounded-lg border-2 px-3 py-2 text-left transition-colors ${on ? 'border-blue-600 bg-blue-600/10' : 'border-[var(--border)] hover:border-blue-300'}`}
+                    >
+                      <div className="text-xs font-bold text-[var(--text-sec)]">{p.interval === 'annual' ? 'Yearly' : 'Monthly'}</div>
+                      <div className="text-sm font-black">{p.label}</div>
+                      {p.savePercent > 0 && (
+                        <span className="absolute -top-2 right-2 rounded-full bg-green-600 px-1.5 py-0.5 text-[10px] font-bold text-white">Save {p.savePercent}%</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             {error && <p role="alert" className="mt-3 text-sm font-semibold text-red-600">{error}</p>}
 
             <button
@@ -264,17 +351,23 @@ export function UpgradeOffer() {
               disabled={busy}
               className="mt-4 w-full h-12 rounded-lg bg-blue-600 text-white text-base font-bold hover:bg-blue-700 disabled:opacity-60 transition-colors"
             >
-              {busy ? 'Opening checkout…' : user ? `Upgrade for ${PRICE}` : `Sign in and upgrade for ${PRICE}`}
+              {busy
+                ? 'Opening checkout…'
+                : PREMIUM_TRIAL_DAYS > 0
+                  ? `${user ? 'Start' : 'Sign in and start'} ${PREMIUM_TRIAL_DAYS} days free`
+                  : `${user ? 'Upgrade' : 'Sign in and upgrade'} for ${plan.label}`}
             </button>
             <p className="mt-2 text-center text-xs text-[var(--text-sec)]">
-              Cancel anytime. You come straight back to this page.
+              {PREMIUM_TRIAL_DAYS > 0
+                ? `New subscribers get ${PREMIUM_TRIAL_DAYS} days free, then ${plan.label}. Cancel anytime.`
+                : 'Cancel anytime. You come straight back to this page.'}
             </p>
             <div className="mt-3 flex items-center justify-between text-xs font-semibold">
               <button onClick={dismissOffer} className="h-9 px-2 -ml-2 text-[var(--text-sec)] hover:text-[var(--text)]">
                 Not now
               </button>
               <Link
-                href={pricingHref(source!)}
+                href={pricingHref(source!, { plan: plan.interval })}
                 onClick={() => close()}
                 className="h-9 px-2 -mr-2 inline-flex items-center text-blue-600 hover:underline"
               >

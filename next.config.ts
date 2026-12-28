@@ -13,7 +13,10 @@ const withSerwist = withSerwistInit({
   swSrc: "src/app/sw.ts",
   swDest: "public/sw.js",
   disable: process.env.NODE_ENV === "development",
-  reloadOnOnline: true,
+  // A reload when the connection comes back would interrupt a league being
+  // played offline (plane wifi drops in and out); nothing needs it, since the
+  // game runs from the save on the device.
+  reloadOnOnline: false,
   // Only precache the small top-level files (manifest, icons, ads.txt,
   // site-verification) and public/images. Serwist's default is ["**/*"],
   // which put every file in public/ — all 500+ /show/*.mp4 clips and the

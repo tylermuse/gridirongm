@@ -78,6 +78,21 @@ function db(): BasketballDb {
 // Public API
 // ===========================================================================
 
+// Saves in flight, so the service worker can hold an offline page load until
+// they have landed (useOfflineShells → savesSettled).
+const savesInFlight = new Set<Promise<unknown>>();
+function trackSave<T>(write: Promise<T>): Promise<T> {
+  savesInFlight.add(write);
+  const done = () => { savesInFlight.delete(write); };
+  write.then(done, done);
+  return write;
+}
+
+/** Resolves once every league save that has started is on disk (or failed). */
+export async function savesSettled(): Promise<void> {
+  while (savesInFlight.size > 0) await Promise.allSettled([...savesInFlight]);
+}
+
 /** Persist a league. New leagues create a row; existing leagues overwrite. */
 export async function saveLeague(state: BasketballLeagueState): Promise<void> {
   const row: LeagueSaveRow = {
@@ -90,7 +105,7 @@ export async function saveLeague(state: BasketballLeagueState): Promise<void> {
     updatedAt: Date.now(),
     state: JSON.stringify(state),
   };
-  await db().leagues.put(row);
+  await trackSave(db().leagues.put(row));
   // Mirror to the user's account when Cloud Saves is on (debounced; no-op otherwise).
   scheduleLeagueCloudPush(row.state, {
     id: row.id, displayName: row.displayName, currentSeason: row.currentSeason,

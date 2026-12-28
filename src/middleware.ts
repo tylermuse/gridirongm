@@ -38,6 +38,13 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    {
+      source: '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+      // The service worker downloads every game screen once per deploy for
+      // offline play (src/app/sw.ts). Those requests carry no cookies, so
+      // there is no session to refresh; skip them. Keep the header name in
+      // step with SHELL_FETCH_HEADER in src/lib/offline/shellRoutes.ts.
+      missing: [{ type: 'header', key: 'x-bs-shell' }],
+    },
   ],
 };

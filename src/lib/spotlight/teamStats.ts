@@ -65,15 +65,19 @@ const KEYWORDS: [ShowStatKey, RegExp][] = [
   ['rush', /\brush(ing|es|ed)?\b|\bground game\b|\brun game\b|\brunning game\b/i],
   ['pass', /\bpass(ing|es)?\b|\baerial\b|\bair attack\b|\bthrowing\b/i],
   ['pag', /\bdefen[cs]e\b|\ballow(ing|s|ed)?\b|\bgiving up\b|\bpoints against\b|\bopp(onent)?s? (are )?scor/i],
-  ['ppg', /(?<!total )\boffen[cs]e\b|\bppg\b|\bpoints per game\b|\bscoring\b|\bputting up\b/i],
+  ['ppg', /\boffen[cs]e\b|\bppg\b|\bpoints per game\b|\bscoring\b|\bputting up\b/i],
   // Only explicit total-offense talk: "51 rushing yards per game" is about rushing.
   ['yds', /\btotal (yards|offense)\b|\byards of (total )?offense\b/i],
 ];
 
 /** Stats a line of commentary is talking about, in the order they're said. */
 export function statsMentioned(text: string): ShowStatKey[] {
+  // "total offense" is the yds stat, not ppg. The word is blanked out for the
+  // ppg search (same length, so positions hold) instead of using a lookbehind,
+  // which Safari before 16.4 can't parse: it crashed the whole page there.
+  const noTotalOffense = text.replace(/total offen[cs]e\b/gi, m => m.slice(0, 6) + 'x'.repeat(m.length - 6));
   return KEYWORDS
-    .map(([k, re]) => [k, text.search(re)] as const)
+    .map(([k, re]) => [k, (k === 'ppg' ? noTotalOffense : text).search(re)] as const)
     .filter(([, at]) => at >= 0)
     .sort((a, b) => a[1] - b[1])
     .map(([k]) => k);
