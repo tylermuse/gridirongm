@@ -174,6 +174,9 @@ export interface Player {
   /** Past injuries, newest last (capped). Optional: saves from before the
    *  log existed simply start with no history. */
   injuryLog?: import('@/lib/engine/injuryHistory').InjuryRecord[];
+  /** Refusing to play over a grievance (engine/sitOuts.ts). Carries its own
+   *  season and weeks, so a stale one is simply ignored. */
+  sitOut?: import('@/lib/engine/sitOuts').SitOut;
   /** Projected draft rank (noisy media perception, set at draft class creation) */
   projectedRank?: number;
   /** Whether the player is holding out for a new contract */
