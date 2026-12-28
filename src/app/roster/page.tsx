@@ -24,6 +24,7 @@ import { TeamQuickNav } from '@/components/game/TeamQuickNav';
 import { PositionLink } from '@/components/ui/PositionLink';
 import { LEAGUE_MINIMUM_SALARY, estimateSalary, capInflationFactor, computeExtensionAskingSalary } from '@/lib/engine/store';
 import { tradeRequestBadge } from '@/lib/engine/tradeRequests';
+import { sitOutBadge } from '@/lib/engine/sitOuts';
 import { ArcPills, useArcs } from '@/components/game/ArcPills';
 import { settleRosterTiers, describeRosterSettle } from '@/lib/engine/rosterTiers';
 
@@ -1195,6 +1196,18 @@ export default function RosterPage() {
                                 >
                                   {label}
                                 </button>
+                                {(() => {
+                                  const sit = phase === 'regular' ? sitOutBadge(p, season, week) : null;
+                                  return sit && (
+                                    <button
+                                      onClick={() => setSelectedPlayerId(p.id)}
+                                      className="text-[9px] font-bold px-1 py-0.5 rounded cursor-pointer inline-flex items-center gap-0.5 whitespace-nowrap text-red-800 bg-red-100"
+                                      title={sit.title}
+                                    >
+                                      <span aria-hidden>🪑</span>{sit.label}
+                                    </button>
+                                  );
+                                })()}
                                 {tradeReq && (
                                   <button
                                     onClick={() => setSelectedPlayerId(p.id)}

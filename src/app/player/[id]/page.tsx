@@ -16,6 +16,7 @@ import { getSubPosition, calcPasserRating, SUB_POSITION_PIN_OPTIONS } from '@/ty
 import type { Position, PlayerRatings } from '@/types';
 import { getCapHit, getUnamortizedBonus } from '@/types';
 import { ChangePositionDialog } from '@/components/game/ChangePositionDialog';
+import { injuryLabel } from '@/lib/engine/injuryHistory';
 
 function ratingColor(val: number) {
   if (val >= 85) return 'text-green-600';
@@ -333,7 +334,7 @@ export default function PlayerPage({ params }: { params: Promise<{ id: string }>
               {/* Injury status */}
               {player.injury && (
                 <div className="mt-2">
-                  <Badge variant="red">{player.injury.type} — {player.injury.weeksLeft} wk{player.injury.weeksLeft !== 1 ? 's' : ''} remaining</Badge>
+                  <Badge variant="red">{injuryLabel(player.injury.type, player.injury.part)} — {player.injury.weeksLeft} wk{player.injury.weeksLeft !== 1 ? 's' : ''} remaining</Badge>
                 </div>
               )}
 
