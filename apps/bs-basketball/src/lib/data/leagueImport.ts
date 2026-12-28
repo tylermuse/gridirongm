@@ -467,9 +467,9 @@ function rawLevelFor(nbaOverall: number): number {
  *  number the sim shares a lineup's shots by) may sit above his overall.
  *
  *  The uniform shift in calibrateToTarget is large (+21 for the median rostered
- *  player of the 2026 file, +44 for its best), and the file's skills sit on
- *  different scales, so it pins mid-range, finishing, post play and IQ at 100
- *  for the stars and leaves three-point shooting and handles as the only
+ *  player of the 2026 file, +36 to +44 for its four best), and the file's skills
+ *  sit on different scales, so it pins mid-range, finishing, post play and IQ at
+ *  100 for the stars and leaves three-point shooting and handles as the only
  *  shot-creation skills that still tell players apart. The best players lose
  *  their edge at that ceiling: none of the file's 90+ players gets more than 5
  *  or so above his overall. A shooter or ball-handler in the mid-80s had room
