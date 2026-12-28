@@ -6,6 +6,7 @@ import { FeedbackWidget } from '@/components/game/FeedbackWidget';
 import { ServiceWorkerRegister } from '@/components/providers/ServiceWorkerRegister';
 import { RolloverErrorBeacon } from '@/components/providers/RolloverErrorBeacon';
 import { ExpansionTakeoverErrorBeacon } from '@/components/providers/ExpansionTakeoverErrorBeacon';
+import { GoogleAnalytics } from '@/components/providers/GoogleAnalytics';
 import './globals.css';
 
 const ADSENSE_CLIENT_ID = process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID;
@@ -67,6 +68,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             pageview counts. Serves from /_vercel/insights/script.js once
             Web Analytics is enabled on the Vercel project. */}
         <Script src="/_vercel/insights/script.js" strategy="afterInteractive" />
+        {/* Google Analytics 4 — the traffic record ad networks ask for. Production host only. */}
+        <GoogleAnalytics />
         {/* Google AdSense loader — only injected when an AdSense client ID is
             configured. Free-tier users see ads via <AdSlot />; paying tiers
             never render the slots so this script effectively no-ops for them. */}

@@ -11,7 +11,9 @@
  * - Leave out anything you are not sure of. The model returns no answer for
  *   what the sheet does not cover, and the developer answers it by hand.
  *
- * Last checked against the code: 2026-11-14 (award winners, create player, draft class and spectating lines added 2026-11-17 from player questions; "Play Action" added 2026-11-19; draft class "Import Mode" added 2026-12-20; "+ Add Player" and "Change Position" added 2026-12-28).
+ * Last checked against the code: 2026-12-28 (award winners, create player, draft class and spectating lines added 2026-11-17 from player questions; "Play Action" added 2026-11-19; draft class "Import Mode" added 2026-12-20; "+ Add Player" and "Change Position" added 2026-12-28).
+ * Weekly review 2026-12-28: Discord sign-in removed (the button is hidden), Hail Mary line added,
+ * duplicate expansion and create-player lines dropped for the size budget.
  */
 
 const IN_SEASON = `
@@ -51,6 +53,7 @@ DURING A LIVE GAME
 - Live game controls: "▶ Play" / "⏸ Pause", "⏩ Skip Qtr", "⏭ Sim to End" (sims the rest of the game now; the result counts), and "Speed" of 0.5x, 1x, 2x, 5x or max.
 - Calling plays: "🎯 Live Coach" in the controls (on by default in your own games). Before each of your offensive snaps you choose "Run", "Short Pass", "Deep Shot", "QB Scramble", "Screen" or "Play Action"; on 4th down "Field Goal", "Punt" or "Go For It"; after a touchdown "Extra Point" or "Go for 2"; on kickoffs "Regular Kickoff" or "Onside Kick". "Turn off" in that panel stops play calling, and "Auto-sim to End ⏭" sims the rest.
 - Calling defense is off by default: with Live Coach on, turn on "🛡️ Call Defense" to pick "Blitz", "Stacked Box", "Two-High", "Man Press" or "Soft Zone" before opponent snaps.
+- Hail Mary: thrown automatically in watched games with 8 seconds or less left in the first half, or in the 4th quarter when trailing by 8 or fewer, from 30 to 60 yards out, unless you call the play in Live Coach. Not in the game: a Hail Mary play call.
 - "📋 Game Plan" in the live game controls sets run/pass tendency, risk, red zone strategy, blitz rate, coverage and tempo.
 - "🎥 3D Sim" in the live game controls plays every snap in 3D. It is off until you turn it on, and the game remembers your choice. Some free players get 3 free 3D games a week; for them the button shows how many are left. A game counts once you have watched a full quarter of it in 3D, your first-ever 3D game and exhibitions never count, and the count resets every Monday. Once they are used up the game plays in 2D. Premium has unlimited 3D. Free players watching in 3D may get a short commercial break ("We'll be right back") at the end of the 1st and 3rd quarters, at halftime and at the two-minute warnings: tap "▶ Play the break", and the game picks up where it stopped. There are no breaks in your first-ever 3D game, in exhibitions, or for Premium.
 
@@ -134,8 +137,7 @@ COACHES
 
 SETTINGS
 - "Settings" in the sidebar. League options save with "Save Changes".
-- Creating a player: yes, with "God Mode". Turn on "God Mode" in Settings, then use "+ Create Player" at the top of the Roster page.
-- "God Mode" (commissioner): adds "Edit Player" on player cards and "+ Create Player" on the Roster page, and can force trades. Turning it on permanently marks the league as modified and removes it from GM Rankings. With it off, player cards show a "Turn on God Mode in Settings" link instead of "Edit Player".
+- "God Mode" (commissioner): adds "Edit Player" on player cards and "+ Create Player" (creating a player) at the top of the Roster page, and can force trades. Turning it on permanently marks the league as modified and removes it from GM Rankings. With it off, player cards show a "Turn on God Mode in Settings" link instead of "Edit Player".
 - "Switch Team" lets you take over a different team; the AI runs your old one.
 - "Dark Mode" is under "Appearance".
 - Not in the game: a difficulty setting, and sound or volume settings.
@@ -154,10 +156,9 @@ STARTING A LEAGUE
 - Just watching (spectating): choose "Spectator (no team)" on the start screen when you start a league. A league you are already running as a GM cannot be switched to spectator, so start a new one with "New League".
 - Historic rosters (1994, 1999 and 2007 seasons): go to bs-football.com/rosters and click "Play in BS Football →".
 - Your own roster or league file: on the start screen open "Import League File" and upload a Football GM league file or paste its link.
-- Expansion teams: "Expansion" appears in the sidebar only during the "Re-signing" or "Free Agency" phase, and only with "God Mode" turned on.
 
 ACCOUNT AND PREMIUM
-- You do not need an account to play. Sign in (Google, Discord, or email and password) for Premium, cloud saves and GM Rankings.
+- You do not need an account to play. Sign in (Google, or email and password) for Premium, cloud saves and GM Rankings.
 - Signing up with email and password sends a confirmation link you must click before you can sign in. If it does not arrive, check spam, then click "Resend email" under the message on the sign-in page (one a minute). Signing in before confirming shows the same "Resend email" link.
 - Free includes the whole game. Premium removes ads (including the commercial breaks in 3D games) and adds more scout points and intel reports, AI-written Spotlight and weekly recaps, Team Spotlight episodes, and open questions in the Booth. Current price and details are on the Pricing page.
 - Subscribe with "⚡ Upgrade to Premium" in the sidebar or on the Pricing page. Manage or cancel under Settings, "Account", "Manage subscription".
