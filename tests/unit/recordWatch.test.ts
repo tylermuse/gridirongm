@@ -46,6 +46,14 @@ const find = (state: RecordWatchState, scope: string, category = 'passYards') =>
 describe('recordChases', () => {
   const legend = LEGEND;
 
+  it('never chases or announces pass deflections', () => {
+    const cb = player('Corner', 'U', { gamesPlayed: 13, passDeflections: 40 });
+    const before = league([cb], 4);
+    expect(recordChases(before).filter(c => c.category === 'passDeflections')).toEqual([]);
+    const after = league([player('Corner', 'U', { gamesPlayed: 14, passDeflections: 60 })], 3);
+    expect(recordBreaks(before, after)).toEqual([]);
+  });
+
   it("finds the league's own record within reach once it is over the real one", () => {
     const qb = player('Ace', 'U', { gamesPlayed: 13, passYards: 5000 });
     const c = find(league([legend, qb]), 'league-season')!;

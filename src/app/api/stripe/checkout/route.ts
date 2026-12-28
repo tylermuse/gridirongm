@@ -4,7 +4,7 @@ import { createClient } from '@bs/core/supabase/server';
 import { PREMIUM_PRICE_ID, LEGACY_PAID_PRICE_IDS, EPISODE_PACK } from '@bs/core/billing';
 import { readCredits, getServiceClient } from '@bs/core/podcast';
 import { attributionMetadata } from '@bs/core/analytics/attribution';
-import { sanitizePaywallFrom } from '@bs/core/analytics/paywall';
+import { sanitizePaywallFrom, safeReturnPath } from '@bs/core/analytics/paywall';
 import { logCheckoutStarted } from '@bs/core/billing/checkout-events';
 import { getOrCreateCustomerId, hasLiveSubscription } from '@/lib/server/stripeSync';
 
@@ -17,7 +17,7 @@ const ALLOWED_PRICE_IDS = new Set<string>(
 
 export async function POST(request: Request) {
   try {
-    const { priceId, product, from: rawFrom } = (await request.json()) as { priceId?: string; product?: string; from?: unknown };
+    const { priceId, product, from: rawFrom, returnTo: rawReturnTo } = (await request.json()) as { priceId?: string; product?: string; from?: unknown; returnTo?: unknown };
     // Episode pack: a one-time purchase, Premium subscribers only.
     const pack = product === 'episode_pack';
     if (pack && !EPISODE_PACK.priceId) {
@@ -82,14 +82,23 @@ export async function POST(request: Request) {
       return NextResponse.json({ url: session.url });
     }
     const paywallFrom = sanitizePaywallFrom(rawFrom);
+    // Bought from an in-place offer: come back to the page they were on (the
+    // draft, free agency, the game), not Settings. SubscriptionProvider syncs
+    // the subscription from session_id on any page.
+    const returnTo = safeReturnPath(rawReturnTo);
+    const offer = encodeURIComponent(paywallFrom);
     const session = await getStripe().checkout.sessions.create({
       customer: customerId,
       line_items: [{ price: priceId, quantity: 1 }],
       mode: 'subscription',
       // session_id lets the success page sync the subscription immediately
       // instead of waiting on the webhook.
-      success_url: `${appUrl}/settings?subscription=success&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${appUrl}/pricing?subscription=canceled`,
+      success_url: returnTo
+        ? `${appUrl}${returnTo}?subscription=success&offer=${offer}&session_id={CHECKOUT_SESSION_ID}`
+        : `${appUrl}/settings?subscription=success&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: returnTo
+        ? `${appUrl}${returnTo}?upgrade=canceled&offer=${offer}`
+        : `${appUrl}/pricing?subscription=canceled`,
       // paywall_from: which upsell sent them to /pricing (?from=), so Stripe
       // shows which paywall closed the sale.
       metadata: { supabase_user_id: user.id, paywall_from: paywallFrom },
