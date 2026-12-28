@@ -25,6 +25,8 @@ export type { ShotType, ShotResolution } from './shotModel';
 export {
   simPossession,
   lateCareerLoadCeiling,
+  shotCreationWeight,
+  SHOT_CREATION_SKILLS,
   AVG_POSSESSION_SECONDS,
 } from './possession';
 export type {
