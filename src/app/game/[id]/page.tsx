@@ -43,6 +43,7 @@ import { trackFeature } from '@bs/core/analytics/feature';
 import { EMPTY_BOOTH_RECORD, judgeFollow, type BoothFollow, type BoothHost, type BoothRecord, type BoothTake } from '@/lib/engine/boothAdvice';
 import type { Player, Position, GameResult, Team, PlayerStats } from '@/types';
 import { pricingHref } from '@bs/core/analytics/paywall';
+import { openUpgradeOffer } from '@/lib/upgradeOffer';
 
 /** Merge two player-stat maps by summing numeric fields. Used to combine the
  *  pre-pivot bucket stats (plays the pre-sim ran before the user took over)
@@ -3097,14 +3098,13 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
           )}
           {/* Audio Broadcast — Premium; free signed-in players get one drive a day (the teaser), then a Premium link. */}
           {!isFinished && !canBroadcast && !canTeaser && !broadcastOn && !subLoading && (
-            <Link
-              href={pricingHref('broadcast')}
-              onClick={() => trackEvent('broadcast_premium_link_clicked', { game_id: id, signed_in: !!subUser })}
+            <button
+              onClick={() => { trackEvent('broadcast_premium_link_clicked', { game_id: id, signed_in: !!subUser }); openUpgradeOffer('broadcast'); }}
               className="flex-auto sm:flex-none inline-flex items-center justify-center whitespace-nowrap h-8 px-3 rounded-md text-xs font-semibold transition-all bg-[var(--surface-2)] text-[var(--text-sec)] hover:text-[var(--text)]"
               title="Marcus & Tony call every play live — a Premium feature"
             >
               🔊 Broadcast <span className="ml-1 rounded bg-amber-400 px-1 text-[10px] font-bold text-black">✨ Premium</span>
-            </Link>
+            </button>
           )}
           {(canBroadcast || canTeaser || broadcastOn) && (
             <button
@@ -3889,9 +3889,9 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
               </div>
 
               {!isPremium && (
-                <Link
-                  href={pricingHref('pregame_show')}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-purple-500/40 bg-purple-500/10 px-3 sm:px-4 py-2.5 hover:bg-purple-500/20 transition-colors"
+                <button
+                  onClick={() => openUpgradeOffer('pregame_show')}
+                  className="w-full text-left flex items-center justify-between gap-3 rounded-lg border border-purple-500/40 bg-purple-500/10 px-3 sm:px-4 py-2.5 hover:bg-purple-500/20 transition-colors"
                 >
                   <span className="text-xs sm:text-sm text-[var(--text)]">
                     ✨ <span className="font-bold">Go Premium</span>
@@ -3899,7 +3899,7 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
                     <span className="hidden sm:inline"> for the live audio broadcast — Marcus &amp; Tony on every play of every game.</span>
                   </span>
                   <span className="shrink-0 text-xs font-bold text-purple-500 whitespace-nowrap">Upgrade →</span>
-                </Link>
+                </button>
               )}
 
               <div>
@@ -3985,15 +3985,15 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
                       : '🔊 Listen — in-depth breakdown'}
                   </button>
                 ) : (
-                  <Link
-                    href={pricingHref('halftime_report')}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-purple-500/40 bg-purple-500/10 px-4 py-2.5 hover:bg-purple-500/20 transition-colors"
+                  <button
+                    onClick={() => openUpgradeOffer('halftime_report')}
+                    className="w-full text-left flex items-center justify-between gap-3 rounded-lg border border-purple-500/40 bg-purple-500/10 px-4 py-2.5 hover:bg-purple-500/20 transition-colors"
                   >
                     <span className="text-xs sm:text-sm text-[var(--text)]">
                       🔊 <span className="font-bold">Go Premium</span> to hear Marcus &amp; Tony break down both teams and the second-half adjustments — plus the live audio broadcast.
                     </span>
                     <span className="shrink-0 text-xs font-bold text-purple-500 whitespace-nowrap">Upgrade →</span>
-                  </Link>
+                  </button>
                 )}
               </div>
             </div>
