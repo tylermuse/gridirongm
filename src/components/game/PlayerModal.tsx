@@ -23,6 +23,7 @@ import { getOvrColor, getOvrBgColor } from '@/lib/ovrColor';
 import { initNegotiation, processOffer, type NegotiationState } from '@/lib/engine/negotiation';
 import { estimateSalary, capInflationFactor, LEAGUE_MINIMUM_SALARY } from '@/lib/engine/store';
 import type { Position, PlayerRatings } from '@/types';
+import { injuryLabel } from '@/lib/engine/injuryHistory';
 
 function ratingColor(val: number) {
   if (val >= 85) return 'text-green-600';
@@ -384,7 +385,7 @@ export function PlayerModal({ playerId, onClose }: PlayerModalProps) {
             {player.injury && (
               <div className="mt-2">
                 <Badge variant="red">
-                  {player.injury.type} — {player.injury.weeksLeft} wk{player.injury.weeksLeft !== 1 ? 's' : ''} remaining
+                  {injuryLabel(player.injury.type, player.injury.part)} — {player.injury.weeksLeft} wk{player.injury.weeksLeft !== 1 ? 's' : ''} remaining
                 </Badge>
               </div>
             )}
