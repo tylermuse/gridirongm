@@ -1,18 +1,18 @@
 import { NextResponse } from 'next/server';
 import { getStripe } from '@bs/core/billing';
 import { createClient } from '@bs/core/supabase/server';
-import { PREMIUM_PRICE_ID, LEGACY_PAID_PRICE_IDS, EPISODE_PACK } from '@bs/core/billing';
+import { PREMIUM_PRICE_ID, PREMIUM_ANNUAL_PRICE_ID, PREMIUM_TRIAL_DAYS, LEGACY_PAID_PRICE_IDS, EPISODE_PACK } from '@bs/core/billing';
 import { readCredits, getServiceClient } from '@bs/core/podcast';
 import { attributionMetadata } from '@bs/core/analytics/attribution';
 import { sanitizePaywallFrom, safeReturnPath } from '@bs/core/analytics/paywall';
 import { logCheckoutStarted } from '@bs/core/billing/checkout-events';
-import { getOrCreateCustomerId, hasLiveSubscription } from '@/lib/server/stripeSync';
+import { getOrCreateCustomerId, hasLiveSubscription, hasEverSubscribed } from '@/lib/server/stripeSync';
 
 // Only the configured Premium price is allowed at checkout. Legacy prices
 // remain valid for existing subscribers (the webhook still maps them up to
 // 'premium') but new sign-ups always go through the current Premium price.
 const ALLOWED_PRICE_IDS = new Set<string>(
-  [PREMIUM_PRICE_ID, ...LEGACY_PAID_PRICE_IDS].filter((p): p is string => !!p),
+  [PREMIUM_PRICE_ID, PREMIUM_ANNUAL_PRICE_ID, ...LEGACY_PAID_PRICE_IDS].filter((p): p is string => !!p),
 );
 
 export async function POST(request: Request) {
@@ -87,6 +87,17 @@ export async function POST(request: Request) {
     // the subscription from session_id on any page.
     const returnTo = safeReturnPath(rawReturnTo);
     const offer = encodeURIComponent(paywallFrom);
+    // A free trial for a first subscription only, so cancelling and coming
+    // back never earns another one. If the lookup fails, sell without a trial.
+    let trialDays = 0;
+    if (PREMIUM_TRIAL_DAYS > 0) {
+      try {
+        if (!(await hasEverSubscribed(user.id))) trialDays = PREMIUM_TRIAL_DAYS;
+      } catch (err) {
+        console.error('Stripe checkout: trial eligibility check failed:', err);
+      }
+    }
+    const subMetadata = { ...attribution, supabase_user_id: user.id, paywall_from: paywallFrom };
     const session = await getStripe().checkout.sessions.create({
       customer: customerId,
       line_items: [{ price: priceId, quantity: 1 }],
@@ -105,7 +116,7 @@ export async function POST(request: Request) {
       // Put the user ID on the subscription itself so every later
       // subscription event can be tied back to the user, plus where they
       // came from.
-      subscription_data: { metadata: { ...attribution, supabase_user_id: user.id, paywall_from: paywallFrom } },
+      subscription_data: trialDays > 0 ? { metadata: subMetadata, trial_period_days: trialDays } : { metadata: subMetadata },
     });
 
     // Server-side, so the navigation to Stripe can't drop it. Never blocks checkout.
