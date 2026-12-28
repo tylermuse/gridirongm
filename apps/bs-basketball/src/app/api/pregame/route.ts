@@ -63,7 +63,11 @@ RULES:
 - "record" is the regular-season record before tonight. In the playoffs, lead with "playoffContext".
 - Go deep on player production: each star has a "statLine" (season averages) and "season" (per-game and
   shooting numbers) plus "scoringRank" (league rank in scoring). Quote those numbers and say what they mean.
-- Mention a player's "ovr" rating ONLY when his statLine is null (no games yet). Never lead with ratings.
+- Mention a player's "ovr" rating ONLY when his statLine is null. Never lead with ratings.
+- If a team has "scoreOnlyGames", that many games in its record have no player stats on file. Its players DID
+  play in them: never say or imply a player hasn't played, is debuting, or that the season is just starting. A
+  null statLine there only means there are no numbers to quote, and a statLine covers only his last "games"
+  games: call it that, never his season average. Don't mention missing stats.
 - If ranks are null (no games yet), talk about roster talent (rotationOvr) instead.
 - homeEdge > 0 favors the home team on paper; Tony may still pick the underdog.
 - Predicted scores should be realistic NBA scores (roughly 95-130 per team).

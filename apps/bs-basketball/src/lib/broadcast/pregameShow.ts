@@ -21,6 +21,7 @@
 
 import type { BaseGameResult } from '@bs/core/adapter';
 import type { BasketballPlayer, BasketballStats, BasketballTeam } from '@bs/sport-basketball';
+import { hasBoxScore } from '../stats/statBasis';
 
 type GameResult = BaseGameResult<BasketballStats>;
 
@@ -34,7 +35,7 @@ export interface PregamePlayerFact {
   position: string;
   ovr: number;
   games: number;
-  /** Season averages line in broadcast prose, or null before any games. */
+  /** Season averages line in broadcast prose, or null without any box scores. */
   statLine: string | null;
   /** League rank in scoring (1 = best) when top 15, else null. */
   scoringRank: number | null;
@@ -54,6 +55,10 @@ export interface PregameTeamFacts {
   /** Positive = win streak, negative = losing streak (regular season). */
   streak: number;
   gamesPlayed: number;
+  /** Games in the record that came in as real results with a final score but no
+   *  player lines (lib/stats/statBasis). While set, a missing or short player
+   *  stat line says nothing about how much he has played. Absent when zero. */
+  scoreOnlyGames?: number;
   ppg: number;
   papg: number;
   /** League ranks (1 = best); null before any games are played. */
@@ -215,6 +220,7 @@ export function buildPregameFacts(args: {
     return { id: t.id, gp, ppg: gp ? r!.pf / gp : 0, papg: gp ? r!.pa / gp : 0 };
   });
   const withGames = perGame.filter(x => x.gp > 0);
+  const scoreOnly = prior.filter(g => !hasBoxScore(g));
 
   const teamFacts = (team: BasketballTeam): PregameTeamFacts => {
     const r = records.get(team.id) ?? { wins: 0, losses: 0, pf: 0, pa: 0, results: [] };
@@ -229,11 +235,13 @@ export function buildPregameFacts(args: {
       .filter(p => (totals.get(p.id)?.gp ?? 0) > 0)
       .sort((a, b) => totals.get(b.id)!.pts / totals.get(b.id)!.gp - totals.get(a.id)!.pts / totals.get(a.id)!.gp);
     const starsSrc = scorers.length >= 2 ? scorers : healthy.sort((a, b) => (b.ratings?.overall ?? 0) - (a.ratings?.overall ?? 0));
+    const scoreOnlyGames = scoreOnly.filter(g => g.homeTeamId === team.id || g.awayTeamId === team.id).length;
     const rotationCut = top8[top8.length - 1]?.ratings?.overall ?? 0;
     return {
       id: team.id, city: team.city, name: team.name, abbr: team.abbreviation,
       record: `${r.wins}-${r.losses}`, wins: r.wins, losses: r.losses,
       streak: streakOf(r.results), gamesPlayed: gp,
+      ...(scoreOnlyGames > 0 ? { scoreOnlyGames } : {}),
       ppg: +one(ppg), papg: +one(papg),
       ranks: gp > 0 && withGames.length > 1 ? {
         ppg: rankOf(ppg, withGames.map(x => x.ppg)),
@@ -349,13 +357,24 @@ export function generateTemplatedPregame(f: PregameFacts): PregameShow {
   }
 
   // 2) The stars — a line for each side's best player, then Tony's verdict.
-  const intro = (p: PregamePlayerFact, city: string) => p.statLine
-    ? `${city}'s ${p.name} is putting up ${p.statLine} through ${p.games} game${p.games === 1 ? '' : 's'}.${p.scoringRank ? ` That's ${p.scoringRank === 1 ? 'tops' : ordinal(p.scoringRank)} in the league in scoring.` : ''}`
-    : `${city}'s ${p.name} hasn't played a game yet this season — he comes in rated ${p.ovr}.`;
+  //    In a season that opened with real results, player lines only cover the
+  //    games since: never call those his whole season, or none of them "hasn't played".
+  const intro = (p: PregamePlayerFact, t: PregameTeamFacts) => {
+    if (!p.statLine) {
+      return t.scoreOnlyGames
+        ? `${t.city} leans on ${p.name}, who comes in rated ${p.ovr}.`
+        : `${t.city}'s ${p.name} hasn't played a game yet this season — he comes in rated ${p.ovr}.`;
+    }
+    const span = t.scoreOnlyGames
+      ? (p.games === 1 ? ', going by his last game' : ` over his last ${p.games} games`)
+      : ` through ${p.games} game${p.games === 1 ? '' : 's'}`;
+    const rank = p.scoringRank ? ` That's ${p.scoringRank === 1 ? 'tops' : ordinal(p.scoringRank)} in the league in scoring${t.scoreOnlyGames ? ' over that stretch' : ''}.` : '';
+    return `${t.city}'s ${p.name} is putting up ${p.statLine}${span}.${rank}`;
+  };
   const hs = home.stars[0], as = away.stars[0];
   if (hs && as) {
-    say('stats', `Start with the headliners. ${intro(as, away.city)}`);
-    say('stats', `And on the other side, ${intro(hs, home.city)}`);
+    say('stats', `Start with the headliners. ${intro(as, away)}`);
+    say('stats', `And on the other side, ${intro(hs, home)}`);
     if (hs.statLine && as.statLine) {
       const better = (hs.season.ppg ?? 0) >= (as.season.ppg ?? 0) ? hs : as;
       const worse = better === hs ? as : hs;
@@ -372,7 +391,9 @@ export function generateTemplatedPregame(f: PregameFacts): PregameShow {
       }
     } else {
       const better = hs.ovr >= as.ovr ? hs : as;
-      say('hottake', `No box scores yet, so I'm going on gut — and my gut says ${better.name}. Best player on the floor tonight.`);
+      say('hottake', noGames
+        ? `No box scores yet, so I'm going on gut — and my gut says ${better.name}. Best player on the floor tonight.`
+        : `Put the spreadsheet away, Marcus. My gut says ${better.name}. Best player on the floor tonight.`);
     }
   }
 
