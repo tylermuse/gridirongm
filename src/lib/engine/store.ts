@@ -34,6 +34,7 @@ import { generateSchedule } from './schedule';
 import { simulateGame, generateBettingLine } from './simulate';
 import { developPlayers, POSITION_AGING } from './development';
 import { durabilityInjuryMult, withInjuryLogged, medicalRead } from './durability';
+import { expectationMoodDelta, isSittingOut, rollSitOuts } from './sitOuts';
 import { projectDevelopment } from './devOutlook';
 import { generateWeeklyRecap } from './recap';
 import { checkAchievements } from './achievements';
@@ -2550,8 +2551,10 @@ export function simulateScheduledGame(state: LeagueState, resortedTeams: Team[],
     const awayTeam = resortedTeams.find(t => t.id === game.awayTeamId);
     // Exclude suspended players from the game roster (shared helper keeps
     // every lineup-construction site in lockstep — see discipline.ts).
-    const homeRosterRaw = state.players.filter(p => p.teamId === game.homeTeamId && !isPlayerSuspended(p));
-    const awayRosterRaw = state.players.filter(p => p.teamId === game.awayTeamId && !isPlayerSuspended(p));
+    // Suspended players and anyone sitting out over a grievance don't dress.
+    const dresses = (p: Player) => !isPlayerSuspended(p) && !isSittingOut(p, state.season, game.week);
+    const homeRosterRaw = state.players.filter(p => p.teamId === game.homeTeamId && dresses(p));
+    const awayRosterRaw = state.players.filter(p => p.teamId === game.awayTeamId && dresses(p));
     const homeLineup = gameLineup(homeTeam, homeRosterRaw);
     const awayLineup = gameLineup(awayTeam, awayRosterRaw);
     const homeRoster = homeLineup.roster;
@@ -2925,6 +2928,8 @@ function simulateOneWeek(state: LeagueState): { patch: Record<string, unknown>; 
     if (team.record.streak >= 3) moodDelta += 1;
     if (team.record.streak <= -3) moodDelta -= 1;
     moodDelta += rivalryMoodByTeam.get(p.teamId) ?? 0; // rivalry result (feature #8)
+    // What he signed up for (role, winning, money) against what he got.
+    moodDelta += expectationMoodDelta(p, { isStarter: isStarterRole, winPct: wp, gamesPlayed: wpGames });
     const newMood = Math.max(0, Math.min(100, (p.mood ?? 70) + moodDelta));
     return { ...p, mood: newMood };
   });
@@ -2966,7 +2971,18 @@ function simulateOneWeek(state: LeagueState): { patch: Record<string, unknown>; 
   const irRosterLimit = (state.leagueSettings ?? DEFAULT_LEAGUE_SETTINGS).rosterLimitEnabled !== false
     ? 53 : Number.MAX_SAFE_INTEGER;
   let irTeams = newTeams;
-  let irPlayers = requestUpdatedPlayers;
+  // Sit-outs: a miserable player with leverage refuses to play next week.
+  const sitOutResult = rollSitOuts({
+    players: requestUpdatedPlayers,
+    teams: newTeams,
+    season: state.season,
+    week: state.week,
+    maxWeek: Math.max(...state.schedule.map(g => g.week)),
+    userTeamId: state.userTeamId,
+    holdoutDemands: state.holdoutDemands,
+  });
+  const sitOutNews: NewsItem[] = sitOutResult.news.map(n => makeNews(n));
+  let irPlayers = sitOutResult.players;
   const irReleased: string[] = [];
   for (const t of newTeams) {
     if (!state.isSpectator && t.id === state.userTeamId) continue;
@@ -2989,7 +3005,7 @@ function simulateOneWeek(state: LeagueState): { patch: Record<string, unknown>; 
       ...(irReleased.length > 0 ? { freeAgents: [...state.freeAgents, ...irReleased] } : {}),
       week: isSeasonOver ? state.week : nextWeek,
       phase: isSeasonOver ? 'playoffs' : 'regular',
-      newsItems: [...state.newsItems, ...weekNews, ...recordBreakNews(state, newPlayers), ...ewingNews, ...rumorNews, ...rumorResolutionNews, ...rivalryNews, ...reInjResult.news],
+      newsItems: [...state.newsItems, ...weekNews, ...recordBreakNews(state, newPlayers), ...ewingNews, ...rumorNews, ...rumorResolutionNews, ...rivalryNews, ...reInjResult.news, ...sitOutNews],
       tradeProposals: [...state.tradeProposals, ...newTradeProposals],
       tradeRumors: resolvedRumors,
       rivalries: updatedRivalries,
@@ -3794,14 +3810,18 @@ export const useGameStore = create<GameStore>()(
         {
           const ds = get();
           const suspFreq = (ds.leagueSettings ?? DEFAULT_LEAGUE_SETTINGS).suspensionFrequency ?? 1.0;
+          // Count down existing suspensions for the week just played FIRST, then
+          // roll new ones. Ticking after the roll cleared a 1-game suspension
+          // before the player missed anything (and cost N-1 games for N).
+          const served = tickSuspensions(ds.players);
           const { events: discEvents, updatedPlayers: discPlayers } = checkDisciplineEvents(
-            ds.players, ds.userTeamId, ds.season, ds.week, suspFreq,
+            served, ds.userTeamId, ds.season, ds.week, suspFreq,
           );
           if (discEvents.length > 0) {
             const discNews = disciplineNewsItems(discEvents, ds.userTeamId, ds.season, ds.week);
-            set({ players: tickSuspensions(discPlayers), newsItems: [...ds.newsItems, ...discNews] });
+            set({ players: discPlayers, newsItems: [...ds.newsItems, ...discNews] });
           } else {
-            set({ players: tickSuspensions(ds.players) });
+            set({ players: served });
           }
         }
 
@@ -5547,7 +5567,8 @@ export const useGameStore = create<GameStore>()(
           currentDraftYear: targetDraftYear,
           draftResults: [],
           resigningPlayers: [],
-          holdoutDemands: [],
+          // holdoutDemands deliberately kept: an unanswered demand becomes a
+          // regular-season holdout (sitOuts.ts). The next re-signing phase replaces them.
           draftScoutingData: scoutingData,
           nflMockDraft: nflMockDraft.length > 0 ? nflMockDraft : undefined,
           // Per-tier allocation: free=10, premium=30, founder/admin=unlimited.
