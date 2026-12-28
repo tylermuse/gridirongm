@@ -120,6 +120,15 @@ export function capInflationFactor(currentCap: number): number {
  * @param subPosition   Optional — enables EDGE vs DT, OT vs OG vs C ceilings.
  */
 export function estimateSalary(overall: number, position?: Position, age?: number, potential?: number, capInflation = 1.0, subPosition?: SubPosition): number {
+  // The curve below adds an upside premium on (potential - overall), which is unbounded for raw prospects: a
+  // 30 OVR / 46 POT QB priced at $20M on the 1.20 QB coefficient (Tyler 12/28 free-agency screenshot). Whatever
+  // the upside, nobody pays more than the OVR tier allows.
+  const curve = curveSalary(overall, position, age, potential, capInflation, subPosition);
+  const tierCap = Math.round(maxReasonableAAV(overall, position, capInflation, subPosition) * 10) / 10;
+  return Math.max(LEAGUE_MINIMUM_SALARY, Math.min(curve, tierCap));
+}
+
+function curveSalary(overall: number, position?: Position, age?: number, potential?: number, capInflation = 1.0, subPosition?: SubPosition): number {
   // Piecewise salary curve tuned to pro reality:
   //   40 OVR → league min (~$0.75M)  — practice squad / camp body
   //   50 OVR → ~$2M                  — depth / backup

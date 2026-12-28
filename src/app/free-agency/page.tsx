@@ -396,6 +396,23 @@ export default function FreeAgencyPage() {
   // otherwise sit below the top-60 cutoff when sorted by OVR descending.
   const agents = filteredAgents.slice(0, 300);
 
+  /** What he opens with if you sit down today, from today's market price. The Scout Report quotes this too, so
+   *  the report, the Market column and the negotiation can't disagree (the report used to store a day-1 ask
+   *  off a different salary curve: $12.7M shown for a $4M player). */
+  function openingAsk(player: Player, salary: number) {
+    const hasIntel = !!effectivePursuitState?.intelReports[player.id];
+    const userTeamData = teams.find(t => t.id === userTeamId);
+    const totalGames = userTeamData ? userTeamData.record.wins + userTeamData.record.losses + (userTeamData.record.ties ?? 0) : 0;
+    const winPct = totalGames > 0 ? (userTeamData!.record.wins + (userTeamData!.record.ties ?? 0) * 0.5) / totalGames : 0.5;
+    const rosterAtPos = players.filter(p => p.teamId === userTeamId && p.position === player.position && !p.retired);
+    const wouldStart = rosterAtPos.length === 0 || rosterAtPos.every(p => p.ratings.overall < player.ratings.overall);
+    const wasOnTeam = player.draftTeamId === userTeamId || player.acquiredVia === 'draft';
+    return initNegotiation(player, salary, 'freeAgency', {
+      hasIntelReport: hasIntel,
+      userTeamContext: { winPct, wouldStart, wasOnTeam },
+    });
+  }
+
   function startNegotiation(player: typeof agents[0]) {
     if (faRefusals.includes(player.id)) return;
     // Switching players mid-talks is the same as ✕ then Negotiate. A player who
@@ -407,17 +424,7 @@ export default function FreeAgencyPage() {
     setNegotiationNonce(n => n + 1);
     const baseSal = estimateSalary(player.ratings.overall, player.position, player.age, player.potential, ci, player.subPosition);
     const salary = Math.round(baseSal * decay * 10) / 10;
-    const hasIntel = !!effectivePursuitState?.intelReports[player.id];
-    const userTeamData = teams.find(t => t.id === userTeamId);
-    const totalGames = userTeamData ? userTeamData.record.wins + userTeamData.record.losses + (userTeamData.record.ties ?? 0) : 0;
-    const winPct = totalGames > 0 ? (userTeamData!.record.wins + (userTeamData!.record.ties ?? 0) * 0.5) / totalGames : 0.5;
-    const rosterAtPos = players.filter(p => p.teamId === userTeamId && p.position === player.position && !p.retired);
-    const wouldStart = rosterAtPos.length === 0 || rosterAtPos.every(p => p.ratings.overall < player.ratings.overall);
-    const wasOnTeam = player.draftTeamId === userTeamId || player.acquiredVia === 'draft';
-    const neg = initNegotiation(player, salary, 'freeAgency', {
-      hasIntelReport: hasIntel,
-      userTeamContext: { winPct, wouldStart, wasOnTeam },
-    });
+    const neg = openingAsk(player, salary);
     setNegotiation(neg);
     // Default offer to asking price (or league minimum if over cap)
     setOfferSalary(overCap ? LEAGUE_MINIMUM_SALARY : neg.askingSalary);
@@ -540,7 +547,7 @@ export default function FreeAgencyPage() {
                                     <div>
                                       <div className="text-[10px] font-bold text-[var(--text-sec)] uppercase">What he wants</div>
                                       <div className="font-bold">{priorityIcons[report.priority]} {report.priorityLabel}</div>
-                                      <div className="text-[var(--text-sec)] mt-0.5">Asking ${Math.round(report.trueAskingSalary * 10) / 10}M/yr for {report.trueAskingYears}yr</div>
+                                      <div className="text-[var(--text-sec)] mt-0.5">Asking ${Math.round(openingAsk(p, salary).askingSalary * 10) / 10}M/yr for {report.trueAskingYears}yr</div>
                                     </div>
                                     {medical && (
                                       <div>
@@ -1059,7 +1066,7 @@ export default function FreeAgencyPage() {
               <table className="w-full text-sm sticky-col sticky-action">
                 <thead>
                   <tr className="text-[var(--text-sec)] text-xs uppercase tracking-wider">
-                    <th className="text-left pb-3 pl-2 cursor-pointer select-none hover:text-[var(--text)]" onClick={() => toggleSort('name')}>Player{sortArrow('name')}</th>
+                    <th className="text-left pb-3 pl-1 sm:pl-2 cursor-pointer select-none hover:text-[var(--text)]" onClick={() => toggleSort('name')}>Player{sortArrow('name')}</th>
                     <th className="text-center pb-3 cursor-pointer select-none hover:text-[var(--text)]" onClick={() => toggleSort('pos')}>Pos{sortArrow('pos')}</th>
                     <th className="text-center pb-3 cursor-pointer select-none hover:text-[var(--text)]" onClick={() => toggleSort('age')}>Age{sortArrow('age')}</th>
                     <th className="text-center pb-3 cursor-pointer select-none hover:text-[var(--text)]" onClick={() => toggleSort('ovr')}>OVR{sortArrow('ovr')}</th>
@@ -1089,12 +1096,12 @@ export default function FreeAgencyPage() {
                         }`}
                         onClick={() => setExpandedPlayerId(isExpanded ? null : p.id)}
                       >
-                        <td className="py-2.5 pl-2">
-                          <div className="flex items-center gap-2">
+                        <td className="py-2.5 pl-1 sm:pl-2">
+                          <div className="flex items-center gap-1 sm:gap-2">
                             <svg className={`w-3 h-3 shrink-0 text-[var(--text-sec)] transition-transform ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                               <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
                             </svg>
-                            <button onClick={(e) => { e.stopPropagation(); setSelectedPlayerId(p.id); }} className="font-semibold hover:text-blue-600 transition-colors truncate">
+                            <button onClick={(e) => { e.stopPropagation(); setSelectedPlayerId(p.id); }} className="font-semibold hover:text-blue-600 transition-colors truncate max-w-[6rem] sm:max-w-none" title={`${p.firstName} ${p.lastName}`}>
                               <span className="sm:hidden">{p.firstName[0]}. {p.lastName}</span>
                               <span className="hidden sm:inline">{p.firstName} {p.lastName}</span>
                             </button>

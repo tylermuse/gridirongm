@@ -8982,7 +8982,7 @@ export const useGameStore = create<GameStore>()(
 
         // ── True Asking Salary (same formula as initNegotiation) ──
         const ci = capInflationFactor(userTeam.salaryCap);
-        const marketSalary = estimateSalary(player.ratings.overall, player.position, player.age, player.potential, ci);
+        const marketSalary = estimateSalary(player.ratings.overall, player.position, player.age, player.potential, ci, player.subPosition);
         const mood = player.mood ?? 70;
         const moodSalaryMult = mood < 30 ? 1.15 : mood < 50 ? 1.08 : mood < 60 ? 1.03 : mood >= 85 ? 0.95 : 1.0;
         const trueAskingSalary = Math.round(marketSalary * moodSalaryMult * 10) / 10;
