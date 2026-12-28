@@ -15,7 +15,7 @@ import {
   type TradeOffer,
 } from '@/lib/engine/tradeEvaluator';
 import type { CallContext } from './context';
-import { OFF_TOPIC_MIN_WORDS, OFF_TOPIC_STRIKE_LIMIT, PATIENCE_COST, PATIENCE_THIN_AT, VERDICT_BANDS } from './constants';
+import { OFF_TOPIC_MIN_WORDS, OFF_TOPIC_STRIKE_LIMIT, PATIENCE_COST, PATIENCE_THIN_AT, VERDICT_BANDS, spokenPosition } from './constants';
 import type { GmPersona } from './persona';
 import { END_CALL_REASONS, type EndCallReason } from './tools';
 
@@ -137,7 +137,7 @@ export function counterAsk(state: TradeEvalState, ctx: CallContext, offer: Trade
   if (!pick || (pick.sendPlayerIds.length === 0 && pick.sendPickIds.length === 0)) return null;
   const player = (id: string) => ctx.user.players.find(p => p.id === id);
   return {
-    add_players: pick.sendPlayerIds.map(id => ({ id, name: player(id)?.name ?? id, position: player(id)?.position ?? '' })),
+    add_players: pick.sendPlayerIds.map(id => ({ id, name: player(id)?.name ?? id, position: spokenPosition(player(id)?.position ?? '') })),
     add_picks: pick.sendPickIds.map(id => ({ id, label: ctx.user.picks.find(p => p.id === id)?.label ?? id })),
   };
 }

@@ -16,10 +16,14 @@
  */
 import type { CallContext, PacketPlayer, PacketPick, PacketTeam } from './context';
 import type { GmPersona } from './persona';
+import { spokenPosition } from './constants';
 import type { TradeOffer } from '@/lib/engine/tradeEvaluator';
 
+// Everything here is read aloud, so it is written the way it is said: no "RB", "OVR", "$6.0M" or "yrs".
 const playerLine = (p: PacketPlayer) =>
-  `- ${p.name}, ${p.position}, age ${p.age}, ${p.overall} OVR, $${p.salary.toFixed(1)}M, ${p.yearsLeft} yr${p.yearsLeft === 1 ? '' : 's'} left (id: ${p.id})`;
+  `- ${p.name}, ${spokenPosition(p.position)}, age ${p.age}, ${p.overall} overall, ${millions(p.salary)} a year, ${p.yearsLeft} year${p.yearsLeft === 1 ? '' : 's'} left (id: ${p.id})`;
+const millions = (m: number) => `${Number(m.toFixed(1))} million dollars`;
+const positionList = (codes: string[]) => codes.map(c => `${spokenPosition(c)}s`.replace('mans', 'men').replace('safetys', 'safeties')).join(', ');
 const pickLine = (p: PacketPick) => `- ${p.label} (id: ${p.id})`;
 
 function assets(team: PacketTeam): string {
@@ -38,7 +42,8 @@ function describeOffer(ctx: CallContext, offer: TradeOffer): string | null {
   return `The caller sends ${send.length ? send.join(', ') : 'nothing yet'} for ${receive.join(', ')}.`;
 }
 
-const money = (m: number) => (m >= 0 ? `$${m.toFixed(1)}M under the cap` : `$${(-m).toFixed(1)}M over the cap`);
+const money = (m: number) => (m >= 0 ? `${millions(m)} under the cap` : `${millions(-m)} over the cap`);
+const record = (r: string) => r.replace(/-/g, ' and ');
 
 /** Who placed the call: the player from the trade builder, or the GM about the trade offer their team sent. */
 export type CallDirection = 'outgoing' | 'incoming';
@@ -65,7 +70,8 @@ export function deliveryGuide(mode: CallMode = 'voice'): string {
 - VARIETY: never use the same opener, acknowledgment or phrasing twice in one call. Quoted phrases anywhere in these notes show tone only. Do not reuse them; say your own.
 - Let the mood into your voice: real interest when an offer is close, a dry laugh or a flat tone at a lowball, warmth when a deal comes together. The reaction comes first, the facts second.
 - Say things the way people say them out loud. After the first mention use a last name or a first name. "A second-rounder", "their first next year", "fourteen and a half million", "he's twenty-six". Never recite a line from your notes and never read out a list: mention only the detail that matters right now.
-- Pace: brisk and relaxed, never rushed. Short sentences. It is fine to stop without asking a question.
+- PACE: talk fast, the way a busy executive does on a call he is fitting in between two others. Quick, connected speech with short pauses, never slow, measured or drawn out. Short sentences. It is fine to stop without asking a question.
+- NEVER say an abbreviation, an initialism or a symbol. Positions are always the full word: "running back", never "R B"; "wide receiver", "quarterback", "tight end". Say "overall", "million", "years". A record is "seven and five". A team is its name, never its letters.
 - Never sound like customer service: no "Certainly", "I understand", "Great question", "Is there anything else", and no summing up what was just said. Never narrate what you are doing or mention tools, notes or instructions.`;
 }
 
@@ -93,8 +99,8 @@ ${incoming
     ? `You called the general manager of the ${ctx.user.name} (they are "the caller" below) about the trade offer your team sent them. They picked up.`
     : `The caller is the general manager of the ${ctx.user.name}. They called to talk about a trade with you.`}
 ${window}
-YOUR TEAM: record ${ctx.ai.record}, ${ctx.ai.strategy.toLowerCase()}, ${money(ctx.ai.capRoom)}. Thin at: ${ctx.ai.needs.join(', ') || 'nothing in particular'}. Deep at: ${ctx.ai.surpluses.join(', ') || 'nothing in particular'}.
-THE CALLER'S TEAM: record ${ctx.user.record}, ${money(ctx.user.capRoom)}.
+YOUR TEAM: record ${record(ctx.ai.record)}, ${ctx.ai.strategy.toLowerCase()}, ${money(ctx.ai.capRoom)}. Thin at: ${positionList(ctx.ai.needs) || 'nothing in particular'}. Deep at: ${positionList(ctx.ai.surpluses) || 'nothing in particular'}.
+THE CALLER'S TEAM: record ${record(ctx.user.record)}, ${money(ctx.user.capRoom)}.
 
 WHAT YOUR TEAM CAN TRADE (the caller would receive these):
 ${assets(ctx.ai)}

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { connect, type RealtimeConnection, type RealtimeServerEvent } from '@/lib/gmCall/realtimeClient';
 import { connectLive, liveFunctionCall } from '@/lib/gmCall/liveClient';
+import { GM_VOICE_SPEED, GM_VOICE_SPEEDS } from '@/lib/gmCall/constants';
 import {
   DEFAULT_LIVE_VOICE,
   LIVE_BACKEND_MODEL,
@@ -147,6 +148,7 @@ export function GmCallSpike() {
   const [voice, setVoice] = useState('');
   const [turnDetection, setTurnDetection] = useState<TurnDetectionMode>('semantic_vad');
   const [reasoning, setReasoning] = useState<ReasoningEffort>('low');
+  const [speed, setSpeed] = useState<number>(GM_VOICE_SPEED);
   const [liveVoice, setLiveVoice] = useState<LiveVoice>(DEFAULT_LIVE_VOICE);
   const [eagerness, setEagerness] = useState<LiveEagerness>('medium');
 
@@ -568,7 +570,7 @@ export function GmCallSpike() {
         const res = await fetch('/api/admin/gm-call-spike', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model, voice, turnDetection, reasoning }),
+          body: JSON.stringify({ model, voice, turnDetection, reasoning, speed }),
         });
         const json = await res.json().catch(() => ({}));
         if (!res.ok || !json.key) throw new Error(json.detail ? `${json.error}: ${json.detail}` : json.error ?? `Session failed (${res.status})`);
@@ -594,7 +596,7 @@ export function GmCallSpike() {
       setStatus('error');
       setError(err instanceof Error ? err.message : 'Call failed');
     }
-  }, [status, model, voice, turnDetection, reasoning, liveVoice, eagerness, handleEvent, poll, hangUp, teardown]);
+  }, [status, model, voice, turnDetection, reasoning, speed, liveVoice, eagerness, handleEvent, poll, hangUp, teardown]);
 
   const sendTyped = useCallback(() => {
     const text = typed.trim();
@@ -737,6 +739,12 @@ export function GmCallSpike() {
                   <select value={reasoning} onChange={e => setReasoning(e.target.value as ReasoningEffort)} className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5">
                     <option value="low">low (default)</option>
                     <option value="minimal">minimal</option>
+                  </select>
+                </label>
+                <label className="text-sm col-span-2">
+                  <span className="block text-xs font-semibold uppercase tracking-wide text-[var(--text-sec)] mb-1">Speaking speed</span>
+                  <select value={speed} onChange={e => setSpeed(Number(e.target.value))} className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5">
+                    {GM_VOICE_SPEEDS.map(v => <option key={v} value={v}>{v.toFixed(1)}x{v === GM_VOICE_SPEED ? ' (what players get)' : v === 1 ? ' (the old speed)' : ''}</option>)}
                   </select>
                 </label>
                 <label className="text-sm col-span-2">
