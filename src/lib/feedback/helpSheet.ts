@@ -104,7 +104,7 @@ OFFSEASON ORDER
 RE-SIGNING
 - In the Re-signing phase, open "Re-signing" in the sidebar. Each expiring player has "Extend" (negotiate), "Tag ($XM)" and "Let Walk". "Re-sign All" signs everyone at their asking price. Anyone left undecided when you advance becomes a free agent, so "Skip to Free Agency" asks you to confirm first when players are still undecided.
 - A player marked as refusing to re-sign can only be tagged or let go.
-- Letting an expiring player walk costs no dead cap: his contract ended with the season. The same goes for releasing him from his player card while he is still waiting on a re-sign decision. The "Projected Cap Space" on the Re-signing page already leaves out undecided players.
+- Letting an expiring player walk costs no dead cap: his contract ended with the season. Same for releasing him from his player card while his re-sign decision is pending. The "Projected Cap Space" on the Re-signing page already leaves out undecided players.
 
 FREE AGENCY
 - To sign a free agent: open "Free Agency", click "Negotiate" on a player, set salary and years, then "Make Offer". If he accepts he signs on the spot. There is no bidding round against other teams and no waiting period.
@@ -144,7 +144,7 @@ SETTINGS
 
 SAVES
 - The game saves automatically in this browser. No save button is needed.
-- "Save/Load" in the sidebar has 5 save slots, each with "Save", "Load" and delete. Signed in, the slots belong to your account: a slot saved on one device shows on every device you sign in on (marked "from another device" until you load it there); renames and deletes carry over. Signed out: that browser only.
+- "Save/Load" in the sidebar has 5 save slots, each with "Save", "Load" and delete. Signed in, the slots belong to your account: a slot saved on one device shows on every device you sign in on (marked "from another device"); renames and deletes carry over. Signed out: that browser only.
 - Backup file: Settings, "Save Backup", "Export Save" downloads your current league as a file, and "Import Save" loads one (it replaces the league in this browser).
 - Playing on another device: sign in on both. Slots under "Save/Load" show on both. Your current league is also backed up to your account; on the other device the start screen, or the top of "Save/Load", offers to load your latest league from another device. Settings, "Cloud Saves", "Sync saves to my account" turns syncing off or back on for that device; off, the slots stay in that browser only.
 - If a red bar says "Your league is not being saved.", the browser is refusing the save (its storage is full or blocked). The game keeps running in that tab, but reloading or closing it goes back to the last save. Deleting a slot under "Save/Load" can free room; then click "Try saving again".
