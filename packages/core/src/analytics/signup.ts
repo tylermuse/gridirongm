@@ -33,7 +33,11 @@ export type SignupSource =
   | 'backup_first_game'
   | 'backup_returning'
   | 'backup_season'
-  | 'season_modal';
+  | 'season_modal'
+  // Football's in-place Premium offer, and its free account offer for guests
+  | 'upgrade_offer'
+  | 'guest_champion'
+  | 'guest_clinch';
 
 export type SignupMethod = 'google' | 'discord' | 'email';
 
