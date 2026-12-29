@@ -339,17 +339,12 @@ function AccountSection() {
   if (!user) {
     return (
       <div className="p-3 border-b md:border-b-0 md:border-t border-[var(--border)]">
+        {/* One button: the page it opens has "Already have an account? Sign in". */}
         <Link
           href={loginHref('sidebar', { mode: 'signup', next: pathname || '/' })}
-          className="flex items-center justify-center w-full text-sm py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors font-bold"
+          className="flex items-center justify-center w-full min-h-10 md:min-h-0 text-sm py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors font-bold"
         >
           Sign Up Free
-        </Link>
-        <Link
-          href={loginHref('sidebar', { next: pathname || '/' })}
-          className="flex items-center justify-center w-full min-h-10 md:min-h-0 text-sm md:text-xs py-1.5 mt-1.5 rounded-lg bg-blue-600/10 text-blue-600 hover:bg-blue-600/20 transition-colors font-medium"
-        >
-          Sign In
         </Link>
       </div>
     );

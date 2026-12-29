@@ -13,7 +13,7 @@ const APP_VERSION = 'v0.2';
 /**
  * Sidebar account + community footer (football's AccountSection parity).
  *
- * - Account: signed out → Sign Up Free + Sign In; signed in → email, Founding Member
+ * - Account: signed out → Sign Up Free; signed in → email, Founding Member
  *   flag, an Upgrade to Premium CTA for free accounts, Sign Out.
  * - One "Switch / New League" button (it was two buttons doing the same thing).
  * - Legal links + version stamp.
@@ -60,22 +60,14 @@ function AccountWidget() {
 
   if (!user) {
     return (
-      <div className="space-y-1.5">
-        <Link
-          href={loginHref('sidebar', { mode: 'signup', next: pathname || '/' })}
-          className="flex items-center justify-center w-full text-sm py-2 rounded-lg font-bold text-white transition-colors hover:brightness-110"
-          style={{ background: 'var(--accent)' }}
-        >
-          Sign Up Free
-        </Link>
-        <Link
-          href={loginHref('sidebar', { next: pathname || '/' })}
-          className="flex items-center justify-center w-full min-h-10 md:min-h-0 text-sm md:text-xs py-1.5 rounded-lg font-semibold transition-colors hover:brightness-95"
-          style={{ background: 'color-mix(in srgb, var(--accent) 12%, transparent)', color: 'var(--accent)' }}
-        >
-          Sign In
-        </Link>
-      </div>
+      // One button: the page it opens has "Already have an account? Sign in".
+      <Link
+        href={loginHref('sidebar', { mode: 'signup', next: pathname || '/' })}
+        className="flex items-center justify-center w-full min-h-10 md:min-h-0 text-sm py-2 rounded-lg font-bold text-white transition-colors hover:brightness-110"
+        style={{ background: 'var(--accent)' }}
+      >
+        Sign Up Free
+      </Link>
     );
   }
 

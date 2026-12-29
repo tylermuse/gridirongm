@@ -24,7 +24,7 @@
 const IN_SEASON = `
 NAVIGATION
 - The sidebar has: Dashboard, Standings, Stats, Player Search, Rankings, All-Star Game, Playoffs, News, The Show, Buzz (League); Roster & Lineup, Re-sign (My Team, only when you run a team); Staff, Finances, Draft Board, Free Agency, Trade, Transactions (Front Office); Awards, History, Rosters (History). Then "Settings" and "Join the Community" (the Discord).
-- At the bottom: "Feedback & questions", the account area ("Sign Up Free" and "Sign In", or your email with "⚡ Upgrade to Premium" and "Sign out"), and "↔ Switch / New League".
+- At the bottom: "Feedback & questions", the account area ("Sign Up Free", or your email with "⚡ Upgrade to Premium" and "Sign out"), and "↔ Switch / New League".
 - "Draft Board" is "Draft" from "Enter Offseason" until the new season. "Draft Recap" appears only in the offseason after the draft. "Trade" and "Free Agency" are always in the sidebar.
 - Phone: the sidebar opens from the three-line menu button at the top-left. Sim buttons are in a bottom bar: in the regular season "Sim Day", "Sim Week" and "To Deadline" ("Sim to Trade Deadline"), which becomes "Sim Season" ("Sim Rest of Season") after the deadline. The full list is in the "Sim ▾" (or "More ▾") menu at the top. The top-bar "Watch Live" is hidden: use "▶ Watch Live" on the Dashboard's next-game card.
 - Your team page: click your team card at the top of the sidebar.
@@ -177,7 +177,7 @@ STARTING A LEAGUE
 - Expansion: "Expansion" in the sidebar (offseason, after the draft) or Settings, "League Expansion", "Open expansion →". Up to 2 new teams per offseason, 32 max. No God Mode needed; cannot be undone.
 
 ACCOUNT AND PREMIUM
-- You do not need an account to play. "Sign Up Free" or "Sign In" (top right or sidebar; Google, or email and password) for Premium, cloud saves and the Global GM Board.
+- You do not need an account to play. "Sign Up Free" (sidebar or top right; have one? "Sign in" there; Google, or email and password) for Premium, cloud saves and the Global GM Board.
 - Free has the whole game. Premium: 30 scout points per draft (free 5), 9 free-agent intel reports (free 3), 15 Team Spotlight episodes a month, open questions in the Booth (free 3 a week). Full list and price: the Pricing page.
 - Subscribe: "⚡ Upgrade to Premium" in the sidebar, or "Upgrade to Premium" on the Pricing page or Settings, "Account". Manage or cancel: Settings, "Account", "Manage subscription".
 - One Premium subscription covers both BS Hoops and BS Football.
