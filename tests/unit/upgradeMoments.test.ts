@@ -1,6 +1,6 @@
 /** The Premium offer at a high point: what counts, and how often it may show. */
 import { describe, it, expect } from 'vitest';
-import { highPointInRun, mayShow, seasonCompleted, COOLDOWN_DAYS } from '@/lib/upgradeMoments';
+import { highPointInRun, highPointOffer, mayShow, seasonCompleted, COOLDOWN_DAYS } from '@/lib/upgradeMoments';
 import type { MomentCard } from '@/lib/engine/momentQueue';
 import type { Moment } from '@/lib/engine/moments';
 
@@ -41,5 +41,26 @@ describe('seasonCompleted', () => {
     expect(seasonCompleted({ season: 2027, userTeamId: null, schedule: [] }, { ...base, season: 2028 })).toBe(false);
     expect(seasonCompleted(base, { ...base, season: 2028, userTeamId: 't2' })).toBe(false);
     expect(seasonCompleted(base, { ...base, season: 2031 })).toBe(false);
+  });
+});
+
+describe('highPointOffer', () => {
+  const now = 100 * DAY;
+  const guest = { everSignedIn: false, dismissals: 0, snoozeUntil: 0 };
+  it('sells Premium to signed-in free players at every high point', () => {
+    for (const s of ['moment_champion', 'moment_clinch', 'season_complete'] as const) {
+      expect(highPointOffer(s, true, { ...guest, everSignedIn: true, dismissals: 3 }, now)).toBe('premium');
+    }
+  });
+  it('offers guests a free account, but leaves season end to the sign-up test', () => {
+    expect(highPointOffer('moment_champion', false, guest, now)).toBe('account');
+    expect(highPointOffer('moment_clinch', false, guest, now)).toBe('account');
+    expect(highPointOffer('season_complete', false, guest, now)).toBeNull();
+  });
+  it('leaves alone a guest who said no, or who already has an account', () => {
+    expect(highPointOffer('moment_clinch', false, { ...guest, snoozeUntil: now + DAY }, now)).toBeNull();
+    expect(highPointOffer('moment_clinch', false, { ...guest, snoozeUntil: now - DAY, dismissals: 1 }, now)).toBe('account');
+    expect(highPointOffer('moment_clinch', false, { ...guest, dismissals: 3 }, now)).toBeNull();
+    expect(highPointOffer('moment_clinch', false, { ...guest, everSignedIn: true }, now)).toBeNull();
   });
 });

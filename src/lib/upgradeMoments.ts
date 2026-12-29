@@ -10,8 +10,13 @@
  *  - at most one of these every COOLDOWN_DAYS on a device;
  *  - never on the game page, and never for Premium players (UpgradeOffer
  *    closes itself for them).
+ *
+ * Guests get a free account offer instead of the Premium one (2026-12-29).
+ * They were 73% of the first 335 shows, none of which got a click: the offer
+ * asked them to make an account and pay in the same breath. See highPointOffer.
  */
 import type { PaywallSource } from '@bs/core/analytics/paywall';
+import { MAX_DISMISSALS, type GuestBackupState } from '@bs/core/guest-backup';
 import type { MomentCard } from './engine/momentQueue';
 
 export type HighPoint = 'moment_champion' | 'moment_clinch' | 'season_complete';
@@ -30,6 +35,27 @@ export function highPointInRun(cards: MomentCard[]): { source: HighPoint; season
   const clinch = moments.find(m => m.kind === 'clinch');
   if (clinch) return { source: 'moment_clinch', season: clinch.season };
   return null;
+}
+
+/**
+ * What a free player is offered at a high point: Premium when signed in, a
+ * free account when not, or nothing.
+ *
+ * Nothing for a guest at season end, because the season sign-up test
+ * (seasonSignup.ts) already asks them then and a second ask would skew it.
+ * Nothing for a guest who said "Not now" to an account in the last week or too
+ * many times, or whose device has had an account before.
+ */
+export function highPointOffer(
+  source: HighPoint,
+  signedIn: boolean,
+  guest: Pick<GuestBackupState, 'everSignedIn' | 'dismissals' | 'snoozeUntil'>,
+  now: number = Date.now(),
+): 'premium' | 'account' | null {
+  if (signedIn) return 'premium';
+  if (source === 'season_complete') return null;
+  if (guest.everSignedIn || guest.dismissals >= MAX_DISMISSALS || now < guest.snoozeUntil) return null;
+  return 'account';
 }
 
 type SeasonState = { season: number; userTeamId?: string | null; schedule?: unknown[] };
