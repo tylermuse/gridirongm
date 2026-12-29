@@ -344,13 +344,16 @@ function LoginContent() {
             </button>
           </form>
 
-          <div className="mt-4 text-center text-sm text-[var(--text-sec)]">
-            {isSignUp ? (
-              <>Already have an account? <button onClick={() => setIsSignUp(false)} className="text-blue-600 font-medium hover:underline">Sign in</button></>
-            ) : (
-              <>No account? <button onClick={() => setIsSignUp(true)} className="text-blue-600 font-medium hover:underline">Create one</button></>
-            )}
-          </div>
+          {/* The game's menu has a single "Sign Up Free" button, so this is how
+              an existing player gets to sign-in: a full-width tap target. */}
+          <button
+            type="button"
+            onClick={() => { setIsSignUp(v => !v); setError(null); }}
+            className="mt-4 w-full min-h-11 rounded-lg border border-[var(--border)] text-sm text-[var(--text-sec)] hover:bg-gray-50 transition-colors"
+          >
+            {isSignUp ? 'Already have an account? ' : 'No account? '}
+            <span className="text-blue-600 font-bold">{isSignUp ? 'Sign in' : 'Create one'}</span>
+          </button>
         </div>
 
         <div className="text-center mt-6">

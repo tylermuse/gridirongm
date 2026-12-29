@@ -130,8 +130,9 @@ function LoginContent() {
             </Button>
           </div>
 
-          <button onClick={() => { setMode(m => (m === 'in' ? 'up' : 'in')); setMsg(null); }} className="mt-3 text-xs font-semibold hover:underline" style={{ color: 'var(--accent)' }}>
-            {mode === 'in' ? 'Need an account? Sign up' : 'Have an account? Sign in'}
+          <button onClick={() => { setMode(m => (m === 'in' ? 'up' : 'in')); setMsg(null); }} className="mt-3 w-full min-h-11 rounded-lg border text-sm text-[var(--text-sec)] hover:bg-[var(--surface-2)] transition-colors" style={{ borderColor: 'var(--border)' }}>
+            {mode === 'in' ? 'Need an account? ' : 'Already have an account? '}
+            <span className="font-bold" style={{ color: 'var(--accent)' }}>{mode === 'in' ? 'Sign up' : 'Sign in'}</span>
           </button>
           {msg && <p className="mt-3 text-xs text-[var(--text-sec)]">{msg}</p>}
         </>

@@ -158,7 +158,7 @@ STARTING A LEAGUE
 - Your own roster or league file: on the start screen open "Import League File" and upload a Football GM league file or paste its link.
 
 ACCOUNT AND PREMIUM
-- You do not need an account to play. "Sign Up Free" or "Sign In" (top right or sidebar; Google, or email and password) for Premium, cloud saves and GM Rankings.
+- You do not need an account to play. "Sign Up Free" (sidebar or top right; have one? "Sign in" there; Google, or email and password) for Premium, cloud saves and GM Rankings.
 - Signing up with email and password sends a confirmation link you must click before you can sign in. If it does not arrive, check spam, then click "Resend email" under the message on the sign-in page (one a minute). Signing in before confirming shows the same "Resend email" link.
 - Free includes the whole game. Premium removes ads (including the commercial breaks in 3D games) and adds more scout points and free-agent scout reports, AI-written Spotlight and weekly recaps, Team Spotlight episodes, and open questions in the Booth. Current price and details are on the Pricing page.
 - Subscribe with "⚡ Upgrade to Premium" in the sidebar or on the Pricing page. Manage or cancel under Settings, "Account", "Manage subscription".
