@@ -50,7 +50,7 @@ const REAL_SEASON_ROSTER_URL = '/rosters/FBGM_NFL_Roster_2026_Updated.json';
 
 function TeamPicker({ realTeams = [] }: { realTeams?: PickerTeam[] }) {
   const { newLeague } = useGameStore();
-  const { user } = useSubscription();
+  const { user, loading: authLoading } = useSubscription();
   const searchParams = useSearchParams();
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -463,7 +463,7 @@ function TeamPicker({ realTeams = [] }: { realTeams?: PickerTeam[] }) {
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4 sm:p-8">
-      {/* Account strip — lets guests find Sign In before picking a team
+      {/* Account strip — lets guests sign up or sign in before picking a team
           (players asked where to log in from the landing page). */}
       <div className="w-full max-w-5xl mx-auto flex justify-end mb-2 px-1">
         {user ? (
@@ -473,8 +473,23 @@ function TeamPicker({ realTeams = [] }: { realTeams?: PickerTeam[] }) {
               {(user.user_metadata?.display_name as string | undefined) ?? user.email?.split('@')[0] ?? 'GM'}
             </span>
           </span>
+        ) : authLoading ? (
+          <span className="h-10" aria-hidden />
         ) : (
-          <Link href={loginHref('home')}><Button size="sm" variant="secondary">Sign In</Button></Link>
+          <div className="flex items-center gap-2">
+            <Link
+              href={loginHref('home')}
+              className="inline-flex items-center h-10 px-4 rounded-lg text-sm font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] transition-colors"
+            >
+              Sign In
+            </Link>
+            <Link
+              href={loginHref('home', { mode: 'signup' })}
+              className="inline-flex items-center h-10 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold transition-colors"
+            >
+              Sign Up Free
+            </Link>
+          </div>
         )}
       </div>
       {/* First-visit hero — orients cold traffic (ChatGPT/Google) and drives
@@ -524,7 +539,10 @@ function TeamPicker({ realTeams = [] }: { realTeams?: PickerTeam[] }) {
             <HeroVideo />
           </div>
           <p className="mt-4 text-xs text-[var(--text-sec)]">
-            Play free as a guest. Create a free account to save your franchise across devices.
+            Play free as a guest.{' '}
+            {user ? 'Your account saves your franchise across devices.' : (
+              <><Link href={loginHref('home', { mode: 'signup' })} className="font-semibold text-blue-600 underline underline-offset-2">Create a free account</Link> to save your franchise across devices.</>
+            )}
           </p>
         </div>
       )}

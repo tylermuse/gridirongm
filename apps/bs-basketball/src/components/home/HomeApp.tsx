@@ -37,6 +37,7 @@ import { capRoom } from '@/lib/freeAgency';
 import { getTeamPicks } from '@/lib/trade';
 import type { BasketballPlayer, BasketballTeam } from '@bs/sport-basketball';
 import HeroVideo from './HeroVideo';
+import { GuestAuthLinks } from '@/components/shell/GuestAuthLinks';
 
 /**
  * BS Hoops home — port of bs-football's TeamPicker pattern.
@@ -478,6 +479,8 @@ export default function HomeApp({ intro, realTeams = [], realFile }: { intro?: R
           </g>
           <circle cx="200" cy="62" r="120" fill="#E66B00" fillOpacity="0.10" />
         </svg>
+        {/* Guests: sign up or sign in before picking a team. */}
+        <div className="absolute z-20 top-3 right-3 sm:top-4 sm:right-6"><GuestAuthLinks placement="hero" /></div>
         <div className="relative z-10 flex flex-col items-center text-center px-4 pt-16 pb-12 sm:pt-20 sm:pb-16">
           <span className="text-[10px] sm:text-xs uppercase tracking-[0.3em] text-white/40 mb-2">Franchise Basketball · Parody GM Sim</span>
           {/* h2, not h1: the splash's single h1 is the server-rendered one in

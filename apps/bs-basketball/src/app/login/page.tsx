@@ -108,7 +108,7 @@ function LoginContent() {
       <p className="text-sm text-[var(--text-sec)] mb-5">
         {forBackup
           ? 'Your league will be backed up to your account as soon as you\u2019re signed in. It stays in this browser too.'
-          : 'Optional — only to appear on the global GM leaderboard. The game works fully without it.'}
+          : 'Free. Turn on Cloud Saves to play your leagues on any device, and put your record on the Global GM Board. You can also keep playing without an account.'}
       </p>
 
       {unconfigured ? (

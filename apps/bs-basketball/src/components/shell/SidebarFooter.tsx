@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { loginHref } from '@bs/core/analytics/signup';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useLeagueStore } from '@/lib/store/leagueStore';
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
 import { pricingHref } from '@bs/core/analytics/paywall';
@@ -13,7 +13,7 @@ const APP_VERSION = 'v0.2';
 /**
  * Sidebar account + community footer (football's AccountSection parity).
  *
- * - Account: signed out → a Sign In pill; signed in → email, Founding Member
+ * - Account: signed out → Sign Up Free + Sign In; signed in → email, Founding Member
  *   flag, an Upgrade to Premium CTA for free accounts, Sign Out.
  * - One "Switch / New League" button (it was two buttons doing the same thing).
  * - Legal links + version stamp.
@@ -35,7 +35,7 @@ export function SidebarFooter({ onNavigate }: { onNavigate?: () => void }) {
 
       <button
         onClick={() => go('/')}
-        className="w-full rounded-lg border px-2 py-1.5 text-xs font-semibold hover:bg-[var(--surface-2)] hover:text-[var(--text)] transition-colors"
+        className="w-full min-h-10 md:min-h-0 rounded-lg border px-2 py-1.5 text-sm md:text-xs font-semibold hover:bg-[var(--surface-2)] hover:text-[var(--text)] transition-colors"
         style={{ borderColor: 'var(--border)', color: 'var(--text-sec)' }}
         title="Load another save or start a new league"
       >
@@ -55,17 +55,27 @@ export function SidebarFooter({ onNavigate }: { onNavigate?: () => void }) {
 
 function AccountWidget() {
   const { user, tier, isAdmin, isFoundingMember, signOut, loading } = useSubscription();
+  const pathname = usePathname();
   if (loading && !user) return null;
 
   if (!user) {
     return (
-      <Link
-        href={loginHref('sidebar')}
-        className="flex items-center justify-center w-full text-xs py-1.5 rounded-lg font-semibold transition-colors hover:brightness-95"
-        style={{ background: 'color-mix(in srgb, var(--accent) 12%, transparent)', color: 'var(--accent)' }}
-      >
-        Sign In
-      </Link>
+      <div className="space-y-1.5">
+        <Link
+          href={loginHref('sidebar', { mode: 'signup', next: pathname || '/' })}
+          className="flex items-center justify-center w-full text-sm py-2 rounded-lg font-bold text-white transition-colors hover:brightness-110"
+          style={{ background: 'var(--accent)' }}
+        >
+          Sign Up Free
+        </Link>
+        <Link
+          href={loginHref('sidebar', { next: pathname || '/' })}
+          className="flex items-center justify-center w-full min-h-10 md:min-h-0 text-sm md:text-xs py-1.5 rounded-lg font-semibold transition-colors hover:brightness-95"
+          style={{ background: 'color-mix(in srgb, var(--accent) 12%, transparent)', color: 'var(--accent)' }}
+        >
+          Sign In
+        </Link>
+      </div>
     );
   }
 
@@ -87,7 +97,7 @@ function AccountWidget() {
       {tier === 'free' && !isFoundingMember && !isAdmin && (
         <Link
           href={pricingHref('sidebar')}
-          className="block text-[11px] text-center py-1.5 rounded-md text-white font-bold transition-colors hover:brightness-110"
+          className="block text-sm md:text-[11px] text-center py-2.5 md:py-1.5 rounded-md text-white font-bold transition-colors hover:brightness-110"
           style={{ background: 'var(--accent)' }}
         >
           ⚡ Upgrade to Premium
@@ -95,7 +105,7 @@ function AccountWidget() {
       )}
       <button
         onClick={() => { void signOut().catch(() => {}); }}
-        className="w-full text-[10px] text-center py-1 rounded text-[var(--text-sec)] hover:text-[var(--text)] hover:bg-[var(--border)]/40 transition-colors"
+        className="w-full min-h-10 md:min-h-0 text-sm md:text-[10px] text-center py-1 rounded text-[var(--text-sec)] hover:text-[var(--text)] hover:bg-[var(--border)]/40 transition-colors"
       >
         Sign out
       </button>
