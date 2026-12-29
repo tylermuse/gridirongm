@@ -2,7 +2,7 @@
 
 /**
  * The in-place Premium offer (see @/lib/upgradeOffer). Mounted once in
- * Providers. It has three jobs:
+ * Providers. It has four jobs:
  *
  *  1. Show the offer over the page when a wall calls openUpgradeOffer(), with
  *     a button that goes straight to Stripe Checkout and comes back here.
@@ -10,6 +10,8 @@
  *     (?intent=checkout&offer=<slug> on the page they were on).
  *  3. Confirm the upgrade when Stripe sends them back
  *     (?subscription=success&offer=<slug>).
+ *  4. At a title or a playoff berth, offer Premium to a signed-in free player
+ *     and a free account to a guest (see @/lib/upgradeMoments).
  *
  * The offer fires `pricing_viewed { from, inline: true }`, the same funnel
  * step the pricing page logs, so /admin/analytics keeps ranking each wall by
@@ -24,9 +26,10 @@ import { trackEvent } from '@bs/core/analytics/track';
 import { pricingHref, sanitizePaywallFrom, type PaywallSource } from '@bs/core/analytics/paywall';
 import { loginHref } from '@bs/core/analytics/signup';
 import { PODCAST_CREDITS_PER_MONTH, PREMIUM_TRIAL_DAYS, getScoutingAllocations, premiumPlan, premiumPlans, type PlanInterval } from '@bs/core/billing';
-import { useGameStore, whenSaveLoadSettles } from '@/lib/engine/store';
+import { useGameStore, flushPendingSave, whenSaveLoadSettles } from '@/lib/engine/store';
 import { useMomentQueue } from '@/lib/engine/momentQueue';
-import { claimHighPoint, highPointInRun, seasonCompleted, type HighPoint } from '@/lib/upgradeMoments';
+import { readGuestBackupState, setGuestBackupIntent } from '@/lib/guestBackup';
+import { claimHighPoint, highPointInRun, highPointOffer, seasonCompleted, type HighPoint } from '@/lib/upgradeMoments';
 import { offerKind, useUpgradeOffer, type OfferKind } from '@/lib/upgradeOffer';
 
 const FREE = getScoutingAllocations('free', false);
@@ -56,7 +59,7 @@ const COPY: Record<OfferKind, { icon: string; title: string; body: string; done:
   champion: {
     icon: '🏆',
     title: 'Champions. Now go for two.',
-    body: `The draft is next. Premium gives you ${PREMIUM.scoutPoints} scout points to find the next piece, and Marcus & Tony calling every game of the title defense.`,
+    body: `Premium gives you ${PREMIUM.intelReports} scout reports in free agency and ${PREMIUM.scoutPoints} scout points for the draft, then Marcus & Tony calling every game of the title defense.`,
     done: 'Premium is on for the title defense.',
   },
   clinch: {
@@ -67,8 +70,8 @@ const COPY: Record<OfferKind, { icon: string; title: string; body: string; done:
   },
   season: {
     icon: '📅',
-    title: 'One season down. Make the next one bigger.',
-    body: `Premium gives you ${PREMIUM.scoutPoints} scout points for the draft, ${PREMIUM.intelReports} scout reports in free agency and the live audio broadcast all season.`,
+    title: 'New season. Hear every game called live.',
+    body: 'Premium turns on the live audio broadcast, the pregame show and the halftime breakdown for every game this season.',
     done: 'Premium is on for the new season.',
   },
 };
@@ -76,7 +79,7 @@ const COPY: Record<OfferKind, { icon: string; title: string; body: string; done:
 /** High points sell the whole plan, so their headline items are not repeated in the list. */
 const HEADLINE_COVERS: Record<OfferKind, ('audio' | 'scout' | 'intel')[]> = {
   scout: ['scout'], intel: ['intel'], audio: ['audio'],
-  champion: ['scout', 'audio'], clinch: ['audio'], season: ['scout', 'intel', 'audio'],
+  champion: ['scout', 'intel', 'audio'], clinch: ['audio'], season: ['audio'],
 };
 
 /** What else comes with Premium, minus the thing the headline already sold. */
@@ -112,6 +115,9 @@ export function UpgradeOffer() {
   const plans = premiumPlans();
   const [interval, setIntervalChoice] = useState<PlanInterval>('monthly');
   const plan = premiumPlan(interval);
+
+  /** The high point whose free account offer is showing (guests only). */
+  const [accountOffer, setAccountOffer] = useState<HighPoint | null>(null);
 
   const kind = offerKind(source);
   const isPremium = tier === 'premium';
@@ -196,9 +202,11 @@ export function UpgradeOffer() {
   }, [source, close]);
 
   // High points: a title or a playoff berth (once its celebration has played)
-  // and a finished season. Free players only; claimHighPoint keeps it rare.
+  // and a finished season. Free players only; claimHighPoint keeps it rare, and
+  // highPointOffer picks Premium or, for a guest, a free account.
   const freeRef = useRef(false);
-  useEffect(() => { freeRef.current = !subLoading && !isPremium; }, [subLoading, isPremium]);
+  const signedInRef = useRef(false);
+  useEffect(() => { freeRef.current = !subLoading && !isPremium; signedInRef.current = !!user; }, [subLoading, isPremium, user]);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const offer = (source: HighPoint, season: number, tries = 0) => {
@@ -208,7 +216,11 @@ export function UpgradeOffer() {
         // Let a celebration that is still playing finish first.
         if (queue.run || queue.pending.length) { if (tries < 40) offer(source, season, tries + 1); return; }
         if (!freeRef.current || useUpgradeOffer.getState().source) return;
-        if (claimHighPoint(source, season)) useUpgradeOffer.getState().open(source);
+        const show = highPointOffer(source, signedInRef.current, readGuestBackupState());
+        if (!show || !claimHighPoint(source, season)) return;
+        if (show === 'premium') { useUpgradeOffer.getState().open(source); return; }
+        trackEvent('guest_offer_shown', { from: source });
+        setAccountOffer(source);
       }, 1200);
     };
     const unsubMoments = useMomentQueue.subscribe((next, prev) => {
@@ -232,19 +244,41 @@ export function UpgradeOffer() {
     if (source && isPremium && !subLoading) close();
   }, [source, isPremium, subLoading, close]);
 
-  const showing = confirm ? 'confirm' : source && kind && !isPremium ? 'offer' : null;
+  const dismissAccount = useCallback(() => {
+    if (accountOffer) trackEvent('guest_offer_dismissed', { from: accountOffer });
+    // Not counted as a "Not now" to the backup prompt: a playoff berth comes
+    // just before the season-end ask, and would silence it for a week.
+    setAccountOffer(null);
+  }, [accountOffer]);
+
+  const showing = confirm ? 'confirm' : source && kind && !isPremium ? 'offer' : accountOffer && !user ? 'account' : null;
+  const onDismiss = showing === 'confirm' ? dismissConfirm : showing === 'account' ? dismissAccount : dismissOffer;
 
   useEffect(() => {
     if (!showing) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      if (showing === 'confirm') dismissConfirm(); else dismissOffer();
+      if (e.key === 'Escape') onDismiss();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [showing, dismissConfirm, dismissOffer]);
+  }, [showing, onDismiss]);
 
   if (!showing) return null;
+
+  // A device that has had an account before signs in; a new guest makes one.
+  const hasAccount = !user && readGuestBackupState().everSignedIn;
+
+  const onCreateAccount = () => {
+    if (!accountOffer) return;
+    trackEvent('guest_offer_clicked', { from: accountOffer });
+    // Same hand-off as the guest backup prompt: signing up backs this league up.
+    setGuestBackupIntent();
+    flushPendingSave();
+    router.push(loginHref(accountOffer === 'moment_champion' ? 'guest_champion' : 'guest_clinch', {
+      mode: 'signup', reason: 'backup', next: window.location.pathname,
+    }));
+    setAccountOffer(null);
+  };
 
   const onUpgrade = () => {
     if (!source) return;
@@ -253,20 +287,20 @@ export function UpgradeOffer() {
       // Keep the purchase going through sign-in: they land back on this page
       // and effect 2 above sends them on to checkout.
       trackEvent('pricing_signup_required', { from: source, inline: true });
-      router.push(loginHref('upgrade_offer', { next: `${window.location.pathname}?intent=checkout&offer=${source}&plan=${plan.interval}` }));
+      router.push(loginHref('upgrade_offer', { mode: hasAccount ? undefined : 'signup', next: `${window.location.pathname}?intent=checkout&offer=${source}&plan=${plan.interval}` }));
       close();
       return;
     }
     void startCheckout(source, plan.priceId);
   };
 
-  const copy = COPY[confirm ?? kind!];
-  const onBackdrop = showing === 'confirm' ? dismissConfirm : dismissOffer;
+  const copy = COPY[confirm ?? kind ?? 'season'];
+  const signVerb = hasAccount ? 'Sign in' : 'Sign up';
 
   return (
     <div
       className="fixed inset-0 z-[9995] flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4"
-      onClick={onBackdrop}
+      onClick={onDismiss}
     >
       <div
         role="dialog"
@@ -276,7 +310,7 @@ export function UpgradeOffer() {
         onClick={e => e.stopPropagation()}
       >
         <button
-          onClick={onBackdrop}
+          onClick={onDismiss}
           aria-label="Close"
           className="absolute top-2 right-2 w-11 h-11 sm:w-9 sm:h-9 flex items-center justify-center rounded-lg text-xl leading-none text-[var(--text-sec)] hover:text-[var(--text)] hover:bg-[var(--surface-2)]"
         >
@@ -301,6 +335,26 @@ export function UpgradeOffer() {
               className="mt-5 w-full h-11 rounded-lg bg-blue-600 text-white text-sm font-bold hover:bg-blue-700 transition-colors"
             >
               {isPremium ? 'Back to it' : 'OK'}
+            </button>
+          </>
+        ) : showing === 'account' ? (
+          <>
+            <div className="text-3xl mb-2" aria-hidden>{COPY[offerKind(accountOffer) ?? 'champion'].icon}</div>
+            <h2 id="upgrade-offer-title" className="text-lg font-black pr-8">Keep this dynasty.</h2>
+            <p className="text-sm text-[var(--text-sec)] mt-1.5">
+              Save it free and play on any device. Right now it is only saved in this browser.
+            </p>
+            <button
+              onClick={onCreateAccount}
+              className="mt-5 w-full h-12 rounded-lg bg-blue-600 text-white text-base font-bold hover:bg-blue-700 transition-colors"
+            >
+              Sign Up Free
+            </button>
+            <button
+              onClick={dismissAccount}
+              className="mt-2 w-full h-10 text-xs font-semibold text-[var(--text-sec)] hover:text-[var(--text)]"
+            >
+              Not now
             </button>
           </>
         ) : (
@@ -354,8 +408,8 @@ export function UpgradeOffer() {
               {busy
                 ? 'Opening checkout…'
                 : PREMIUM_TRIAL_DAYS > 0
-                  ? `${user ? 'Start' : 'Sign in and start'} ${PREMIUM_TRIAL_DAYS} days free`
-                  : `${user ? 'Upgrade' : 'Sign in and upgrade'} for ${plan.label}`}
+                  ? `${user ? 'Start' : `${signVerb} and start`} ${PREMIUM_TRIAL_DAYS} days free`
+                  : `${user ? 'Upgrade' : `${signVerb} and upgrade`} for ${plan.label}`}
             </button>
             <p className="mt-2 text-center text-xs text-[var(--text-sec)]">
               {PREMIUM_TRIAL_DAYS > 0
