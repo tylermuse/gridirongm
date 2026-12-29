@@ -210,7 +210,7 @@ function SaveSlotPanel({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="absolute bottom-full left-0 right-0 mb-2 bg-[var(--surface)] border border-[var(--border)] rounded-lg p-3 shadow-xl z-50 max-h-[60vh] overflow-y-auto">
+    <div className="mb-2 md:absolute md:bottom-full md:left-0 md:right-0 bg-[var(--surface)] border border-[var(--border)] rounded-lg p-3 shadow-xl z-50 max-h-[60vh] overflow-y-auto">
       <div className="text-xs font-bold text-[var(--text-sec)] uppercase tracking-wider mb-1">Save Slots</div>
       {account && (
         <p className="text-[11px] leading-snug text-[var(--text-sec)] mb-2">{SLOT_STATUS[account]}</p>
@@ -331,14 +331,23 @@ function SaveSlotPanel({ onClose }: { onClose: () => void }) {
 }
 
 function AccountSection() {
-  const { user, tier, isAdmin, isFoundingMember, signOut } = useSubscription();
+  const { user, tier, isAdmin, isFoundingMember, signOut, loading } = useSubscription();
+  const pathname = usePathname();
+
+  if (loading && !user) return null;
 
   if (!user) {
     return (
-      <div className="p-3 border-t border-[var(--border)]">
+      <div className="p-3 border-b md:border-b-0 md:border-t border-[var(--border)]">
         <Link
-          href={loginHref('sidebar')}
-          className="flex items-center justify-center gap-1 w-full text-xs py-1.5 rounded-lg bg-blue-600/10 text-blue-600 hover:bg-blue-600/20 transition-colors font-medium"
+          href={loginHref('sidebar', { mode: 'signup', next: pathname || '/' })}
+          className="flex items-center justify-center w-full text-sm py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors font-bold"
+        >
+          Sign Up Free
+        </Link>
+        <Link
+          href={loginHref('sidebar', { next: pathname || '/' })}
+          className="flex items-center justify-center w-full min-h-10 md:min-h-0 text-sm md:text-xs py-1.5 mt-1.5 rounded-lg bg-blue-600/10 text-blue-600 hover:bg-blue-600/20 transition-colors font-medium"
         >
           Sign In
         </Link>
@@ -347,7 +356,7 @@ function AccountSection() {
   }
 
   return (
-    <div className="p-3 border-t border-[var(--border)]">
+    <div className="p-3 border-b md:border-b-0 md:border-t border-[var(--border)]">
       <div className="flex items-center gap-2 mb-2">
         <div className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px] font-bold shrink-0">
           {user.email?.[0]?.toUpperCase() ?? '?'}
@@ -368,7 +377,7 @@ function AccountSection() {
       {tier === 'free' && !isFoundingMember && !isAdmin && (
         <Link
           href={pricingHref('sidebar')}
-          className="block text-[10px] text-center py-1.5 mb-1 rounded bg-blue-600 text-white hover:bg-blue-700 transition-colors font-bold"
+          className="block text-sm md:text-[10px] text-center py-2.5 md:py-1.5 mb-1.5 md:mb-1 rounded-lg md:rounded bg-blue-600 text-white hover:bg-blue-700 transition-colors font-bold"
         >
           ⚡ Upgrade to Premium
         </Link>
@@ -387,7 +396,7 @@ function AccountSection() {
             try { await signOut(); } catch { /* ignore sign out errors */ }
             window.location.href = loginHref('sidebar_signout');
           }}
-          className="flex-1 text-[10px] text-center py-1 rounded bg-[var(--surface-2)] text-[var(--text-sec)] hover:text-[var(--text)] transition-colors"
+          className="flex-1 min-h-10 md:min-h-0 text-sm md:text-[10px] text-center py-1 rounded-lg md:rounded bg-[var(--surface-2)] text-[var(--text-sec)] hover:text-[var(--text)] transition-colors"
         >
           Sign Out
         </button>
@@ -428,7 +437,10 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
   return (
     <aside className="w-[260px] min-w-[260px] shrink-0 bg-[var(--surface)] border-r border-[var(--border)] flex flex-col h-[100dvh] sticky top-0 overflow-y-auto md:overflow-visible">
       {/* Phones: the whole drawer scrolls, so the nav keeps its full height
-          instead of being squeezed behind the pinned blocks below it. */}
+          instead of being squeezed behind the pinned blocks below it. The nav
+          and feedback button are ordered last there, so the account and
+          Save/Load / New League controls sit at the top instead of below a
+          long scroll (Tyler 12/29). */}
       <div className="p-4 border-b border-[var(--border)]">
         <h1 className="text-xl font-extrabold tracking-tight">
           <span className="text-blue-600">BS</span>
@@ -462,7 +474,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
         </div>
       </div>
 
-      <nav className="flex-none md:flex-1 md:min-h-0 p-2 md:overflow-y-auto">
+      <nav className="order-1 md:order-none flex-none md:flex-1 md:min-h-0 p-2 md:overflow-y-auto">
         {NAV_SECTIONS.map(section => {
           const visibleItems = section.items.filter(item => {
             if (item.href === '/trades') {
@@ -531,7 +543,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
       </nav>
 
       {/* Feedback entry point */}
-      <div className="px-2 pb-2 space-y-1">
+      <div className="order-1 md:order-none px-2 pb-2 space-y-1">
         {/* Pinned (outside the scrolling nav) so it's always in view: the
             Booth owns the bottom-right corner on game screens, so this is the
             in-game door to the feedback modal. */}
@@ -553,13 +565,13 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
       <AccountSection />
 
       {/* Footer: save/reset controls */}
-      <div className="p-3 border-t border-[var(--border)] relative">
+      <div className="p-3 border-b md:border-b-0 md:border-t border-[var(--border)] relative">
         {showSavePanel && <SaveSlotPanel onClose={() => setShowSavePanel(false)} />}
 
         <div className="flex gap-1">
           <button
             onClick={() => setShowSavePanel(v => !v)}
-            className="flex-1 text-xs py-1.5 rounded-lg bg-[var(--surface-2)] text-[var(--text-sec)] hover:text-[var(--text)] transition-colors"
+            className="flex-1 min-h-10 md:min-h-0 text-sm md:text-xs font-medium py-1.5 rounded-lg bg-[var(--surface-2)] text-[var(--text-sec)] hover:text-[var(--text)] transition-colors"
           >
             Save/Load
           </button>
@@ -586,20 +598,20 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
                 // some users were getting routed back to their old team.
                 window.location.href = '/';
               }}
-              className="flex-1 text-xs py-1.5 rounded-lg bg-red-600/20 text-red-600 hover:bg-red-600/30 transition-colors"
+              className="flex-1 min-h-10 md:min-h-0 text-sm md:text-xs font-medium py-1.5 rounded-lg bg-red-600/20 text-red-600 hover:bg-red-600/30 transition-colors"
             >
               Confirm?
             </button>
           ) : (
             <button
               onClick={() => setConfirmReset(true)}
-              className="flex-1 text-xs py-1.5 rounded-lg bg-[var(--surface-2)] text-[var(--text-sec)] hover:text-[var(--text)] transition-colors"
+              className="flex-1 min-h-10 md:min-h-0 text-sm md:text-xs font-medium py-1.5 rounded-lg bg-[var(--surface-2)] text-[var(--text-sec)] hover:text-[var(--text)] transition-colors"
             >
               New League
             </button>
           )}
         </div>
-        <div className="text-center text-[9px] text-[var(--text-sec)]/40 py-1">v0.13</div>
+        <div className="hidden md:block text-center text-[9px] text-[var(--text-sec)]/40 py-1">v0.13</div>
       </div>
     </aside>
   );

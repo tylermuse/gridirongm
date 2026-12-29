@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import { Sidebar } from './Sidebar';
 import { GuestBackupPrompt } from './GuestBackupPrompt';
+import { GuestAuthLinks } from './GuestAuthLinks';
 import { LegalLinks } from '@/components/legal/LegalPage';
 import { SimToast } from '@/components/ui/Toast';
 import { TradeGradeReveal } from '@/components/trade/TradeGradeReveal';
@@ -398,7 +399,7 @@ function TickerRow({ onMenu, fallbackLabel }: { onMenu: () => void; fallbackLabe
         <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-green-500" /> W</span>
         <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500" /> L</span>
       </div>
-      <div className="flex-1 min-w-0 h-full">
+      <div className="flex-1 min-w-0 h-full relative">
         <GameTicker
           variant="bare"
           fallback={
@@ -408,9 +409,10 @@ function TickerRow({ onMenu, fallbackLabel }: { onMenu: () => void; fallbackLabe
             </Link>
           }
         />
+        {/* Right-edge fade hints that the strip scrolls. */}
+        <div className="absolute right-0 top-0 bottom-0 w-6 pointer-events-none sm:hidden" style={{ background: 'linear-gradient(to left, var(--bg), transparent)' }} />
       </div>
-      {/* Right-edge fade hints that the strip scrolls (stops short of the feedback button on phones). */}
-      <div className="absolute right-11 md:right-0 top-0 bottom-0 w-6 pointer-events-none sm:hidden" style={{ background: 'linear-gradient(to left, var(--bg), transparent)' }} />
+      <GuestAuthLinks placement="ticker" />
       {/* Phones: one tap to the feedback modal (the sidebar entry lives in the drawer). */}
       <button
         onClick={() => openFeedback()}

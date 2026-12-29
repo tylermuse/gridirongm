@@ -3,11 +3,11 @@
 import { useRef, useEffect, useState } from 'react';
 import { openFeedback } from '@bs/core/feedback/client';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useGameStore } from '@/lib/engine/store';
 import { BoxScoreModal } from './BoxScoreModal';
 import { PlayerModal } from './PlayerModal';
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
-import { Button } from '@/components/ui/Button';
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import type { GameResult } from '@/types';
 import { pricingHref } from '@bs/core/analytics/paywall';
@@ -20,7 +20,8 @@ import { loginHref } from '@bs/core/analytics/signup';
  */
 export function GameTicker({ onMenuToggle }: { onMenuToggle?: () => void } = {}) {
   const { schedule, teams, userTeamId, week, phase, playoffBracket } = useGameStore();
-  const { user, tier, isFoundingMember, signOut } = useSubscription();
+  const { user, tier, isFoundingMember, signOut, loading: authLoading } = useSubscription();
+  const pathname = usePathname();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [selectedGame, setSelectedGame] = useState<GameResult | null>(null);
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
@@ -92,8 +93,6 @@ export function GameTicker({ onMenuToggle }: { onMenuToggle?: () => void } = {})
   return (
     <>
       <div className="border-b border-[var(--border)] bg-[var(--bg)] flex items-stretch relative">
-        {/* Right edge fade to hint more content (stops short of the feedback button on phones). */}
-        <div className={`absolute ${onMenuToggle ? 'right-11' : 'right-0'} top-0 bottom-0 w-6 bg-gradient-to-l from-[var(--bg)] to-transparent pointer-events-none z-10 sm:hidden`} />
         {/* Mobile menu toggle — replaces the leftmost ticker slot so the
             dedicated TopBar hamburger row can collapse. */}
         {onMenuToggle && (
@@ -223,13 +222,19 @@ export function GameTicker({ onMenuToggle }: { onMenuToggle?: () => void } = {})
           })}
         </div>
 
+        {/* Right-edge fade hints that the strip scrolls. Zero-width, so it sits
+            on the strip and never over the sign-up button beside it. */}
+        <div className="relative w-0 shrink-0 sm:hidden" aria-hidden>
+          <div className="absolute right-0 top-0 bottom-0 w-6 bg-gradient-to-l from-[var(--bg)] to-transparent pointer-events-none z-10" />
+        </div>
+
         {/* W/L legend */}
         <div className="hidden sm:flex items-center gap-1.5 px-2 border-l border-[var(--border)] shrink-0">
           <span className="w-2 h-2 rounded-full bg-green-400" /><span className="text-[9px] text-[var(--text-sec)]">W</span>
           <span className="w-2 h-2 rounded-full bg-red-400" /><span className="text-[9px] text-[var(--text-sec)]">L</span>
         </div>
 
-        {/* Auth: Sign In or user pill — pinned to top-right */}
+        {/* Auth: sign-up / sign-in or user pill — pinned to top-right */}
         <div className="flex items-center gap-2 px-2 sm:px-3 border-l border-[var(--border)] shrink-0">
           {user ? (
             <>
@@ -262,10 +267,24 @@ export function GameTicker({ onMenuToggle }: { onMenuToggle?: () => void } = {})
                 Sign Out
               </button>
             </>
-          ) : (
-            <Link href={loginHref('game_ticker')}>
-              <Button size="sm" variant="secondary" className="text-[10px] px-2 py-1 h-auto">Sign In</Button>
-            </Link>
+          ) : authLoading ? null : (
+            /* Players kept asking where to sign up. Phones only have room for
+               the one button; /login switches to sign-in from there, and the
+               drawer has both. */
+            <>
+              <Link
+                href={loginHref('game_ticker', { next: pathname || '/' })}
+                className="hidden sm:inline-flex items-center px-2 py-1.5 text-xs font-semibold text-[var(--text)] hover:text-blue-600 transition-colors whitespace-nowrap"
+              >
+                Sign In
+              </Link>
+              <Link
+                href={loginHref('game_ticker', { mode: 'signup', next: pathname || '/' })}
+                className="inline-flex items-center px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors whitespace-nowrap"
+              >
+                Sign Up<span className="hidden sm:inline">&nbsp;Free</span>
+              </Link>
+            </>
           )}
         </div>
         {/* Phones: one tap to the feedback modal (the sidebar entry lives in the drawer). */}
