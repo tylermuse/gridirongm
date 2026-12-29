@@ -166,7 +166,7 @@ SAVES
 - Backups: there is no export or import of a save file (not in the game); Cloud Saves is the only backup. "Upload file" on the Rosters page starts a new league from a Basketball GM file; it does not restore a BS Hoops save.
 - Another device (or moving a league to your phone): sign in and turn on Settings, "Cloud Saves" (off by default, per browser) to upload and sync all your leagues; on the other device sign in and press "Restore" on the league in "Cloud Saves" (the start screen offers it too).
 - Clearing browser data deletes your local leagues; only a cloud save can bring one back.
-- Signed out, a banner under the top bar may offer a free account after a game, a return on another day or a finished season: "Back up my league" (or "Keep my dynasty") opens sign-in; "Not now" hides it a week (after three, for good). You never need an account to keep playing. An account made from it turns on Cloud Saves in that browser and uploads the open league.
+- Signed out, a banner under the top bar may offer a free account after a game, a return on another day or a finished season: "Back up my league" (or "Keep my dynasty") opens sign-in; "Not now" hides it a week (after three, for good). An account made from it turns on Cloud Saves in that browser and uploads the open league.
 
 STARTING A LEAGUE
 - New league: "↔ Switch / New League" (or Settings, "Start New Game") returns to the start screen; your current league stays saved.
@@ -177,7 +177,7 @@ STARTING A LEAGUE
 - Expansion: "Expansion" in the sidebar (offseason, after the draft) or Settings, "League Expansion", "Open expansion →". Up to 2 new teams per offseason, 32 max. No God Mode needed; cannot be undone.
 
 ACCOUNT AND PREMIUM
-- You do not need an account to play. Use "Sign Up Free" or "Sign In" (top right, or the bottom of the sidebar; phone: "Sign Up" at the top right; Google, or email and password) for Premium, cloud saves and the Global GM Board.
+- You do not need an account to play. "Sign Up Free" or "Sign In" (top right or sidebar; Google, or email and password) for Premium, cloud saves and the Global GM Board.
 - Free has the whole game. Premium: 30 scout points per draft (free 5), 9 free-agent intel reports (free 3), 15 Team Spotlight episodes a month, open questions in the Booth (free 3 a week). Full list and price: the Pricing page.
 - Subscribe: "⚡ Upgrade to Premium" in the sidebar, or "Upgrade to Premium" on the Pricing page or Settings, "Account". Manage or cancel: Settings, "Account", "Manage subscription".
 - One Premium subscription covers both BS Hoops and BS Football.

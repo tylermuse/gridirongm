@@ -18,7 +18,7 @@
 
 const IN_SEASON = `
 NAVIGATION
-- The sidebar has: Dashboard, Standings, Playoffs, Stats, Rankings, Player Search, News, History (League); Roster, Staff, Finances (Team); Re-signing, Draft Preview, Draft, Draft Recap, Free Agency, Trades (Players); Settings (Other). At the bottom: "Feedback & questions", the account area, "Save/Load" and "New League" (on a phone these three are at the top of the menu).
+- The sidebar has: Dashboard, Standings, Playoffs, Stats, Rankings, Player Search, News, History (League); Roster, Staff, Finances (Team); Re-signing, Draft Preview, Draft, Draft Recap, Free Agency, Trades (Players); Settings (Other). At the bottom: "Feedback & questions", the account area, "Save/Load" and "New League" (phone: top of the menu).
 - On a phone the sidebar is hidden: tap the three-line menu button at the top-left to open it. The buttons the help calls "the top bar" (sim, advance, draft) sit in a bar at the bottom of the screen in every phase, and many labels are shortened ("Sim Wk", "To Deadline", "Live", "Next Game", "Sim All", "To My Pick", "Auto All", "End FA Early", "Depth", "Practice").
 - "Trades" disappears from the sidebar after the trade deadline and during the playoffs. "Draft Recap" appears only after a draft. "Expansion" appears only during "Re-signing" or "Free Agency", and only with "God Mode" on.
 
@@ -104,7 +104,7 @@ OFFSEASON ORDER
 RE-SIGNING
 - In the Re-signing phase, open "Re-signing" in the sidebar. Each expiring player has "Extend" (negotiate), "Tag ($XM)" and "Let Walk". "Re-sign All" signs everyone at their asking price. Anyone left undecided when you advance becomes a free agent, so "Skip to Free Agency" asks you to confirm first when players are still undecided.
 - A player marked as refusing to re-sign can only be tagged or let go.
-- Letting an expiring player walk costs no dead cap: his contract ended with the season. The same goes for releasing him from his player card while he is still waiting on a re-sign decision. The "Projected Cap Space" on the Re-signing page already leaves out undecided players, so letting one walk does not change it.
+- Letting an expiring player walk costs no dead cap: his contract ended with the season. The same goes for releasing him from his player card while he is still waiting on a re-sign decision. The "Projected Cap Space" on the Re-signing page already leaves out undecided players.
 
 FREE AGENCY
 - To sign a free agent: open "Free Agency", click "Negotiate" on a player, set salary and years, then "Make Offer". If he accepts he signs on the spot. There is no bidding round against other teams and no waiting period.
@@ -144,12 +144,12 @@ SETTINGS
 
 SAVES
 - The game saves automatically in this browser. No save button is needed.
-- "Save/Load" at the bottom of the sidebar (phone: at the top of the menu) has 5 save slots, each with "Save", "Load" and delete. Signed in, the slots belong to your account: a slot saved on one device shows on every device you sign in on (marked "from another device" until you load it there), and renaming or deleting a slot carries over too. Signed out, they are only in that browser.
+- "Save/Load" in the sidebar has 5 save slots, each with "Save", "Load" and delete. Signed in, the slots belong to your account: a slot saved on one device shows on every device you sign in on (marked "from another device" until you load it there); renames and deletes carry over. Signed out: that browser only.
 - Backup file: Settings, "Save Backup", "Export Save" downloads your current league as a file, and "Import Save" loads one (it replaces the league in this browser).
-- Playing on another device: sign in on both. Save the league to a slot under "Save/Load" and it shows in the same slot on the other device. Your current league is also backed up to your account; on the other device the start screen, or the top of "Save/Load", offers to load your latest league from another device. Settings, "Cloud Saves", "Sync saves to my account" turns syncing off or back on for that device; off, the slots stay in that browser only.
+- Playing on another device: sign in on both. Slots under "Save/Load" show on both. Your current league is also backed up to your account; on the other device the start screen, or the top of "Save/Load", offers to load your latest league from another device. Settings, "Cloud Saves", "Sync saves to my account" turns syncing off or back on for that device; off, the slots stay in that browser only.
 - If a red bar says "Your league is not being saved.", the browser is refusing the save (its storage is full or blocked). The game keeps running in that tab, but reloading or closing it goes back to the last save. Deleting a slot under "Save/Load" can free room; then click "Try saving again".
 - Clearing your browser data deletes local saves. Only an exported file or the cloud copy can bring a league back.
-- New league: "New League" at the bottom of the sidebar (phone: at the top of the menu), then "Confirm?". This wipes the current league, so save it to a slot first if you want to keep it.
+- New league: "New League" in the sidebar, then "Confirm?". This wipes the current league, so save it to a slot first to keep it.
 
 STARTING A LEAGUE
 - The start screen offers "Real 2026 NFL season" (real rosters and records, picking up at the current week) or "Fictional league" (made-up teams and players from Week 1), then you pick a team. "Spectator (no team)" lets you watch an all-AI league.
@@ -158,7 +158,7 @@ STARTING A LEAGUE
 - Your own roster or league file: on the start screen open "Import League File" and upload a Football GM league file or paste its link.
 
 ACCOUNT AND PREMIUM
-- You do not need an account to play. "Sign Up Free" and "Sign In" are at the top right and at the bottom of the sidebar (phone: "Sign Up" at the top right, both in the menu). Use Google, or email and password. An account is for Premium, cloud saves and GM Rankings.
+- You do not need an account to play. "Sign Up Free" or "Sign In" (top right or sidebar; Google, or email and password) for Premium, cloud saves and GM Rankings.
 - Signing up with email and password sends a confirmation link you must click before you can sign in. If it does not arrive, check spam, then click "Resend email" under the message on the sign-in page (one a minute). Signing in before confirming shows the same "Resend email" link.
 - Free includes the whole game. Premium removes ads (including the commercial breaks in 3D games) and adds more scout points and free-agent scout reports, AI-written Spotlight and weekly recaps, Team Spotlight episodes, and open questions in the Booth. Current price and details are on the Pricing page.
 - Subscribe with "⚡ Upgrade to Premium" in the sidebar or on the Pricing page. Manage or cancel under Settings, "Account", "Manage subscription".
