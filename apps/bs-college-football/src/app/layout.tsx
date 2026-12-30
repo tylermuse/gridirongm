@@ -4,7 +4,8 @@ import Script from 'next/script';
 import { Providers } from '@/components/providers/Providers';
 import { AppHeader } from '@/components/shell/AppHeader';
 import { FeedbackWidget } from '@/components/shell/FeedbackWidget';
-import { APP_DESCRIPTION, APP_NAME, APP_TAGLINE, SITE_URL, STORAGE_PREFIX } from '@/lib/config';
+import { SiteFooter } from '@/components/shell/SiteFooter';
+import { APP_DESCRIPTION, APP_NAME, APP_TAGLINE, OPEN_TO_SEARCH, SITE_URL, STORAGE_PREFIX } from '@/lib/config';
 import './globals.css';
 
 /** The condensed face BS Football uses for page titles. */
@@ -19,8 +20,13 @@ export const metadata: Metadata = {
   title: { default: `${APP_NAME}: ${APP_TAGLINE}`, template: `%s · ${APP_NAME}` },
   description: APP_DESCRIPTION,
   applicationName: APP_NAME,
-  // Not announced yet: keep it out of search until launch.
-  robots: { index: false, follow: false },
+  keywords: ['college football GM simulator', 'college football dynasty simulator', 'college football management game', 'college football recruiting game', 'browser college football game'],
+  openGraph: { title: `${APP_NAME}: ${APP_TAGLINE}`, description: APP_DESCRIPTION, siteName: APP_NAME, url: '/', type: 'website' },
+  twitter: { card: 'summary_large_image', title: `${APP_NAME}: ${APP_TAGLINE}`, description: APP_DESCRIPTION },
+  // Google Search Console ownership token, once the property exists (set it on the Vercel project; no code change needed).
+  verification: process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : undefined,
+  // Closed to search until launch: see OPEN_TO_SEARCH in lib/config.ts (Gate D).
+  robots: OPEN_TO_SEARCH ? undefined : { index: false, follow: false },
 };
 
 export const viewport = {
@@ -44,6 +50,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Providers>
           <AppHeader />
           {children}
+          <SiteFooter />
           <FeedbackWidget />
         </Providers>
         {/* Vercel Web Analytics (cookieless), as in the other two apps. 404s harmlessly until it is enabled on the project. */}

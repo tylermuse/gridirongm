@@ -1,5 +1,7 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CloudLeagues } from '@/components/home/CloudLeagues';
+import { HOME_DESCRIPTION, HOME_TITLE, HomeIntro } from '@/components/home/HomeIntro';
 import { Hero } from '@/components/home/Hero';
 import { ProgramPicker } from '@/components/home/ProgramPicker';
 import { YourLeagues } from '@/components/home/YourLeagues';
@@ -18,6 +20,14 @@ export default function HomePage() {
         <Link href="/programs" className="hover:underline">All programs</Link>
         <Link href="/blog" className="hover:underline">How the game works</Link>
       </p>
+      <HomeIntro />
     </main>
   );
 }
+
+/** The front page's own title and description: the search term it is written for (see HomeIntro). */
+export const metadata: Metadata = {
+  title: { absolute: HOME_TITLE },
+  description: HOME_DESCRIPTION,
+  alternates: { canonical: '/' },
+};
