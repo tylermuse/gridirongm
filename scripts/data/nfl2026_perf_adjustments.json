@@ -1,5 +1,5 @@
 {
- "asOf": "2026-12-29",
+ "asOf": "2026-12-30",
  "fits": {
   "CB": {
    "corr": 0.13,
@@ -5677,7 +5677,7 @@
    "pos": "DL",
    "residualZ": -1.33,
    "sample": 328,
-   "tid": -1
+   "tid": 21
   },
   "433": {
    "applied": {
@@ -8014,7 +8014,7 @@
    "pos": "S",
    "residualZ": -1.18,
    "sample": 555,
-   "tid": 22
+   "tid": 15
   },
   "6448": {
    "applied": {
@@ -10169,7 +10169,7 @@
    "pos": "DL",
    "residualZ": 2.5,
    "sample": 280,
-   "tid": -1
+   "tid": 2
   },
   "8033": {
    "applied": {
