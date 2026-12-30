@@ -1,5 +1,2 @@
-/** Label for the "sim the rest of this quarter" control (quarter 5+ is overtime). */
-export function simQuarterLabel(quarter: number, short = false): string {
-  if (quarter >= 5) return short ? 'Sim OT' : 'Sim rest of OT';
-  return short ? `Sim Q${quarter}` : `Sim to end of Q${quarter}`;
-}
+// Moved to @bs/sport-football/sim/simQuarterLabel (shared with BS College Football); this file keeps the old import path working.
+export * from '@bs/sport-football/sim/simQuarterLabel';

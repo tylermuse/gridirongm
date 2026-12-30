@@ -1,4 +1,5 @@
 import type { SimPlayer as Player, PlayerStats, GameResult, SimTeam as Team } from '../types';
+import { COLLEGE_OT_SHOOTOUT_PERIOD, COLLEGE_OT_START, NFL_RULES, applyRatingRules, type RuleSet } from './ruleSet';
 import { computeQBTier, getQBTierModifier } from './qbTierPyramid';
 import { fieldGoalMakeProbability, stripSackLossChance, catchFumbleLossChance, playerAvailable } from './simulate';
 import { getBestReturner } from './specialTeams';
@@ -140,6 +141,9 @@ export interface GameStateSnapshot {
   /** Timeouts remaining per team (3 per half in the NFL). Reset at halftime. */
   homeTimeouts: number;
   awayTimeouts: number;
+  /** College overtime only: the period about to be played (1 is the first) and who has the ball first in it. */
+  otPeriod?: number;
+  otFirst?: 'home' | 'away';
 }
 
 // ---------------------------------------------------------------------------
@@ -714,6 +718,9 @@ interface GameState {
   /** Timeouts remaining per team (3 per half in the NFL). Reset at halftime. */
   homeTimeouts: number;
   awayTimeouts: number;
+  /** College overtime only (see GameStateSnapshot). */
+  otPeriod?: number;
+  otFirst?: 'home' | 'away';
 }
 
 // ---------------------------------------------------------------------------
@@ -893,7 +900,13 @@ export function simulatePlayByPlay(
     /** Existing event id counter to continue from (so re-sim event ids don't collide). */
     nextEventId: number;
   },
+  /** League rules for the live engines. Defaults to the NFL set, which is BS Football's behavior unchanged. */
+  rules: RuleSet = NFL_RULES,
 ): LiveGameResult {
+  const rule = rules.live;
+  const collegeOT = rule.overtime === 'college';
+  // Rating rules (RuleSet): the same stretch and home lift the quick sim applies. The NFL set returns the rosters as given.
+  ({ home: homePlayers, away: awayPlayers } = applyRatingRules(homePlayers, awayPlayers, rule));
   // Lined up per game so each formation slot's player starts (lineup.ts).
   const homeKey = extractKeyPlayers(homePlayers, lineupDepthChart(homeTeam, homePlayers));
   const awayKey = extractKeyPlayers(awayPlayers, lineupDepthChart(awayTeam, awayPlayers));
@@ -1131,7 +1144,7 @@ export function simulatePlayByPlay(
     // Overtime in this engine is sudden death (first score wins), so an overtime touchdown ends the game as it crosses
     // the goal line: no try and no kickoff (Tyler 12/2: the winner kicked the extra point, then lined up to kick off
     // a game that was already over). The winning play's line shows the final score; the main loop ends the game.
-    if (state.overtime) {
+    if (state.overtime && !collegeOT) {
       tdEvent.homeScore = state.homeScore;
       tdEvent.awayScore = state.awayScore;
       return;
@@ -1142,6 +1155,31 @@ export function simulatePlayByPlay(
     const scoreDiffAfterTD = state.possession === 'home'
       ? state.homeScore - state.awayScore
       : state.awayScore - state.homeScore;
+
+    // College overtime: there is a try, but never a kickoff, and the period sets the rules for the try.
+    if (state.overtime) {
+      tdEvent.homeScore = state.homeScore;
+      tdEvent.awayScore = state.awayScore;
+      // The team with the ball second is now ahead: the game is over and no try is run.
+      if (state.possession !== state.otFirst && scoreDiffAfterTD > 0) return;
+      const abbr = state.possession === 'home' ? homeTeam.abbreviation : awayTeam.abbreviation;
+      // From the second period a touchdown must be followed by a two-point try. In the first, go for two only when the
+      // kick cannot tie it (down two after the touchdown).
+      if ((state.otPeriod ?? 1) >= 2 || scoreDiffAfterTD === -2) {
+        const good = Math.random() < 0.48;
+        if (good) { if (state.possession === 'home') state.homeScore += 2; else state.awayScore += 2; }
+        addEvent('extra_point', good ? `Two-point conversion is GOOD! ${abbr} goes for two and gets it!` : `Two-point conversion FAILS. ${abbr} comes up short.`, 0, false);
+      } else {
+        const epGood = Math.random() < 0.95;
+        offBucket().extraPointAttempts += 1;
+        if (epGood) {
+          offBucket().extraPointsMade += 1;
+          if (state.possession === 'home') state.homeScore += 1; else state.awayScore += 1;
+        }
+        addEvent('extra_point', descExtraPoint(epGood, k), 0, false);
+      }
+      return;
+    }
 
     // Go for 2 when: down by 2 (ties it), down by 5 (makes it 3), down by 8+ late, or up by 1 late (go up 3)
     const goFor2 = scoreDiffAfterTD === -2 || scoreDiffAfterTD === -5 ||
@@ -1270,6 +1308,8 @@ export function simulatePlayByPlay(
   }
 
   function advanceClock(baseSecs: number) {
+    // Pace (RuleSet): 1 in the NFL set, which leaves baseSecs as it is.
+    if (rule.clockRunoffScale !== 1) baseSecs = Math.round(baseSecs * rule.clockRunoffScale);
     let secs = baseSecs;
 
     // ── Hurry-up / clock-killing adjustments in Q4 ──
@@ -1519,8 +1559,13 @@ export function simulatePlayByPlay(
       // BUT: if a FG would tie or win and we're in range, kick it instead of going for it
       const fgWouldTieOrWin = scoreDiff >= -3 && scoreDiff <= 0 && fgDistance <= 55;
       const smartFG = fgWouldTieOrWin && state.quarter >= 4;
+      // College overtime: nobody punts, and a team behind by more than a field goal has to go for it.
+      // (A kick that ties or wins is smartFG above: in overtime that is every kick worth taking.)
+      const otGo = collegeOT && state.overtime && !smartFG;
 
-      if (smartFG) {
+      if (otGo) {
+        // Go for it: this possession is all the team gets this period.
+      } else if (smartFG) {
         // Kick the FG — it ties or wins the game
         doFieldGoal(fgDistance);
         advanceClock(30);
@@ -1990,6 +2035,76 @@ export function simulatePlayByPlay(
   }
 
   // ---------------------------------------------------------------------------
+  // College overtime (RuleSet live.overtime === 'college')
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Plays overtime periods from state.otPeriod until one ends with a team ahead. There is no clock and no kickoff.
+   * Periods 1 and 2: each team gets the ball at the opponent's 25 and keeps it until it scores, turns it over or
+   * fails on fourth down. From period 3: one two-point play each from the 3. A score by the defense ends the game.
+   * The first team alternates each period. Scrimmage plays run through runPlay, so they are the same plays, with the
+   * same stats, as the rest of the game.
+   */
+  function playCollegeOvertime() {
+    const abbr = (side: 'home' | 'away') => (side === 'home' ? homeTeam.abbreviation : awayTeam.abbreviation);
+    const other = (side: 'home' | 'away'): 'home' | 'away' => (side === 'home' ? 'away' : 'home');
+    const points = (side: 'home' | 'away') => (side === 'home' ? state.homeScore : state.awayScore);
+    /** Overtime is untimed: the scoreboard reads 0:00 on every overtime line. */
+    const untimed = (from: number) => { for (let i = from; i < events.length; i++) events[i].timeStr = '0:00'; };
+
+    for (;;) {
+      const period = state.otPeriod ?? 1;
+      const first = state.otFirst ?? 'home';
+      // Past the event cap the rest is settled by two-point plays, so a long game still gets a winner.
+      const shootout = period >= COLLEGE_OT_SHOOTOUT_PERIOD || events.length >= 400;
+      state.overtime = true;
+      state.quarter = 4 + period;
+      state.timeSecs = 900;   // never shown; only keeps the late-game clock rules out of overtime
+      // One timeout each in the first and second period, then one for the rest of the game.
+      if (period <= COLLEGE_OT_SHOOTOUT_PERIOD) { state.homeTimeouts = 1; state.awayTimeouts = 1; }
+      state.possession = first;
+      state.fieldPos = shootout ? 97 : COLLEGE_OT_START;
+      state.down = 1;
+      state.yardsToGo = shootout ? 3 : 10;
+      const mark = events.length;
+      addEvent('overtime', period === 1
+        ? `Overtime! Each team gets the ball at the 25. ${abbr(first)} goes first.`
+        : shootout
+          ? `Overtime ${period}: one two-point play each from the 3. ${abbr(first)} goes first.`
+          : `Overtime ${period}: each team gets the ball at the 25 again, and a touchdown must be followed by a two-point try. ${abbr(first)} goes first.`,
+        0, false);
+      captureSnapshot();
+
+      let defenseScored = false;
+      for (const side of [first, other(first)]) {
+        state.possession = side;
+        state.down = 1;
+        if (shootout) {
+          state.fieldPos = 97; state.yardsToGo = 3;
+          const good = Math.random() < 0.48;
+          if (good) { if (side === 'home') state.homeScore += 2; else state.awayScore += 2; }
+          addEvent('extra_point', good ? `Two-point play is GOOD! ${abbr(side)} punches it in from the 3.` : `Two-point play FAILS. ${abbr(side)} is stopped short of the goal line.`, 0, good);
+          continue;
+        }
+        state.fieldPos = COLLEGE_OT_START; state.yardsToGo = 10;
+        const before = { mine: points(side), theirs: points(other(side)) };
+        // The possession lasts until the ball changes hands or either score moves.
+        while (state.possession === side && points(side) === before.mine && points(other(side)) === before.theirs) {
+          state.timeSecs = 900;
+          if (!runPlay()) break;   // event cap
+        }
+        if (points(other(side)) !== before.theirs) { defenseScored = true; break; }
+        // The team with the ball second is ahead: over.
+        if (side !== first && state.homeScore !== state.awayScore) break;
+      }
+      untimed(mark);
+      if (defenseScored || state.homeScore !== state.awayScore) return;
+      state.otPeriod = period + 1;
+      state.otFirst = other(first);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // Main game loop
   // ---------------------------------------------------------------------------
 
@@ -1999,7 +2114,11 @@ export function simulatePlayByPlay(
     doKickoff();
   }
 
-  while (state.quarter <= 4 || state.overtime) {
+  // Resuming inside a college overtime: the snapshot is the start of a period, so play on from there.
+  const resumedInCollegeOT = !!resumeFrom && collegeOT && state.overtime;
+  if (resumedInCollegeOT) playCollegeOvertime();
+
+  while (!resumedInCollegeOT && (state.quarter <= 4 || state.overtime)) {
     if (events.length >= 400) {
       // Bailout to stop runaway games. If we hit the cap mid-OT in a playoff
       // tie, the loop would otherwise exit with state.homeScore === state.awayScore,
@@ -2025,8 +2144,22 @@ export function simulatePlayByPlay(
     if (state.overtime && state.homeScore !== state.awayScore) break;
 
     // Run a play
+    const snap = { quarter: state.quarter, timeSecs: state.timeSecs, possession: state.possession, lineToGain: state.fieldPos + state.yardsToGo, points: state.homeScore + state.awayScore };
     const continueGame = runPlay();
-    if (!continueGame) break;
+    // First down inside the last two minutes of a half (RuleSet; never in the NFL set): the clock stops while the
+    // chains move, so the offense gets back the seconds it would have burned waiting for the ball to be spotted.
+    if (
+      rule.firstDownStopsClockInside > 0 && !state.overtime &&
+      (snap.quarter === 2 || snap.quarter === 4) && state.quarter === snap.quarter &&
+      snap.timeSecs <= rule.firstDownStopsClockInside &&
+      state.possession === snap.possession && state.homeScore + state.awayScore === snap.points &&
+      state.down === 1 && state.fieldPos >= snap.lineToGain
+    ) {
+      const used = snap.timeSecs - state.timeSecs;
+      // Never hand back the play itself (about 6 seconds), only time between plays.
+      state.timeSecs += Math.max(0, Math.min(rule.firstDownStopSecs, used - 6));
+    }
+    if (!continueGame && !(collegeOT && state.quarter === 4 && state.timeSecs <= 0 && state.homeScore === state.awayScore)) break;
 
     // Quarter management
     if (state.timeSecs <= 0 && !state.overtime) {
@@ -2045,7 +2178,13 @@ export function simulatePlayByPlay(
       } else if (state.quarter === 4) {
         addEvent('quarter_end', `End of the fourth quarter.`, 0, false);
         // Check for tie
-        if (state.homeScore === state.awayScore) {
+        if (state.homeScore === state.awayScore && collegeOT) {
+          state.overtime = true;
+          state.otPeriod = 1;
+          state.otFirst = Math.random() < 0.5 ? 'home' : 'away';
+          playCollegeOvertime();
+          break;
+        } else if (state.homeScore === state.awayScore) {
           state.overtime = true;
           state.timeSecs = 600; // 10-min OT
           addEvent('overtime', `Overtime! First score wins. Coin flip — ${Math.random() < 0.5 ? homeTeam.abbreviation : awayTeam.abbreviation} gets possession.`, 0, false);
@@ -2262,12 +2401,13 @@ export function resimulateFromPoint(
   isPlayoff: boolean,
   mcafeeMode: boolean,
   newGamePlan: LiveGamePlan,
+  rules: RuleSet = NFL_RULES,
 ): LiveGameResult {
   const snapshots = original.quarterSnapshots ?? [];
   if (snapshots.length === 0) {
     // No snapshots — fall back to running a fresh full game with the new plan.
     return simulatePlayByPlay(
-      homeTeam, awayTeam, homePlayers, awayPlayers, isPlayoff, mcafeeMode, newGamePlan,
+      homeTeam, awayTeam, homePlayers, awayPlayers, isPlayoff, mcafeeMode, newGamePlan, undefined, rules,
     );
   }
 
@@ -2296,6 +2436,7 @@ export function resimulateFromPoint(
       awayBucket: chosen.awayBucket,
       nextEventId,
     },
+    rules,
   );
 
   return {

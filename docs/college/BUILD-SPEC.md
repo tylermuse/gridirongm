@@ -4,6 +4,8 @@ Written 2026-12-01 against `origin/main` at `81d78532` (PR #772). Paths, line co
 
 Revised 2026-12-01 after the Phase 0 spike, and again the same day when Tyler approved real school and player names (section 2, decision 4, open question A). The measurements behind every change marked "(spike)" are in `docs/college/SPIKE-RESULTS.md`.
 
+> **Update, 2026-12-29:** steps 1 to 7 are done. Build from [`NEXT-BUILD.md`](NEXT-BUILD.md), which has the current status, the order for what is left, and corrections to this file. Where they differ, that file wins. The main corrections: redshirts no longer exist (players get five seasons in five years), BS Football's draft import already has a Replace option, and the 2026 season uses the 12-team playoff.
+
 ## 1. What this is and why
 
 A college football program sim, shipped as a third app in this monorepo next to BS Football (repo root) and BS Hoops (`apps/bs-basketball`). The player coaches one program through seasons: recruits high schoolers, works the transfer portal, develops players, chases a playoff, and sends players to the pros.

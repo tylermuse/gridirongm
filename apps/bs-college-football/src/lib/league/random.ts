@@ -19,6 +19,21 @@ export function createRng(seed: number): Rng {
   };
 }
 
+/**
+ * A fresh stream for one action, derived from the league's seed and what the
+ * action is: rngFor(seed, 2026, 5, 'sim') is the dice for week 5's games.
+ * No stream state is ever saved, so any action can be replayed exactly from
+ * the league as it stood before it.
+ */
+export function rngFor(seed: number, season: number, week: number, tag: string): Rng {
+  // FNV-1a over the four values.
+  let h = 2166136261;
+  const mix = (n: number) => { for (let i = 0; i < 4; i++) { h = Math.imul(h ^ ((n >>> (i * 8)) & 0xff), 16777619); } };
+  mix(seed >>> 0); mix(season | 0); mix(week | 0);
+  for (let i = 0; i < tag.length; i++) h = Math.imul(h ^ tag.charCodeAt(i), 16777619);
+  return createRng(h >>> 0);
+}
+
 /** Run `fn` with Math.random replaced by `rng`, then put the original back (even if `fn` throws). `fn` must be synchronous. */
 export function withRandom<T>(rng: Rng, fn: () => T): T {
   const original = Math.random;
