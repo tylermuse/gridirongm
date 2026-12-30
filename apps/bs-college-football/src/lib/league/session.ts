@@ -4,6 +4,7 @@
  * random seed, the clock and storage are supplied here.
  */
 import { STORAGE_PREFIX } from '../config';
+import { cancelLeaguePush } from './cloud';
 import { createLeague, type RosterFile } from './createLeague';
 import { deleteLeague, loadLeague, saveLeague } from './db';
 import type { LeagueState } from './types';
@@ -42,6 +43,7 @@ export function openLeague(leagueId: string): void {
 
 /** Delete a league from this browser for good. */
 export async function removeLeague(leagueId: string): Promise<void> {
+  cancelLeaguePush(leagueId);
   await deleteLeague(leagueId);
   try {
     if (localStorage.getItem(CURRENT_LEAGUE_KEY) === leagueId) localStorage.removeItem(CURRENT_LEAGUE_KEY);

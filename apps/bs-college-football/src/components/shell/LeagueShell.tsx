@@ -5,11 +5,27 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { openFeedback } from '@bs/core/feedback/client';
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
+import { SeasonBar } from '@/components/league/SeasonBar';
 import { useLeagueStore } from '@/lib/store/leagueStore';
 
 /** Pages in the league. Each step of the build adds its own here. */
 const NAV: { href: string; label: string }[] = [
+  { href: '/league', label: 'Dashboard' },
   { href: '/league/roster', label: 'Roster' },
+  { href: '/league/depth', label: 'Depth chart' },
+  { href: '/league/recruits', label: 'Recruits' },
+  { href: '/league/signing-day', label: 'Signing day' },
+  { href: '/league/portal', label: 'Transfer portal' },
+  { href: '/league/nil', label: 'NIL money' },
+  { href: '/league/staff', label: 'Coaching staff' },
+  { href: '/league/schedule', label: 'Schedule' },
+  { href: '/league/standings', label: 'Standings' },
+  { href: '/league/rankings', label: 'Top 25' },
+  { href: '/league/playoff', label: 'Playoff' },
+  { href: '/league/news', label: 'News' },
+  { href: '/league/awards', label: 'Awards' },
+  { href: '/league/offseason', label: 'Offseason' },
+  { href: '/league/draft', label: 'Draft class' },
 ];
 
 function readableOn(hex: string): string {
@@ -111,6 +127,8 @@ export function LeagueShell({ children }: { children: ReactNode }) {
           <div className="min-w-0 flex-1">{programCard}</div>
         </div>
         {error && <p className="mb-4 rounded-lg px-3 py-2 text-sm" style={{ background: 'var(--surface-2)', color: 'var(--red)' }}>{error}</p>}
+        {/* Not on the live game: "Sim week" would play the game being watched. */}
+        {pathname !== '/league/live' && <SeasonBar />}
         {children}
       </div>
 
