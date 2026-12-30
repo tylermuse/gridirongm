@@ -7,7 +7,10 @@ import { useSubscription } from '@/components/providers/SubscriptionProvider';
 import { AVATAR_SRC, HOSTS, LISTEN_SRC, SHOW_CLIPS, TWO_SHOT_SRC, shotsFor, type EpisodeMessage, type ShowBlock, type ShowCredits, type ShowPayload } from '@/lib/show/episode';
 import { Badge, readableOn } from '@/components/league/parts';
 import { buildShow, episodeLabel, type EpisodeInput, type Host, type LineScore, type ShowBoard, type TopicGraphic } from '@/lib/show/notes';
+import { CLIP_SECONDS, pickClips } from '@/lib/show/clips';
+import { dressedRoster } from '@/lib/league/simWeek';
 import type { LeagueState } from '@/lib/league/types';
+import { HighlightReel } from './HighlightReel';
 
 /**
  * Team Spotlight on the Dashboard: this week's show with Marcus Cole and Tony
@@ -348,6 +351,24 @@ export function TeamSpotlight({ league }: { league: LeagueState }) {
     return () => window.removeEventListener('keydown', onKey);
   });
 
+  // The viewer's game: its scores, replayed in the 3D sim once the hosts are past the tee-up line.
+  const gameGraphic = useMemo(() => (playing?.graphics ?? show?.graphics ?? []).find(g => g.clips?.length), [playing, show]);
+  const sides = useMemo(() => {
+    if (!gameGraphic) return null;
+    const home = league.programs.find(p => p.id === gameGraphic.homeId), away = league.programs.find(p => p.id === gameGraphic.awayId);
+    if (!home || !away) return null;
+    const byId = new Map(league.players.map(p => [p.id, p]));
+    return { home, away, homePlayers: dressedRoster(home, byId).players, awayPlayers: dressedRoster(away, byId).players };
+  }, [gameGraphic, league.programs, league.players]);
+  // As many replays as fit in what is left of the topic after its first line.
+  const reel = useMemo(() => {
+    const lines = block?.lines ?? [];
+    const g = block && block.topic >= 0 ? (playing?.graphics ?? [])[block.topic] : undefined;
+    if (!g?.clips?.length || lines.length < 2) return [];
+    const end = lines[lines.length - 1].start + lines[lines.length - 1].duration;
+    return pickClips(g.clips, Math.max(1, (end - lines[1].start) / CLIP_SECONDS));
+  }, [block, playing]);
+
   // The picture and the words under it come into view together when the show starts.
   const isOpen = at.kind !== 'idle';
   useEffect(() => { if (isOpen) rootRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [isOpen]);
@@ -461,6 +482,8 @@ export function TeamSpotlight({ league }: { league: LeagueState }) {
               </>
             )}
           </div>
+          {/* The game's scores in 3D. Loaded with the show, so it is ready by the time the hosts reach the game. */}
+          {open && sides && <HighlightReel clips={reel} run={at.kind === 'block' && reel.length > 0 && line >= 1} paused={paused} {...sides} />}
           {/* The recorded welcome and sign-offs. */}
           <video ref={videoRef} src={SHOW_CLIPS.intro.src} playsInline preload="metadata" onTimeUpdate={onClipTime} onEnded={onClipEnd}
             className={`absolute inset-0 h-full w-full object-cover ${at.kind === 'clip' ? '' : 'hidden'}`} />
@@ -480,7 +503,7 @@ export function TeamSpotlight({ league }: { league: LeagueState }) {
             <div className="flex min-w-0 flex-1 items-center gap-1" role="group" aria-label="Episode progress">
               {Array.from({ length: segments }, (_, i) => (
                 <button key={i} type="button" disabled={!ready(i)} title={partName(i)} aria-label={`Skip to: ${partName(i)}`}
-                  onClick={e => { const r = e.currentTarget.getBoundingClientRect(); seek(i, r.width > 0 && e.clientX > 0 ? Math.min(0.97, Math.max(0, (e.clientX - r.left) / r.width)) : 0); }}
+                  onClick={e => { const r = e.currentTarget.getBoundingClientRect(); /* A pointer click does not keep the keys: Space after it pauses, as it would on a video. */ if (e.detail > 0) e.currentTarget.blur(); seek(i, r.width > 0 && e.clientX > 0 ? Math.min(0.97, Math.max(0, (e.clientX - r.left) / r.width)) : 0); }}
                   className="group/seg flex h-7 min-w-0 flex-1 items-center disabled:cursor-default disabled:opacity-50">
                   <span className="block h-1 w-full overflow-hidden rounded-full bg-white/25 transition-[height] group-enabled/seg:group-hover/seg:h-2">
                     <span className="block h-full rounded-full bg-amber-400" style={{ width: i < pos ? '100%' : i === pos ? `${segFrac * 100}%` : '0%' }} />

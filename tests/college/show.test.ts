@@ -13,12 +13,14 @@ import { applyPatch } from '@/../apps/bs-college-football/src/lib/league/patch';
 import { advancePostseason } from '@/../apps/bs-college-football/src/lib/league/postseason';
 import { simWeek } from '@/../apps/bs-college-football/src/lib/league/simWeek';
 import type { LeagueState } from '@/../apps/bs-college-football/src/lib/league/types';
+import { MAX_CLIPS, clipEventOf, gameClips, pickClips } from '@/../apps/bs-college-football/src/lib/show/clips';
 import { SHOW_CLIPS, shotsFor } from '@/../apps/bs-college-football/src/lib/show/episode';
 import {
   MAX_STORY_TOPICS, MAX_TOPIC_NOTES, buildEpisode, buildShow, episodeLabel, hookLine, momentNote, recordWords, sanitizeEpisode, type EpisodeInput,
 } from '@/../apps/bs-college-football/src/lib/show/notes';
 import { MAX_LINES, WRITER_SYSTEM_PROMPT, lineReader, writerUserMessage, type WrittenLine } from '@/../apps/bs-college-football/src/lib/show/writer';
 import { PODCAST_CREDITS_PER_MONTH } from '@bs/core/billing';
+import { toSimPlay } from '@bs/sport-football/sim3d/liveSim3d';
 
 const ME = 'bois';
 let fresh: LeagueState;
@@ -63,7 +65,7 @@ describe('what an episode is about', () => {
       const show = buildShow(s);
       if (!show) continue;
       expect(show.episode).toEqual(buildEpisode(s));
-      expect(JSON.stringify(show.episode)).not.toMatch(/"graphic"|"stats"|"points"/);
+      expect(JSON.stringify(show.episode)).not.toMatch(/"graphic"|"stats"|"points"|"clips"|"event"/);
       expect(show.graphics.length).toBe(show.episode.topics.length);
       show.graphics.forEach((g, i) => {
         const t = show.episode.topics[i];
@@ -89,6 +91,56 @@ describe('what an episode is about', () => {
     }
     // Over a year the show draws every kind of table it has.
     expect([...seen].sort()).toEqual(['Preseason Top 25', 'Recruiting class rankings', 'Top 25', 'line', 'standings']);
+  });
+
+  it('the game topic carries its scores as plays the 3D sim can run', () => {
+    let games = 0, clips = 0, scores = 0;
+    const kinds = new Set<string>();
+    for (const s of atWeek.values()) {
+      const show = buildShow(s);
+      const i = show?.episode.topics.findIndex(t => t.deep) ?? -1;
+      if (!show || i < 0) continue;
+      const g = show.graphics[i];
+      const game = s.games.find(x => x.homeId === g.homeId && x.awayId === g.awayId && x.played && x.season === s.meta.season && [x.homeId, x.awayId].includes(ME));
+      // Only the game topic has replays, and it says who played.
+      show.graphics.forEach((o, k) => { if (k !== i) expect(o.clips).toBeUndefined(); });
+      if (!g.clips) continue;
+      expect(game, 'the game the clips are from').toBeTruthy();
+      const plays = s.boxScores.find(b => b.id === game!.id)!.scoringPlays;
+      games++; scores += plays.length; clips += g.clips.length;
+      expect(g.clips.map(c => c.n)).toEqual([...new Set(g.clips.map(c => c.n))].sort((a, b) => a - b));
+      for (const c of g.clips) {
+        const p = plays[c.n - 1], e = c.event;
+        kinds.add(e.type);
+        expect(c.ours).toBe(p.teamId === ME);
+        expect(c.score).toEqual(p.score);
+        expect(c.caption.length).toBeGreaterThan(3);
+        expect(c.caption).not.toMatch(/XP|undefined|[()]/);
+        expect(e.fieldPos).toBeGreaterThanOrEqual(1); expect(e.fieldPos).toBeLessThanOrEqual(99);
+        expect(e).toEqual(clipEventOf(plays, c.n, game!.homeId));
+        // The side with the ball is the side that scored, and the board never passes the score the play left.
+        const scorer = p.teamId === game!.homeId ? 'home' : 'away';
+        expect(e.possession).toBe(e.type === 'kickoff' ? (scorer === 'home' ? 'away' : 'home') : scorer);
+        expect(e.homeScore).toBeLessThanOrEqual(p.score[1]); expect(e.awayScore).toBeLessThanOrEqual(p.score[0]);
+        const before = plays[c.n - 2]?.score ?? [0, 0];
+        if (e.type !== 'kickoff') expect(e.homeScore + e.awayScore - before[0] - before[1]).toBe(c.kind === 'fg' ? 3 : 6);
+        // The sim's bridge accepts it as a score.
+        const msg = toSimPlay(e);
+        expect(msg, p.description).toBeTruthy();
+      }
+      // A short reel: never more than the cap, in game order. The viewer's touchdowns come first; one place can go to the other side's best (the score that won it).
+      const reel = pickClips(g.clips, 3);
+      expect(reel.length).toBe(Math.min(3, g.clips.length));
+      expect(reel.map(c => c.n)).toEqual([...reel.map(c => c.n)].sort((a, b) => a - b));
+      const mine = g.clips.filter(c => c.ours && c.kind === 'td').length;
+      expect(reel.filter(c => c.ours && c.kind === 'td').length).toBeGreaterThanOrEqual(Math.min(3, mine) - 1);
+      expect(pickClips(g.clips, 99).length).toBeLessThanOrEqual(MAX_CLIPS);
+    }
+    expect(games).toBeGreaterThan(8);
+    // Most scores can be shown (the rest are returns and safeties), as runs, passes and kicks.
+    expect(clips / scores).toBeGreaterThan(0.8);
+    expect([...kinds].sort()).toEqual(expect.arrayContaining(['field_goal_good', 'pass_complete', 'run']));
+    expect(gameClips([], 'a', 'a')).toEqual([]);
   });
 
   it('before the season: a preview with no results in it', () => {
