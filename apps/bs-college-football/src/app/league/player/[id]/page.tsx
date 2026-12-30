@@ -1,8 +1,10 @@
 'use client';
 
+import { useMemo } from 'react';
 import { classLabel } from '@/lib/league/types';
 import { useParams } from 'next/navigation';
 import { ProgramLink, border, card } from '@/components/league/parts';
+import { ratingScale, standingLabel } from '@/lib/league/standing';
 import { useLeague } from '@/lib/store/leagueStore';
 
 const RATINGS: [string, string][] = [
@@ -24,12 +26,15 @@ export default function PlayerPage() {
   const { id } = useParams<{ id: string }>();
   const index = useLeague();
   const player = index?.players.get(id);
-  if (!index) return null;
+  const scale = useMemo(() => (index ? ratingScale(index.league.players) : null), [index]);
+  if (!index || !scale) return null;
   if (!player) return <p className="text-sm text-[var(--text-sec)]">That player is not in this league.</p>;
   const program = player.teamId ? index.programs.get(player.teamId) : undefined;
   const line = index.stats.get(player.id) as unknown as Record<string, number> | undefined;
   const ratings = player.ratings as unknown as Record<string, number>;
   const shown = STATS.filter(([key]) => line?.[key]);
+  const standing = scale.of(player);
+  const national = standing && standingLabel(standing);
   return (
     <div className="space-y-6">
       <div>
@@ -50,6 +55,16 @@ export default function PlayerPage() {
             <p className="text-xs font-semibold text-[var(--text-sec)]">{label}</p><p className="text-2xl font-extrabold">{value}</p>
           </div>
         ))}
+        {standing && (
+          <div className={`${card} col-span-2 p-3`} style={border}>
+            <p className="text-xs font-semibold text-[var(--text-sec)]">National standing</p>
+            <p className="text-lg font-extrabold leading-8">{national ?? `No. ${standing.positionRank} ${player.position}`}</p>
+            <p className="text-xs text-[var(--text-sec)]">
+              {national && <>No. {standing.positionRank} of {standing.positionCount.toLocaleString()} at {player.position}. </>}
+              The best 1% of players are {scale.top1} or better; the best in the country is {scale.best}.
+            </p>
+          </div>
+        )}
       </section>
       <section>
         <h2 className="mb-2 text-sm font-bold">Ratings</h2>
