@@ -6,7 +6,7 @@
  *     couple of cents.
  *  2. The voices: ElevenLabs voices each topic in one dialogue pass, so the
  *     hosts sound like they are talking to each other. The real cost.
- * Both happen only when someone presses Watch Show, and the result is streamed
+ * Both happen only when someone presses play, and the result is streamed
  * a block at a time so the show starts while the rest is still being made.
  * A finished episode is cached in Supabase storage; replays cost nothing.
  */

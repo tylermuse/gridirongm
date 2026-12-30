@@ -15,7 +15,7 @@ import { simWeek } from '@/../apps/bs-college-football/src/lib/league/simWeek';
 import type { LeagueState } from '@/../apps/bs-college-football/src/lib/league/types';
 import { SHOW_CLIPS, shotsFor } from '@/../apps/bs-college-football/src/lib/show/episode';
 import {
-  MAX_STORY_TOPICS, MAX_TOPIC_NOTES, buildEpisode, episodeLabel, hookLine, momentNote, recordWords, sanitizeEpisode, type EpisodeInput,
+  MAX_STORY_TOPICS, MAX_TOPIC_NOTES, buildEpisode, buildShow, episodeLabel, hookLine, momentNote, recordWords, sanitizeEpisode, type EpisodeInput,
 } from '@/../apps/bs-college-football/src/lib/show/notes';
 import { MAX_LINES, WRITER_SYSTEM_PROMPT, lineReader, writerUserMessage, type WrittenLine } from '@/../apps/bs-college-football/src/lib/show/writer';
 import { PODCAST_CREDITS_PER_MONTH } from '@bs/core/billing';
@@ -57,6 +57,23 @@ function check(e: EpisodeInput) {
 }
 
 describe('what an episode is about', () => {
+  it('every topic has something for the screen, and the screen graphics are no part of the episode that is sent', () => {
+    for (const s of [fresh, ...atWeek.values(), titles, crowned, ...winter]) {
+      const show = buildShow(s);
+      if (!show) continue;
+      expect(show.episode).toEqual(buildEpisode(s));
+      expect(JSON.stringify(show.episode)).not.toMatch(/"graphic"|"stats"|"points"/);
+      expect(show.graphics.length).toBe(show.episode.topics.length);
+      show.graphics.forEach((g, i) => {
+        const t = show.episode.topics[i];
+        expect((g.stats?.length ?? 0) + (g.points?.length ?? 0), t.headline).toBeGreaterThan(0);
+        for (const st of g.stats ?? []) expect(`${st.label}|${st.value}|${st.note ?? ''}`).not.toMatch(/undefined|NaN|null/);
+        for (const pt of g.points ?? []) { expect(pt.length).toBeLessThanOrEqual(110); expect(pt).not.toMatch(/undefined|NaN/); }
+        if (t.deep) expect(g.stats!.length).toBeGreaterThanOrEqual(2);
+      });
+    }
+  });
+
   it('before the season: a preview with no results in it', () => {
     const e = buildEpisode(fresh)!;
     check(e);
@@ -194,7 +211,7 @@ describe('the words around it', () => {
   });
   it('the help sheet tells players about the show and its limit', () => {
     expect(HELP_SHEET).toContain('"Team Spotlight"');
-    expect(HELP_SHEET).toContain('"Watch Show"');
+    expect(HELP_SHEET).toContain('"Watch your episode"');
     expect(HELP_SHEET).toContain(`${PODCAST_CREDITS_PER_MONTH.premium} new episodes a month`);
     expect(HELP_SHEET).not.toContain('there is no audio show yet');
     expect(HELP_SHEET.length).toBeLessThanOrEqual(24_000);
