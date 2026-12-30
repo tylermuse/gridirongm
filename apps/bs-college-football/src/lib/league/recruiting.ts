@@ -16,6 +16,7 @@
  * Pure and seeded. Nothing here calls Math.random.
  */
 import { POSITIONS, type Position } from '@bs/sport-football/types';
+import { potOf } from './nil';
 import { gaussian, rngFor, type Rng } from './random';
 import { FIFTH_YEAR_RETURN, LEAVE_SPORT_CHANCE } from './tuning';
 import {
@@ -77,8 +78,6 @@ export interface Profile {
   offers: number;
 }
 
-/** A program's NIL money for a class, in $K: $100K at the bottom, about $6M at the top. */
-export const nilBudget = (prestige: number) => Math.round(100 + Math.pow(clamp((prestige - 25) / 70, 0, 1), 2) * 5900);
 
 export function programProfiles(state: LeagueState): Map<string, Profile> {
   const { meta } = state;
@@ -94,7 +93,7 @@ export function programProfiles(state: LeagueState): Map<string, Profile> {
     out.set(p.id, {
       id: p.id, school: p.school, state: p.state, division: DIVISION_OF.get(p.state) ?? -1, pct: byPrestige.length > 1 ? i / (byPrestige.length - 1) : 0,
       prestige: score, stability: clamp(55 + 3 * ((s?.wins ?? 0) - (s?.losses ?? 0)), 25, 90),
-      pt: [], pipe: POSITIONS.map(() => 20 + 0.5 * score), need: [], room: 0, taken: 0, nilLeft: nilBudget(p.prestige), board: 0, offers: 0,
+      pt: [], pipe: POSITIONS.map(() => 20 + 0.5 * score), need: [], room: 0, taken: 0, nilLeft: potOf(meta, p, 'recruits'), board: 0, offers: 0,
     });
     returning.set(p.id, POSITIONS.map(() => []));
     expected.set(p.id, POSITIONS.map(() => 0));

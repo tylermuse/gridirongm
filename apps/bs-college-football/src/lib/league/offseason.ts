@@ -12,6 +12,7 @@
  * the recruiting class: signingDay() signs it and turns it into freshmen.
  */
 import { applyPatch, mergePatches } from './patch';
+import { defaultRetention } from './nil';
 import { PORTAL_DAYS, openPortal, portalDay } from './portal';
 import { openRecruiting } from './recruiting';
 import { generateRecruitClass } from './recruits';
@@ -136,9 +137,11 @@ function departures(state: LeagueState, rng: Rng): LeaguePatch {
   };
   left.sort((a, b) => b.overall - a.overall);
   void programsById;
+  // Winter: the coach's players ask for NIL money. His staff pays the best first; he can change that before the portal opens.
+  const retained = defaultRetention(state, state.players.filter(p => p.teamId && !leaving.has(p.id)));
   return {
     meta: { ...meta, phase: 'departures', offseason: { season, left, developed: [], arrived: [] } },
-    programs, players: kept, deletePlayers, deletePlayerStats, history: [history],
+    programs, players: [...kept, ...retained], deletePlayers, deletePlayerStats, history: [history],
   };
 }
 

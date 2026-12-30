@@ -47,6 +47,12 @@ export default function OffseasonPage() {
               {user.school}&rsquo;s prestige after the {summary.season} season: <strong>{summary.prestige.from}</strong> to <strong>{summary.prestige.to}</strong>. It follows results, by at most 3 a year.
             </p>
           )}
+          {league.meta.phase === 'departures' && (
+            <p className={`${card} px-4 py-3 text-sm`} style={border}>
+              Before the portal opens, your better players ask for NIL money. Your staff has paid the best first.{' '}
+              <Link href="/league/nil" className="font-semibold underline">Decide who gets paid</Link>
+            </p>
+          )}
           {summary.portal && (
             <p className={`${card} px-4 py-3 text-sm`} style={border}>
               Transfer portal: <strong>{summary.portal.left.filter(m => m.to !== m.from).length}</strong> of your players went in and <strong>{summary.portal.joined.length}</strong> transferred in.{' '}

@@ -181,6 +181,9 @@ export interface HistoryRow {
 }
 
 /** What the offseason did to the user's program, for the offseason page. Replaced each year. */
+/** Shares of a program's yearly NIL money, in percent, adding up to 100. */
+export interface NilSplit { retain: number; portal: number; recruits: number }
+
 /** One player's trip through the transfer portal. */
 export interface PortalMove {
   playerId: string;
@@ -190,7 +193,7 @@ export interface PortalMove {
   from: string;
   /** Where he ended up: a program, his old one if he came back, null if he left the game. Absent while he is still deciding. */
   to?: string | null;
-  why: 'playing time' | 'bigger program' | 'unhappy' | 'fresh start';
+  why: 'playing time' | 'bigger program' | 'unhappy' | 'fresh start' | 'money';
   day?: number;
 }
 
@@ -217,6 +220,8 @@ export interface OffseasonSummary {
   signing?: SigningDay;
   /** Your program in the transfer portal: who went in, and who came. */
   portal?: { left: PortalMove[]; joined: string[] };
+  /** Your players who asked for NIL money this winter and were not paid. */
+  unpaid?: number;
 }
 
 /** One program's recruiting class. */
@@ -280,6 +285,8 @@ export interface LeagueMeta {
   postseason?: PostseasonState;
   offseason?: OffseasonSummary;
   portal?: PortalState;
+  /** How the coach splits his NIL money. Absent means the default. */
+  nilSplit?: NilSplit;
   /** Bumped when the stored shape changes, so old saves can be migrated. */
   schemaVersion: number;
 }

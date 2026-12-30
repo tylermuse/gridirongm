@@ -9,7 +9,7 @@ import { POSITIONS } from '@bs/sport-football/types';
 import { useLeague, useLeagueStore } from '@/lib/store/leagueStore';
 
 const btn = 'rounded-lg border px-2.5 py-1.5 text-xs font-semibold hover:bg-[var(--surface-2)] disabled:opacity-40 disabled:hover:bg-transparent';
-const WHY: Record<PortalMove['why'], string> = { 'playing time': 'Wants to play', 'bigger program': 'Wants a bigger program', unhappy: 'Unhappy', 'fresh start': 'Wants a fresh start' };
+const WHY: Record<PortalMove['why'], string> = { 'playing time': 'Wants to play', 'bigger program': 'Wants a bigger program', unhappy: 'Unhappy', 'fresh start': 'Wants a fresh start', money: 'Was not paid' };
 const ordinal = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][n % 10 > 3 || (n % 100 > 10 && n % 100 < 14) ? 0 : n % 10]}`;
 const PAGE = 50;
 
@@ -85,7 +85,7 @@ export default function PortalPage() {
           {view?.open && (
             <p className="mt-2 text-sm text-[var(--text-sec)]">
               You have <b className="text-[var(--text)]">{view.spots}</b> open {view.spots === 1 ? 'spot' : 'spots'}: {view.roster} on the roster and {view.commits} recruits committed, of 85.
-              {' '}Offers out: {view.offersOut} of {PORTAL_OFFER_MAX}.
+              {' '}Portal money left: <b className="text-[var(--text)]">${view.money.toLocaleString()}K</b>. Offers out: {view.offersOut} of {PORTAL_OFFER_MAX}.
               {view.needs.length > 0 && <> Short at {view.needs.map(n => `${n.position} (${n.short})`).join(', ')}.</>}
             </p>
           )}
@@ -147,6 +147,7 @@ export default function PortalPage() {
                   <th className="px-3 py-2 font-semibold">Player</th>
                   <th className="px-3 py-2 text-right font-semibold">OVR / POT</th>
                   <th className="px-3 py-2 font-semibold">Leaving</th>
+                  <th className="px-3 py-2 text-right font-semibold">Cost</th>
                   <th className="px-3 py-2 text-right font-semibold">Likes you</th>
                   <th className="px-3 py-2 font-semibold">With you</th>
                   <th className="px-3 py-2 font-semibold">Offers</th>
@@ -165,6 +166,7 @@ export default function PortalPage() {
                       </td>
                       <td className="px-3 py-2 text-right tabular-nums"><strong>{p.ratings.overall}</strong> <span className="text-xs text-[var(--text-sec)]">/ {p.potential}</span></td>
                       <td className="px-3 py-2">{from ? <ProgramLink program={from} /> : p.portal!.from}<div className="text-xs text-[var(--text-sec)]">{WHY[p.portal!.why]}</div></td>
+                      <td className="px-3 py-2 text-right tabular-nums" style={{ color: !own && row.price > view.money ? 'var(--negative, #b91c1c)' : undefined }}>{row.price ? `$${row.price.toLocaleString()}K` : 'Free'}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{own ? '' : row.appeal}</td>
                       <td className="px-3 py-2 text-xs">{own ? 'Your player' : row.depth === 1 ? 'Starter' : `${ordinal(row.depth)} at ${p.position}`}</td>
                       <td className="px-3 py-2 text-xs">

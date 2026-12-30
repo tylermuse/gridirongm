@@ -152,6 +152,7 @@ This is where the game will be judged. Read spec section 8.2 first. Starting num
 - Built (step 17 PR), between departures and development. Entry is from playing time and mood; coaching changes wait for step 19 and NIL for step 18. About 5 to 6% of rostered players enter and about 86% of them find a new school. A program's roster plus its recruiting commitments never passes 85 through the portal. The coach cannot cut a player or talk one out of leaving.
 
 **18. NIL.** One yearly budget split between keeping players, the portal and recruits. No multi-year deals. Section 5.5.
+- Built (step 18 PR). Budget `1,000 + 17,000 × q²`. Default split 40/20/40 (keeping players, portal, recruits); the coach sets it before week 1. Asks are `2 × (OVR − 62)²` in $K from 66 OVR up, and a transfer costs 1.5 times that. CPU programs use the default split and pay best first.
 
 **19. Coaches.** Generated head coach, coordinators and position coaches with effects on development and recruiting. CPU firings and hires. Job offers for the player, who can take over a new program in the same league. The player can be fired after three seasons well under expectations.
 

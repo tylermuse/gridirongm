@@ -16,6 +16,7 @@ const NAV: { href: string; label: string }[] = [
   { href: '/league/recruits', label: 'Recruits' },
   { href: '/league/signing-day', label: 'Signing day' },
   { href: '/league/portal', label: 'Transfer portal' },
+  { href: '/league/nil', label: 'NIL money' },
   { href: '/league/schedule', label: 'Schedule' },
   { href: '/league/standings', label: 'Standings' },
   { href: '/league/rankings', label: 'Top 25' },
