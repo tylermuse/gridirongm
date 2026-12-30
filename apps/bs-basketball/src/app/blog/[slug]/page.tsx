@@ -17,6 +17,7 @@ import {
   PlayCta,
   breadcrumbJsonLd,
 } from '@/components/content/ContentBits';
+import { SHARE_IMAGE } from '@/lib/content/shareImage';
 
 const SITE = 'https://www.bs-basketball.com';
 
@@ -50,8 +51,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       type: 'article',
       publishedTime: post.publishDate,
       siteName: 'BS Hoops',
+      images: [SHARE_IMAGE],
     },
-    twitter: { card: 'summary_large_image', title: post.seoTitle, description: post.metaDescription },
+    twitter: { card: 'summary_large_image', title: post.seoTitle, description: post.metaDescription, images: [SHARE_IMAGE] },
   };
 }
 
