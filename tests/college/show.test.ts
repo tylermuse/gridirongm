@@ -36,7 +36,7 @@ beforeAll(() => {
   for (let i = 0; i < 12 && !s.meta.postseason?.championId; i++) s = applyPatch(s, advancePostseason(s)!.patch);
   crowned = s;
   for (let i = 0; i < 12; i++) { const r = advancePostseason(s); if (!r) break; s = applyPatch(s, r.patch); }
-  for (let i = 0; i < 8; i++) { const r = advanceOffseason(s); if (!r) break; s = applyPatch(s, r.patch); winter.push(s); if (s.meta.phase === 'preseason') break; }
+  for (let i = 0; i < 40; i++) { const r = advanceOffseason(s); if (!r) break; s = applyPatch(s, r.patch); winter.push(s); if (s.meta.phase === 'preseason') break; }
 }, 300_000);
 
 /** An episode is well formed: nothing blank or unfilled, inside its size limits, and it survives the server's check unchanged. */
@@ -58,6 +58,7 @@ function check(e: EpisodeInput) {
 
 describe('what an episode is about', () => {
   it('every topic has something for the screen, and the screen graphics are no part of the episode that is sent', () => {
+    const seen = new Set<string>();
     for (const s of [fresh, ...atWeek.values(), titles, crowned, ...winter]) {
       const show = buildShow(s);
       if (!show) continue;
@@ -66,12 +67,28 @@ describe('what an episode is about', () => {
       expect(show.graphics.length).toBe(show.episode.topics.length);
       show.graphics.forEach((g, i) => {
         const t = show.episode.topics[i];
-        expect((g.stats?.length ?? 0) + (g.points?.length ?? 0), t.headline).toBeGreaterThan(0);
+        expect((g.stats?.length ?? 0) + (g.points?.length ?? 0) + (g.board?.rows.length ?? 0), t.headline).toBeGreaterThan(0);
+        if (g.board) {
+          expect(g.board.rows.length).toBeLessThanOrEqual(5);
+          expect(new Set(g.board.rows.map(r => r.rank)).size).toBe(g.board.rows.length);
+          for (const r of g.board.rows) expect(`${r.abbr}|${r.school}|${r.color}|${r.value ?? ''}`).not.toMatch(/undefined|NaN|null/);
+          seen.add(g.board.title.replace(/^.* standings$/, 'standings'));
+          // The viewer's own program is always on a ranking it belongs to.
+          if (g.board.title !== 'Recruiting class rankings' || s.meta.offseason?.signing?.classes.some(c => c.programId === ME)) expect(g.board.rows.some(r => r.mine), g.board.title).toBe(true);
+          if (g.board.title === 'Recruiting class rankings') for (const r of g.board.rows) { expect(r.stars).toHaveLength(3); expect(r.size).toBeGreaterThan(0); }
+        }
+        if (g.line) {
+          seen.add('line');
+          for (const t2 of g.line.teams) { expect(t2.byPeriod.reduce((a, b) => a + b, 0)).toBe(t2.total); expect(t2.byPeriod.length).toBe(g.line.periods.length); }
+          expect(g.line.teams.filter(x => x.mine).length).toBe(1);
+        }
         for (const st of g.stats ?? []) expect(`${st.label}|${st.value}|${st.note ?? ''}`).not.toMatch(/undefined|NaN|null/);
         for (const pt of g.points ?? []) { expect(pt.length).toBeLessThanOrEqual(110); expect(pt).not.toMatch(/undefined|NaN/); }
         if (t.deep) expect(g.stats!.length).toBeGreaterThanOrEqual(2);
       });
     }
+    // Over a year the show draws every kind of table it has.
+    expect([...seen].sort()).toEqual(['Preseason Top 25', 'Recruiting class rankings', 'Top 25', 'line', 'standings']);
   });
 
   it('before the season: a preview with no results in it', () => {
