@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import { Badge, ProgramLink, border, card } from '@/components/league/parts';
+import { Badge, HubTabs, ProgramLink, RANKING_TABS, border, card } from '@/components/league/parts';
 import { rankPrograms } from '@/lib/league/rankings';
 import { recordText, useLeague } from '@/lib/store/leagueStore';
 
@@ -19,7 +19,8 @@ export default function RankingsPage() {
     : 'Early in the season the ranking leans on each roster; by week 9 it is all results.';
   const rows = order.slice(0, 25).map(id => index.programs.get(id)!);
   return (
-    <>
+    <div className="mx-auto max-w-5xl">
+      <HubTabs tabs={RANKING_TABS} current="/league/rankings" />
       <h1 className="text-2xl font-black font-display tracking-tight leading-tight">{title}</h1>
       <p className="mt-1 text-sm text-[var(--text-sec)]">{note} {index.user.school} is ranked {mine} of {order.length}.</p>
       <div className={`${card} mt-4 overflow-x-auto`} style={border}>
@@ -50,6 +51,6 @@ export default function RankingsPage() {
         </table>
       </div>
       <p className="mt-2 text-xs text-[var(--text-sec)]">“Rating” is points better than an average team. “Schedule” is the average rating of the opponents played.</p>
-    </>
+    </div>
   );
 }

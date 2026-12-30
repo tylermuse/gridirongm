@@ -100,7 +100,7 @@ export default function DraftClassPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-black font-display tracking-tight leading-tight">Draft class</h1>
+        <h1 className="text-2xl font-black font-display tracking-tight leading-tight">Draft Class</h1>
         <p className="mt-1 text-sm text-[var(--text-sec)]">
           The players who left for the pros, best draft grade first. The first {DRAFT_SLOTS} are projected to be drafted; the rest are undrafted free agents.
         </p>

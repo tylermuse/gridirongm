@@ -46,14 +46,13 @@ export function awardScore(p: CollegePlayer, s: Partial<PlayerSeasonStats> | und
 
 export interface AwardsResult { awards: AwardRow[]; patch: LeaguePatch }
 
-/** Works out the season's awards and records them on the winners. */
-export function computeAwards(state: LeagueState): AwardsResult {
+/** Every player's season scored, grouped by position, and the Player of the Year order. Awards and the live race both read this. */
+function scoreSeason(state: LeagueState) {
   const season = state.meta.season;
   const stats = new Map<string, PlayerSeasonStats>();
   for (const row of state.playerSeasonStats) if (row.season === season) stats.set(row.playerId, row);
   const winPct = new Map<string, number>();
   for (const s of state.standings) if (s.season === season) winPct.set(s.programId, s.wins + s.losses ? s.wins / (s.wins + s.losses) : 0);
-  const conferenceOf = new Map(state.programs.map(p => [p.id, p.conference]));
 
   const scored = state.players
     .filter(p => p.teamId && stats.has(p.id))
@@ -63,14 +62,39 @@ export function computeAwards(state: LeagueState): AwardsResult {
   for (const x of scored) { if (!byPosition.has(x.p.position)) byPosition.set(x.p.position, []); byPosition.get(x.p.position)!.push(x); }
   for (const list of byPosition.values()) list.sort((a, b) => b.score - a.score || a.p.id.localeCompare(b.p.id));
 
-  const awards: AwardRow[] = [];
-  const give = (award: string, p: CollegePlayer) => awards.push({ award, playerId: p.id, programId: p.teamId! });
-
   // Player of the Year: each player's season against the best at his position, weighted by position.
   const overall = scored
     .map(x => ({ p: x.p, value: (x.score / (byPosition.get(x.p.position)![0].score || 1)) * (POY_WEIGHT[x.p.position] ?? 0) * (1 + 0.1 * (winPct.get(x.p.teamId!) ?? 0)) }))
     .filter(x => x.value > 0)
     .sort((a, b) => b.value - a.value || a.p.id.localeCompare(b.p.id));
+  return { stats, byPosition, overall };
+}
+
+export interface RaceEntry { player: CollegePlayer; score: number; stats: PlayerSeasonStats | undefined }
+export interface AwardRace { title: string; note: string; entries: RaceEntry[] }
+
+/** Who is ahead for the season's awards right now, best first. Reads only: the awards themselves are handed out by computeAwards. */
+export function awardRaces(state: LeagueState, count = 10): AwardRace[] {
+  const { stats, byPosition, overall } = scoreSeason(state);
+  const entry = (player: CollegePlayer, score: number): RaceEntry => ({ player, score, stats: stats.get(player.id) });
+  const races: AwardRace[] = [{ title: PLAYER_OF_THE_YEAR, note: 'The best season in the country', entries: overall.slice(0, count).map(x => entry(x.p, x.value)) }];
+  for (const group of GROUPS) {
+    if (group.positions.some(pos => pos === 'OL' || pos === 'K' || pos === 'P')) continue;
+    const best = group.positions.flatMap(pos => byPosition.get(pos) ?? []).sort((a, b) => b.score - a.score || a.p.id.localeCompare(b.p.id));
+    races.push({ title: `Best ${group.name.toLowerCase()}`, note: group.positions.join(' and '), entries: best.slice(0, 5).map(x => entry(x.p, x.score)) });
+  }
+  return races;
+}
+
+/** Works out the season's awards and records them on the winners. */
+export function computeAwards(state: LeagueState): AwardsResult {
+  const season = state.meta.season;
+  const { byPosition, overall } = scoreSeason(state);
+  const conferenceOf = new Map(state.programs.map(p => [p.id, p.conference]));
+
+  const awards: AwardRow[] = [];
+  const give = (award: string, p: CollegePlayer) => awards.push({ award, playerId: p.id, programId: p.teamId! });
+
   overall.slice(0, 5).forEach((x, i) => give(i === 0 ? PLAYER_OF_THE_YEAR : FINALIST, x.p));
 
   for (const group of GROUPS) {

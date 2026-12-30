@@ -10,23 +10,111 @@ import { CLASS_YEARS, classLabel, DRESSED_QUOTA, type CollegePlayer, type Game, 
 export const card = 'rounded-xl border bg-[var(--surface)]';
 export const border = { borderColor: 'var(--border)' };
 
-function readableOn(hex: string): string {
+/** Black or white, whichever reads on this colour. */
+export function readableOn(hex: string): string {
   const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6 ? '#111827' : '#ffffff';
 }
 
-/** A coloured tile with the abbreviation: a program's identity without a logo. */
-export function Badge({ program, size = 32 }: { program: Program; size?: number }) {
+/** A coloured tile with the abbreviation: a program's identity without a logo. `inverse` is for a tile that sits on the school's own colour. */
+export function Badge({ program, size = 32, inverse = false }: { program: Program; size?: number; inverse?: boolean }) {
+  const on = readableOn(program.primaryColor);
   return (
     <span
       aria-hidden="true"
       className="inline-flex shrink-0 items-center justify-center rounded-md font-extrabold"
-      style={{ width: size, height: size, fontSize: Math.max(9, size * 0.3), background: program.primaryColor, color: readableOn(program.primaryColor), boxShadow: `inset 0 -3px 0 ${program.secondaryColor}` }}
+      style={{ width: size, height: size, fontSize: Math.max(7, size * 0.3), background: inverse ? on : program.primaryColor, color: inverse ? program.primaryColor : on, boxShadow: `inset 0 -${Math.max(2, Math.round(size / 11))}px 0 ${program.secondaryColor}` }}
     >
       {program.abbreviation}
     </span>
   );
 }
+
+/** BS Football's card: a white panel with a bold title and, optionally, a link at the right of it. */
+export function Panel({ title, action, children, className = '' }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <div className={`rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 ${className}`}>
+      {(title || action) && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          {title && <h3 className="text-lg font-bold text-[var(--text)]">{title}</h3>}
+          {action}
+        </div>
+      )}
+      {children}
+    </div>
+  );
+}
+
+const CHIP_TONES = {
+  default: 'bg-[var(--surface-2)] text-[var(--text-sec)]',
+  green: 'bg-green-100 text-green-600',
+  red: 'bg-red-100 text-red-600',
+  amber: 'bg-amber-100 text-amber-600',
+  blue: 'bg-blue-100 text-blue-600',
+};
+/** BS Football's rounded label: a position, a record, a status. */
+export function Chip({ tone = 'default', size = 'sm', children, className = '' }: { tone?: keyof typeof CHIP_TONES; size?: 'sm' | 'md'; children: ReactNode; className?: string }) {
+  return <span className={`inline-flex items-center rounded-full font-semibold ${size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-3 py-1 text-sm'} ${CHIP_TONES[tone]} ${className}`}>{children}</span>;
+}
+
+/** The tab bar across related pages (Top 25 and Awards), as BS Football's Rankings pages have. */
+export function HubTabs({ tabs, current }: { tabs: { href: string; label: string; icon: string }[]; current: string }) {
+  return (
+    <div className="mb-4 flex w-fit max-w-full overflow-x-auto rounded-lg bg-[var(--surface-2)] p-0.5">
+      {tabs.map(t => (
+        <Link key={t.href} href={t.href} aria-current={t.href === current ? 'page' : undefined}
+          className={`flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-bold transition-colors ${t.href === current
+            ? 'bg-[var(--surface)] text-[var(--text)] shadow-sm' : 'text-[var(--text-sec)] hover:text-[var(--text)]'}`}>
+          <span aria-hidden="true">{t.icon}</span> {t.label}
+        </Link>
+      ))}
+    </div>
+  );
+}
+export const RANKING_TABS = [
+  { href: '/league/rankings', label: 'Top 25', icon: '📈' },
+  { href: '/league/awards', label: 'Award Race', icon: '🎖️' },
+];
+
+const QUICK_NAV = [
+  { href: '/league/roster', label: 'Roster' },
+  { href: '/league/staff', label: 'Staff' },
+  { href: '/league/nil', label: 'NIL Money' },
+  { href: '/league/standings', label: 'Standings' },
+  { href: '/league/recruits', label: 'Recruits' },
+];
+/** The row of small links above your team's pages, as in BS Football. */
+export function QuickNav({ current }: { current: string }) {
+  return (
+    <div className="no-scrollbar -mt-2 mb-4 overflow-x-auto">
+      <div className="flex gap-1 whitespace-nowrap">
+        {QUICK_NAV.map(item => item.href === current
+          ? <span key={item.href} className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-bold text-blue-600">{item.label}</span>
+          : <Link key={item.href} href={item.href} className="rounded-full px-3 py-1 text-xs font-medium text-[var(--text-sec)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--text)]">{item.label}</Link>)}
+      </div>
+    </div>
+  );
+}
+
+/** The switch at the right of a title between views of one subject (Standings and Schedule), as in BS Football. */
+export function SegLinks({ items, current }: { items: { href: string; label: string }[]; current: string }) {
+  return (
+    <div className="flex rounded-lg bg-[var(--surface-2)] p-0.5">
+      {items.map(item => (
+        <Link key={item.href} href={item.href} aria-current={item.href === current ? 'page' : undefined}
+          className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors ${item.href === current ? 'bg-blue-600 text-white' : 'text-[var(--text-sec)] hover:text-[var(--text)]'}`}>
+          {item.label}
+        </Link>
+      ))}
+    </div>
+  );
+}
+export const STANDINGS_TABS = [
+  { href: '/league/standings', label: 'Standings' },
+  { href: '/league/schedule', label: 'Schedule' },
+];
+
+export const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 
 /** "Hamstring · out 2 wk" beside a hurt player's name. Nothing when he is healthy. */
 export function InjuryTag({ player }: { player: CollegePlayer }) {
@@ -111,6 +199,7 @@ const pill = (on: boolean) =>
 export function TeamHeader({ program, tab, meta }: { program: Program; tab: 'roster' | 'depth'; meta?: ReactNode }) {
   return (
     <div className="mb-3 sm:mb-4">
+      <QuickNav current="/league/roster" />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-black font-display tracking-tight leading-tight">{program.school} {program.nickname} {tab === 'roster' ? 'Roster' : 'Depth Chart'}</h1>
         <div className="flex w-full gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1 sm:w-auto">

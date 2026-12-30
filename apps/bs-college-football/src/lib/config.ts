@@ -6,6 +6,8 @@
 
 /** Working title. */
 export const APP_NAME = 'BS College Football';
+/** Shown at the foot of the league sidebar. */
+export const APP_VERSION = '0.1';
 export const APP_SHORT_NAME = 'BS College';
 export const APP_TAGLINE = 'Run a college football program';
 export const APP_DESCRIPTION =

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { openFeedback } from '@bs/core/feedback/client';
+import { APP_VERSION } from '@/lib/config';
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
 import { ScheduleTicker } from '@/components/league/ScheduleTicker';
 import { SeasonBar } from '@/components/league/SeasonBar';
@@ -29,17 +30,17 @@ const NAV_SECTIONS: { label: string; items: { href: string; label: string; icon:
     label: 'Team',
     items: [
       { href: '/league/roster', label: 'Roster', icon: '👥' },
-      { href: '/league/staff', label: 'Coaching staff', icon: '🧑‍💼' },
-      { href: '/league/nil', label: 'NIL money', icon: '💰' },
+      { href: '/league/staff', label: 'Coaching Staff', icon: '🧑‍💼' },
+      { href: '/league/nil', label: 'NIL Money', icon: '💰' },
     ],
   },
   {
     label: 'Players',
     items: [
       { href: '/league/recruits', label: 'Recruits', icon: '🔭' },
-      { href: '/league/signing-day', label: 'Signing day', icon: '✍️' },
-      { href: '/league/portal', label: 'Transfer portal', icon: '🔄' },
-      { href: '/league/draft', label: 'Draft class', icon: '🎯' },
+      { href: '/league/signing-day', label: 'Signing Day', icon: '✍️' },
+      { href: '/league/portal', label: 'Transfer Portal', icon: '🔄' },
+      { href: '/league/draft', label: 'Draft Class', icon: '🎯' },
     ],
   },
   {
@@ -191,11 +192,17 @@ export function LeagueShell({ children }: { children: ReactNode }) {
         </div>
       )}
 
+      {/* Footer, as BS Football's: the saved leagues and a new one. Both are on the home page. */}
       <div className="border-b border-[var(--border)] p-3 md:border-b-0 md:border-t">
-        <Link href="/"
-          className="flex min-h-10 w-full items-center justify-center rounded-lg bg-[var(--surface-2)] py-1.5 text-sm font-medium text-[var(--text-sec)] transition-colors hover:text-[var(--text)] md:min-h-0 md:text-xs">
-          Your leagues
-        </Link>
+        <div className="flex gap-1">
+          {[['/', 'Your Leagues'], ['/#pick', 'New League']].map(([href, label]) => (
+            <Link key={label} href={href}
+              className="flex min-h-10 flex-1 items-center justify-center rounded-lg bg-[var(--surface-2)] py-1.5 text-sm font-medium text-[var(--text-sec)] transition-colors hover:text-[var(--text)] md:min-h-0 md:text-xs">
+              {label}
+            </Link>
+          ))}
+        </div>
+        <div className="hidden py-1 text-center text-[9px] text-[var(--text-sec)]/40 md:block">v{APP_VERSION}</div>
       </div>
     </aside>
   );
@@ -212,14 +219,15 @@ export function LeagueShell({ children }: { children: ReactNode }) {
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* The scores (with the phone menu button) and the season bar stay at the top together. */}
+        {/* The scores (with the phone menu button) and the top bar stay at the top together. */}
         <div className="sticky top-0 z-20">
           <ScheduleTicker onMenuToggle={() => setOpen(!open)} menuOpen={open} />
-          {/* Not on the live game: "Sim week" would play the game being watched. */}
-          {pathname !== '/league/live' && <SeasonBar />}
+          {/* On the live game the bar has no buttons: "Sim Week" would play the game being watched. */}
+          <SeasonBar hideActions={pathname === '/league/live'} />
           {error && <p role="alert" className="bg-red-600 px-3 py-2 text-xs text-white sm:text-sm md:px-6">{error}</p>}
         </div>
-        <main className="flex-1 p-3 pb-10 md:p-6">
+        {/* Phones: clear the bottom action bar, whatever its height right now. */}
+        <main className="flex-1 overflow-auto p-3 pb-[calc(var(--action-bar-h,0px)+1rem)] sm:pb-6 md:p-6">
           <div className="mx-auto max-w-7xl">{children}</div>
         </main>
       </div>

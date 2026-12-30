@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { border, card } from '@/components/league/parts';
+import { QuickNav, border, card } from '@/components/league/parts';
 import { SPLIT_STEP, nilAction, nilView, type NilAction } from '@/lib/league/nil';
 import { classLabel, type NilSplit } from '@/lib/league/types';
 import { useLeague, useLeagueStore } from '@/lib/store/leagueStore';
@@ -39,7 +39,8 @@ export default function NilPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="mb-1 text-2xl font-black font-display tracking-tight leading-tight">NIL money</h1>
+        <QuickNav current="/league/nil" />
+        <h1 className="mb-1 text-2xl font-black font-display tracking-tight leading-tight">NIL Money</h1>
         <p className="text-sm text-[var(--text-sec)]">
           {index.user.school} has <b className="text-[var(--text)]">{money(view.total)}</b> a year, set by the program&apos;s prestige. You split it three ways.
           Nothing carries over to next year, and no deal lasts longer than a season.

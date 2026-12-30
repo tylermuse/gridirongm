@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { POSITIONS } from '@bs/sport-football/types';
-import { border, card } from '@/components/league/parts';
+import { QuickNav, border, card } from '@/components/league/parts';
 import { Board } from '@/components/recruiting/Board';
 import { BOARD_MAX, recruitAction, recruitingIsOpen } from '@/lib/league/recruiting';
 import { useLeagueStore } from '@/lib/store/leagueStore';
@@ -33,6 +33,7 @@ export default function RecruitsPage() {
   if (!recruits.length) {
     return (
       <>
+        <QuickNav current="/league/recruits" />
         <h1 className="mb-1 text-2xl font-black font-display tracking-tight leading-tight">Recruits</h1>
         <p className={`${card} p-4 text-sm`} style={border}>
           This class has signed. See how it went on <Link href="/league/signing-day" className="font-semibold underline">Signing day</Link>. The next class arrives when the new season starts.
@@ -55,6 +56,7 @@ export default function RecruitsPage() {
 
   return (
     <>
+      <QuickNav current="/league/recruits" />
       <h1 className="mb-1 text-2xl font-black font-display tracking-tight leading-tight">Recruits</h1>
       <p className="mb-4 text-sm text-[var(--text-sec)]">
         The high school class of {index.league.meta.season + 1}: {recruits.length.toLocaleString()} prospects. Stars and ranks are what scouts think,
