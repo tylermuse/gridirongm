@@ -1,0 +1,1 @@
+window.SIZES={"nil": [600, 184], "callplay": [320, 350], "scoreboard": [668, 54], "rec0": [698, 56], "rec1": [698, 57], "rec2": [698, 57], "rec3": [698, 57], "rec4": [698, 57], "rec5": [698, 57], "rec0_open": [698, 318], "portal0": [638, 53], "portal1": [638, 53], "portal2": [638, 53], "portal3": [638, 53], "portal4": [638, 53], "nil_after": [600, 184], "firstdown": [165, 32]};
