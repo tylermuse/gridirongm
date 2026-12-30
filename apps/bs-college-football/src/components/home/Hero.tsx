@@ -1,14 +1,20 @@
 import Link from 'next/link';
+import { GuestNote } from '@/components/home/GuestNote';
 import { APP_DESCRIPTION, APP_TAGLINE } from '@/lib/config';
 
+const POINTS = ['138 real programs', 'Recruiting & the transfer portal', 'NIL money', 'Draft classes for BS Football'];
+
 /**
- * The front page's hero: the pitch, and a field with a drive playing out on it.
+ * The front page's hero, laid out as BS Football's: the pitch, one button to the
+ * program picker, and a field with a drive playing out on it. Only a new visitor
+ * sees it: once this browser holds a league the page opens on the leagues instead
+ * (`data-returning` on the root element hides it before the first paint).
  * The animation is CSS only and stops for people who ask for reduced motion.
  */
 export function Hero() {
   const yards = [10, 20, 30, 40, 50, 40, 30, 20, 10];
   return (
-    <section className="hero overflow-hidden rounded-2xl border" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
+    <section className="home-hero mx-auto mb-12 max-w-3xl text-center">
       <style>{`
         .hero-ball { animation: hero-drive 9s ease-in-out infinite; }
         .hero-line { animation: hero-chain 9s ease-in-out infinite; }
@@ -18,24 +24,35 @@ export function Hero() {
         @keyframes hero-score { 0%, 86% { opacity: 0; } 90%, 97% { opacity: 1; } 100% { opacity: 0; } }
         @media (prefers-reduced-motion: reduce) { .hero-ball, .hero-line, .hero-flash { animation: none; } .hero-ball { transform: translateX(250px); } .hero-line { transform: translateX(300px); } }
       `}</style>
-      <div className="grid items-center gap-6 p-6 sm:p-8 md:grid-cols-2">
-        <div>
-          <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">{APP_TAGLINE}</h1>
-          <p className="mt-3 max-w-xl text-[var(--text-sec)]">{APP_DESCRIPTION}</p>
-          <ul className="mt-4 space-y-1.5 text-sm">
-            <li><b>138 real programs</b> with their 2026 rosters and conferences.</li>
-            <li><b>Recruit, work the portal, spend NIL</b> and keep your job.</li>
-            <li><b>Send your players to the pros:</b> every season ends with a draft class for BS Football.</li>
-          </ul>
-          <div className="mt-5 flex flex-wrap gap-3 text-sm font-semibold">
-            <a href="#pick" className="rounded-lg px-4 py-2 text-white" style={{ background: 'var(--accent)' }}>Pick your program</a>
-            <Link href="/programs" className="rounded-lg border px-4 py-2 hover:bg-[var(--surface-2)]" style={{ borderColor: 'var(--border)' }}>Browse all 138</Link>
-          </div>
-        </div>
-        <svg viewBox="0 0 640 260" role="img" aria-label="A football field with a drive moving toward the end zone" className="w-full">
-          <rect x="0" y="20" width="640" height="220" rx="12" fill="#2f7d4f" />
-          <rect x="0" y="20" width="50" height="220" rx="12" fill="#256a42" />
-          <rect x="590" y="20" width="50" height="220" rx="12" fill="var(--accent)" opacity="0.85" />
+      <h1 className="text-3xl font-black leading-[1.05] tracking-tight sm:text-5xl">{APP_TAGLINE}</h1>
+      <p className="mx-auto mt-4 max-w-2xl text-base text-[var(--text-sec)] sm:text-lg">{APP_DESCRIPTION}</p>
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+        <a
+          href="#pick"
+          className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-7 py-3.5 text-base font-bold text-white shadow-lg shadow-blue-600/25 transition-colors hover:bg-blue-700"
+        >
+          Pick your program &mdash; play free <span aria-hidden>&rarr;</span>
+        </a>
+        <Link
+          href="/programs"
+          className="inline-flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] px-5 py-3.5 text-sm font-semibold transition-colors hover:border-blue-400"
+        >
+          Browse all 138
+        </Link>
+      </div>
+      <div className="mt-6 hidden flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-sm font-semibold text-[var(--text-sec)] sm:flex">
+        {POINTS.map((point, i) => (
+          <span key={point} className="flex items-center gap-x-4">
+            {i > 0 && <span aria-hidden className="opacity-40">&middot;</span>}
+            {point}
+          </span>
+        ))}
+      </div>
+      <div className="mx-auto mt-7 max-w-2xl overflow-hidden rounded-xl border border-[var(--border)] shadow-xl">
+        <svg viewBox="0 20 640 220" role="img" aria-label="A football field with a drive moving toward the end zone" className="block w-full">
+          <rect x="0" y="20" width="640" height="220" fill="#2f7d4f" />
+          <rect x="0" y="20" width="50" height="220" fill="#256a42" />
+          <rect x="590" y="20" width="50" height="220" fill="#2563eb" opacity="0.85" />
           {yards.map((yard, i) => (
             <g key={i}>
               <line x1={104 + i * 54} y1="20" x2={104 + i * 54} y2="240" stroke="#ffffff" strokeOpacity="0.55" strokeWidth="2" />
@@ -52,6 +69,7 @@ export function Hero() {
           <text className="hero-flash" x="320" y="78" fill="#ffffff" fontSize="34" fontWeight="800" textAnchor="middle">TOUCHDOWN</text>
         </svg>
       </div>
+      <GuestNote />
     </section>
   );
 }
