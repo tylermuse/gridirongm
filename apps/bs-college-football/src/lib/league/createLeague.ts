@@ -25,7 +25,8 @@ import { rollPersonality, rollPotential } from '@bs/sport-football/players/playe
 import { FIRST_NAMES, LAST_NAMES } from '@bs/sport-football/players/names';
 import { generateStaff, type CoachesFile } from './coaches';
 import { PROGRAMS, type ProgramIdentity } from '../data/programs';
-import { CLASS_ADJ, programTalent } from './talent';
+import { CLASS_ADJ, programTalent, squeezeRatings } from './talent';
+import { squeezeTop } from './tuning';
 import { applyPatch } from './patch';
 import { openRecruiting } from './recruiting';
 import { generateRecruitClass } from './recruits';
@@ -108,12 +109,14 @@ function toPlayer(rng: Rng, ids: IdMinter, program: ProgramIdentity, d: Draft, a
   const age = 18 + classIndex;
   // The shared generators draw from Math.random; lend them this league's rng.
   return withRandom(rng, () => {
-    const ratings = generateRatings(d.position, talent);
+    // Drawn at full height, then the top of the scale is squeezed, so the random draws are the same either way.
+    const raw = generateRatings(d.position, talent);
+    const ratings = squeezeRatings(raw, d.position);
     const personality = rollPersonality();
     return {
       id: ids.next(),
       firstName: d.firstName, lastName: d.lastName, position: d.position,
-      age, ratings, potential: rollPotential(ratings.overall, age),
+      age, ratings, potential: Math.max(ratings.overall, squeezeTop(rollPotential(raw.overall, age))),
       teamId: program.id, classYear: d.classYear, seasonsPlayed: classIndex,
       homeState: d.homeState || program.state, stars: d.stars, injury: null,
       mood: 60 + Math.floor(Math.random() * 30), personality, discipline: generateDisciplineRating(personality),

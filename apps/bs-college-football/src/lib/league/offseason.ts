@@ -12,21 +12,21 @@
  * the recruiting class: signingDay() signs it and turns it into freshmen.
  */
 import { applyPatch, mergePatches } from './patch';
+import { shiftRatings } from './talent';
 import { coachOf, coachingBonus, runCarousel, staffOf, takeJob, teachingScore } from './coaches';
 import { defaultRetention } from './nil';
 import { PORTAL_DAYS, openPortal, portalDay } from './portal';
 import { openRecruiting } from './recruiting';
 import { generateRecruitClass } from './recruits';
 import { signingDay } from './signing';
-import { POSITION_WEIGHTS, recalculateOvr } from '@bs/sport-football/players/ratings';
-import { POSITIONS, type PlayerRatings, type Position } from '@bs/sport-football/types';
+import { POSITIONS, type Position } from '@bs/sport-football/types';
 import { awardScore } from './awards';
 import { depthChartOf } from './createLeague';
 import { gaussian, rngFor, type Rng } from './random';
 import { buildSchedule } from './schedule';
 import {
   DEVELOPMENT_GAIN, DEVELOPMENT_JUMP, DEVELOPMENT_STALL_CHANCE, DRAFT_EXPORT_SIZE, DRAFT_GRADE_SPECIALIST_CAP, DRAFT_GRADE_WEIGHTS, DRAFT_SLOTS,
-  GAME_HISTORY_SEASONS, fifthYearReturn, LEAVE_SPORT_CHANCE, PRESTIGE_MAX_STEP, declareChance,
+  GAME_HISTORY_SEASONS, fifthYearReturn, LEAVE_SPORT_CHANCE, PRESTIGE_MAX_STEP, declareChance, squeezeGain,
 } from './tuning';
 import {
   CLASS_YEARS,
@@ -149,8 +149,6 @@ function departures(state: LeagueState, rng: Rng): LeaguePatch {
   };
 }
 
-const RATING_KEYS = ['speed', 'strength', 'agility', 'awareness', 'stamina', 'throwing', 'catching', 'carrying', 'blocking', 'tackling', 'coverage', 'passRush', 'kicking'] as const;
-
 /** How many OVR points a player gains on moving up to `next`. Wide on purpose: some jump, some stall. */
 export function developmentGain(rng: Rng, next: ClassYear, overall: number, potential: number): number {
   const mean = DEVELOPMENT_GAIN[next] ?? 0;
@@ -180,14 +178,12 @@ function development(state: LeagueState, rng: Rng): LeaguePatch {
     if (!p.teamId) continue;
     const next = CLASS_YEARS[Math.min(CLASS_YEARS.length - 1, CLASS_YEARS.indexOf(p.classYear) + 1)];
     const staff = staffs.get(p.teamId);
-    const gain = developmentGain(rng, next, p.ratings.overall, p.potential) + (staff ? coachingBonus(coachRng, teachingScore(staff, p.position)) : 0);
-    const ratings = { ...p.ratings } as unknown as Record<string, number>;
-    const weights = POSITION_WEIGHTS[p.position] as Record<string, number>;
-    for (const key of RATING_KEYS) if ((weights[key] ?? 0) > 0 || key === 'stamina') ratings[key] = Math.max(20, Math.min(99, ratings[key] + gain));
-    ratings.overall = recalculateOvr(ratings as unknown as PlayerRatings, p.position);
+    const earned = developmentGain(rng, next, p.ratings.overall, p.potential) + (staff ? coachingBonus(coachRng, teachingScore(staff, p.position)) : 0);
+    // Growth slows sharply at the top of the scale (tuning.ts).
+    const ratings = shiftRatings(p.ratings, p.position, squeezeGain(p.ratings.overall, earned));
     const grown: CollegePlayer = {
       ...p, classYear: next, seasonsPlayed: p.seasonsPlayed + 1, age: p.age + 1,
-      ratings: ratings as unknown as PlayerRatings, potential: Math.max(p.potential, ratings.overall),
+      ratings, potential: Math.max(p.potential, ratings.overall),
     };
     players.push(grown);
     if (p.teamId === meta.userProgramId) developed.push({ playerId: p.id, from: p.ratings.overall, to: grown.ratings.overall });
