@@ -178,7 +178,7 @@ export function retirementChance(p: Pick<Player, 'age' | 'position'>): number {
  */
 export function expectedAsk(p: Player, ctx: Pick<ArcContext, 'season' | 'capInflation'>): number {
   const ci = ctx.capInflation;
-  const base = estimateSalary(p.ratings.overall, p.position, p.age, p.potential, ci);
+  const base = estimateSalary(p.ratings.overall, p.position, p.age, p.potential, ci, p.subPosition);
   return Math.max(
     base,
     accoladeFloor(p.awards, p.position, ctx.season, ci),
