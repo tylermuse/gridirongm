@@ -45,7 +45,7 @@ export function dressedRoster(program: Program, playersById: Map<string, College
   return { players, depthChart };
 }
 
-function teamLine(result: GameResult, teamId: string, playersById: Map<string, CollegePlayer>): GameTeamLine {
+function teamLine(result: Pick<GameResult, 'playerStats'>, teamId: string, playersById: Map<string, CollegePlayer>): GameTeamLine {
   let passYards = 0, rushYards = 0, interceptions = 0;
   const best: Record<'pass' | 'rush' | 'rec', GameLeader | null> = { pass: null, rush: null, rec: null };
   const consider = (kind: 'pass' | 'rush' | 'rec', id: string, yards: number, tds: number) => {
@@ -108,6 +108,8 @@ export interface PlayedGames {
 export function playGames(
   state: LeagueState, games: Game[], playersById: Map<string, CollegePlayer>, changedPlayers: Map<string, CollegePlayer>,
   dice: Rng, injuryDice: Rng,
+  /** A game the player already played live (lib/league/liveGame.ts): recorded as played, not simulated. */
+  live?: PlayedLive,
 ): PlayedGames {
   const { meta } = state;
   const programsById = new Map(state.programs.map(p => [p.id, p]));
@@ -126,7 +128,7 @@ export function playGames(
   for (const game of games) {
     const home = dress(game.homeId), away = dress(game.awayId);
     // The shared sim draws from Math.random; lend it these dice.
-    const result = withRandom(dice, () => simulateGame(
+    const result = live && live.gameId === game.id ? live : withRandom(dice, () => simulateGame(
       { id: game.id, week: game.week, season: meta.season, homeTeamId: game.homeId, awayTeamId: game.awayId, homeScore: 0, awayScore: 0, played: false, playerStats: {} },
       home.players, away.players, 0, 0, 0, false, false, undefined, home.depthChart, away.depthChart, game.neutral ? NEUTRAL_RULES : COLLEGE_RULES,
     ));
@@ -157,6 +159,15 @@ export function playGames(
   return { games: played, boxScores, playerSeasonStats: [...changedStats.values()], players: [...changedPlayers.values()] };
 }
 
+/** What a game played live hands to the week sim. */
+export interface PlayedLive {
+  gameId: string;
+  homeScore: number;
+  awayScore: number;
+  playerStats: GameResult['playerStats'];
+  scoringPlays?: GameResult['scoringPlays'];
+}
+
 export interface SimWeekResult {
   /** The rows to save and apply. */
   patch: LeaguePatch;
@@ -166,7 +177,7 @@ export interface SimWeekResult {
 }
 
 /** Null when there is no regular-season week left to play. */
-export function simWeek(state: LeagueState, rng?: Rng): SimWeekResult | null {
+export function simWeek(state: LeagueState, rng?: Rng, live?: PlayedLive): SimWeekResult | null {
   const { meta } = state;
   if ((meta.phase !== 'preseason' && meta.phase !== 'regular') || meta.week >= REGULAR_SEASON_WEEKS) return null;
   const week = meta.week + 1;
@@ -174,7 +185,7 @@ export function simWeek(state: LeagueState, rng?: Rng): SimWeekResult | null {
   // A week has passed since the last games (not before week 1: nobody is hurt yet).
   const { changed, playersById } = week > 1 ? healWeek(state.players) : { changed: new Map<string, CollegePlayer>(), playersById: new Map(state.players.map(p => [p.id, p])) };
   const games = state.games.filter(g => g.season === meta.season && g.week === week && !g.played);
-  const result = playGames(state, games, playersById, changed, dice, rngFor(meta.seed, meta.season, week, 'injuries'));
+  const result = playGames(state, games, playersById, changed, dice, rngFor(meta.seed, meta.season, week, 'injuries'), live);
 
   const standings = new Map<string, Standing>();
   for (const row of state.standings) if (row.season === meta.season) standings.set(row.programId, row);

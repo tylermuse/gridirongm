@@ -121,7 +121,8 @@ export function LeagueShell({ children }: { children: ReactNode }) {
           <div className="min-w-0 flex-1">{programCard}</div>
         </div>
         {error && <p className="mb-4 rounded-lg px-3 py-2 text-sm" style={{ background: 'var(--surface-2)', color: 'var(--red)' }}>{error}</p>}
-        <SeasonBar />
+        {/* Not on the live game: "Sim week" would play the game being watched. */}
+        {pathname !== '/league/live' && <SeasonBar />}
         {children}
       </div>
 
