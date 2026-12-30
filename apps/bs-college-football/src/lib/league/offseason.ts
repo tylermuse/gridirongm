@@ -12,6 +12,8 @@
  * fill each program's position quotas at its talent level. Recruiting replaces
  * that one function.
  */
+import { applyPatch, mergePatches } from './patch';
+import { openRecruiting } from './recruiting';
 import { generateRecruitClass } from './recruits';
 import { POSITION_WEIGHTS, recalculateOvr } from '@bs/sport-football/players/ratings';
 import { POSITIONS, backfillTeamSubPositions, type PlayerRatings, type Position } from '@bs/sport-football/types';
@@ -249,7 +251,7 @@ function newSeason(state: LeagueState): LeaguePatch {
   const deletePlayerStats = state.playerSeasonStats.filter(s => goneIds.has(s.playerId)).map(s => ({ playerId: s.playerId, season: s.season }));
   // Next year's high school class replaces this year's. (Until signing day exists, nobody in the old class has signed.)
   const recruiting = generateRecruitClass(meta.seed, season, programs, state.players, meta.nextId);
-  return {
+  const patch: LeaguePatch = {
     meta: {
       ...meta, season, week: 0, phase: 'preseason', postseason: undefined, nextId: recruiting.nextId,
       offseason: meta.offseason ? { ...meta.offseason, prestige: userPrestige } : undefined,
@@ -258,6 +260,8 @@ function newSeason(state: LeagueState): LeaguePatch {
     games: buildSchedule(programs, season, rngFor(meta.seed, season, 0, 'schedule')),
     recruits: recruiting.recruits, deleteRecruits: (state.recruits ?? []).map(r => r.id),
   };
+  // Every program opens its board on the new class, from the rosters it now has.
+  return mergePatches(patch, openRecruiting(applyPatch(state, patch)));
 }
 
 export interface OffseasonStep { patch: LeaguePatch; label: string }

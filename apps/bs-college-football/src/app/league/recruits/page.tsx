@@ -3,6 +3,9 @@
 import { useMemo, useState } from 'react';
 import { POSITIONS } from '@bs/sport-football/types';
 import { border, card } from '@/components/league/parts';
+import { Board } from '@/components/recruiting/Board';
+import { BOARD_MAX, recruitAction, recruitingIsOpen } from '@/lib/league/recruiting';
+import { useLeagueStore } from '@/lib/store/leagueStore';
 import { useLeague } from '@/lib/store/leagueStore';
 
 const PAGE = 100;
@@ -16,6 +19,8 @@ export default function RecruitsPage() {
   const [state, setState] = useState('');
   const [search, setSearch] = useState('');
   const [shown, setShown] = useState(PAGE);
+  const [tab, setTab] = useState<'board' | 'all'>('board');
+  const [message, setMessage] = useState<string | null>(null);
   const recruits = index?.league.recruits;
   const states = useMemo(() => [...new Set((recruits ?? []).map(r => r.homeState))].sort(), [recruits]);
   const matches = useMemo(() => {
@@ -25,6 +30,16 @@ export default function RecruitsPage() {
   }, [recruits, position, stars, state, search]);
   if (!index || !recruits) return null;
   const home = index.user.state;
+  const me = index.user.id;
+  const open = recruitingIsOpen(index.league);
+  const school = (id: string) => index.programs.get(id)?.school ?? id;
+  const add = async (recruitId: string) => {
+    const result = recruitAction(useLeagueStore.getState().league ?? index.league, { type: 'add', recruitId });
+    if ('error' in result) { setMessage(result.error); return; }
+    setMessage(null);
+    try { await useLeagueStore.getState().commit(result.patch); } catch { /* the store shows the message */ }
+  };
+  const tabClass = (on: boolean) => `rounded-lg border px-3 py-1.5 text-sm font-semibold ${on ? 'text-white' : 'hover:bg-[var(--surface-2)]'}`;
   const pick = (set: (v: string) => void) => (e: { target: { value: string } }) => { set(e.target.value); setShown(PAGE); };
 
   return (
@@ -32,8 +47,15 @@ export default function RecruitsPage() {
       <h1 className="mb-1 text-2xl font-extrabold tracking-tight">Recruits</h1>
       <p className="mb-4 text-sm text-[var(--text-sec)]">
         The high school class of {index.league.meta.season + 1}: {recruits.length.toLocaleString()} prospects. Stars and ranks are what scouts think,
-        and scouts get some wrong. Offers, visits and signing day are not in the game yet, so for now this is a list to look through.
+        and scouts get some wrong. Work a board of up to {BOARD_MAX} with your weekly points; every other program is doing the same.
       </p>
+      <div className="mb-4 flex gap-2">
+        <button className={tabClass(tab === 'board')} style={{ ...border, background: tab === 'board' ? 'var(--accent)' : undefined }} onClick={() => setTab('board')}>My board</button>
+        <button className={tabClass(tab === 'all')} style={{ ...border, background: tab === 'all' ? 'var(--accent)' : undefined }} onClick={() => setTab('all')}>All prospects</button>
+      </div>
+      {tab === 'board' ? <Board index={index} /> : (
+      <>
+      {message && <p role="alert" className="mb-3 rounded-lg border px-3 py-2 text-sm" style={{ ...border, color: 'var(--negative, #b91c1c)' }}>{message}</p>}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <select aria-label="Position" value={position} onChange={pick(setPosition)} className={select} style={border}>
           <option value="">All positions</option>
@@ -62,6 +84,7 @@ export default function RecruitsPage() {
               <th className="hidden px-3 py-2 font-semibold sm:table-cell">Ht</th>
               <th className="hidden px-3 py-2 font-semibold sm:table-cell">Wt</th>
               <th className="px-3 py-2 font-semibold">Home</th>
+              <th className="px-3 py-2 font-semibold">Status</th>
             </tr>
           </thead>
           <tbody>
@@ -74,9 +97,14 @@ export default function RecruitsPage() {
                 <td className="hidden px-3 py-2 tabular-nums sm:table-cell">{r.height}</td>
                 <td className="hidden px-3 py-2 tabular-nums sm:table-cell">{r.weight}</td>
                 <td className="px-3 py-2">{r.homeState}</td>
+                <td className="px-3 py-2 whitespace-nowrap text-xs">
+                  {r.committedTo ? <span className={r.committedTo === me ? 'font-bold' : 'text-[var(--text-sec)]'}>Committed: {school(r.committedTo)}</span>
+                    : r.considering.some(s => s.p === me) ? <span className="font-semibold">On your board</span>
+                    : open ? <button onClick={() => add(r.id)} className="rounded-lg border px-2 py-1 font-semibold hover:bg-[var(--surface-2)]" style={border}>Add to board</button> : null}
+                </td>
               </tr>
             ))}
-            {!matches.length && <tr><td colSpan={7} className="px-3 py-6 text-center text-[var(--text-sec)]">No prospects match.</td></tr>}
+            {!matches.length && <tr><td colSpan={8} className="px-3 py-6 text-center text-[var(--text-sec)]">No prospects match.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -84,6 +112,8 @@ export default function RecruitsPage() {
         <button onClick={() => setShown(n => n + PAGE)} className="mt-3 rounded-lg border px-3 py-2 text-sm font-semibold hover:bg-[var(--surface-2)]" style={border}>
           Show {Math.min(PAGE, matches.length - shown)} more
         </button>
+      )}
+      </>
       )}
     </>
   );

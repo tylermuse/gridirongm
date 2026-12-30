@@ -20,6 +20,8 @@ import { rollPersonality, rollPotential } from '@bs/sport-football/players/playe
 import { FIRST_NAMES, LAST_NAMES } from '@bs/sport-football/players/names';
 import { PROGRAMS, type ProgramIdentity } from '../data/programs';
 import { CLASS_ADJ, programTalent } from './talent';
+import { applyPatch } from './patch';
+import { openRecruiting } from './recruiting';
 import { generateRecruitClass } from './recruits';
 import { createIdMinter, type IdMinter } from './ids';
 import { createRng, gaussian, pick, rngFor, withRandom, type Rng } from './random';
@@ -181,7 +183,7 @@ export function createLeague(options: CreateLeagueOptions): LeagueState {
 
   const recruiting = generateRecruitClass(options.seed, season, programs, players, ids.counter);
 
-  return {
+  const league: LeagueState = {
     meta: {
       id: leagueId, name: options.name ?? `${user.school} ${season}`, season, week: 0, phase: 'preseason',
       userProgramId: user.id, seed: options.seed, nextId: recruiting.nextId,
@@ -194,7 +196,10 @@ export function createLeague(options: CreateLeagueOptions): LeagueState {
     boxScores: [],
     history: [],
     recruits: recruiting.recruits,
+    boards: [],
   };
+  // Every program opens its recruiting board.
+  return applyPatch(league, openRecruiting(league));
 }
 
 /** Mean OVR of a program's starting 22 (QB, RB, 3 WR, TE, 5 OL, 4 DL, 3 LB, 2 CB, 2 S), by its depth chart. */

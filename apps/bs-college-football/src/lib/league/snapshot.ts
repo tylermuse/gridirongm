@@ -35,6 +35,7 @@ export function fromSnapshotJson(json: string): LeagueState {
     boxScores: parsed.boxScores ?? [],
     history: parsed.history ?? [],
     recruits: parsed.recruits ?? [],
+    boards: parsed.boards ?? [],
   };
   return migrateLeague(state)?.state ?? state;
 }

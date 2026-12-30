@@ -161,7 +161,7 @@ describe('local database', () => {
     const second: LeagueState = {
       meta: { ...generated.meta, id: 'second', updatedAt: 5_000 },
       programs: generated.programs.filter(p => keep.has(p.id)), standings: generated.standings.filter(s => keep.has(s.programId)),
-      players: generated.players.filter(p => keep.has(p.teamId!)), playerSeasonStats: [], games: [], boxScores: [], history: [], recruits: [],
+      players: generated.players.filter(p => keep.has(p.teamId!)), playerSeasonStats: [], games: [], boxScores: [], history: [], recruits: [], boards: [],
     };
     await saveLeague(second);
     expect((await listLeagues()).map(l => l.id)).toEqual(['second', real.meta.id]);
@@ -178,7 +178,7 @@ describe('patches', () => {
     const small: LeagueState = {
       meta: { ...real.meta, id: 'small' },
       programs: real.programs.filter(p => keep.has(p.id)), standings: real.standings.filter(s => keep.has(s.programId)),
-      players: real.players.filter(p => keep.has(p.teamId!)), playerSeasonStats: [], games: [], boxScores: [], history: [], recruits: [],
+      players: real.players.filter(p => keep.has(p.teamId!)), playerSeasonStats: [], games: [], boxScores: [], history: [], recruits: [], boards: [],
     };
     await saveLeague(small);
     const [gone, changed] = squad(small, 'bois');
@@ -222,7 +222,7 @@ describe('a league saved by version 1 of the game', () => {
     ...real,
     meta: { ...real.meta, id: 'old', schemaVersion: 1 },
     players: squad(real, 'bois').map(p => ({ ...p, redshirted: false }) as CollegePlayer),
-    programs: real.programs, standings: [], playerSeasonStats: [], games: [], boxScores: [], history: [], recruits: [],
+    programs: real.programs, standings: [], playerSeasonStats: [], games: [], boxScores: [], history: [], recruits: [], boards: [],
   });
 
   it('is brought up to date: no redshirt field, current schema version', () => {

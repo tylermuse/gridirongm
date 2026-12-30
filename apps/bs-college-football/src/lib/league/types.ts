@@ -243,10 +243,56 @@ export interface Recruit {
   potential: number;
   /** Hidden until scouted. What he cares about, in PRIORITY_KEYS order; the six weights sum to 100. */
   priorities: number[];
-  /** Programs in the race for him, at most about 12. Empty until recruiting starts. */
-  considering: { programId: string; interest: number }[];
+  /** Programs in the race for him, at most 12. A program's board is the prospects whose list it is on. */
+  considering: Suitor[];
   /** A commitment is soft until signing day. */
   committedTo: string | null;
+  /** Hidden. The first week he is ready to commit. */
+  decides: number;
+}
+
+/** One program in the race for a prospect. Short keys: about 30,000 of these are saved. */
+export interface Suitor {
+  /** Program id. */
+  p: string;
+  /** His interest in that program, 0 to 100. */
+  i: number;
+  /** 1 once the program has offered a scholarship. He can only commit to a program that has. */
+  o?: 1;
+  /** 1 once he has visited. */
+  v?: 1;
+  /** The program's NIL offer, in $K a year. */
+  n?: number;
+}
+
+/** What happened to one prospect on a coach's board, with the reason, for the recruiting page. */
+export interface BoardEvent {
+  week: number;
+  recruitId: string;
+  text: string;
+  /** Change in his interest in the coach's program. 0 for news that is not a change. */
+  delta: number;
+}
+
+/**
+ * A coach's recruiting desk. The prospects on a board are not listed here:
+ * they are the recruits whose `considering` list includes the program. Only
+ * the user's program has a row; CPU programs need nothing saved.
+ */
+export interface RecruitingBoard {
+  programId: string;
+  /** The staff spends whatever points the coach leaves when the week is played. */
+  auto: boolean;
+  /** Points left to spend this week. */
+  points: number;
+  /** How well the staff has scouted a prospect, 1 to 3, by recruit id. */
+  scouted: Record<string, number>;
+  /** Actions already used on a prospect this week, as letters: c contact, p pitch. */
+  done: Record<string, string>;
+  /** Prospects visiting for this week's home game. */
+  visits: string[];
+  /** This week's actions and last week's results, newest last. */
+  log: BoardEvent[];
 }
 
 /** A whole league in memory: what creation returns and what a snapshot holds. */
@@ -261,6 +307,7 @@ export interface LeagueState {
   history: HistoryRow[];
   /** This season's high school class. They sign after the season. */
   recruits: Recruit[];
+  boards: RecruitingBoard[];
 }
 
 /**
@@ -280,6 +327,7 @@ export interface LeaguePatch {
   boxScores?: BoxScore[];
   history?: HistoryRow[];
   recruits?: Recruit[];
+  boards?: RecruitingBoard[];
   /** Ids of recruits to remove (signed, or the class is over). */
   deleteRecruits?: string[];
   /** Ids of players to remove for good (graduated, cut). */
@@ -296,8 +344,9 @@ export interface LeaguePatch {
  *    seasons in five years in June 2026 (docs/college/NEXT-BUILD.md).
  * 3: leagues have a schedule (`games`). An older league is given one when loaded.
  * 4: leagues have a recruiting class (`recruits`). An older league is given this season's when loaded.
+ * 5: recruiting is open: prospects have programs after them and the coach has a board.
  */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 export const DEFAULT_ROSTER_LIMIT = 85;
 
 /** Players per position on a full 85-man roster. */

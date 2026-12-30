@@ -126,7 +126,7 @@ export function generateRecruitClass(
     const stars = cuts.find(([upTo]) => place < upTo)?.[1] ?? 2;
     const positionRank = (positionCount.get(d.position) ?? 0) + 1;
     positionCount.set(d.position, positionRank);
-    return { ...d, stars, rank: place + 1, positionRank, priorities: priorities(rng, stars >= 4), considering: [], committedTo: null };
+    return { ...d, stars, rank: place + 1, positionRank, priorities: priorities(rng, stars >= 4), considering: [], committedTo: null, decides: 2 + Math.floor(rng() * 11) };
   });
   return { recruits, nextId: ids.counter };
 }
