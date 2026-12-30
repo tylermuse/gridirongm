@@ -178,6 +178,31 @@ describe('college rules in the play-by-play engine', () => {
 });
 
 describe('college rules in the Live Coach engine', () => {
+  it('a tying field goal as time runs out goes to overtime without a kickoff', () => {
+    seed(5);
+    const league = buildLeague();
+    const h = league[60], a = league[70];
+    let reached = 0;
+    for (let i = 0; i < 60; i++) {
+      // The user trails by three with the ball in close and seconds left: they kick, which ties it and ends regulation.
+      const engine = createLiveCoachEngine(team(h), team(a), h.dressed, a.dressed, {
+        quarter: 4, timeSecs: 4, possession: 'home', fieldPos: 92, down: 4, yardsToGo: 3, homeScore: 21, awayScore: 24, isGameOver: false,
+        twoMinWarningQ2Fired: true, twoMinWarningQ4Fired: true, overtime: false, awaitingXpChoice: false, awaitingKickoffChoice: false,
+        homeTimeouts: 0, awayTimeouts: 0,
+      }, 'home', false, { defensiveLooks: false }, COLLEGE_RULES);
+      const events: PlayEvent[] = [...engine.runOnePlay('field_goal')];
+      for (let calls = 0; !engine.isFinished() && calls < 1500; calls++) {
+        const s = engine.getState();
+        events.push(...engine.runOnePlay(s.awaitingKickoffChoice ? 'regular_kick' as never : undefined));
+      }
+      expect(engine.isFinished()).toBe(true);
+      if (!overtimeOf(events).length) continue;   // the kick missed
+      reached++;
+      checkOvertime(events, engine.getState().homeScore, engine.getState().awayScore);
+    }
+    expect(reached).toBeGreaterThan(40);
+  });
+
   // This engine is built for a player calling plays, and left to itself it scores more than the other two: about 30 a
   // team here under NFL rules as well. The band holds that level; it is not a target.
   it('full games with nobody calling plays: every game finishes with a winner', () => {

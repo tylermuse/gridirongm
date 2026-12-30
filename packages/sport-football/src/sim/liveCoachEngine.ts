@@ -504,6 +504,8 @@ export function createLiveCoachEngine(
     state.timeSecs = 900;   // never shown or run down; only keeps the late-game clock rules out of overtime
     state.otPeriod = period;
     state.otFirst = first;
+    // Nobody kicks off in overtime: drop a kickoff choice left waiting by a score on the last play of regulation.
+    state.awaitingKickoffChoice = false;
     // One timeout each in the first and second period, then one for the rest of the game.
     if (period <= COLLEGE_OT_SHOOTOUT_PERIOD) { state.homeTimeouts = 1; state.awayTimeouts = 1; }
     state.possession = first;
