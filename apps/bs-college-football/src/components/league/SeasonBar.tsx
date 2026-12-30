@@ -1,6 +1,7 @@
 'use client';
 
 import { useLeagueStore } from '@/lib/store/leagueStore';
+import { nextPostseasonLabel } from '@/lib/league/postseason';
 import { REGULAR_SEASON_WEEKS } from '@/lib/league/types';
 
 /** Where the season stands, the next game, and the buttons that move it on. Shown at the top of every league page. */
@@ -8,6 +9,7 @@ export function SeasonBar() {
   const league = useLeagueStore(s => s.league);
   const index = useLeagueStore(s => s.index);
   const sim = useLeagueStore(s => s.sim);
+  const advance = useLeagueStore(s => s.advance);
   const simming = useLeagueStore(s => s.simming);
   if (!league || !index) return null;
 
@@ -26,18 +28,29 @@ export function SeasonBar() {
   if (last) {
     const home = last.homeId === me;
     const us = home ? last.homeScore : last.awayScore, them = home ? last.awayScore : last.homeScore;
-    lastText = `Last game: ${us > them ? 'won' : 'lost'} ${us}-${them} ${home ? 'vs' : 'at'} ${name(home ? last.awayId : last.homeId)}`;
+    lastText = `Last game: ${us > them ? 'won' : 'lost'} ${us}-${them} ${home || last.neutral ? 'vs' : 'at'} ${name(home ? last.awayId : last.homeId)}`;
+  }
+
+  const stage = nextPostseasonLabel(league.meta);
+  const champion = league.meta.postseason?.championId;
+  let eyebrow = `Week ${nextWeek} of ${REGULAR_SEASON_WEEKS} · ${record}`;
+  let headline = nextText;
+  if (champion) {
+    eyebrow = `${league.meta.season} season complete · ${record}`;
+    headline = `${name(champion)} are national champions`;
+  } else if (done) {
+    eyebrow = `Postseason · ${record}`;
+    headline = `Next: ${stage ?? 'the postseason'}`;
   }
 
   return (
     <section className="mb-6 rounded-xl border bg-[var(--surface)] p-4" style={{ borderColor: 'var(--border)' }}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-bold uppercase tracking-wide text-[var(--text-sec)]">
-            {done ? 'Regular season complete' : `Week ${nextWeek} of ${REGULAR_SEASON_WEEKS}`} · {record}
-          </p>
-          <p className="truncate text-lg font-extrabold">{done ? 'The postseason is not built yet' : nextText}</p>
+          <p className="text-xs font-bold uppercase tracking-wide text-[var(--text-sec)]">{eyebrow}</p>
+          <p className="truncate text-lg font-extrabold">{headline}</p>
           {lastText && <p className="truncate text-sm text-[var(--text-sec)]">{lastText}</p>}
+          {champion && <p className="text-sm text-[var(--text-sec)]">The offseason is not built yet.</p>}
         </div>
         {!done && (
           <div className="flex flex-wrap gap-2">
@@ -50,6 +63,12 @@ export function SeasonBar() {
               Sim to end of season
             </button>
           </div>
+        )}
+        {done && stage && (
+          <button onClick={() => void advance()} disabled={simming}
+            className="rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60" style={{ background: 'var(--accent)' }}>
+            {simming ? 'Simulating…' : 'Play next round'}
+          </button>
         )}
       </div>
     </section>

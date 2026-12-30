@@ -14,6 +14,7 @@ import { useMemo } from 'react';
 import { create } from 'zustand';
 import { saveChanges } from '../league/db';
 import { applyPatch } from '../league/patch';
+import { advancePostseason } from '../league/postseason';
 import { loadCurrentLeague } from '../league/session';
 import { simWeek } from '../league/simWeek';
 import type { CollegePlayer, Game, LeaguePatch, LeagueState, PlayerSeasonStats, Program, Standing } from '../league/types';
@@ -71,6 +72,8 @@ interface LeagueStore {
   simming: boolean;
   /** Play one week, or every remaining week of the regular season. Each week is saved before the next starts. */
   sim: (toEnd?: boolean) => Promise<void>;
+  /** Play the next stage of the postseason. */
+  advance: () => Promise<void>;
   /** Forget the open league (after it is deleted or another is opened). */
   reset: () => void;
 }
@@ -121,6 +124,20 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
       }
     } catch {
       // commit has already put the message on screen; stop here with the last saved week showing.
+    } finally {
+      set({ simming: false });
+    }
+  },
+
+  advance: async () => {
+    const league = get().league;
+    if (get().simming || !league) return;
+    set({ simming: true });
+    try {
+      const step = advancePostseason(league);
+      if (step) await get().commit(step.patch);
+    } catch {
+      // commit has already put the message on screen.
     } finally {
       set({ simming: false });
     }

@@ -99,11 +99,11 @@ export default function GamePage() {
     <div className="space-y-6">
       <section className={`${card} space-y-3 p-5`} style={border}>
         <p className="text-xs font-bold uppercase tracking-wide text-[var(--text-sec)]">
-          Week {game.week} · {game.conference ? 'Conference game' : 'Non-conference game'} · {game.played ? 'Final' : 'Not played yet'}
+          {game.kind ? game.label : `Week ${game.week} · ${game.conference ? 'Conference game' : 'Non-conference game'}`} · {game.played ? 'Final' : 'Not played yet'}
         </p>
         {side(away, game.awayScore)}
         {side(home, game.homeScore)}
-        <p className="text-xs text-[var(--text-sec)]">At {home.school}</p>
+        <p className="text-xs text-[var(--text-sec)]">{game.neutral ? 'Neutral site' : `At ${home.school}`}</p>
       </section>
 
       {game.played && game.home && game.away && (

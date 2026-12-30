@@ -44,7 +44,8 @@ export function ProgramLink({ program, className = '' }: { program: Program; cla
 export function ScheduleList({ index, programId }: { index: LeagueView; programId: string }) {
   const mine = index.gamesByProgram.get(programId) ?? [];
   const byWeek = new Map(mine.map(g => [g.week, g]));
-  const weeks = Array.from({ length: Math.max(14, ...mine.map(g => g.week)) }, (_, i) => i + 1);
+  // The 14 weeks of the regular season, then only the postseason weeks this program played in.
+  const weeks = [...Array.from({ length: 14 }, (_, i) => i + 1), ...mine.filter(g => g.week > 14).map(g => g.week)];
   return (
     <ul className={`${card} divide-y`} style={border}>
       {weeks.map(week => {
@@ -61,8 +62,8 @@ export function ScheduleList({ index, programId }: { index: LeagueView; programI
         const us = home ? g.homeScore : g.awayScore, them = home ? g.awayScore : g.homeScore;
         return (
           <li key={week} className="flex items-center gap-3 px-3 py-2.5 text-sm" style={border}>
-            <span className="w-14 shrink-0 text-xs font-semibold text-[var(--text-sec)]">Week {week}</span>
-            <span className="w-5 shrink-0 text-xs text-[var(--text-sec)]">{home ? 'vs' : 'at'}</span>
+            <span className="w-14 shrink-0 text-xs font-semibold text-[var(--text-sec)]">{g.kind ? (g.kind === 'bowl' ? 'Bowl' : g.kind === 'title' ? 'Title' : `Rd ${g.round}`) : `Week ${week}`}</span>
+            <span className="w-5 shrink-0 text-xs text-[var(--text-sec)]">{g.neutral ? 'vs' : home ? 'vs' : 'at'}</span>
             <Badge program={opponent} size={26} />
             <span className="min-w-0 flex-1 truncate">
               <ProgramLink program={opponent} className="font-semibold" />

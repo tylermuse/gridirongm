@@ -15,6 +15,9 @@ const NAV: { href: string; label: string }[] = [
   { href: '/league/depth', label: 'Depth chart' },
   { href: '/league/schedule', label: 'Schedule' },
   { href: '/league/standings', label: 'Standings' },
+  { href: '/league/rankings', label: 'Top 25' },
+  { href: '/league/playoff', label: 'Playoff' },
+  { href: '/league/awards', label: 'Awards' },
 ];
 
 function readableOn(hex: string): string {

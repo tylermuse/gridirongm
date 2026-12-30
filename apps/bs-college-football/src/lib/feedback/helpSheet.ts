@@ -28,9 +28,15 @@ WHAT EXISTS TODAY
 - "Your leagues" lists every league saved in this browser. "Open" opens one. "Delete" asks first, then "Delete league" removes it for good and "Keep it" cancels. A deleted league cannot be brought back.
 - Inside a league there is a sidebar with your program and the pages. On a phone, tap the three-line menu button at the top left to open it. "Your leagues" in that menu goes back to the home page.
 - At the top of every league page is the season bar: the week, your record, your next opponent ("Open week" when you have none) and your last result. "Sim week" plays every game of the next week, yours included. "Sim to end of season" plays every remaining week. Each week is saved as it finishes.
-- The regular season is 12 games in 14 weeks, so every team has two open weeks. After week 14 the bar says "Regular season complete".
+- The regular season is 12 games in 14 weeks, so every team has two open weeks. After week 14 the postseason starts and the bar's button becomes "Play next round".
+- The postseason is played one stage at a time with "Play next round": first the conference championships, then each playoff round. Bowl games for teams with six or more wins that missed the playoff are played alongside the first round. When the national championship is over the bar names the champion.
+- The playoff has 12 teams in the 2026 season and 24 from 2027, as in real life. The champions of the ACC, Big Ten, Big 12 and SEC are in automatically, with one team from the other conferences; the rest are the best-ranked teams left. The top 4 seeds (top 8 in the 24-team playoff) skip the first round. Early rounds are at the better seed's stadium and later rounds at neutral sites. The bracket is fixed: it is not reseeded.
+- "Top 25" ranks every week. Before week 10 it is a poll that leans on rosters early and results later; from week 10 it is the "Committee ranking", based on record, strength of schedule and how well a team has played. After the conference championships it shows the "Final ranking", which seeds the playoff.
+- "Playoff" shows the field, each round's games, the conference championships and the bowl games.
+- "Awards" are handed out after the national championship: "Player of the Year" and four finalists, the best player at each position group, the best player in each conference, and the "All-America first team" and "All-America second team".
+- Postseason games do not change the records shown in "Standings".
 - Players get hurt in games. An injured player shows his injury and how many weeks he is out next to his name on "Roster", sits out until then, and comes back on his own.
-- The sidebar pages are "Dashboard", "Roster", "Depth chart", "Schedule" and "Standings".
+- The sidebar pages are "Dashboard", "Roster", "Depth chart", "Schedule", "Standings", "Top 25", "Playoff" and "Awards".
 - "Dashboard" shows your last game with a "Box score" link, your conference's standings, your injured players, and the scores from the week just played.
 - "Depth chart": pick a position, then use the up and down arrows on a player's row to move him one place. "Auto-sort" with the position's name puts that position's best healthy players first, and "Auto-sort every position" does it for the whole team. Players marked "Dresses" play in games and the first names in a list start; the rest are marked "Does not dress". Changes are saved as you make them.
 - "Schedule" lists your 12 games and two open weeks. Click a result to open its box score.
@@ -43,7 +49,7 @@ WHAT EXISTS TODAY
 - "Feedback & questions" is in the league menu, and the "Feedback" button at the bottom right opens the same thing.
 
 NOT IN THE GAME YET
-- Watching or coaching a game, rankings, the postseason, a second season, dragging players on the depth chart, moving a player to another position, recruiting, the transfer portal, NIL, coaching staff, the playoff, awards, cloud saves, and exporting a draft class to BS Football. None of these exist yet.
+- Watching or coaching a game, a second season (the offseason is not built), real bowl or trophy names, dragging players on the depth chart, moving a player to another position, recruiting, the transfer portal, NIL, coaching staff, the playoff, awards, cloud saves, and exporting a draft class to BS Football. None of these exist yet.
 - There is no Premium upgrade inside this game yet.
 - There are no school logos, mascot images or player photos.
 - There are no redshirts. Class years are estimates and can be off by a year for some real players.

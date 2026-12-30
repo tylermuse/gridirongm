@@ -115,6 +115,38 @@ export interface Game {
   awayScore: number;
   home?: GameTeamLine;
   away?: GameTeamLine;
+  /** Postseason games only. Regular-season games have none. */
+  kind?: 'title' | 'playoff' | 'bowl';
+  /** What the game is called: "SEC championship", "Quarterfinal", "Bowl game". */
+  label?: string;
+  /** Playoff round, 1 for the first. */
+  round?: number;
+  /** Played at a neutral site: no home edge. `homeId` is then just the better seed. */
+  neutral?: boolean;
+  homeSeed?: number;
+  awaySeed?: number;
+}
+
+export type PlayoffFormatId = 'cfp12' | 'cfp24';
+
+/** An award handed out at the end of a season. */
+export interface AwardRow { award: string; playerId: string; programId: string }
+
+/** Where a season's postseason stands. Lives on the league's meta row. */
+export interface PostseasonState {
+  format: PlayoffFormatId;
+  /** 0 = conference title games next, 1.. = that playoff round next. */
+  stage: number;
+  /** Conference to its champion's program id. */
+  champions: Record<string, string>;
+  /** The committee's final ranking after the title games: every program, best first. */
+  ranking: string[];
+  /** The playoff field, best seed first. */
+  seeds: string[];
+  /** Who is in each slot of the round about to be played; '' is an empty slot (its neighbour has a bye). */
+  bracket: string[];
+  championId?: string;
+  awards?: AwardRow[];
 }
 
 export type LeaguePhase = 'preseason' | 'regular' | 'postseason' | 'offseason';
@@ -137,6 +169,9 @@ export interface LeagueMeta {
   rosterLimit: number;
   createdAt: number;
   updatedAt: number;
+  /** Which playoff this league uses. 'auto' (or absent) follows real life: 12 teams in 2026, 24 from 2027. */
+  playoffFormat?: 'auto' | PlayoffFormatId;
+  postseason?: PostseasonState;
   /** Bumped when the stored shape changes, so old saves can be migrated. */
   schemaVersion: number;
 }

@@ -10,7 +10,7 @@
  * week plays out the same way every time it is simulated from the same league.
  */
 import { simulateGame } from '@bs/sport-football/sim/simulate';
-import { COLLEGE_RULES } from '@bs/sport-football/sim/ruleSet';
+import { COLLEGE_RULES, type RuleSet } from '@bs/sport-football/sim/ruleSet';
 import { POSITIONS, type GameResult, type Position } from '@bs/sport-football/types';
 import { rngFor, withRandom, type Rng } from './random';
 import { INJURY_CHANCE_PER_GAME, INJURY_TYPES } from './tuning';
@@ -68,6 +68,91 @@ function rollInjury(rng: Rng): { type: string; weeksLeft: number } {
   return { type, weeksLeft: least + Math.floor(rng() * (most - least + 1)) };
 }
 
+/** The same rules with no home edge, for neutral-site games. */
+export const NEUTRAL_RULES: RuleSet = { ...COLLEGE_RULES, id: 'college-neutral', quickSim: { ...COLLEGE_RULES.quickSim, homeFieldRatingBonus: 0 } };
+
+/** Everyone who is hurt gets a week closer to playing. Returns the rows that changed and a lookup with them applied. */
+export function healWeek(players: CollegePlayer[]): { changed: Map<string, CollegePlayer>; playersById: Map<string, CollegePlayer> } {
+  const changed = new Map<string, CollegePlayer>();
+  const playersById = new Map<string, CollegePlayer>();
+  for (const p of players) {
+    if (isHurt(p)) {
+      const weeksLeft = p.injury!.weeksLeft - 1;
+      const next: CollegePlayer = { ...p, injury: weeksLeft > 0 ? { ...p.injury!, weeksLeft } : null };
+      changed.set(p.id, next);
+      playersById.set(p.id, next);
+    } else {
+      playersById.set(p.id, p);
+    }
+  }
+  return { changed, playersById };
+}
+
+export interface PlayedGames {
+  games: Game[];
+  boxScores: BoxScore[];
+  playerSeasonStats: PlayerSeasonStats[];
+  /** Players hurt in these games, added to (and returned with) the `changedPlayers` passed in. */
+  players: CollegePlayer[];
+}
+
+/**
+ * Plays a set of games, regular season or postseason: the one place a game is
+ * simulated. Season stats are added up, each game gets its compact line, the
+ * user's games keep a box score, and injuries are rolled.
+ */
+export function playGames(
+  state: LeagueState, games: Game[], playersById: Map<string, CollegePlayer>, changedPlayers: Map<string, CollegePlayer>,
+  dice: Rng, injuryDice: Rng,
+): PlayedGames {
+  const { meta } = state;
+  const programsById = new Map(state.programs.map(p => [p.id, p]));
+  const dressed = new Map<string, DressedRoster>();
+  const dress = (id: string) => {
+    let d = dressed.get(id);
+    if (!d) { d = dressedRoster(programsById.get(id)!, playersById); dressed.set(id, d); }
+    return d;
+  };
+  const statRows = new Map<string, PlayerSeasonStats>();
+  for (const row of state.playerSeasonStats) if (row.season === meta.season) statRows.set(row.playerId, row);
+  const changedStats = new Map<string, PlayerSeasonStats>();
+  const played: Game[] = [];
+  const boxScores: BoxScore[] = [];
+
+  for (const game of games) {
+    const home = dress(game.homeId), away = dress(game.awayId);
+    // The shared sim draws from Math.random; lend it these dice.
+    const result = withRandom(dice, () => simulateGame(
+      { id: game.id, week: game.week, season: meta.season, homeTeamId: game.homeId, awayTeamId: game.awayId, homeScore: 0, awayScore: 0, played: false, playerStats: {} },
+      home.players, away.players, 0, 0, 0, false, false, undefined, home.depthChart, away.depthChart, game.neutral ? NEUTRAL_RULES : COLLEGE_RULES,
+    ));
+    for (const [playerId, line] of Object.entries(result.playerStats)) {
+      const player = playersById.get(playerId);
+      if (!player?.teamId) continue;
+      const before = changedStats.get(playerId) ?? statRows.get(playerId);
+      const row: PlayerSeasonStats = before ? { ...before } : { playerId, season: meta.season, teamId: player.teamId };
+      const totals = row as unknown as Record<string, number>;
+      for (const [stat, value] of Object.entries(line as Record<string, number>)) if (value) totals[stat] = (totals[stat] ?? 0) + value;
+      changedStats.set(playerId, row);
+    }
+    played.push({
+      ...game, played: true, homeScore: result.homeScore, awayScore: result.awayScore,
+      home: teamLine(result, game.homeId, playersById), away: teamLine(result, game.awayId, playersById),
+    });
+    if (game.homeId === meta.userProgramId || game.awayId === meta.userProgramId) {
+      boxScores.push({ id: game.id, season: meta.season, playerStats: result.playerStats, scoringPlays: result.scoringPlays ?? [] });
+    }
+    // The quick sim hurts nobody, so injuries are rolled here: once for each player who dressed and was healthy.
+    for (const p of [...home.players, ...away.players]) {
+      if (isHurt(p) || injuryDice() >= INJURY_CHANCE_PER_GAME) continue;
+      const hurt = { ...p, injury: rollInjury(injuryDice) };
+      changedPlayers.set(p.id, hurt);
+      playersById.set(p.id, hurt);
+    }
+  }
+  return { games: played, boxScores, playerSeasonStats: [...changedStats.values()], players: [...changedPlayers.values()] };
+}
+
 export interface SimWeekResult {
   /** The rows to save and apply. */
   patch: LeaguePatch;
@@ -82,96 +167,35 @@ export function simWeek(state: LeagueState, rng?: Rng): SimWeekResult | null {
   if ((meta.phase !== 'preseason' && meta.phase !== 'regular') || meta.week >= REGULAR_SEASON_WEEKS) return null;
   const week = meta.week + 1;
   const dice = rng ?? rngFor(meta.seed, meta.season, week, 'sim');
-  const injuryDice = rngFor(meta.seed, meta.season, week, 'injuries');
-  const programsById = new Map(state.programs.map(p => [p.id, p]));
-  const changedPlayers = new Map<string, CollegePlayer>();
+  // A week has passed since the last games (not before week 1: nobody is hurt yet).
+  const { changed, playersById } = week > 1 ? healWeek(state.players) : { changed: new Map<string, CollegePlayer>(), playersById: new Map(state.players.map(p => [p.id, p])) };
+  const games = state.games.filter(g => g.season === meta.season && g.week === week && !g.played);
+  const result = playGames(state, games, playersById, changed, dice, rngFor(meta.seed, meta.season, week, 'injuries'));
 
-  // A week has passed since the last games: everyone who was hurt is a week closer.
-  const playersById = new Map<string, CollegePlayer>();
-  for (const p of state.players) {
-    if (week > 1 && isHurt(p)) {
-      const weeksLeft = p.injury!.weeksLeft - 1;
-      const healed: CollegePlayer = { ...p, injury: weeksLeft > 0 ? { ...p.injury!, weeksLeft } : null };
-      changedPlayers.set(p.id, healed);
-      playersById.set(p.id, healed);
-    } else {
-      playersById.set(p.id, p);
-    }
-  }
-
-  const dressed = new Map<string, DressedRoster>();
-  const dress = (id: string) => {
-    let d = dressed.get(id);
-    if (!d) { d = dressedRoster(programsById.get(id)!, playersById); dressed.set(id, d); }
-    return d;
-  };
-  const statRows = new Map<string, PlayerSeasonStats>();
-  for (const row of state.playerSeasonStats) if (row.season === meta.season) statRows.set(row.playerId, row);
   const standings = new Map<string, Standing>();
   for (const row of state.standings) if (row.season === meta.season) standings.set(row.programId, row);
-  const changedStats = new Map<string, PlayerSeasonStats>();
   const changedStandings = new Map<string, Standing>();
-  const played: Game[] = [];
-  const boxScores: BoxScore[] = [];
-
-  for (const game of state.games) {
-    if (game.season !== meta.season || game.week !== week || game.played) continue;
-    const home = dress(game.homeId), away = dress(game.awayId);
-    // The shared sim draws from Math.random; lend it this week's dice.
-    const result = withRandom(dice, () => simulateGame(
-      { id: game.id, week, season: meta.season, homeTeamId: game.homeId, awayTeamId: game.awayId, homeScore: 0, awayScore: 0, played: false, playerStats: {} },
-      home.players, away.players, 0, 0, 0, false, false, undefined, home.depthChart, away.depthChart, COLLEGE_RULES,
-    ));
-
-    for (const [playerId, line] of Object.entries(result.playerStats)) {
-      const player = playersById.get(playerId);
-      if (!player?.teamId) continue;
-      const before = changedStats.get(playerId) ?? statRows.get(playerId);
-      const row: PlayerSeasonStats = before ? { ...before } : { playerId, season: meta.season, teamId: player.teamId };
-      const totals = row as unknown as Record<string, number>;
-      for (const [stat, value] of Object.entries(line as Record<string, number>)) if (value) totals[stat] = (totals[stat] ?? 0) + value;
-      changedStats.set(playerId, row);
-    }
-
-    played.push({
-      ...game, played: true, homeScore: result.homeScore, awayScore: result.awayScore,
-      home: teamLine(result, game.homeId, playersById), away: teamLine(result, game.awayId, playersById),
+  const record = (game: Game, programId: string, scored: number, allowed: number) => {
+    const before = changedStandings.get(programId) ?? standings.get(programId)
+      ?? { programId, season: meta.season, wins: 0, losses: 0, conferenceWins: 0, conferenceLosses: 0, pointsFor: 0, pointsAgainst: 0 };
+    const won = scored > allowed;
+    changedStandings.set(programId, {
+      ...before,
+      wins: before.wins + (won ? 1 : 0), losses: before.losses + (won ? 0 : 1),
+      conferenceWins: before.conferenceWins + (game.conference && won ? 1 : 0),
+      conferenceLosses: before.conferenceLosses + (game.conference && !won ? 1 : 0),
+      pointsFor: before.pointsFor + scored, pointsAgainst: before.pointsAgainst + allowed,
     });
-    if (game.homeId === meta.userProgramId || game.awayId === meta.userProgramId) {
-      boxScores.push({ id: game.id, season: meta.season, playerStats: result.playerStats, scoringPlays: result.scoringPlays ?? [] });
-    }
-
-    const record = (programId: string, scored: number, allowed: number) => {
-      const before = changedStandings.get(programId) ?? standings.get(programId)
-        ?? { programId, season: meta.season, wins: 0, losses: 0, conferenceWins: 0, conferenceLosses: 0, pointsFor: 0, pointsAgainst: 0 };
-      const won = scored > allowed;
-      changedStandings.set(programId, {
-        ...before,
-        wins: before.wins + (won ? 1 : 0), losses: before.losses + (won ? 0 : 1),
-        conferenceWins: before.conferenceWins + (game.conference && won ? 1 : 0),
-        conferenceLosses: before.conferenceLosses + (game.conference && !won ? 1 : 0),
-        pointsFor: before.pointsFor + scored, pointsAgainst: before.pointsAgainst + allowed,
-      });
-    };
-    record(game.homeId, result.homeScore, result.awayScore);
-    record(game.awayId, result.awayScore, result.homeScore);
-
-    // The quick sim hurts nobody, so injuries are rolled here: once for each player who dressed and was healthy.
-    for (const p of [...home.players, ...away.players]) {
-      if (isHurt(p) || injuryDice() >= INJURY_CHANCE_PER_GAME) continue;
-      const hurt = { ...p, injury: rollInjury(injuryDice) };
-      changedPlayers.set(p.id, hurt);
-      playersById.set(p.id, hurt);
-    }
-  }
+  };
+  for (const g of result.games) { record(g, g.homeId, g.homeScore, g.awayScore); record(g, g.awayId, g.awayScore, g.homeScore); }
 
   const nextMeta = { ...meta, week, phase: week >= REGULAR_SEASON_WEEKS ? 'postseason' as const : 'regular' as const };
   return {
     week,
-    userGame: played.find(g => g.homeId === meta.userProgramId || g.awayId === meta.userProgramId) ?? null,
+    userGame: result.games.find(g => g.homeId === meta.userProgramId || g.awayId === meta.userProgramId) ?? null,
     patch: {
-      meta: nextMeta, games: played, boxScores,
-      standings: [...changedStandings.values()], playerSeasonStats: [...changedStats.values()], players: [...changedPlayers.values()],
+      meta: nextMeta, games: result.games, boxScores: result.boxScores,
+      standings: [...changedStandings.values()], playerSeasonStats: result.playerSeasonStats, players: result.players,
     },
   };
 }
