@@ -161,7 +161,7 @@ describe('local database', () => {
     const second: LeagueState = {
       meta: { ...generated.meta, id: 'second', updatedAt: 5_000 },
       programs: generated.programs.filter(p => keep.has(p.id)), standings: generated.standings.filter(s => keep.has(s.programId)),
-      players: generated.players.filter(p => keep.has(p.teamId!)), playerSeasonStats: [],
+      players: generated.players.filter(p => keep.has(p.teamId!)), playerSeasonStats: [], games: [], boxScores: [], history: [], recruits: [], boards: [],
     };
     await saveLeague(second);
     expect((await listLeagues()).map(l => l.id)).toEqual(['second', real.meta.id]);
@@ -178,7 +178,7 @@ describe('patches', () => {
     const small: LeagueState = {
       meta: { ...real.meta, id: 'small' },
       programs: real.programs.filter(p => keep.has(p.id)), standings: real.standings.filter(s => keep.has(s.programId)),
-      players: real.players.filter(p => keep.has(p.teamId!)), playerSeasonStats: [],
+      players: real.players.filter(p => keep.has(p.teamId!)), playerSeasonStats: [], games: [], boxScores: [], history: [], recruits: [], boards: [],
     };
     await saveLeague(small);
     const [gone, changed] = squad(small, 'bois');
@@ -222,7 +222,7 @@ describe('a league saved by version 1 of the game', () => {
     ...real,
     meta: { ...real.meta, id: 'old', schemaVersion: 1 },
     players: squad(real, 'bois').map(p => ({ ...p, redshirted: false }) as CollegePlayer),
-    programs: real.programs.filter(p => p.id === 'bois'), standings: [], playerSeasonStats: [],
+    programs: real.programs, standings: [], playerSeasonStats: [], games: [], boxScores: [], history: [], recruits: [], boards: [],
   });
 
   it('is brought up to date: no redshirt field, current schema version', () => {
@@ -230,6 +230,9 @@ describe('a league saved by version 1 of the game', () => {
     expect(migrated.state.meta.schemaVersion).toBe(SCHEMA_VERSION);
     expect(migrated.state.players.some(p => 'redshirted' in p)).toBe(false);
     expect(migrated.state.players).toHaveLength(85);
+    // It also gets the schedule it never had, the same one each time.
+    expect(migrated.state.games).toHaveLength(828);
+    expect(JSON.stringify(migrateLeague(v1())!.patch.games)).toBe(JSON.stringify(migrated.patch.games));
     expect(migrateLeague(migrated.state)).toBeNull();
     expect(migrateLeague(real)).toBeNull();
   });
@@ -241,6 +244,8 @@ describe('a league saved by version 1 of the game', () => {
     expect(first.meta.schemaVersion).toBe(SCHEMA_VERSION);
     expect(first.players.some(p => 'redshirted' in p)).toBe(false);
     const again = (await loadLeague('old'))!;
+    expect(again.games.map(g => g.id).sort()).toEqual(first.games.map(g => g.id).sort());
+    expect(again.games).toHaveLength(828);
     expect(again.meta.schemaVersion).toBe(SCHEMA_VERSION);
     expect(again.players).toHaveLength(85);
   });
@@ -258,6 +263,8 @@ describe('store index and random streams', () => {
     expect(index.playersById.size).toBe(real.players.length);
     expect(index.programsById.size).toBe(138);
     for (const p of real.programs) expect(index.rosterByProgram.get(p.id)).toHaveLength(85);
+    for (const p of real.programs) expect(index.gamesByProgram.get(p.id)).toHaveLength(12);
+    expect([...index.gamesByWeek.values()].reduce((n, g) => n + g.length, 0)).toBe(828);
   });
 
   it('rngFor gives the same stream for the same action and a different one otherwise', () => {

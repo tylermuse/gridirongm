@@ -27,7 +27,9 @@
     "./billing/checkout-events": "./src/billing/checkoutEvents.ts",
     "./podcast": "./src/podcast/index.ts",
     "./speech": "./src/speech/spokenDecimals.ts",
-    "./supabase/cloud-saves": "./src/supabase/cloudSaves.ts"
+    "./supabase/cloud-saves": "./src/supabase/cloudSaves.ts",
+    "./supabase/draft-classes": "./src/supabase/draftClasses.ts",
+    "./sim3d/quota": "./src/sim3d/quota.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
