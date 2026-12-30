@@ -9,7 +9,7 @@ import { POSITIONS } from '@bs/sport-football/types';
 import { useLeague, useLeagueStore } from '@/lib/store/leagueStore';
 
 const btn = 'rounded-lg border px-2.5 py-1.5 text-xs font-semibold hover:bg-[var(--surface-2)] disabled:opacity-40 disabled:hover:bg-transparent';
-const WHY: Record<PortalMove['why'], string> = { 'playing time': 'Wants to play', 'bigger program': 'Wants a bigger program', unhappy: 'Unhappy', 'fresh start': 'Wants a fresh start', money: 'Was not paid' };
+const WHY: Record<PortalMove['why'], string> = { 'playing time': 'Wants to play', 'bigger program': 'Wants a bigger program', unhappy: 'Unhappy', 'fresh start': 'Wants a fresh start', money: 'Was not paid', 'coaching change': 'New head coach' };
 const ordinal = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][n % 10 > 3 || (n % 100 > 10 && n % 100 < 14) ? 0 : n % 10]}`;
 const PAGE = 50;
 

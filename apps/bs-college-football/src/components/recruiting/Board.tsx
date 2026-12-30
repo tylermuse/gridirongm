@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { border, card } from '@/components/league/parts';
 import {
-  BOARD_MAX, COST, NIL_MARKET, PRIORITY_LABEL, VISITS_PER_GAME, WEEKLY_POINTS,
+  BOARD_MAX, COST, NIL_MARKET, PRIORITY_LABEL, VISITS_PER_GAME,
   autoRecruit, boardView, recruitAction, scoutingView, setAutoRecruit, type BoardRow, type RecruitAction,
 } from '@/lib/league/recruiting';
 import { PRIORITY_KEYS, type BoardEvent, type RecruitPriority } from '@/lib/league/types';
@@ -72,7 +72,7 @@ export function Board({ index }: { index: LeagueView }) {
   return (
     <div className="space-y-4">
       <div className={`${card} flex flex-wrap items-center gap-x-5 gap-y-2 p-3 text-sm`} style={border}>
-        <div><b className="text-lg tabular-nums">{board.points}</b> <span className="text-[var(--text-sec)]">of {WEEKLY_POINTS} points left this week</span></div>
+        <div><b className="text-lg tabular-nums">{board.points}</b> <span className="text-[var(--text-sec)]">of {view.weekly} points left this week</span></div>
         <div className="text-[var(--text-sec)]">Board <b className="text-[var(--text)] tabular-nums">{rows.length}</b> of {BOARD_MAX}</div>
         <div className="text-[var(--text-sec)]">Commitments <b className="text-[var(--text)] tabular-nums">{view.commits.length}</b>, room for <b className="text-[var(--text)] tabular-nums">{Math.max(0, view.room)}</b> more</div>
         <div className="text-[var(--text-sec)]">NIL left <b className="text-[var(--text)] tabular-nums">${Math.max(0, view.nilLeft).toLocaleString()}K</b></div>

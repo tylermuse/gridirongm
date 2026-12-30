@@ -18,6 +18,7 @@ import { backfillTeamSubPositions, POSITIONS, type PlayerRatings, type Position 
 import { generateDisciplineRating, generateHeight, generateRatings, generateWeight } from '@bs/sport-football/players/ratings';
 import { rollPersonality, rollPotential } from '@bs/sport-football/players/playerCore';
 import { FIRST_NAMES, LAST_NAMES } from '@bs/sport-football/players/names';
+import { generateStaff } from './coaches';
 import { PROGRAMS, type ProgramIdentity } from '../data/programs';
 import { CLASS_ADJ, programTalent } from './talent';
 import { applyPatch } from './patch';
@@ -177,6 +178,7 @@ export function createLeague(options: CreateLeagueOptions): LeagueState {
       id: identity.id, school: identity.school, nickname: identity.nickname, abbreviation: identity.abbreviation,
       primaryColor: identity.primaryColor, secondaryColor: identity.secondaryColor, conference: identity.conference,
       state: identity.state, prestige: identity.prestige, depthChart: depthChartOf(squad), baseFormation: '4-3',
+      staff: generateStaff(options.seed, identity, season, identity.id !== user.id),
     });
     standings.push({ programId: identity.id, season, wins: 0, losses: 0, conferenceWins: 0, conferenceLosses: 0, pointsFor: 0, pointsAgainst: 0 });
   }

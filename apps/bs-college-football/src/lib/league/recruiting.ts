@@ -16,9 +16,10 @@
  * Pure and seeded. Nothing here calls Math.random.
  */
 import { POSITIONS, type Position } from '@bs/sport-football/types';
+import { staffOf, tenureOf, weeklyPoints } from './coaches';
 import { potOf } from './nil';
 import { gaussian, rngFor, type Rng } from './random';
-import { FIFTH_YEAR_RETURN, LEAVE_SPORT_CHANCE } from './tuning';
+import { LEAVE_SPORT_CHANCE, fifthYearReturn } from './tuning';
 import {
   PRIORITY_KEYS, ROSTER_QUOTA,
   type BoardEvent, type LeaguePatch, type LeagueState, type Recruit, type RecruitPriority, type RecruitingBoard, type Suitor,
@@ -61,6 +62,8 @@ export interface Profile {
   /** 0 to 100. */
   prestige: number;
   stability: number;
+  /** Recruiting points a week, from the staff. */
+  points: number;
   /** By position (in POSITIONS order): the chance of early playing time, 0 to 100. */
   pt: number[];
   /** By position: how many of the program's players there have reached the pros, as a 0 to 100 score. */
@@ -81,6 +84,7 @@ export interface Profile {
 
 export function programProfiles(state: LeagueState): Map<string, Profile> {
   const { meta } = state;
+  const fifth = fifthYearReturn(meta, (state.history ?? []).filter(h => h.season < meta.season).length);
   const byPrestige = [...state.programs].sort((a, b) => b.prestige - a.prestige || a.id.localeCompare(b.id));
   const standing = new Map(state.standings.filter(s => s.season === meta.season).map(s => [s.programId, s]));
   const out = new Map<string, Profile>();
@@ -92,7 +96,8 @@ export function programProfiles(state: LeagueState): Map<string, Profile> {
     const s = standing.get(p.id);
     out.set(p.id, {
       id: p.id, school: p.school, state: p.state, division: DIVISION_OF.get(p.state) ?? -1, pct: byPrestige.length > 1 ? i / (byPrestige.length - 1) : 0,
-      prestige: score, stability: clamp(55 + 3 * ((s?.wins ?? 0) - (s?.losses ?? 0)), 25, 90),
+      // A steady staff: a head coach who has been there a while, and is winning.
+      prestige: score, stability: clamp(40 + 5 * Math.min(6, tenureOf(state, p)) + 2 * ((s?.wins ?? 0) - (s?.losses ?? 0)), 20, 95), points: weeklyPoints(staffOf(state, p)),
       pt: [], pipe: POSITIONS.map(() => 20 + 0.5 * score), need: [], room: 0, taken: 0, nilLeft: potOf(meta, p, 'recruits'), board: 0, offers: 0,
     });
     returning.set(p.id, POSITIONS.map(() => []));
@@ -103,7 +108,7 @@ export function programProfiles(state: LeagueState): Map<string, Profile> {
     if (pl.teamId) {
       if (pl.classYear !== 'SR' && pl.classYear !== 'GR') returning.get(pl.teamId)?.[idx].push(pl.ratings.overall);
       const back = expected.get(pl.teamId);
-      if (back && pl.classYear !== 'GR') back[idx] += (1 - LEAVE_SPORT_CHANCE) * (pl.classYear === 'SR' ? FIFTH_YEAR_RETURN : 1);
+      if (back && pl.classYear !== 'GR') back[idx] += (1 - LEAVE_SPORT_CHANCE) * (pl.classYear === 'SR' ? fifth : 1);
     }
     else if (pl.departed?.reason === 'draft') { const pf = out.get(pl.departed.programId); if (pf) pf.pipe[idx] = Math.min(100, pf.pipe[idx] + 20); }
   }
@@ -334,7 +339,8 @@ export function openRecruiting(state: LeagueState): LeaguePatch {
   const profiles = programProfiles(state);
   // Weaker programs first, so the best prospects' lists are not all taken before a strong program gets to them.
   for (const pf of [...profiles.values()].sort((a, b) => b.pct - a.pct)) refill(pf, pool, rng);
-  return { recruits: changedRows(state.recruits, pool), boards: [emptyBoard(state.meta.userProgramId)] };
+  const mine = profiles.get(state.meta.userProgramId);
+  return { recruits: changedRows(state.recruits, pool), boards: [{ ...emptyBoard(state.meta.userProgramId), points: mine?.points ?? WEEKLY_POINTS }] };
 }
 
 /**
@@ -372,7 +378,7 @@ export function recruitingWeek(state: LeagueState, week: number, games: Map<stri
   for (const pf of profiles.values()) {
     if (pf.id === meta.userProgramId) continue;
     if (pf.board < BOARD_MAX - 6) refill(pf, pool, rng);
-    workBoard(pf, pool, WEEKLY_POINTS, week, games.get(pf.id), rng, touched);
+    workBoard(pf, pool, pf.points, week, games.get(pf.id), rng, touched);
   }
 
   // Then every prospect takes stock.
@@ -434,7 +440,7 @@ export function recruitingWeek(state: LeagueState, week: number, games: Map<stri
     events.push({ week, recruitId: id, delta, text: delta > 0 ? 'Your program suits what he wants' : quiet ? 'You went quiet on him this week' : 'Other things matter more to him than what you offer' });
   }
 
-  const nextBoard: RecruitingBoard = { ...board, points: WEEKLY_POINTS, done: {}, visits: [], log: [...board.log, ...events].slice(-LOG_MAX) };
+  const nextBoard: RecruitingBoard = { ...board, points: user?.points ?? WEEKLY_POINTS, done: {}, visits: [], log: [...board.log, ...events].slice(-LOG_MAX) };
   return { recruits: changedRows(state.recruits, pool), boards: [nextBoard] };
 }
 
@@ -605,6 +611,8 @@ export interface BoardView {
   room: number;
   homeGame: boolean;
   open: boolean;
+  /** Recruiting points the staff gets each week. */
+  weekly: number;
 }
 
 /** Everything the recruiting page shows about the coach's board. */
@@ -644,5 +652,5 @@ export function boardView(state: LeagueState): BoardView {
   rows.sort((a, b) => b.mine.i - a.mine.i || a.recruit.rank - b.recruit.rank);
   commits.sort((a, b) => a.recruit.rank - b.recruit.rank);
   elsewhere.sort((a, b) => b.mine.i - a.mine.i);
-  return { board, rows, commits, elsewhere, nilLeft: pf.nilLeft, room: pf.room, homeGame, open: recruitingIsOpen(state) };
+  return { board, rows, commits, elsewhere, nilLeft: pf.nilLeft, room: pf.room, homeGame, open: recruitingIsOpen(state), weekly: pf.points };
 }
