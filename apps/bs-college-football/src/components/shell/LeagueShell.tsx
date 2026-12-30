@@ -22,6 +22,7 @@ const NAV: { href: string; label: string }[] = [
   { href: '/league/standings', label: 'Standings' },
   { href: '/league/rankings', label: 'Top 25' },
   { href: '/league/playoff', label: 'Playoff' },
+  { href: '/league/news', label: 'News' },
   { href: '/league/awards', label: 'Awards' },
   { href: '/league/offseason', label: 'Offseason' },
   { href: '/league/draft', label: 'Draft class' },
