@@ -69,7 +69,11 @@ function rollInjury(rng: Rng): { type: string; weeksLeft: number } {
 }
 
 /** The same rules with no home edge, for neutral-site games. */
-export const NEUTRAL_RULES: RuleSet = { ...COLLEGE_RULES, id: 'college-neutral', quickSim: { ...COLLEGE_RULES.quickSim, homeFieldRatingBonus: 0 } };
+export const NEUTRAL_RULES: RuleSet = {
+  ...COLLEGE_RULES, id: 'college-neutral',
+  quickSim: { ...COLLEGE_RULES.quickSim, homeFieldRatingBonus: 0 },
+  live: { ...COLLEGE_RULES.live, homeFieldRatingBonus: 0 },
+};
 
 /** Everyone who is hurt gets a week closer to playing. Returns the rows that changed and a lookup with them applied. */
 export function healWeek(players: CollegePlayer[]): { changed: Map<string, CollegePlayer>; playersById: Map<string, CollegePlayer> } {

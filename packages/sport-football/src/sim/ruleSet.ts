@@ -8,8 +8,8 @@
  * COLLEGE_RULES is BS College Football's set. Its values were tuned against
  * tests/college/ruleSetCalibration.test.ts; change them there first.
  *
- * Only the quick sim (simulateGame) reads a RuleSet so far. The live engines
- * (simulatePlayByPlay, the Live Coach engine) still play by NFL rules.
+ * `quickSim` is read by simulateGame. `live` is read by the two live engines
+ * (simulatePlayByPlay and the Live Coach engine).
  */
 
 /** Once a team has this many points (and, if set, this big a lead), each later scoring drive is wiped out with this chance. */
@@ -42,9 +42,66 @@ export interface QuickSimRules {
   scoringStall: ScoringStallTier[];
 }
 
+/** Rules the live engines (play-by-play and Live Coach) read. */
+export interface LiveRules {
+  /** As in the quick sim: rating points added to every rating of every home player. 0 = no home-field edge. */
+  homeFieldRatingBonus: number;
+  /** As in the quick sim: 1 leaves ratings as they are. */
+  ratingGapScale: number;
+  ratingGapPivotShift: number;
+  /**
+   * 'nfl': a timed period that the first score ends (play-by-play) or both teams get the ball in (Live Coach); a
+   * regular-season game still tied when it runs out is a tie.
+   * 'college': no clock and no kickoff. Each period both teams get the ball at the opponent's 25. A touchdown in the
+   * second period must be followed by a two-point try. From the third period on, each team runs one two-point play
+   * from the 3. It goes on until a period ends with one team ahead, so there are no ties.
+   */
+  overtime: 'nfl' | 'college';
+  /** A first down stops the clock while this many seconds or fewer remain in a half. 0 = never (NFL). */
+  firstDownStopsClockInside: number;
+  /** Seconds a first down gives back when it stops the clock: the time the clock would have run while the ball was spotted. */
+  firstDownStopSecs: number;
+  /** Pace of the play-by-play engine only: the seconds each play takes off the clock are multiplied by this. 1 = NFL
+   *  pace. Below 1 the teams snap the ball sooner, so a game has more plays and more points. The Live Coach engine
+   *  does not read it: on its own it already scores about 30 a team on the college test league, at any setting here. */
+  clockRunoffScale: number;
+}
+
 export interface RuleSet {
   id: string;
   quickSim: QuickSimRules;
+  live: LiveRules;
+}
+
+/** Yard line (from the offense's own goal) a college overtime possession starts at: the opponent's 25. */
+export const COLLEGE_OT_START = 75;
+/** From this overtime period on, college teams trade single two-point plays. */
+export const COLLEGE_OT_SHOOTOUT_PERIOD = 3;
+
+interface Rated { ratings: { overall: number } }
+/**
+ * The two rating rules, applied to both rosters before a game: the gap stretch (every rating moved away from the
+ * average OVR of the players in the game) and then the home lift. With a scale of 1 and a bonus of 0 (the NFL set) it
+ * returns the arrays it was given, untouched.
+ */
+export function applyRatingRules<P extends Rated>(
+  home: P[], away: P[], rule: Pick<LiveRules, 'homeFieldRatingBonus' | 'ratingGapScale' | 'ratingGapPivotShift'>,
+): { home: P[]; away: P[] } {
+  const { homeFieldRatingBonus: edge, ratingGapScale: scale } = rule;
+  if (scale === 1 && !edge) return { home, away };
+  let sum = 0, count = 0;
+  for (const p of home) { sum += p.ratings.overall; count++; }
+  for (const p of away) { sum += p.ratings.overall; count++; }
+  const pivot = (count ? sum / count : 0) + rule.ratingGapPivotShift;
+  const adjust = (p: P, lift: number): P => {
+    const r = { ...p.ratings } as Record<string, number>;
+    for (const k of Object.keys(r)) {
+      if (scale !== 1) r[k] = Math.max(1, Math.min(99, pivot + (r[k] - pivot) * scale));
+      if (lift) r[k] = Math.min(99, r[k] + lift);
+    }
+    return { ...p, ratings: r };
+  };
+  return { home: home.map(p => adjust(p, edge)), away: away.map(p => adjust(p, 0)) };
 }
 
 export const NFL_RULES: RuleSet = {
@@ -63,9 +120,21 @@ export const NFL_RULES: RuleSet = {
       { minPoints: 28, minLead: 21, chance: 0.2 },
     ],
   },
+  // Every value here is "off": the live engines play exactly as they did before they read a RuleSet.
+  live: {
+    homeFieldRatingBonus: 0,
+    ratingGapScale: 1,
+    ratingGapPivotShift: 0,
+    overtime: 'nfl',
+    firstDownStopsClockInside: 0,
+    firstDownStopSecs: 0,
+    clockRunoffScale: 1,
+  },
 };
 
 /**
+ * The `live` half is held by tests/college/liveRules.test.ts.
+ *
  * Measured on the seeded league in tests/college (138 programs, starting-22 OVR about 55 to 75, 49 dressed):
  * about 27 points per team (nearer 28 on the real rosters), home side +2.5 to 3, no ties, favorites by 7 / 14 / 21 winning 72 / 86 / 92%.
  * The best five programs beat the worst twenty by about 37 and lose 3 to 6% of games against mid-table programs.
@@ -90,6 +159,17 @@ export const COLLEGE_RULES: RuleSet = {
       { minPoints: 56, chance: 0.5 },
       { minPoints: 49, chance: 0.25 },
     ],
+  },
+  live: {
+    homeFieldRatingBonus: 2,
+    ratingGapScale: 1.6,
+    ratingGapPivotShift: 16,
+    overtime: 'college',
+    firstDownStopsClockInside: 120,
+    firstDownStopSecs: 8,
+    // At 1 the play-by-play engine scored 22.2 a team on the college test league against the quick sim's 27, whatever
+    // the rating rules were set to; it is tuned to NFL pace. 0.82 gives 26.6 and about a fifth more plays.
+    clockRunoffScale: 0.82,
   },
 };
 

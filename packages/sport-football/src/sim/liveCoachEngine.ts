@@ -12,6 +12,7 @@
  * the regular sim later.
  */
 
+import { COLLEGE_OT_SHOOTOUT_PERIOD, COLLEGE_OT_START, NFL_RULES, applyRatingRules, type RuleSet } from './ruleSet';
 import type { SimPlayer as Player, SimTeam as Team, PlayerStats } from '../types';
 import type { PlayEvent } from './playByPlay';
 import { lineupDepthChart } from './lineup';
@@ -82,6 +83,16 @@ export interface LiveEngineState {
    *  about to run a scrimmage play (null otherwise: defense calling off, the user has the ball, or a kick is coming).
    *  The defense menu shows it; the user's look is resolved against the play behind it. See defensiveLooks.ts. */
   offSet?: OffensiveSet | null;
+  /** College overtime only (RuleSet live.overtime === 'college'): the period being played (1 is the first), who had
+   *  the ball first in it, whose possession it is now, and the points the defense had when that possession began. */
+  otPeriod?: number;
+  otFirst?: 'home' | 'away';
+  otOffense?: 'home' | 'away';
+  otDefPoints?: number;
+  /** College overtime: a score has ended the current possession (set where a kickoff would otherwise follow). */
+  otPossessionOver?: boolean;
+  /** True while the game is untimed (college overtime): there is no clock to show. */
+  untimed?: boolean;
 }
 
 export interface LiveCoachOptions {
@@ -245,7 +256,13 @@ export function createLiveCoachEngine(
    *  instead of ending the game in a tie. Regular-season ties stand. */
   isPlayoff: boolean = false,
   opts: LiveCoachOptions = {},
+  /** League rules for the live engines. Defaults to the NFL set, which is BS Football's behavior unchanged. */
+  rules: RuleSet = NFL_RULES,
 ): LiveCoachEngine {
+  const rule = rules.live;
+  const collegeOT = rule.overtime === 'college';
+  // Rating rules (RuleSet): the same stretch and home lift the quick sim applies. The NFL set returns the rosters as given.
+  ({ home: homePlayers, away: awayPlayers } = applyRatingRules(homePlayers, awayPlayers, rule));
   const looksOn = opts.defensiveLooks !== false;
   /** The user's recent scrimmage calls, oldest first: the defense adjusts its looks to them. */
   const recentCalls: LookPlay[] = [];
@@ -308,7 +325,7 @@ export function createLiveCoachEngine(
       type,
       description,
       quarter: state.quarter,
-      timeStr: formatTime(state.timeSecs),
+      timeStr: inCollegeOT() ? '0:00' : formatTime(state.timeSecs),
       possession: state.possession,
       fieldPos: overrideFieldPos ?? state.fieldPos,
       down: state.down,
@@ -323,7 +340,11 @@ export function createLiveCoachEngine(
   function offKey(): KeyOff { return state.possession === 'home' ? homeOff : awayOff; }
   function defKey(): KeyDef { return state.possession === 'home' ? awayDef : homeDef; }
 
+  /** College overtime is being played: no clock, no kickoffs, possessions from the 25 (see startCollegeOtPeriod). */
+  function inCollegeOT(): boolean { return collegeOT && state.overtime; }
+
   function advanceClock(secs: number) {
+    if (inCollegeOT()) return;   // untimed
     state.timeSecs = Math.max(0, state.timeSecs - secs);
   }
 
@@ -385,12 +406,19 @@ export function createLiveCoachEngine(
   /** Overtime: one team is ahead and the team WITHOUT the ball has already had its possession, so nothing is left to
    *  play for. (Possessions alternate, so one completed possession is the other team's.) */
   function otDecided(): boolean {
+    // College: a team that is ahead has won once the defense has scored, or the team with the ball second has.
+    if (inCollegeOT()) {
+      return !state.isGameOver && state.homeScore !== state.awayScore &&
+        (state.possession !== state.otOffense || state.otOffense !== state.otFirst);
+    }
     return state.overtime && !state.isGameOver && state.homeScore !== state.awayScore && (state.otPossessionsCompleted ?? 0) >= 1;
   }
 
   /** What follows a score once its points are final (the try included). In overtime a score that decides the game ends
    *  it right there: nobody lines up to kick off to a team that has already lost. Otherwise the scoring team kicks off. */
   function kickoffOrEndGame(events: PlayEvent[]) {
+    // College overtime has no kickoffs: the score ends the possession, and settleCollegeOt decides what comes next.
+    if (inCollegeOT()) { state.otPossessionOver = true; return; }
     if (otDecided()) { endGame(events); return; }
     doKickoffEvents(events);
   }
@@ -400,6 +428,7 @@ export function createLiveCoachEngine(
    *  that had to score used to hand the winner one more snap before the game ended. */
   function checkOvertimeEnd(events: PlayEvent[]) {
     if (!state.overtime || state.isGameOver) return;
+    if (inCollegeOT()) return;   // settled after every snap by settleCollegeOt
     // A try the user still has to call is part of the touchdown before it: nothing is settled until it's run.
     if (state.awaitingXpChoice || state.awaitingTwoPointCall || state.cpuTwoPointTry) return;
     if (state.homeScore !== state.awayScore && (state.otPossessionsCompleted ?? 0) >= 2) endGame(events);
@@ -427,7 +456,9 @@ export function createLiveCoachEngine(
       doKickoffEvents(events);
     } else if (state.quarter === 4) {
       events.push(makeEvent('quarter_end', 'End of the fourth quarter.', 0, false));
-      if (state.homeScore === state.awayScore) {
+      if (state.homeScore === state.awayScore && collegeOT) {
+        startCollegeOtPeriod(events, 1, Math.random() < 0.5 ? 'home' : 'away');
+      } else if (state.homeScore === state.awayScore) {
         state.overtime = true;
         state.quarter = 5; // without this, OT events still label as Q4
         state.timeSecs = 600;
@@ -442,6 +473,62 @@ export function createLiveCoachEngine(
       state.quarter += 1;
       state.timeSecs = 900;
     }
+  }
+
+  // ── College overtime ──
+  const otherSide = (side: 'home' | 'away'): 'home' | 'away' => (side === 'home' ? 'away' : 'home');
+  const pointsOf = (side: 'home' | 'away') => (side === 'home' ? state.homeScore : state.awayScore);
+  const abbrOf = (side: 'home' | 'away') => (side === 'home' ? homeTeam.abbreviation : awayTeam.abbreviation);
+
+  /** Hand `side` the ball for its turn in the current period: first and 10 at the opponent's 25, or, from the third
+   *  period, a single two-point play from the 3 (run as a real snap: the user calls it, or calls the defense on it). */
+  function beginCollegeOtPossession(side: 'home' | 'away') {
+    state.possession = side;
+    state.fieldPos = COLLEGE_OT_START;
+    state.down = 1;
+    state.yardsToGo = 10;
+    state.otOffense = side;
+    state.otDefPoints = pointsOf(otherSide(side));
+    state.otPossessionOver = false;
+    state.pendingRunoff = 0;
+    if ((state.otPeriod ?? 1) >= COLLEGE_OT_SHOOTOUT_PERIOD) {
+      if (side === userSide) beginTwoPointTry(); else beginCpuTwoPointTry();
+    }
+  }
+
+  /** Start overtime period `period` with `first` on offense. Both teams get the ball; nobody kicks off. */
+  function startCollegeOtPeriod(events: PlayEvent[], period: number, first: 'home' | 'away') {
+    state.overtime = true;
+    state.untimed = true;
+    state.quarter = 4 + period;
+    state.timeSecs = 900;   // never shown or run down; only keeps the late-game clock rules out of overtime
+    state.otPeriod = period;
+    state.otFirst = first;
+    // One timeout each in the first and second period, then one for the rest of the game.
+    if (period <= COLLEGE_OT_SHOOTOUT_PERIOD) { state.homeTimeouts = 1; state.awayTimeouts = 1; }
+    state.possession = first;
+    events.push(makeEvent('overtime', period === 1
+      ? `Overtime! Each team gets the ball at the 25. ${abbrOf(first)} goes first.`
+      : period >= COLLEGE_OT_SHOOTOUT_PERIOD
+        ? `Overtime ${period}: one two-point play each from the 3. ${abbrOf(first)} goes first.`
+        : `Overtime ${period}: each team gets the ball at the 25 again, and a touchdown must be followed by a two-point try. ${abbrOf(first)} goes first.`,
+      0, false));
+    beginCollegeOtPossession(first);
+  }
+
+  /** Run after every snap in college overtime: ends the game on a score by the defense, and when a possession is over
+   *  hands the ball to the other team, ends the game, or starts the next period. */
+  function settleCollegeOt(events: PlayEvent[]) {
+    if (!inCollegeOT() || state.isGameOver) return;
+    // A try still to be run is part of the touchdown before it.
+    if (state.awaitingXpChoice || state.awaitingTwoPointCall || state.cpuTwoPointTry) return;
+    const off = state.otOffense ?? state.possession;
+    const def = otherSide(off);
+    if (pointsOf(def) > (state.otDefPoints ?? pointsOf(def))) { endGame(events); return; }
+    if (!state.otPossessionOver && state.possession === off) return;
+    if (off === state.otFirst) { beginCollegeOtPossession(def); return; }
+    if (state.homeScore !== state.awayScore) { endGame(events); return; }
+    startCollegeOtPeriod(events, (state.otPeriod ?? 1) + 1, otherSide(state.otFirst ?? 'home'));
   }
 
   function endGame(events: PlayEvent[]) {
@@ -913,6 +1000,11 @@ export function createLiveCoachEngine(
       endGame(events);
       return;
     }
+    // College overtime, second period: a touchdown must be followed by a two-point try.
+    if (inCollegeOT() && (state.otPeriod ?? 1) >= 2) {
+      if (isUserTd) beginTwoPointTry(); else beginCpuTwoPointTry();
+      return;
+    }
     if (isUserTd) {
       // User scored — set flag so the engine pauses for XP/2PT choice
       state.awaitingXpChoice = true;
@@ -1098,8 +1190,11 @@ export function createLiveCoachEngine(
     advancePlayClock(15, 0);
   }
 
+  /** Set when the snap in progress made a first down (read once per snap by runOnePlay). */
+  let firstDownThisSnap = false;
   function advanceDown(): 'continue' | 'turnover_on_downs' {
     if (state.yardsToGo <= 0) {
+      firstDownThisSnap = true;
       state.down = 1;
       state.yardsToGo = Math.min(10, 100 - state.fieldPos);
       return 'continue';
@@ -1191,6 +1286,8 @@ export function createLiveCoachEngine(
     );
     const smartFG = state.quarter >= 4 && scoreDiff >= -3 && scoreDiff <= 0 && fgDist <= 55;
     if (smartFG) return 'field_goal';
+    // College overtime: nobody punts, and the only kick worth taking is the one above that ties or wins.
+    if (inCollegeOT()) return 'play';
     // Overtime, behind, and the other team has had its possession: this drive is the game. A punt, or a kick that
     // doesn't tie it, ends the game on the spot, so the offense goes for it.
     const otMustScore = state.overtime && scoreDiff < 0 && (state.otPossessionsCompleted ?? 0) >= 1;
@@ -1252,7 +1349,19 @@ export function createLiveCoachEngine(
 
   // ── Main runOnePlay ──
   function runOnePlay(userCall?: PlayCallType, defCall?: DefensiveLook): PlayEvent[] {
+    firstDownThisSnap = false;
+    const before = { quarter: state.quarter, timeSecs: state.timeSecs, possession: state.possession };
     const events = runOnePlayInner(userCall, defCall);
+    // First down inside the last two minutes of a half (RuleSet; never in the NFL set): the clock stops while the
+    // chains move, so less runs off before the next snap.
+    if (
+      firstDownThisSnap && rule.firstDownStopsClockInside > 0 && !state.overtime && !state.isGameOver &&
+      (before.quarter === 2 || before.quarter === 4) && state.quarter === before.quarter &&
+      before.timeSecs <= rule.firstDownStopsClockInside && state.possession === before.possession
+    ) {
+      state.pendingRunoff = Math.max(0, (state.pendingRunoff ?? 0) - rule.firstDownStopSecs);
+    }
+    settleCollegeOt(events);
     // A timeout doesn't change what the defense is showing; anything else sets up a new snap.
     if (userCall !== 'timeout' || !state.defLook) state.defLook = rollLook();
     state.offSet = rollOffSet();
@@ -1440,7 +1549,9 @@ export function createLiveCoachEngine(
       checkQuarterEnd(events);
       // OT end checks — sudden-death ending only after both teams completed a possession.
       checkOvertimeEnd(events);
-      if (!state.overtime && !state.isGameOver && state.quarter === 4 && state.timeSecs <= 0 && state.homeScore === state.awayScore) {
+      if (collegeOT && !state.overtime && !state.isGameOver && state.quarter === 4 && state.timeSecs <= 0 && state.homeScore === state.awayScore) {
+        startCollegeOtPeriod(events, 1, Math.random() < 0.5 ? 'home' : 'away');
+      } else if (!state.overtime && !state.isGameOver && state.quarter === 4 && state.timeSecs <= 0 && state.homeScore === state.awayScore) {
         state.overtime = true; state.timeSecs = 600; state.quarter = 5;
         state.otPossessionsCompleted = 0;
         events.push(makeEvent('overtime', 'Overtime — both teams get a possession.', 0, false));
@@ -1496,7 +1607,9 @@ export function createLiveCoachEngine(
     checkOvertimeEnd(events);
 
     // Safety: if Q4 is over with tied score and OT wasn't triggered, force it
-    if (!state.overtime && !state.isGameOver && state.quarter === 4 && state.timeSecs <= 0 && state.homeScore === state.awayScore) {
+    if (collegeOT && !state.overtime && !state.isGameOver && state.quarter === 4 && state.timeSecs <= 0 && state.homeScore === state.awayScore) {
+      startCollegeOtPeriod(events, 1, Math.random() < 0.5 ? 'home' : 'away');
+    } else if (!state.overtime && !state.isGameOver && state.quarter === 4 && state.timeSecs <= 0 && state.homeScore === state.awayScore) {
       state.overtime = true;
       state.timeSecs = 600;
       state.quarter = 5;
