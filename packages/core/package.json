@@ -29,6 +29,7 @@
     "./speech": "./src/speech/spokenDecimals.ts",
     "./supabase/cloud-saves": "./src/supabase/cloudSaves.ts",
     "./supabase/draft-classes": "./src/supabase/draftClasses.ts",
+    "./draft-class-handoff": "./src/draftClassHandoff.ts",
     "./sim3d/quota": "./src/sim3d/quota.ts"
   },
   "scripts": {

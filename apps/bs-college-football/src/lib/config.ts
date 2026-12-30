@@ -22,4 +22,7 @@ export const STORAGE_PREFIX = 'bs-college:';
 /** Where the site will live once it has a domain; used for metadata only. */
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
 
+/** BS Football, where "Play this draft in BS Football" sends a draft class. Its saves live at this exact address. */
+export const FOOTBALL_URL = (process.env.NEXT_PUBLIC_FOOTBALL_URL ?? 'https://bs-football.com').replace(/\/+$/, '');
+
 export const DISCORD_URL = 'https://discord.gg/RMtusS2GKW';
