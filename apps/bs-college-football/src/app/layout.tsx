@@ -21,8 +21,11 @@ export const metadata: Metadata = {
   description: APP_DESCRIPTION,
   applicationName: APP_NAME,
   keywords: ['college football GM simulator', 'college football dynasty simulator', 'college football management game', 'college football recruiting game', 'browser college football game'],
-  openGraph: { title: `${APP_NAME}: ${APP_TAGLINE}`, description: APP_DESCRIPTION, siteName: APP_NAME, url: '/', type: 'website' },
-  twitter: { card: 'summary_large_image', title: `${APP_NAME}: ${APP_TAGLINE}`, description: APP_DESCRIPTION },
+  // No title, description or url here on purpose: every page without share text of its own inherits these two
+  // objects whole, and Next then fills the title and description from that page's own. Set here, they would put
+  // the front page's title and address on /programs, /blog and the company pages.
+  openGraph: { siteName: APP_NAME, type: 'website' },
+  twitter: { card: 'summary_large_image' },
   // Google Search Console ownership token, once the property exists (set it on the Vercel project; no code change needed).
   verification: process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : undefined,
   // Closed to search until launch: see OPEN_TO_SEARCH in lib/config.ts (Gate D).

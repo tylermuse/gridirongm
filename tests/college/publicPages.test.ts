@@ -171,6 +171,14 @@ describe('search', () => {
     }
   });
 
+  it('the layout sets no share title or address, so a page without its own is not given the front page\'s', () => {
+    // Pages with no `openGraph` of their own (/programs, /blog, the company pages) inherit the layout's object whole.
+    // Left without a title, Next fills it from each page's own title and description.
+    const shared = read('app/layout.tsx').split('\n').filter(l => /^\s*(openGraph|twitter):/.test(l));
+    expect(shared).toHaveLength(2);
+    for (const line of shared) expect(line).not.toMatch(/title:|description:|url:/);
+  });
+
   it('IndexNow: the key file matches the key, and the ping covers new guides and the monthly pages', () => {
     expect(INDEXNOW_KEY).toMatch(/^[a-f0-9]{32}$/);
     expect(readFileSync(join(APP, '../public', `${INDEXNOW_KEY}.txt`), 'utf8')).toBe(INDEXNOW_KEY);
