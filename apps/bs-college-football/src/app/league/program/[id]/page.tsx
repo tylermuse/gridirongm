@@ -34,7 +34,7 @@ export default function ProgramPage() {
             {program.conference} · {recordText(s)}{played ? ` (${((s?.wins ?? 0) / played).toFixed(3)})` : ''}{s ? ` · ${s.conferenceWins}-${s.conferenceLosses} in conference` : ''} · {program.state}
           </p>
           <p className="text-sm text-[var(--text-sec)]">
-            Head coach: {mine ? 'you' : head ? `${head.name}, since ${head.since}${head.wins || head.losses ? ` (${head.wins ?? 0}-${head.losses ?? 0})` : ''}` : 'none'}
+            Head coach: {head ? `${head.name}, since ${head.since}${head.wins || head.losses ? ` (${head.wins ?? 0}-${head.losses ?? 0})` : ''}` : 'none'}
           </p>
         </div>
         <div className="text-right">

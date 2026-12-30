@@ -7,7 +7,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import coachesJson from '@/../apps/bs-college-football/src/lib/data/coaches.json';
 import rosterJson from '@/../apps/bs-college-football/src/lib/data/roster.json';
 import {
-  FIRE_AFTER, HIRES_PER_WINTER, STAFF_ROLES, WELL_UNDER, candidatesFor, generateStaff, coachOf, coachingBonus, expectedWins, hireAssistant, newHeadCoach,
+  FIRE_AFTER, HIRES_PER_WINTER, STAFF_ROLES, WELL_UNDER, candidatesFor, generateStaff, coachOf, coachingBonus, expectedWins, fillHeadCoach, hireAssistant, newHeadCoach,
   overUnder, runCarousel, staffOf, staffView, takeJob, teachingScore, weeklyPoints, type CoachesFile,
 } from '@/../apps/bs-college-football/src/lib/league/coaches';
 import { createLeague, type RosterFile } from '@/../apps/bs-college-football/src/lib/league/createLeague';
@@ -55,10 +55,10 @@ beforeAll(() => {
 }, 600_000);
 
 describe('staffs', () => {
-  it('every program has a head coach, two coordinators and seven position coaches; the coach is his own head coach', () => {
+  it('every program has a head coach, two coordinators and seven position coaches, the player\'s included', () => {
     for (const p of fresh.programs) {
       const staff = staffOf(fresh, p);
-      expect(Object.keys(staff).sort()).toEqual(STAFF_ROLES.filter(r => r !== 'HC' || p.id !== ME).sort());
+      expect(Object.keys(staff).sort()).toEqual([...STAFF_ROLES].sort());
       for (const c of Object.values(staff)) {
         expect(c.name).toMatch(/\S \S/);
         expect(c.dev).toBeGreaterThanOrEqual(20); expect(c.dev).toBeLessThanOrEqual(95);
@@ -86,7 +86,7 @@ describe('staffs', () => {
     const after = step(old);
     expect(after.programs.every(p => p.staff)).toBe(true);
     expect(after.meta.coach).toBeDefined();
-    expect(staffOf(after, after.programs.find(p => p.id === ME)!).HC).toBeUndefined();
+    expect(staffOf(after, after.programs.find(p => p.id === ME)!).HC).toBeDefined();
   });
 
   it('is saved with the league', async () => {
@@ -118,7 +118,7 @@ describe('real coaches', () => {
     let named = 0;
     for (const p of real.programs) {
       const staff = staffOf(real, p), file = coaches.programs[p.id];
-      expect(Object.keys(staff).sort()).toEqual(STAFF_ROLES.filter(r => r !== 'HC' || p.id !== ME).sort());
+      expect(Object.keys(staff).sort()).toEqual([...STAFF_ROLES].sort());
       if (p.id !== ME) {
         expect(staff.HC).toMatchObject({ name: file.HC!.name, since: file.HC!.since, wins: file.HC!.wins, losses: file.HC!.losses });
         if (file.HC!.age) expect(staff.HC!.age).toBe(file.HC!.age);
@@ -127,8 +127,8 @@ describe('real coaches', () => {
       for (const role of STAFF_ROLES) if (role !== 'HC' && file[role]) { expect(staff[role]!.name).toBe(file[role]); named++; }
     }
     expect(named).toBeGreaterThan(300);
-    // The player is the head coach of his own program; its real assistants are still there.
-    expect(staffOf(real, me(real)).HC).toBeUndefined();
+    // The player is the general manager: his program has its real head coach like any other.
+    expect(staffOf(real, me(real)).HC!.name).toBe(coaches.programs[ME].HC!.name);
   });
 
   it('real names change nothing else: ratings are the generated ones, and so is everyone the file does not name', () => {
@@ -158,7 +158,7 @@ describe('real coaches', () => {
 
   it('a season and a winter run with real coaches, and the carousel news names them', () => {
     const after = step(season(real));
-    for (const p of after.programs) expect(!!staffOf(after, p).HC).toBe(p.id !== ME);
+    for (const p of after.programs) expect(staffOf(after, p).HC).toBeDefined();
     const names = new Set(Object.values(coaches.programs).map(s => s.HC!.name));
     expect(after.meta.carousel!.moves.some(m => names.has(m.out))).toBe(true);
   }, 300_000);
@@ -225,10 +225,12 @@ describe('what coaches do', () => {
 });
 
 describe('the carousel', () => {
-  it('every CPU program always has a head coach, the coach never has one, and each winter has its news', () => {
+  it('every program always has a head coach, the player\'s is never changed for him, and each winter has its news', () => {
     const counts: string[] = [];
     for (const s of winters) {
-      for (const p of s.programs) expect(!!staffOf(s, p).HC).toBe(p.id !== s.meta.userProgramId);
+      for (const p of s.programs) expect(staffOf(s, p).HC).toBeDefined();
+      expect(s.meta.carousel!.moves.some(m => m.programId === s.meta.userProgramId)).toBe(false);
+      expect(staffOf(s, me(s)).HC!.name).toBe(staffOf(fresh, me(fresh)).HC!.name);
       const moves = s.meta.carousel!.moves;
       expect(s.meta.carousel!.season).toBe(s.meta.season);
       for (const m of moves) {
@@ -279,14 +281,46 @@ describe('the carousel', () => {
   });
 });
 
-describe('the coach\'s own job', () => {
+describe('a league from when the player was his own head coach', () => {
+  const old = (s: LeagueState): LeagueState => ({ ...s, programs: s.programs.map(p => { if (p.id !== ME) return p; const staff = { ...p.staff! }; delete staff.HC; return { ...p, staff }; }) });
+
+  it('always shows a head coach, the same one every time, and plays on', () => {
+    const s = old(winter);
+    expect(me(s).staff!.HC).toBeUndefined();
+    expect(staffOf(s, me(s)).HC).toEqual(staffOf(s, me(s)).HC);
+    expect(staffView(s).rows[0].role).toBe('HC');
+    const next = toPreseason(s);
+    expect(staffOf(next, me(next)).HC!.name).toBe(staffOf(s, me(s)).HC!.name);
+    expect(simWeek(next)).not.toBeNull();
+    // The next winter's carousel saves him with the rest of the staff.
+    expect(me(step(season(next))).staff!.HC).toBeDefined();
+  }, 120_000);
+
+  it('is given its real head coach when loaded, with the seasons played since on his record', () => {
+    const s = old(winter);
+    const patch = fillHeadCoach(s, coaches)!;
+    const hc = applyPatch(s, patch).programs.find(p => p.id === ME)!.staff!.HC!;
+    const file = coaches.programs[ME].HC!;
+    const [w, l] = winter.history[0].records[ME];
+    expect(hc).toMatchObject({ name: file.name, since: file.since, wins: file.wins + w, losses: file.losses + l, under: 0 });
+    // Only his program is touched, and only once.
+    expect(patch.programs).toHaveLength(1);
+    expect(fillHeadCoach(applyPatch(s, patch), coaches)).toBeNull();
+    expect(fillHeadCoach(winter, coaches)).toBeNull();
+    // After changing schools the real man is not assumed.
+    const moved = { ...s, meta: { ...s.meta, coach: { ...coachOf(s), jobs: [{ programId: 'x', from: 2026, to: 2026, wins: 1, losses: 1 }] } } };
+    expect(fillHeadCoach(moved, coaches)!.programs![0].staff!.HC!.name).not.toBe(file.name);
+  });
+});
+
+describe('the player\'s own job', () => {
   it('starts safe, with his record and what the school expects', () => {
     const view = staffView(winter);
     const [w, l] = winter.history[0].records[ME];
     expect(view.record).toEqual([w, l]);
     expect(view.seasons).toBe(1);
     expect(view.expects).toBe(expectedWins(played.programs.find(p => p.id === ME)!.prestige));
-    expect(view.rows.map(r => r.role)).toEqual(STAFF_ROLES.filter(r => r !== 'HC'));
+    expect(view.rows.map(r => r.role)).toEqual(STAFF_ROLES);
     expect(view.open).toBe(true);
     expect(staffView(fresh).open).toBe(false);
     expect(staffView(fresh).last).toBeNull();
@@ -314,8 +348,9 @@ describe('the coach\'s own job', () => {
     const moved = step(out);
     expect(moved.meta.phase).toBe('portal');
     expect(moved.meta.userProgramId).toBe(coach.offers[0]);
-    expect(staffOf(moved, moved.programs.find(p => p.id === ME)!).HC).toBeDefined();
-    expect(staffOf(moved, me(moved)).HC).toBeUndefined();
+    // Both schools keep their head coaches: only the general manager moved.
+    expect(staffOf(moved, moved.programs.find(p => p.id === ME)!).HC).toEqual(staffOf(out, out.programs.find(p => p.id === ME)!).HC);
+    expect(staffOf(moved, me(moved)).HC).toEqual(staffOf(out, me(moved)).HC);
     expect(coachOf(moved)).toMatchObject({ since: out.meta.season + 1, under: 0, offers: [] });
     expect(coachOf(moved).fired).toBeUndefined();
     expect(coachOf(moved).jobs).toEqual([{ programId: ME, from: played.meta.season, to: played.meta.season, wins: 1, losses: 11, fired: true }]);
@@ -349,12 +384,15 @@ describe('the coach\'s own job', () => {
     expect(err(takeJob(fresh, to))).toMatch(/in the winter/);
     const moved = applyPatch(out, ok(takeJob(out, to)));
     expect(moved.meta.userProgramId).toBe(to);
-    expect(staffOf(moved, me(moved)).HC).toBeUndefined();
-    const successor = staffOf(moved, moved.programs.find(p => p.id === ME)!).HC!;
-    expect(successor.since).toBe(out.meta.season + 1);
+    // He is the new general manager: the school keeps the head coach it hired this winter, and his old school keeps its own.
+    const theirs = staffOf(out, me(moved)).HC!;
+    expect(staffOf(moved, me(moved)).HC).toEqual(theirs);
+    expect(staffOf(moved, moved.programs.find(p => p.id === ME)!).HC).toEqual(staffOf(out, me(out)).HC);
     expect(coachOf(moved).jobs).toEqual([{ programId: ME, from: played.meta.season, to: played.meta.season, wins: 12, losses: 0 }]);
-    expect(moved.meta.carousel!.moves.find(m => m.programId === to)).toMatchObject({ why: 'you', in: 'You' });
-    expect(moved.meta.carousel!.moves.find(m => m.programId === ME)).toMatchObject({ out: 'You', in: successor.name });
+    expect(moved.meta.carousel!.moves.find(m => m.why === 'you')).toMatchObject({ programId: to, in: theirs.name });
+    // The school's own hire is still in the news, and the player's move is not listed as a head coaching change.
+    expect(moved.meta.carousel!.moves.find(m => m.programId === to && m.why !== 'you')).toMatchObject({ in: theirs.name });
+    expect(staffView(moved).moves.some(m => m.why === 'you')).toBe(false);
     // His new board is empty and keeps his auto setting; his new players have asked for money and the best are paid.
     expect(userBoard(moved)).toMatchObject({ programId: to, scouted: {}, auto: userBoard(out).auto });
     const nil = nilView(moved);
@@ -362,7 +400,7 @@ describe('the coach\'s own job', () => {
     expect(nil.retainSpent).toBeLessThanOrEqual(potOf(moved.meta, me(moved), 'retain'));
     if (nil.asks.length) expect(nil.asks[0].paid).toBe(true);
     expect(moved.players.filter(p => p.teamId === ME && p.nil).length).toBe(0);
-    // He is new there: prospects see a staff that has just changed.
+    // The school had just hired its head coach, so prospects see a staff that has just changed.
     expect(newHeadCoach(moved, me(moved))).toBe(true);
     const next = toPreseason(moved);
     expect(next.meta.userProgramId).toBe(to);
@@ -371,7 +409,7 @@ describe('the coach\'s own job', () => {
     expect(simWeek(next)).not.toBeNull();
   }, 120_000);
 
-  it('can replace two assistants a winter from three candidates each', () => {
+  it('can replace two coaches a winter, the head coach included, from three candidates each', () => {
     const three = candidatesFor(winter, 'OC');
     expect(three).toHaveLength(3);
     expect(candidatesFor(winter, 'OC')).toEqual(three);
@@ -379,9 +417,15 @@ describe('the coach\'s own job', () => {
     expect(staffOf(s, me(s)).OC).toEqual(three[1]);
     expect(staffView(s).hiresLeft).toBe(HIRES_PER_WINTER - 1);
     expect(candidatesFor(s, 'OC')).not.toEqual(three);
-    expect(err(hireAssistant(s, 'HC', 0))).toMatch(/You are the head coach/);
     expect(err(hireAssistant(s, 'DC', 7))).toMatch(/No such candidate/);
-    s = applyPatch(s, ok(hireAssistant(s, 'QB', 0)));
+    // The head coach is his to replace: the new man starts next season with a clean record, and the roster notices.
+    const heads = candidatesFor(s, 'HC');
+    expect(newHeadCoach(s, me(s))).toBe(false);
+    s = applyPatch(s, ok(hireAssistant(s, 'HC', 2)));
+    expect(staffOf(s, me(s)).HC).toEqual(heads[2]);
+    expect(staffOf(s, me(s)).HC).toMatchObject({ since: winter.meta.season + 1, under: 0, wins: 0, losses: 0 });
+    expect(heads[2].age).toBeGreaterThanOrEqual(38);
+    expect(newHeadCoach(s, me(s))).toBe(true);
     expect(err(hireAssistant(s, 'DL', 0))).toMatch(/2 staff changes a winter/);
     expect(err(hireAssistant(fresh, 'DL', 0))).toMatch(/in the winter/);
     // Next winter he can hire again.

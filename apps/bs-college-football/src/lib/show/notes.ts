@@ -3,7 +3,7 @@
  * episode is about.
  *
  * Nothing here is stored. Like the news (lib/league/news.ts), an episode's
- * topics are worked out from what the save already holds: the coach's last
+ * topics are worked out from what the save already holds: the program's last
  * game, where the program stands, and the week's stories. The writer (server,
  * lib/show/writer.ts) turns these notes into the hosts' conversation, and may
  * use no fact that is not in them.

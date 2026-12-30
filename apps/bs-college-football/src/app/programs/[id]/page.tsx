@@ -37,7 +37,7 @@ export default async function ProgramPage({ params }: { params: Promise<{ id: st
         </div>
       </div>
       <p className="mt-4 text-[var(--text-sec)]">
-        In {APP_NAME} you are the head coach of {program.school}. You set the depth chart, recruit high school prospects, work the transfer portal, split the NIL money and try to reach the playoff.
+        In {APP_NAME} you are the GM of {program.school}. You set the depth chart, recruit high school prospects, work the transfer portal, split the NIL money and try to reach the playoff.
         It runs in your browser and is free to start.
       </p>
       <p className="mt-5"><Link href={`/?program=${program.id}#pick`} className="inline-block rounded-lg px-4 py-2 text-sm font-semibold text-white" style={{ background: 'var(--accent)' }}>Coach {program.school}</Link></p>

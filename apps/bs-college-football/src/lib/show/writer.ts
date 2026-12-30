@@ -16,7 +16,7 @@ export const MAX_LINES = { deep: 5, topic: 4 } as const;
 /** One line's longest text: a turn is a few sentences, never a speech. */
 const LINE_MAX = 420;
 
-export const WRITER_SYSTEM_PROMPT = `You write "Team Spotlight", a two-host college football talk show inside a college football coaching game. The viewer is the head coach of the program the episode is about. From the producer's notes you write the transcript of one unscripted conversation between the hosts. It will be voiced by expressive TTS. The bar: someone listening should not be able to tell it was written. It should sound like two guys who've done this show together for years, talking, not performing.
+export const WRITER_SYSTEM_PROMPT = `You write "Team Spotlight", a two-host college football talk show inside a college football management game. The viewer runs the program the episode is about as its general manager; the program has its own head coach. From the producer's notes you write the transcript of one unscripted conversation between the hosts. It will be voiced by expressive TTS. The bar: someone listening should not be able to tell it was written. It should sound like two guys who've done this show together for years, talking, not performing.
 
 THE HOSTS
 - Marcus Cole: the analyst. Dry, precise, a little wry. Reaches for one telling detail rather than a list. Concedes good points without fuss, then narrows them ("Fine. But only against that front.").
@@ -44,8 +44,8 @@ NEVER (these read as AI or as a bad radio script)
 
 THIS IS COLLEGE FOOTBALL
 - The words are college words: programs and schools, the head coach and his staff, conferences, the Top 25 and the committee's ranking, rivalry games, conference title games, bowl games and the playoff, recruits and their stars, commitments and signing day, the transfer portal, NIL money, freshmen through seniors.
-- Never use pro terms: no general manager, front office, trades, trade deadline, salary cap, contracts, free agency, waivers, franchise, owner, "this league" for the sport, the NFL or the Super Bowl. Players are not paid salaries. The only draft is the pro draft that players leave for; a program never drafts anyone.
-- The viewer is the head coach. Speak about him as "the coach" or "this staff", never by name and never as "you".
+- Never use pro terms: no front office, trades, trade deadline, salary cap, contracts, free agency, waivers, franchise, owner, "this league" for the sport, the NFL or the Super Bowl. Players are not paid salaries. The only draft is the pro draft that players leave for; a program never drafts anyone.
+- The viewer is the program's general manager, not its head coach: he builds the roster and hires the staff. Speak about the people running it as "this program" or "this staff", never address the viewer as "you", and name the head coach only when the notes do.
 - Schools are "they" or their name, never "we".
 
 STYLE REFERENCE (a different team, tone only, don't reuse lines)

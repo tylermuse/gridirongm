@@ -226,11 +226,12 @@ function offseasonStories(state: LeagueState): NewsItem[] {
   }
   const carousel = meta.carousel;
   if (carousel && carousel.season === (meta.offseason?.season ?? meta.season)) {
-    if (carousel.moves.length) items.push({ id: 'coach:count', kind: 'coach', headline: `${plural(carousel.moves.length, 'head coaching job')} changed hands this winter`, body: `${carousel.moves.filter(m => m.why === 'fired').length} fired, ${carousel.moves.filter(m => m.why === 'retired').length} retired and ${carousel.moves.filter(m => m.why === 'left').length} left for other jobs.` });
+    const changes = carousel.moves.filter(m => m.why !== 'you').length;
+    if (changes) items.push({ id: 'coach:count', kind: 'coach', headline: `${plural(changes, 'head coaching job')} changed hands this winter`, body: `${carousel.moves.filter(m => m.why === 'fired').length} fired, ${carousel.moves.filter(m => m.why === 'retired').length} retired and ${carousel.moves.filter(m => m.why === 'left').length} left for other jobs.` });
     for (const m of carousel.moves.slice(0, 4)) items.push({
-      id: `coach:${m.programId}`, kind: 'coach',
-      headline: m.why === 'you' ? `You are the new head coach at ${school(m.programId)}` : m.why === 'fired' ? `${school(m.programId)} fires ${m.out || 'its head coach'}${m.record ? ` after a ${m.record[0]}-${m.record[1]} season` : ''}` : m.why === 'retired' ? `${m.out} retires at ${school(m.programId)}` : `${m.out} leaves ${school(m.programId)}`,
-      body: m.why === 'you' ? `${m.out || 'The head coach'} is out.` : `${m.in} takes over${m.from ? `, coming from ${school(m.from)} where he was ${m.fromRole === 'HC' ? 'head coach' : 'a coordinator'}` : ''}.`, programId: m.programId,
+      id: m.why === 'you' ? 'coach:you' : `coach:${m.programId}`, kind: 'coach',
+      headline: m.why === 'you' ? `You are the new GM at ${school(m.programId)}` : m.why === 'fired' ? `${school(m.programId)} fires ${m.out || 'its head coach'}${m.record ? ` after a ${m.record[0]}-${m.record[1]} season` : ''}` : m.why === 'retired' ? `${m.out} retires at ${school(m.programId)}` : `${m.out} leaves ${school(m.programId)}`,
+      body: m.why === 'you' ? (m.in && m.in !== 'You' ? `${m.in} is the head coach.` : 'You run the program now.') : `${m.in} takes over${m.from ? `, coming from ${school(m.from)} where he was ${m.fromRole === 'HC' ? 'head coach' : 'a coordinator'}` : ''}.`, programId: m.programId,
     });
   }
   const left = meta.offseason?.left ?? [];

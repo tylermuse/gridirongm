@@ -16,7 +16,7 @@ export default function OffseasonPage() {
   const { league, user } = index;
   const summary = league.meta.offseason;
   const job = coachOf(league);
-  const moves = league.meta.carousel?.moves.length ?? 0;
+  const moves = league.meta.carousel?.moves.filter(m => m.why !== 'you').length ?? 0;
   const next = nextOffseasonLabel(league.meta);
   const steps = ['Departures', 'Transfer portal', 'Player development', 'Signing day', 'New season'];
   const done = { offseason: 0, departures: 1, portal: league.meta.portal?.closed ? 2 : 1, development: 3, incoming: 4 }[league.meta.phase as string] ?? (summary ? 5 : 0);
@@ -53,7 +53,7 @@ export default function OffseasonPage() {
           {league.meta.phase === 'departures' && (
             <p className={`${card} px-4 py-3 text-sm`} style={job.fired ? { borderColor: 'var(--negative, #b91c1c)' } : border}>
               {job.fired ? 'You have been fired. ' : job.offers.length ? `${job.offers.length} school${job.offers.length === 1 ? ' has' : 's have'} offered you a job. ` : ''}
-              {moves} head coaching job{moves === 1 ? '' : 's'} changed hands this winter, and you can replace assistants now.{' '}
+              {moves} head coaching job{moves === 1 ? '' : 's'} changed hands this winter, and you can replace coaches now.{' '}
               <Link href="/league/staff" className="font-semibold underline">Open your coaching staff</Link>
             </p>
           )}
