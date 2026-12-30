@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { POS_NAMES, SITE, getPlayers2026 } from '@/lib/content/rosters2026';
 import { Breadcrumbs, ContentFrame, JsonLd, PlayCta, breadcrumbJsonLd } from '@/components/content/ContentBits';
+import { SHARE_IMAGE } from '@/lib/content/shareImage';
 
 /** /rosters/2026/players — the top players at every position, linking to each player page. */
 
@@ -18,7 +19,7 @@ export const metadata: Metadata = {
   description: DESCRIPTION,
   keywords: ['nba player ratings 2026-27', 'nba player rankings by position', 'best point guards 2026', 'basketball gm ratings'],
   alternates: { canonical: URL },
-  openGraph: { title: TITLE, description: DESCRIPTION, url: URL },
+  openGraph: { title: TITLE, description: DESCRIPTION, url: URL, images: [SHARE_IMAGE] },
 };
 
 export default function PlayersHub() {

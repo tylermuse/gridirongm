@@ -3,7 +3,8 @@
  * /glossary). Mirrors the structure of BS Football's src/lib/content/pages.ts.
  *
  * Every BS Hoops claim here must be verifiable in the app: about/page.tsx,
- * pricing/page.tsx and lib/content/posts.ts (engine numbers). Competitor facts
+ * pricing/page.tsx, lib/content/posts.ts (engine numbers) and
+ * lib/feedback/helpSheet.ts (what is and is not in the game). Competitor facts
  * stick to widely known, stable details — no prices or version numbers.
  */
 
@@ -40,6 +41,7 @@ export const seoPages: SEOPage[] = [
       { label: 'Best Basketball GM Games', href: '/best/basketball-gm-games' },
       { label: 'What Is a Basketball GM Simulator?', href: '/glossary/basketball-gm-simulator' },
       { label: 'Salary Cap, Tax & Aprons Guide', href: '/blog/salary-cap-aprons-and-exceptions' },
+      { label: 'Pick Protections Explained', href: '/glossary/pick-protections' },
     ],
     content: `
 <p><em>Last updated October 2026.</em></p>
@@ -237,6 +239,7 @@ export const seoPages: SEOPage[] = [
       { label: 'Best Basketball GM Games', href: '/best/basketball-gm-games' },
       { label: 'Free Basketball Games Online', href: '/best/free-basketball-games-online' },
       { label: 'Rotation & Bench Order Guide', href: '/blog/rotation-bench-order-and-minutes' },
+      { label: 'Games Like Hoop Land', href: '/alternatives/hoop-land' },
     ],
     content: `
 <p><em>Last updated October 2026.</em></p>
@@ -434,6 +437,8 @@ export const seoPages: SEOPage[] = [
       { label: 'BS Hoops vs NBA 2K MyLeague', href: '/vs/nba-2k-myleague' },
       { label: 'Free Basketball Games Online', href: '/best/free-basketball-games-online' },
       { label: 'What Is a Basketball GM Simulator?', href: '/glossary/basketball-gm-simulator' },
+      { label: 'BS Hoops vs Hoop Land', href: '/vs/hoop-land' },
+      { label: 'Basketball GM Games for Your Phone', href: '/best/basketball-gm-games-mobile' },
     ],
     content: `
 <p><em>Last updated October 2026.</em></p>
@@ -521,6 +526,7 @@ export const seoPages: SEOPage[] = [
       { label: 'Basketball GM Alternative', href: '/alternatives/basketball-gm' },
       { label: 'Beginner’s Guide to Your First Season', href: '/blog/first-season-beginners-guide' },
       { label: 'About BS Hoops', href: '/about' },
+      { label: 'Best NBA Trade Machines', href: '/best/nba-trade-machines' },
     ],
     content: `
 <p><em>Last updated October 2026.</em></p>
@@ -621,6 +627,7 @@ export const seoPages: SEOPage[] = [
       { label: 'Rebuild or Contend?', href: '/blog/rebuild-or-contend-timeline' },
       { label: 'Best Basketball GM Games', href: '/best/basketball-gm-games' },
       { label: '2026 Team Rosters', href: '/rosters/2026' },
+      { label: 'For NBA Trade Machine Fans', href: '/for/nba-trade-machine-fans' },
     ],
     content: `
 <h2>Fantasy Basketball, Minus the Waiting</h2>
@@ -707,6 +714,7 @@ export const seoPages: SEOPage[] = [
       { label: 'Rebuild or Contend?', href: '/blog/rebuild-or-contend-timeline' },
       { label: 'What Is a Basketball GM Simulator?', href: '/glossary/basketball-gm-simulator' },
       { label: 'BS Hoops vs Basketball GM', href: '/vs/basketball-gm' },
+      { label: 'Pick Protections Explained', href: '/glossary/pick-protections' },
     ],
     content: `
 <h2>The Short Version</h2>
@@ -793,6 +801,7 @@ export const seoPages: SEOPage[] = [
       { label: 'NBA Salary Cap Aprons Explained', href: '/glossary/nba-salary-cap-aprons' },
       { label: 'Beginner’s Guide to Your First Season', href: '/blog/first-season-beginners-guide' },
       { label: 'Free Basketball Games Online', href: '/best/free-basketball-games-online' },
+      { label: 'What Is Dynasty Mode?', href: '/glossary/dynasty-mode' },
     ],
     content: `
 <h2>Definition</h2>
@@ -872,6 +881,719 @@ export const seoPages: SEOPage[] = [
 <p>Same idea, different sport: <a href="https://bs-football.com">BS Football</a> is a free football GM simulator from the same team.</p>
 
 <p><strong><a href="/">Try BS Hoops — A Free Basketball GM Simulator</a></strong></p>
+`,
+  },
+  // ─── Page 10: vs/hoop-land ────────────────────────────────────────────
+  {
+    section: 'vs',
+    slug: 'hoop-land',
+    title: 'BS Hoops vs Hoop Land: Play the Games or Run the Front Office?',
+    seoTitle: 'BS Hoops vs Hoop Land: Which Game Fits You? (2026)',
+    metaDescription:
+      'Hoop Land is a retro 2D basketball game you play with your thumbs. BS Hoops is a free browser GM game you play with your head. Compare gameplay, franchise depth, cap rules and platforms.',
+    keywords: [
+      'bs hoops vs hoop land',
+      'hoop land alternative',
+      'hoop land franchise mode',
+      'games like hoop land',
+    ],
+    schema: 'FAQ',
+    internalLinks: [
+      { label: 'Games Like Hoop Land', href: '/alternatives/hoop-land' },
+      { label: 'Best Basketball GM Games', href: '/best/basketball-gm-games' },
+      { label: 'Basketball GM Games for Your Phone', href: '/best/basketball-gm-games-mobile' },
+      { label: 'Beginner’s Guide to Your First Season', href: '/blog/first-season-beginners-guide' },
+    ],
+    content: `
+<p><em>Last updated December 2026.</em></p>
+
+<h2>TL;DR</h2>
+<p>Hoop Land and BS Hoops are both basketball games with a franchise at the center, but they ask for different things. Hoop Land is a retro-styled 2D game where you play the games yourself and manage a team between them. BS Hoops is a general manager game: every game is simulated, and your job is the roster, the salary cap, trades and the draft. If you want to hit the shots, pick Hoop Land. If you want to decide who takes them and what they are paid, pick BS Hoops.</p>
+
+<h2>At-a-Glance Comparison</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Feature</th>
+      <th>BS Hoops</th>
+      <th>Hoop Land</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>What you do</td><td>Run the front office</td><td>Play the games, manage in between</td></tr>
+    <tr><td>Games</td><td>Simulated possession by possession; watch live with a shot chart and win probability</td><td>Playable 2D, arcade-style</td></tr>
+    <tr><td>Platform</td><td>Any modern browser, on a computer or phone</td><td>Mobile and PC</td></tr>
+    <tr><td>Install</td><td>None</td><td>App or game download</td></tr>
+    <tr><td>Look</td><td>Modern, card-based</td><td>Retro 2D</td></tr>
+    <tr><td>College mode</td><td>No</td><td>Yes, alongside the pro mode</td></tr>
+    <tr><td>Salary cap</td><td>Soft cap, luxury tax, two aprons, exceptions and Bird rights</td><td>Lighter management layer</td></tr>
+    <tr><td>Starting point</td><td>The real 2026-27 season by default, or a fictional league</td><td>Its own college and pro leagues</td></tr>
+  </tbody>
+</table>
+
+<h2>What Hoop Land Does Best</h2>
+<p>Hoop Land is fun to play. The on-court action is quick and readable, the retro presentation has real charm, and the franchise side comes with both a college and a pro mode. If the best part of a basketball game for you is controlling a player in the fourth quarter, nothing on this page replaces that.</p>
+
+<h2>What BS Hoops Does Best</h2>
+<p>BS Hoops puts all of its depth into the decisions a general manager makes. A new league starts from the real 2026-27 season, with real rosters, contracts and records, picked up at the season's current point. From there you work inside a cap ladder modeled on the modern NBA: a $165M soft cap, a luxury tax line, and first and second aprons that take tools away as payroll climbs. Trades must match salary, first-round picks can carry protections, the draft hides potential behind scouting, and free agency is a 30-day market where AI teams bid against you.</p>
+<p>You still get to watch. Every game is simulated possession by possession, and your own games open in a live viewer with a shot chart, a win probability line and game flow.</p>
+
+<h2>The Key Difference: Hands vs Head</h2>
+<p>In Hoop Land a good player can carry a mediocre roster by playing well. In BS Hoops there is no controller. Games are decided before you watch them, from your roster, your rotation and your Game Plan (pace, offensive focus, shot selection, defense, pressure and how hard you ride your starters). You cannot sub, call a timeout or draw up a play during a game. That sounds limiting until you notice what it does: every win traces back to a decision you made in the front office.</p>
+
+<h2>Who Should Choose Hoop Land</h2>
+<ul>
+  <li>You want to play the games yourself</li>
+  <li>You like retro presentation and quick sessions</li>
+  <li>You want a college mode as well as a pro one</li>
+</ul>
+
+<h2>Who Should Choose BS Hoops</h2>
+<ul>
+  <li>You care most about trades, the cap and the draft</li>
+  <li>You want to start from real current rosters and try to do better than the real front office</li>
+  <li>You want a free game that runs in a browser tab with nothing to install</li>
+  <li>You would rather watch your team than control it</li>
+</ul>
+
+<h2>Frequently Asked Questions</h2>
+<h3>Is there a game like Hoop Land with more GM depth?</h3>
+<p>That is the gap BS Hoops aims at. It drops playable games and spends everything on the front office: salary matching in trades, pick protections, cap exceptions, Bird rights, scouting and job security.</p>
+
+<h3>Can I play BS Hoops on my phone?</h3>
+<p>Yes. It runs in your phone's browser with a phone layout: the menu opens from a button at the top left and the sim buttons sit in a bar at the bottom of the screen. Sign in and turn on Cloud Saves to move a league between your phone and your computer.</p>
+
+<h3>Does BS Hoops let me control players during a game?</h3>
+<p>No. Games are simulated. You set the starters, the bench order and the Game Plan beforehand, then watch or sim.</p>
+
+<h3>Is BS Hoops free?</h3>
+<p>Yes. The whole game is free with banner ads, and you do not need an account to start. An optional Premium subscription removes the ads and adds extras such as more scouting points.</p>
+
+<p><strong><a href="/">Start a Free BS Hoops League</a></strong></p>
+`,
+  },
+
+  // ─── Page 11: alternatives/hoop-land ──────────────────────────────────
+  {
+    section: 'alternatives',
+    slug: 'hoop-land',
+    title: 'Games Like Hoop Land: 4 Basketball Games to Play Next',
+    seoTitle: '4 Games Like Hoop Land in 2026 (Free and Paid)',
+    metaDescription:
+      'Finished a Hoop Land franchise and want something new? Four basketball games to try next, from free browser GM sims to console franchise modes, with what each one does well.',
+    keywords: [
+      'games like hoop land',
+      'hoop land alternatives',
+      'basketball franchise games',
+      'basketball gm games like hoop land',
+    ],
+    schema: 'FAQ',
+    internalLinks: [
+      { label: 'BS Hoops vs Hoop Land', href: '/vs/hoop-land' },
+      { label: 'Best Basketball GM Games', href: '/best/basketball-gm-games' },
+      { label: 'What Is Dynasty Mode?', href: '/glossary/dynasty-mode' },
+      { label: 'Free Basketball Games Online', href: '/best/free-basketball-games-online' },
+    ],
+    content: `
+<p><em>Last updated December 2026.</em></p>
+<p>Hoop Land mixes playable retro basketball with franchise management. Most people who go looking for something similar loved one half of that mix more than the other. If the franchise half is what kept you playing (the drafts, the trades, watching a roster grow old), these four games go deeper on it. We make one of them and have tried to be fair to the rest.</p>
+
+<h2>1. BS Hoops</h2>
+<p><strong>Platform:</strong> Browser, on a computer or phone | <strong>Price:</strong> Free (optional Premium)</p>
+<p>A general manager game with no playable games at all. You start from the real 2026-27 season or a fictional league, then run the roster under NBA-style cap rules: a soft cap, a luxury tax, two aprons, exceptions and Bird rights. Trades need matching salary and can include protected first-round picks. Every game is simulated possession by possession, and you can watch yours live with a shot chart and win probability.</p>
+<p><strong>Closest to Hoop Land for:</strong> long-running franchises where the draft and player aging matter.</p>
+
+<h2>2. Basketball GM</h2>
+<p><strong>Platform:</strong> Browser | <strong>Price:</strong> Free</p>
+<p>The free, open-source sim that defined the browser basketball management genre. It is extremely deep and customizable, with God Mode, custom leagues and a large community sharing league files. Games are followed through text play-by-play and box scores, and the interface is dense and table-driven.</p>
+<p><strong>Closest to Hoop Land for:</strong> sandbox play and decades-long leagues.</p>
+
+<h2>3. NBA 2K MyLeague / MyGM</h2>
+<p><strong>Platform:</strong> Console and PC | <strong>Price:</strong> Paid annual release</p>
+<p>The franchise modes inside NBA 2K are the only option here where you can still play the games yourself, in full 3D and with the official license. The cost is a paid game, the hardware to run it and a lot more time per season.</p>
+<p><strong>Closest to Hoop Land for:</strong> playing the games and managing the team in one package.</p>
+
+<h2>4. Draft Day Sports: Pro Basketball</h2>
+<p><strong>Platform:</strong> PC | <strong>Price:</strong> Paid</p>
+<p>A traditional text-based pro basketball management sim in the style of classic desktop sports sims, with detailed league management, scouting and finances.</p>
+<p><strong>Closest to Hoop Land for:</strong> players who want the management side at its most detailed and do not mind a text-heavy screen.</p>
+
+<h2>Quick Comparison</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Game</th>
+      <th>Platform</th>
+      <th>Play the games?</th>
+      <th>Best for</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>BS Hoops</td><td>Browser</td><td>No, watch live</td><td>Cap rules, trades, real rosters</td></tr>
+    <tr><td>Basketball GM</td><td>Browser</td><td>No, text play-by-play</td><td>Depth and customization</td></tr>
+    <tr><td>NBA 2K MyLeague / MyGM</td><td>Console / PC</td><td>Yes, 3D</td><td>Official license and gameplay</td></tr>
+    <tr><td>Draft Day Sports: Pro Basketball</td><td>PC</td><td>No, text sim</td><td>Classic desktop management</td></tr>
+  </tbody>
+</table>
+
+<h2>How to Choose</h2>
+<ul>
+  <li><strong>You want to keep playing the games:</strong> NBA 2K MyLeague or MyGM, or stay with Hoop Land.</li>
+  <li><strong>You want a free GM game with real current rosters and games you can watch:</strong> BS Hoops.</li>
+  <li><strong>You want the deepest free sandbox:</strong> Basketball GM.</li>
+  <li><strong>You want a classic desktop sim:</strong> Draft Day Sports: Pro Basketball.</li>
+</ul>
+
+<h2>Frequently Asked Questions</h2>
+<h3>Is there a free game like Hoop Land?</h3>
+<p>BS Hoops and Basketball GM are both free and run in a browser. Neither has playable games. Both put all of their depth into the management side instead.</p>
+
+<h3>Which of these can I play on a phone?</h3>
+<p>BS Hoops and Basketball GM run in a phone's browser. BS Hoops has a phone layout with the sim buttons in a bar at the bottom of the screen. The NBA 2K franchise modes and Draft Day Sports are console and PC games.</p>
+
+<h3>Does BS Hoops have a college mode like Hoop Land?</h3>
+<p>No. BS Hoops is a pro league only. Prospects arrive through a two-round draft after a lottery, and you scout them before you pick.</p>
+
+<p><strong><a href="/">Try BS Hoops, Free in Your Browser</a></strong></p>
+`,
+  },
+
+  // ─── Page 12: for/nba-trade-machine-fans ──────────────────────────────
+  {
+    section: 'for',
+    slug: 'nba-trade-machine-fans',
+    title: 'A Basketball GM Game for NBA Trade Machine Fans',
+    seoTitle: 'NBA Trade Machine Game: Make the Trade, Then Play It Out',
+    metaDescription:
+      'If you spend hours building fake NBA trades, BS Hoops lets you make the deal and then live with it: real 2026-27 rosters, salary matching under the aprons, AI front offices and a full season to play.',
+    keywords: [
+      'nba trade machine game',
+      'nba trade simulator game',
+      'trade machine with ai gm',
+      'basketball gm trades',
+    ],
+    schema: 'FAQ',
+    internalLinks: [
+      { label: 'NBA Trade Machine', href: '/trade-machine' },
+      { label: 'Best NBA Trade Machines', href: '/best/nba-trade-machines' },
+      { label: 'Pick Protections Explained', href: '/glossary/pick-protections' },
+      { label: 'Trade Value & Pick Protections Guide', href: '/blog/trade-value-and-pick-protections' },
+    ],
+    content: `
+<p><em>Last updated December 2026.</em></p>
+
+<h2>From Fake Trades to Real Consequences</h2>
+<p>A trade machine answers one question: does this deal work? It is a great question, and it is also where the fun stops. You never find out whether the trade was any good. BS Hoops starts where the trade machine ends. Make the deal, then play the season and see what it did to your rotation, your cap sheet and your record.</p>
+
+<h2>Start With the Public Trade Machine</h2>
+<p>The <a href="/trade-machine">BS Hoops NBA trade machine</a> is free and needs no account. Pick any two teams, click the players and draft picks each side sends (up to eight per side), and it runs two checks:</p>
+<ul>
+  <li><strong>Salary matching.</strong> A team over the cap can only take back a limited amount of salary for what it sends out, less once it is over the first apron, and nothing extra over the second apron.</li>
+  <li><strong>Would they say yes?</strong> Each AI front office weighs what it gets against what it gives, adjusted for whether it is rebuilding or contending, its positional needs and its cap situation.</li>
+</ul>
+<p>It uses the real 2026-27 rosters, contracts and traded draft picks, from the same weekly-updated roster file a new league starts from. There is a page for every team, such as the <a href="/trade-machine/lal">Lakers trade machine</a>, listing its top trade assets, expiring contracts and the picks it owns. When a deal is legal and the other team accepts, "Play this trade" starts the real season as your team with the trade already made.</p>
+
+<h2>What Changes When You Run the Team</h2>
+<p>Inside a league the trade market keeps moving, and you are one of 30 front offices in it.</p>
+<ul>
+  <li><strong>AI teams call you.</strong> Offers arrive during the regular season until the deadline. You can accept, counter or decline, and an offer expires after six days.</li>
+  <li><strong>The Trade Finder does the searching.</strong> Pick one of your players and it lists deals other teams would accept, which you can load and adjust.</li>
+  <li><strong>The Trading Block invites bids.</strong> Put players on the block, say what you want back, and ask the league for proposals.</li>
+  <li><strong>Picks can be protected.</strong> First-round picks can carry top-1 through top-5, top-10 or lottery protection, with roll-over years. See <a href="/glossary/pick-protections">how pick protections work</a>.</li>
+  <li><strong>There is a deadline.</strong> By default it falls on day 115 of the regular season. After it you can browse the trade page but not make a deal until the offseason.</li>
+  <li><strong>Every completed trade gets a letter grade,</strong> and a rumor feed tracks deals around the league.</li>
+</ul>
+
+<h2>Trade Machine vs Running the Team</h2>
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>A trade machine</th>
+      <th>A BS Hoops league</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>Does the trade work?</td><td>Yes</td><td>Yes, same salary rules</td></tr>
+    <tr><td>Would the other team accept?</td><td>Rarely answered</td><td>Yes, and they counter</td></tr>
+    <tr><td>What happens next?</td><td>Nothing</td><td>You play the season with the new roster</td></tr>
+    <tr><td>Other teams</td><td>Stand still</td><td>Make their own trades and offers</td></tr>
+    <tr><td>Cap consequences</td><td>A warning message</td><td>Aprons limit your next move</td></tr>
+  </tbody>
+</table>
+
+<h2>What the Game Does Not Do</h2>
+<p>Trades in BS Hoops are between two teams. There are no three-team trades, no cash in deals, no trade exceptions, no sign-and-trades, no pick swaps and no no-trade clauses. If your favorite fake trade needs one of those, the trade machine will not build it either.</p>
+
+<h2>Frequently Asked Questions</h2>
+<h3>Is the trade machine free?</h3>
+<p>Yes. The public trade machine and the full game are free in your browser, with no account required.</p>
+
+<h3>Are the contracts and picks real?</h3>
+<p>Yes. They come from the real 2026-27 rosters, contracts and future pick trades, refreshed weekly during the season. BS Hoops is a parody and simulation and is not affiliated with the NBA.</p>
+
+<h3>How does the AI decide whether to accept?</h3>
+<p>Every player and pick is converted to a trade-value number based on rating, age, potential and contract, and each team tilts that by its direction. Rebuilding teams discount older players, and win-now teams pay more for proven ones. The <a href="/blog/trade-value-and-pick-protections">trade value guide</a> has the numbers.</p>
+
+<h3>Can I trade during the offseason?</h3>
+<p>Yes. Trading reopens in the offseason, including during the draft, the re-signing window and free agency.</p>
+
+<p><strong><a href="/trade-machine">Open the NBA Trade Machine</a></strong></p>
+`,
+  },
+
+  // ─── Page 13: glossary/dynasty-mode ───────────────────────────────────
+  {
+    section: 'glossary',
+    slug: 'dynasty-mode',
+    title: 'What Is Dynasty Mode in Basketball Games?',
+    seoTitle: 'What Is Dynasty Mode in Basketball Games? Explained',
+    metaDescription:
+      'Dynasty mode means running one basketball team across many seasons: drafting, developing players, managing the cap and keeping your job. How it works, and how BS Hoops handles it.',
+    keywords: [
+      'what is dynasty mode',
+      'basketball dynasty mode',
+      'basketball gm dynasty',
+      'multi-season basketball sim',
+    ],
+    schema: 'FAQ',
+    internalLinks: [
+      { label: 'What Is a Basketball GM Simulator?', href: '/glossary/basketball-gm-simulator' },
+      { label: 'Rebuild or Contend?', href: '/blog/rebuild-or-contend-timeline' },
+      { label: 'Player Development & Aging', href: '/blog/player-development-and-aging' },
+      { label: 'Owner Approval & Job Security', href: '/blog/owner-objectives-approval-and-job-security' },
+    ],
+    content: `
+<p><em>Last updated December 2026.</em></p>
+
+<h2>Definition</h2>
+<p><strong>Dynasty mode</strong> is a way of playing a sports game in which you control one team across many seasons instead of one. Players age, rookies arrive, contracts expire and your decisions carry forward. The name comes from the goal: build a team that wins for a decade, not a month.</p>
+
+<h2>How Dynasty Mode Works</h2>
+<p>A dynasty is a loop that repeats every season:</p>
+<ol>
+  <li><strong>Regular season.</strong> Play or simulate the schedule while managing the rotation, injuries and trades.</li>
+  <li><strong>Playoffs.</strong> The best teams play for the title.</li>
+  <li><strong>Draft.</strong> A new class of young players enters the league.</li>
+  <li><strong>Re-signing and free agency.</strong> Contracts expire and players change teams.</li>
+  <li><strong>Development.</strong> Young players improve, older players decline, and the next season starts with a different league.</li>
+</ol>
+<p>The last step is the one that separates a dynasty from a single season. A 21-year-old you drafted becomes a star, a 33-year-old on a big contract becomes a problem, and the roster you planned three years ago finally arrives or falls apart.</p>
+
+<h2>Dynasty Mode vs a Single Season</h2>
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>Single season</th>
+      <th>Dynasty</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>Time horizon</td><td>One year</td><td>As many years as you keep playing</td></tr>
+    <tr><td>Draft picks</td><td>Barely matter</td><td>Your main source of cheap talent</td></tr>
+    <tr><td>Contracts</td><td>This year's salary</td><td>Every future year counts</td></tr>
+    <tr><td>Aging</td><td>Ignored</td><td>Shapes every trade</td></tr>
+    <tr><td>Losing</td><td>A bad result</td><td>Sometimes the plan</td></tr>
+  </tbody>
+</table>
+
+<h2>Dynasty Play in BS Hoops</h2>
+<p>BS Hoops has no separate dynasty mode because every league is one. When the Finals end you enter the offseason, run the draft, re-sign your players, work free agency and start the next season in the same league. These are the systems that carry over:</p>
+<ul>
+  <li><strong>Development and aging.</strong> Ratings change each offseason. Young players grow toward their potential and older ones decline. Your Player Development Coach affects growth for players under 25.</li>
+  <li><strong>A cap that grows.</strong> The soft cap is $165M in 2026 and grows 7% a year by default, so a contract that looks heavy today is lighter in three years.</li>
+  <li><strong>Future picks.</strong> Both rounds of the next three drafts can be traded, and first-rounders can carry <a href="/glossary/pick-protections">protections</a>.</li>
+  <li><strong>Job security.</strong> The owner's approval moves once a year on wins, playoff results and objectives. Two straight seasons of very low approval can get you fired, though never in your first three seasons with a team. If it happens, you can pick a new GM job in the same league.</li>
+  <li><strong>History.</strong> The History page keeps past champions, awards, stat leaders and retired players, so the league remembers what you built.</li>
+  <li><strong>Expansion.</strong> In the offseason you can add up to two new teams, to a maximum of 32.</li>
+</ul>
+<p>League Rules in Settings let you change the pace of a dynasty: cap growth, progression, aging and retirement age are all adjustable.</p>
+
+<h2>Common Dynasty Strategies</h2>
+<ul>
+  <li><strong>Build through the draft.</strong> Rookie contracts are the cheapest way to hold good players. First-round picks sign for four years.</li>
+  <li><strong>Sell a year early.</strong> A veteran's trade value falls faster than his play does. See the <a href="/blog/rebuild-or-contend-timeline">rebuild-or-contend timeline</a>.</li>
+  <li><strong>Keep the cap sheet clean.</strong> Long deals for aging players are the usual way a contender turns into a team stuck above the aprons.</li>
+  <li><strong>Pick a window.</strong> Line up your best players' primes and spend your picks when the window opens, not before.</li>
+</ul>
+
+<h2>How to Start Your First Dynasty</h2>
+<ol>
+  <li>Open <a href="/">BS Hoops</a> and choose the real 2026-27 season or a fictional league.</li>
+  <li>Pick a team. A young roster with its own draft picks is the most forgiving start.</li>
+  <li>Set your starters and bench order, then sim a week at a time.</li>
+  <li>Decide before the trade deadline whether this season is for winning or for collecting assets.</li>
+  <li>Play the offseason in order: draft, re-sign, free agency. Then start year two.</li>
+</ol>
+
+<h2>Frequently Asked Questions</h2>
+<h3>How long does a dynasty last?</h3>
+<p>As long as you keep playing. Each offseason rolls into a new season in the same league, and you can run several leagues side by side.</p>
+
+<h3>Can I get fired in a dynasty?</h3>
+<p>In BS Hoops, yes. Very low owner approval for two straight seasons can cost you the job, but not during your first three seasons with a team. A young rebuilding team that misses the playoffs takes a smaller approval hit than an old one.</p>
+
+<h3>Is dynasty play good for beginners?</h3>
+<p>Yes. Mistakes are part of it, and you get a new draft and a new free-agent class every year to fix them. The <a href="/blog/first-season-beginners-guide">first-season guide</a> covers the basics.</p>
+
+<h3>Do I lose my dynasty if I close the browser?</h3>
+<p>No. The game saves automatically in your browser after every action. Clearing your browser data deletes local leagues, so sign in and turn on Cloud Saves if you want a backup or want to play on another device.</p>
+
+<p><strong><a href="/">Start a Dynasty in BS Hoops, Free</a></strong></p>
+`,
+  },
+
+  // ─── Page 14: glossary/pick-protections ───────────────────────────────
+  {
+    section: 'glossary',
+    slug: 'pick-protections',
+    title: 'NBA Draft Pick Protections Explained (Top-10 Protected, Lottery Protected, Conveying)',
+    seoTitle: 'NBA Pick Protections Explained: Top-10 and Lottery Protected',
+    metaDescription:
+      'What "top-10 protected" and "lottery protected" mean, what happens when a protected pick does not convey, and how protections change a pick\'s trade value. With examples from BS Hoops.',
+    keywords: [
+      'top 10 protected pick meaning',
+      'lottery protected pick',
+      'nba pick protections explained',
+      'what does protected pick mean',
+      'pick conveys meaning',
+    ],
+    schema: 'FAQ',
+    internalLinks: [
+      { label: 'Trade Value & Pick Protections Guide', href: '/blog/trade-value-and-pick-protections' },
+      { label: 'NBA Trade Machine', href: '/trade-machine' },
+      { label: 'Draft Lottery & Scouting Guide', href: '/blog/draft-lottery-and-scouting' },
+      { label: 'NBA Salary Cap Aprons Explained', href: '/glossary/nba-salary-cap-aprons' },
+    ],
+    content: `
+<p><em>Last updated December 2026.</em></p>
+
+<h2>The Short Version</h2>
+<p>A <strong>protected pick</strong> is a traded draft pick with a condition attached. If the pick lands inside the protected range, the team that traded it keeps it, and the team that was owed the pick has to wait. "Top-10 protected" means the original team keeps the pick if it falls anywhere from 1 to 10. Protections exist so a team can trade a future first-round pick without risking a disaster if its season goes badly.</p>
+
+<h2>How a Protected Pick Works</h2>
+<p>Say Team A trades its 2027 first-round pick to Team B, top-10 protected.</p>
+<ul>
+  <li>If Team A's pick lands at 11 or later, the pick <strong>conveys</strong>: Team B gets it and the debt is paid.</li>
+  <li>If it lands in the top 10, Team A keeps it. The obligation usually <strong>rolls over</strong> to the next year's first-round pick, often with the same or a lighter protection.</li>
+  <li>If the pick still has not conveyed when the roll-over years run out, the deal says what happens: the obligation can <strong>convert</strong> to a second-round pick, or it can simply <strong>expire</strong>.</li>
+</ul>
+
+<h2>The Terms You Will See</h2>
+<ul>
+  <li><strong>Top-N protected:</strong> the original team keeps the pick if it lands at N or better. Top-3, top-5 and top-10 are the common ones.</li>
+  <li><strong>Lottery protected:</strong> the original team keeps the pick if it lands in the lottery, which is the 14 picks that belong to the teams that missed the playoffs. In practice it means the pick only changes hands if the original team makes the playoffs.</li>
+  <li><strong>Unprotected:</strong> no conditions. The pick goes to the new team wherever it lands.</li>
+  <li><strong>Conveys:</strong> the pick actually changes hands.</li>
+  <li><strong>Rolls over:</strong> a pick that stayed protected this year becomes an obligation on next year's pick.</li>
+</ul>
+
+<h2>Why Teams Use Protections</h2>
+<p>A future first-round pick is hard to price because nobody knows how good the team will be. Without protection, a team that trades its pick and then loses its star to injury can hand a rival the first overall selection. A protection puts a ceiling on that risk for the seller. The buyer pays for it in a different way: the pick it is getting is worth less, and it may arrive a year or two late.</p>
+
+<h2>Pick Protections in BS Hoops</h2>
+<p>BS Hoops models protections on first-round picks. When you add a first-rounder to a trade, a protection dropdown offers Unprotected, Top-1 through Top-5 protected, Top-10 protected and Lottery protected. You also choose how many extra years the obligation can roll over and what happens if it never conveys: it becomes a second-round pick or it expires. A pick that lands inside its protection stays with the original team and rolls to the next year. Both rounds of the next three drafts can be traded, but only first-rounders can be protected.</p>
+<p>A protection lowers what the AI thinks the pick is worth. The multiplier is 1 minus (N / 30) x 0.9, and it never goes below 0.4:</p>
+<table>
+  <thead>
+    <tr><th>Protection</th><th>Share of the pick's value kept</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Unprotected</td><td>100%</td></tr>
+    <tr><td>Top-1</td><td>97%</td></tr>
+    <tr><td>Top-3</td><td>91%</td></tr>
+    <tr><td>Top-5</td><td>85%</td></tr>
+    <tr><td>Top-10</td><td>70%</td></tr>
+    <tr><td>Lottery (top-14)</td><td>58%</td></tr>
+  </tbody>
+</table>
+<p>The lesson is the same one real front offices learn. A light protection is cheap insurance: top-3 protection costs about 9% of the pick's value and removes the worst case. Lottery protection takes away more than 40% of the value, so a trade partner will ask for a lot more to accept it.</p>
+
+<h2>When to Protect a Pick</h2>
+<ul>
+  <li><strong>You are selling your own pick and are not sure how good you will be:</strong> protect it top-3 or top-5.</li>
+  <li><strong>You are a contender trading a pick you expect to land in the 20s:</strong> protection costs you value and buys you very little. Leave it unprotected.</li>
+  <li><strong>You are buying a pick:</strong> a lottery-protected first from a bad team may not convey for years. Price it that way.</li>
+</ul>
+<p>You can try any of this for free in the <a href="/trade-machine">NBA trade machine</a>, or read the full <a href="/blog/trade-value-and-pick-protections">trade value guide</a>.</p>
+
+<h2>Frequently Asked Questions</h2>
+<h3>What does top-10 protected mean?</h3>
+<p>The team that traded the pick keeps it if it lands anywhere from 1 to 10. The other team only receives the pick if it falls at 11 or later.</p>
+
+<h3>What happens if a protected pick does not convey?</h3>
+<p>It usually rolls over to the following year. If it is still protected when the agreed years run out, it converts to a lesser pick, often a second-rounder, or the obligation ends, depending on the terms of the trade.</p>
+
+<h3>What does lottery protected mean?</h3>
+<p>The original team keeps the pick if it lands in the top 14, the picks that belong to teams that missed the playoffs.</p>
+
+<h3>Can second-round picks be protected in BS Hoops?</h3>
+<p>No. Second-round picks can be traded, but protections apply to first-round picks only.</p>
+
+<h3>Does BS Hoops have pick swaps?</h3>
+<p>No. Pick swaps are not in the game.</p>
+
+<p><strong><a href="/trade-machine">Build a Trade With Protected Picks</a></strong></p>
+`,
+  },
+
+  // ─── Page 15: glossary/play-in-tournament ─────────────────────────────
+  {
+    section: 'glossary',
+    slug: 'play-in-tournament',
+    title: 'NBA Play-In Tournament Explained: Format, Seeds 7-10 and How It Works',
+    seoTitle: 'NBA Play-In Tournament Explained: Format, Seeding and Rules',
+    metaDescription:
+      'How the NBA play-in tournament works: which seeds are in it, who hosts each game, how the 7 and 8 seeds are decided, and what it means for the playoff race. With live play-in odds for all 30 teams.',
+    keywords: [
+      'nba play-in tournament explained',
+      'how does the nba play-in work',
+      'play-in tournament format',
+      'nba play-in rules',
+      'nba play-in odds',
+    ],
+    schema: 'FAQ',
+    internalLinks: [
+      { label: 'NBA Playoff & Play-In Odds', href: '/predictions' },
+      { label: 'What Is a Basketball GM Simulator?', href: '/glossary/basketball-gm-simulator' },
+      { label: 'Rebuild or Contend?', href: '/blog/rebuild-or-contend-timeline' },
+      { label: '2026 Team Rosters', href: '/rosters/2026' },
+    ],
+    content: `
+<p><em>Last updated December 2026.</em></p>
+
+<h2>The Short Version</h2>
+<p>The <strong>NBA play-in tournament</strong> decides the last two playoff spots in each conference. The top six teams in a conference qualify for the playoffs directly. The teams that finish 7th through 10th play a short set of single games, and two of those four teams come out as the 7 and 8 seeds. The current format has been used since the 2020-21 season.</p>
+
+<h2>The Format, Game by Game</h2>
+<p>Each conference plays three games:</p>
+<ol>
+  <li><strong>7 vs 8.</strong> The 7th-place team hosts the 8th-place team. The winner is the 7 seed.</li>
+  <li><strong>9 vs 10.</strong> The 9th-place team hosts the 10th-place team. The loser's season is over.</li>
+  <li><strong>The last spot.</strong> The loser of the 7 vs 8 game hosts the winner of the 9 vs 10 game. The winner is the 8 seed, and the loser is out.</li>
+</ol>
+
+<h2>What Each Seed Needs</h2>
+<table>
+  <thead>
+    <tr><th>Finish</th><th>Path to the playoffs</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>1st to 6th</td><td>Already in. No play-in games.</td></tr>
+    <tr><td>7th or 8th</td><td>Win one game, with two chances to do it.</td></tr>
+    <tr><td>9th or 10th</td><td>Win two games in a row, the second one on the road.</td></tr>
+    <tr><td>11th or lower</td><td>Out. These teams go to the draft lottery.</td></tr>
+  </tbody>
+</table>
+<p>The winners then enter the first round as the 7 and 8 seeds, against the 2 and 1 seeds. Every playoff round after that is a best-of-seven series.</p>
+
+<h2>Why It Changes the Standings Race</h2>
+<p>The play-in creates two lines in each conference instead of one. Finishing sixth instead of seventh is the difference between a guaranteed series and a single game that can end your season. Finishing tenth instead of eleventh is the difference between a chance and the lottery. For a front office, that turns a 38-win season into a real decision at the trade deadline: push for the play-in, or sell and improve your draft position.</p>
+
+<h2>The Play-In in BS Hoops</h2>
+<p>BS Hoops uses the same structure. After the 82-game season the top six in each conference are in, seeds 7 through 10 play the play-in, and every round after that is best-of-seven. The Playoffs page draws the bracket and shows your team's path to the Finals. The lottery covers the 14 teams that do not make the playoffs.</p>
+<p>The play-in also shows up in our <a href="/predictions">NBA playoff odds</a>, which simulate the rest of the real season 10,000 times each week. Each team gets three separate numbers:</p>
+<ul>
+  <li><strong>Top 6:</strong> the chance of finishing sixth or better and skipping the play-in.</li>
+  <li><strong>Play-In:</strong> the chance of finishing 7th through 10th.</li>
+  <li><strong>Playoffs:</strong> the chance of reaching the first round either way, by finishing top six or by winning through the play-in.</li>
+</ul>
+<p>Every team has its own odds page, for example the <a href="/predictions/lal">Lakers playoff chances</a>.</p>
+
+<h2>Frequently Asked Questions</h2>
+<h3>Which teams are in the NBA play-in tournament?</h3>
+<p>The teams that finish 7th, 8th, 9th and 10th in each conference, so eight teams in all.</p>
+
+<h3>How many play-in teams make the playoffs?</h3>
+<p>Two from each conference. They become the 7 and 8 seeds.</p>
+
+<h3>Who has home court in the play-in?</h3>
+<p>The better seed hosts each game: 7 hosts 8, 9 hosts 10, and the loser of the 7 vs 8 game hosts the final game.</p>
+
+<h3>Are play-in games part of the playoffs?</h3>
+<p>No. The NBA treats the play-in as its own stage between the regular season and the playoffs. A team has not made the playoffs until it wins its way out of the play-in.</p>
+
+<h3>Can the 10th-place team make the playoffs?</h3>
+<p>Yes, by winning two road games in a row: first against the 9th-place team, then against the loser of the 7 vs 8 game.</p>
+
+<p><strong><a href="/predictions">See This Week's Play-In and Playoff Odds</a></strong></p>
+`,
+  },
+
+  // ─── Page 16: best/nba-trade-machines ─────────────────────────────────
+  {
+    section: 'best',
+    slug: 'nba-trade-machines',
+    title: 'Best NBA Trade Machines in 2026',
+    seoTitle: 'Best NBA Trade Machines in 2026: Free Tools Compared',
+    metaDescription:
+      'The best free NBA trade machines compared: which ones check salary matching, which let other fans vote on your deal, and which one lets you play the season with the trade made.',
+    keywords: [
+      'best nba trade machine',
+      'nba trade machine',
+      'nba trade simulator',
+      'nba trade checker',
+      'free nba trade machine',
+    ],
+    schema: 'FAQ',
+    internalLinks: [
+      { label: 'NBA Trade Machine', href: '/trade-machine' },
+      { label: 'For NBA Trade Machine Fans', href: '/for/nba-trade-machine-fans' },
+      { label: 'Pick Protections Explained', href: '/glossary/pick-protections' },
+      { label: 'NBA Salary Cap Aprons Explained', href: '/glossary/nba-salary-cap-aprons' },
+    ],
+    content: `
+<p><em>Last updated December 2026.</em></p>
+<p>An NBA trade machine lets you build a trade between teams and tells you whether the league's salary rules would allow it. They are all free, and they are good at different things: some are built for a quick legality check, some for sharing a trade idea with other fans, and one for finding out what the trade would actually do. We make one of the four below and have tried to be fair to the others.</p>
+
+<h2>1. BS Hoops NBA Trade Machine</h2>
+<p>The <a href="/trade-machine">BS Hoops trade machine</a> uses real 2026-27 rosters, contracts and traded draft picks, refreshed weekly during the season. You build a deal between any two teams and it checks salary matching under the first and second aprons. Then it does something most trade machines do not: each AI front office says whether it would accept, based on the value it gets, its direction (rebuilding or contending), its positional needs and its cap position. If the deal is legal and accepted, you can start the real season as your team with the trade already made and play it out in the full game. Every team has its own page with trade assets, expiring contracts and picks.</p>
+<p><strong>Best for:</strong> finding out whether the other team would say yes, and what happens after.</p>
+<p><strong>Limits:</strong> two teams per trade. No three-team deals, cash, trade exceptions, sign-and-trades or pick swaps.</p>
+
+<h2>2. ESPN NBA Trade Machine</h2>
+<p>The tool most fans mean when they say "trade machine". You pick the teams, move players between them, and it tells you whether the trade works under the league's salary rules. It is the familiar reference point for trade talk, and plenty of the trade ideas you see passed around online are screenshots of it.</p>
+<p><strong>Best for:</strong> a quick check of whether the salaries work.</p>
+
+<h2>3. Fanspo</h2>
+<p>A fan community site built around trade ideas and mock drafts. Its trade machine lets you include draft picks, and the point of the site is what comes next: you post your trade and other fans react to it.</p>
+<p><strong>Best for:</strong> sharing a trade idea and getting other fans' opinions.</p>
+
+<h2>4. RealGM Trade Checker</h2>
+<p>A long-running trade tool on RealGM, a site known for its forums and transaction coverage. It checks whether a proposed deal satisfies the salary rules, and it has been a staple of message-board trade threads for years.</p>
+<p><strong>Best for:</strong> forum regulars who want a checked trade to post in a thread.</p>
+
+<h2>Quick Comparison</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Tool</th>
+      <th>Best known for</th>
+      <th>Tells you if the other team accepts</th>
+      <th>Play the season with the trade</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>BS Hoops</td><td>AI front office verdicts</td><td>Yes</td><td>Yes</td></tr>
+    <tr><td>ESPN Trade Machine</td><td>The standard legality check</td><td>No</td><td>No</td></tr>
+    <tr><td>Fanspo</td><td>Sharing trades with other fans</td><td>No, other fans weigh in</td><td>No</td></tr>
+    <tr><td>RealGM Trade Checker</td><td>Forum trade threads</td><td>No</td><td>No</td></tr>
+  </tbody>
+</table>
+
+<h2>What a Trade Machine Checks</h2>
+<p>The core rule is salary matching. A team under the salary cap can absorb salary up to its cap room. A team over the cap can only take back a limited amount more than it sends out, and the limit tightens as payroll climbs: in the BS Hoops machine a team over the first apron can take back about 110% of the salary it sends, and a team over the second apron cannot take back more than it sends. Our <a href="/glossary/nba-salary-cap-aprons">aprons explainer</a> covers each line.</p>
+<p>What most trade machines do not check is whether the trade is any good. That takes a model of what players and picks are worth, including <a href="/glossary/pick-protections">pick protections</a>, age and contract length.</p>
+
+<h2>How to Choose</h2>
+<ul>
+  <li><strong>You want to know if the salaries work:</strong> any of the four.</li>
+  <li><strong>You want other fans to judge your trade:</strong> Fanspo.</li>
+  <li><strong>You want to know if the other front office would accept, and to play the season afterward:</strong> BS Hoops.</li>
+</ul>
+
+<h2>Frequently Asked Questions</h2>
+<h3>What is the best free NBA trade machine?</h3>
+<p>It depends on what you want from it. For a legality check, the ESPN Trade Machine is the standard. For feedback from other fans, Fanspo. For an answer on whether the other team would accept and a way to play out the result, the BS Hoops trade machine.</p>
+
+<h3>Do trade machines include draft picks?</h3>
+<p>Some do. The BS Hoops trade machine includes each team's real future picks, and first-round picks can be traded with protections inside the game.</p>
+
+<h3>Why does my trade fail?</h3>
+<p>Almost always because the salaries do not match. A team over the cap cannot take back much more salary than it sends out, and teams over the aprons have even less room. Add or remove a contract until the totals are close.</p>
+
+<h3>Can I use a trade machine in the offseason?</h3>
+<p>Yes. The BS Hoops trade machine works year-round with the current roster file, and trading inside a league reopens every offseason.</p>
+
+<p><strong><a href="/trade-machine">Try the BS Hoops NBA Trade Machine</a></strong></p>
+`,
+  },
+
+  // ─── Page 17: best/basketball-gm-games-mobile ─────────────────────────
+  {
+    section: 'best',
+    slug: 'basketball-gm-games-mobile',
+    title: 'Best Basketball GM Games for Your Phone (2026)',
+    seoTitle: 'Best Basketball GM Games for iPhone & Android in 2026',
+    metaDescription:
+      'Basketball GM games you can play on a phone, compared: browser games that need no install, a retro app with playable games, and what to expect from each on a small screen.',
+    keywords: [
+      'basketball gm games mobile',
+      'basketball gm iphone',
+      'basketball gm android',
+      'best basketball manager game for phone',
+      'nba gm game mobile',
+    ],
+    schema: 'FAQ',
+    internalLinks: [
+      { label: 'Best Basketball GM Games', href: '/best/basketball-gm-games' },
+      { label: 'BS Hoops vs Hoop Land', href: '/vs/hoop-land' },
+      { label: 'Free Basketball Games Online', href: '/best/free-basketball-games-online' },
+      { label: 'Beginner’s Guide to Your First Season', href: '/blog/first-season-beginners-guide' },
+    ],
+    content: `
+<p><em>Last updated December 2026.</em></p>
+<p>A GM game is a good fit for a phone: there are no reflexes involved, and a few minutes is enough to sim a week and make a move. These are the options worth knowing about, with what each is like on a small screen. We make BS Hoops and have tried to be fair to the others.</p>
+
+<h2>1. BS Hoops</h2>
+<p><strong>How you get it:</strong> open it in your phone's browser. Nothing to install. | <strong>Price:</strong> Free (optional Premium)</p>
+<p>BS Hoops is a browser game with a layout made for phones. The menu opens from a button at the top left, and the sim buttons (Sim Day, Sim Week and a jump to the trade deadline) sit in a bar at the bottom of the screen. Setting a lineup is tap, then tap: pick a player, then the player he swaps with. You can watch your own games live from the next-game card on the Dashboard. A new league starts from the real 2026-27 season, and the full game is there on a phone: trades with salary matching, the draft, free agency and the cap.</p>
+<p><strong>Best for:</strong> a full GM game with real current rosters and no download.</p>
+
+<h2>2. Hoop Land</h2>
+<p><strong>How you get it:</strong> a mobile app, also on PC.</p>
+<p>A retro-styled 2D basketball game that mixes playable arcade-style games with franchise management, including college and pro modes. It is a phone app, so the controls and screens are made for touch. The management side is lighter than a dedicated GM sim, but it is the one option here where you play the games yourself.</p>
+<p><strong>Best for:</strong> playing games on your phone with a franchise around them.</p>
+
+<h2>3. Basketball GM</h2>
+<p><strong>How you get it:</strong> open it in your phone's browser. | <strong>Price:</strong> Free</p>
+<p>The free, open-source sim that defined the genre also runs in a phone browser. It is the deepest and most customizable option, with a dense, table-driven interface that asks for some scrolling and zooming on a small screen. Games are followed through text play-by-play and box scores.</p>
+<p><strong>Best for:</strong> maximum depth, if you do not mind tables on a phone.</p>
+
+<h2>What About NBA 2K?</h2>
+<p>The MyLeague and MyGM franchise modes compared elsewhere on this site are part of the console and PC game, so they are not a phone option in the same sense. See <a href="/vs/nba-2k-myleague">BS Hoops vs NBA 2K MyLeague</a> for how they differ.</p>
+
+<h2>Quick Comparison</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Game</th>
+      <th>On a phone</th>
+      <th>Play or watch games</th>
+      <th>Best for</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>BS Hoops</td><td>Browser, phone layout</td><td>Watch live</td><td>Cap, trades, real rosters</td></tr>
+    <tr><td>Hoop Land</td><td>App</td><td>Play, 2D</td><td>Playable games plus franchise</td></tr>
+    <tr><td>Basketball GM</td><td>Browser</td><td>Text play-by-play</td><td>Depth and customization</td></tr>
+  </tbody>
+</table>
+
+<h2>Why Browser Games Work Well on Phones</h2>
+<ul>
+  <li><strong>No install and no storage.</strong> Open a tab and you are in your league.</li>
+  <li><strong>Nothing to update.</strong> You always get the current version.</li>
+  <li><strong>The same league on every device.</strong> In BS Hoops, sign in and turn on Cloud Saves on one device, then press Restore on the other.</li>
+  <li><strong>Short sessions work.</strong> The game saves automatically after every action, so you can stop mid-week and pick it up later.</li>
+</ul>
+<p>One caution: a league that is only saved in your phone's browser is deleted if you clear that browser's data. Cloud Saves is the backup.</p>
+
+<h2>Frequently Asked Questions</h2>
+<h3>Is there a BS Hoops app?</h3>
+<p>There is nothing to download from an app store. BS Hoops runs in your phone's browser.</p>
+
+<h3>Does it work on both iPhone and Android?</h3>
+<p>Yes. It runs in any modern browser.</p>
+
+<h3>Can I move my league from my computer to my phone?</h3>
+<p>Yes. Sign in on your computer and turn on Cloud Saves in Settings. On your phone, sign in to the same account and press Restore on the league.</p>
+
+<h3>Do I need an account to play on a phone?</h3>
+<p>No. You can start a league without one. An account is only needed for Cloud Saves, Premium and the Global GM Board, the online ranking of players.</p>
+
+<p><strong><a href="/">Play BS Hoops on Your Phone, Free</a></strong></p>
 `,
   },
 ];
