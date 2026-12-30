@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import Link from 'next/link';
 import { Badge, Chip, GameRow, Panel, ordinal, readableOn } from '@/components/league/parts';
+import { TeamSpotlight } from '@/components/show/TeamSpotlight';
 import { staffView } from '@/lib/league/coaches';
 import { KIND_LABEL, headlines } from '@/lib/league/news';
 import { nilView } from '@/lib/league/nil';
@@ -167,6 +168,8 @@ export default function LeagueHomePage() {
           )}
         </div>
       )}
+
+      <TeamSpotlight league={league} />
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         <Panel title={`${user.conference} Standings`} action={<Link href="/league/standings" className="text-xs text-blue-600 hover:underline sm:hidden">Full →</Link>}>
