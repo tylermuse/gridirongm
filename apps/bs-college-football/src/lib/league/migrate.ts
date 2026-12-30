@@ -9,6 +9,7 @@
 import { applyPatch } from './patch';
 import { rngFor } from './random';
 import { buildSchedule } from './schedule';
+import { generateRecruitClass } from './recruits';
 import { SCHEMA_VERSION, type CollegePlayer, type LeaguePatch, type LeagueState } from './types';
 
 export function migrateLeague(state: LeagueState): { state: LeagueState; patch: LeaguePatch } | null {
@@ -30,6 +31,13 @@ export function migrateLeague(state: LeagueState): { state: LeagueState; patch: 
     patch.games = buildSchedule(state.programs, state.meta.season, rngFor(state.meta.seed, state.meta.season, 0, 'schedule'));
   }
 
-  patch.meta = { ...state.meta, schemaVersion: SCHEMA_VERSION };
+  let nextId = state.meta.nextId;
+  if (from < 4 && !(state.recruits ?? []).length) {
+    // Leagues from before recruiting existed get this season's class, from the league's seed like everything else.
+    const made = generateRecruitClass(state.meta.seed, state.meta.season, state.programs, state.players, nextId);
+    patch.recruits = made.recruits; nextId = made.nextId;
+  }
+
+  patch.meta = { ...state.meta, nextId, schemaVersion: SCHEMA_VERSION };
   return { state: applyPatch(state, patch), patch };
 }

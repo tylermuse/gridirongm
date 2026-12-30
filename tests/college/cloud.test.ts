@@ -46,7 +46,7 @@ const keep = new Set(['bois', 'ala']);
 const small = (id: string, updatedAt: number, week = 0): LeagueState => ({
   meta: { ...real.meta, id, updatedAt, week },
   programs: real.programs.filter(p => keep.has(p.id)), standings: real.standings.filter(s => keep.has(s.programId)),
-  players: real.players.filter(p => keep.has(p.teamId!)), playerSeasonStats: [], games: [], boxScores: [], history: [],
+  players: real.players.filter(p => keep.has(p.teamId!)), playerSeasonStats: [], games: [], boxScores: [], history: [], recruits: [],
 });
 const mb = (n: number) => Math.round((n / 1048576) * 100) / 100;
 

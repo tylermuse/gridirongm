@@ -16,7 +16,7 @@
  */
 import Dexie, { type Table } from 'dexie';
 import { migrateLeague } from './migrate';
-import type { BoxScore, CollegePlayer, Game, HistoryRow, LeagueMeta, LeaguePatch, LeagueState, PlayerSeasonStats, Program, Standing } from './types';
+import type { BoxScore, CollegePlayer, Game, HistoryRow, LeagueMeta, LeaguePatch, LeagueState, PlayerSeasonStats, Program, Recruit, Standing } from './types';
 
 type InLeague<T> = T & { leagueId: string };
 
@@ -28,7 +28,7 @@ class CollegeDb extends Dexie {
   playerSeasonStats!: Table<InLeague<PlayerSeasonStats>, [string, string, number]>;
   games!: Table<InLeague<Game>, [string, string]>;
   boxScores!: Table<InLeague<BoxScore>, [string, string]>;
-  recruits!: Table<{ leagueId: string; id: string }, [string, string]>;
+  recruits!: Table<InLeague<Recruit>, [string, string]>;
   boards!: Table<{ leagueId: string; programId: string }, [string, string]>;
   history!: Table<InLeague<HistoryRow>, [string, number]>;
 
@@ -70,7 +70,7 @@ const untag = <T extends { leagueId: string }>(rows: T[]): Omit<T, 'leagueId'>[]
  */
 export async function saveChanges(leagueId: string, patch: LeaguePatch): Promise<void> {
   const d = db();
-  await d.transaction('rw', [d.leagues, d.programs, d.standings, d.players, d.playerSeasonStats, d.games, d.boxScores, d.history], async () => {
+  await d.transaction('rw', [d.leagues, d.programs, d.standings, d.players, d.playerSeasonStats, d.games, d.boxScores, d.history, d.recruits], async () => {
     if (patch.meta) await d.leagues.put(patch.meta);
     if (patch.programs?.length) await d.programs.bulkPut(tag(leagueId, patch.programs));
     if (patch.standings?.length) await d.standings.bulkPut(tag(leagueId, patch.standings));
@@ -79,11 +79,13 @@ export async function saveChanges(leagueId: string, patch: LeaguePatch): Promise
     if (patch.games?.length) await d.games.bulkPut(tag(leagueId, patch.games));
     if (patch.boxScores?.length) await d.boxScores.bulkPut(tag(leagueId, patch.boxScores));
     if (patch.history?.length) await d.history.bulkPut(tag(leagueId, patch.history));
+    if (patch.recruits?.length) await d.recruits.bulkPut(tag(leagueId, patch.recruits));
     const keys = (ids: string[]) => ids.map(id => [leagueId, id] as [string, string]);
     if (patch.deletePlayers?.length) await d.players.bulkDelete(keys(patch.deletePlayers));
     if (patch.deletePlayerStats?.length) await d.playerSeasonStats.bulkDelete(patch.deletePlayerStats.map(s => [leagueId, s.playerId, s.season] as [string, string, number]));
     if (patch.deleteGames?.length) await d.games.bulkDelete(keys(patch.deleteGames));
     if (patch.deleteBoxScores?.length) await d.boxScores.bulkDelete(keys(patch.deleteBoxScores));
+    if (patch.deleteRecruits?.length) await d.recruits.bulkDelete(keys(patch.deleteRecruits));
   });
 }
 
@@ -96,7 +98,7 @@ export async function loadLeague(leagueId: string): Promise<LeagueState | null> 
   const d = db();
   const meta = await d.leagues.get(leagueId);
   if (!meta) return null;
-  const [programs, standings, players, playerSeasonStats, games, boxScores, history] = await Promise.all([
+  const [programs, standings, players, playerSeasonStats, games, boxScores, history, recruits] = await Promise.all([
     d.programs.where('leagueId').equals(leagueId).toArray(),
     d.standings.where('leagueId').equals(leagueId).toArray(),
     d.players.where('leagueId').equals(leagueId).toArray(),
@@ -104,6 +106,7 @@ export async function loadLeague(leagueId: string): Promise<LeagueState | null> 
     d.games.where('leagueId').equals(leagueId).toArray(),
     d.boxScores.where('leagueId').equals(leagueId).toArray(),
     d.history.where('leagueId').equals(leagueId).toArray(),
+    d.recruits.where('leagueId').equals(leagueId).toArray(),
   ]);
   const state: LeagueState = {
     meta,
@@ -114,6 +117,7 @@ export async function loadLeague(leagueId: string): Promise<LeagueState | null> 
     games: untag(games) as Game[],
     boxScores: untag(boxScores) as BoxScore[],
     history: (untag(history) as HistoryRow[]).sort((a, b) => a.season - b.season),
+    recruits: (untag(recruits) as Recruit[]).sort((a, b) => a.rank - b.rank),
   };
   // A league saved by an older version of the game is brought up to date once, here, and written back.
   const migrated = migrateLeague(state);

@@ -12,6 +12,7 @@
  * fill each program's position quotas at its talent level. Recruiting replaces
  * that one function.
  */
+import { generateRecruitClass } from './recruits';
 import { POSITION_WEIGHTS, recalculateOvr } from '@bs/sport-football/players/ratings';
 import { POSITIONS, backfillTeamSubPositions, type PlayerRatings, type Position } from '@bs/sport-football/types';
 import { awardScore } from './awards';
@@ -246,13 +247,16 @@ function newSeason(state: LeagueState): LeaguePatch {
   const deletePlayers = state.players.filter(p => p.departed && p.departed.season < season - GAME_HISTORY_SEASONS && !p.awards?.length).map(p => p.id);
   const goneIds = new Set(deletePlayers);
   const deletePlayerStats = state.playerSeasonStats.filter(s => goneIds.has(s.playerId)).map(s => ({ playerId: s.playerId, season: s.season }));
+  // Next year's high school class replaces this year's. (Until signing day exists, nobody in the old class has signed.)
+  const recruiting = generateRecruitClass(meta.seed, season, programs, state.players, meta.nextId);
   return {
     meta: {
-      ...meta, season, week: 0, phase: 'preseason', postseason: undefined,
+      ...meta, season, week: 0, phase: 'preseason', postseason: undefined, nextId: recruiting.nextId,
       offseason: meta.offseason ? { ...meta.offseason, prestige: userPrestige } : undefined,
     },
     programs, standings, players: healed, deleteBoxScores, deleteGames, deletePlayers, deletePlayerStats,
     games: buildSchedule(programs, season, rngFor(meta.seed, season, 0, 'schedule')),
+    recruits: recruiting.recruits, deleteRecruits: (state.recruits ?? []).map(r => r.id),
   };
 }
 

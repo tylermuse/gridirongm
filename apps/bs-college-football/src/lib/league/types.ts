@@ -209,6 +209,46 @@ export interface LeagueMeta {
   schemaVersion: number;
 }
 
+export const PRIORITY_KEYS = ['playingTime', 'proximity', 'prestige', 'nil', 'coachStability', 'proPipeline'] as const;
+export type RecruitPriority = (typeof PRIORITY_KEYS)[number];
+
+/**
+ * A high school prospect in this year's class. He is a row of his own until
+ * signing day, when a signed recruit becomes a CollegePlayer with the same id
+ * and the rest are deleted.
+ *
+ * Kept small on purpose: about 3,200 of these are saved every season. His full
+ * ratings are not stored. They are rebuilt from the league's seed and his id
+ * (recruitRatings), and `overall` is what that rebuild gives.
+ */
+export interface Recruit {
+  id: string;
+  firstName: string;
+  lastName: string;
+  position: Position;
+  homeState: string;
+  height: string;
+  weight: number;
+  /** Public, and only roughly right: set from a noisy read of how good he is. */
+  stars: 2 | 3 | 4 | 5;
+  /** Public national rank in his class, 1 is best. Noisy in the same way. */
+  rank: number;
+  /** Public rank among prospects at his position. */
+  positionRank: number;
+  /** Hidden. The level his ratings are generated around. */
+  talent: number;
+  /** Hidden. His true overall as a freshman. */
+  overall: number;
+  /** Hidden. */
+  potential: number;
+  /** Hidden until scouted. What he cares about, in PRIORITY_KEYS order; the six weights sum to 100. */
+  priorities: number[];
+  /** Programs in the race for him, at most about 12. Empty until recruiting starts. */
+  considering: { programId: string; interest: number }[];
+  /** A commitment is soft until signing day. */
+  committedTo: string | null;
+}
+
 /** A whole league in memory: what creation returns and what a snapshot holds. */
 export interface LeagueState {
   meta: LeagueMeta;
@@ -219,6 +259,8 @@ export interface LeagueState {
   games: Game[];
   boxScores: BoxScore[];
   history: HistoryRow[];
+  /** This season's high school class. They sign after the season. */
+  recruits: Recruit[];
 }
 
 /**
@@ -237,6 +279,9 @@ export interface LeaguePatch {
   games?: Game[];
   boxScores?: BoxScore[];
   history?: HistoryRow[];
+  recruits?: Recruit[];
+  /** Ids of recruits to remove (signed, or the class is over). */
+  deleteRecruits?: string[];
   /** Ids of players to remove for good (graduated, cut). */
   deletePlayers?: string[];
   /** Stat rows to remove, by player and season. */
@@ -250,8 +295,9 @@ export interface LeaguePatch {
  * 2: `redshirted` removed from players. The NCAA replaced redshirts with five
  *    seasons in five years in June 2026 (docs/college/NEXT-BUILD.md).
  * 3: leagues have a schedule (`games`). An older league is given one when loaded.
+ * 4: leagues have a recruiting class (`recruits`). An older league is given this season's when loaded.
  */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 export const DEFAULT_ROSTER_LIMIT = 85;
 
 /** Players per position on a full 85-man roster. */

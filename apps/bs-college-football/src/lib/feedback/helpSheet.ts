@@ -37,6 +37,8 @@ WHAT EXISTS TODAY
 - The regular season is 12 games in 14 weeks, so every team has two open weeks. After week 14 the postseason starts and the bar's button becomes "Play next round".
 - The postseason is played one stage at a time with "Play next round": first the conference championships, then each playoff round. Bowl games for teams with six or more wins that missed the playoff are played alongside the first round. When the national championship is over the bar names the champion.
 - The playoff has 12 teams in the 2026 season and 24 from 2027, as in real life. The champions of the ACC, Big Ten, Big 12 and SEC are in automatically, with one team from the other conferences; the rest are the best-ranked teams left. The top 4 seeds (top 8 in the 24-team playoff) skip the first round. Early rounds are at the better seed's stadium and later rounds at neutral sites. The bracket is fixed: it is not reseeded.
+- "Recruits" lists this year's high school class, about 3,200 prospects, best-ranked first: national rank, name, position with his rank at that position, stars (2 to 5), height, weight and home state. Filter with "All positions", "All stars" and "All states" (your program's state is at the top of that list), or type in "Search by name". The button under the list shows 100 more. Stars and ranks are scouts' opinions and are sometimes wrong; a prospect's real ratings are hidden. A new class arrives each season.
+- Recruiting itself is not in the game yet: you cannot scout, offer, host visits or sign the prospects on the "Recruits" page. For now each program's incoming freshmen are generated automatically in the offseason.
 - "Top 25" ranks every week. Before week 10 it is a poll that leans on rosters early and results later; from week 10 it is the "Committee ranking", based on record, strength of schedule and how well a team has played. After the conference championships it shows the "Final ranking", which seeds the playoff.
 - "Playoff" shows the field, each round's games, the conference championships and the bowl games.
 - "Awards" are handed out after the national championship: "Player of the Year" and four finalists, the best player at each position group, the best player in each conference, and the "All-America first team" and "All-America second team".
@@ -44,7 +46,7 @@ WHAT EXISTS TODAY
 - After the national championship the offseason runs in four steps, one each time you press "Continue": "Departures", "Player development", "Incoming class", then the new season starts. The "Offseason" page shows what each step did to your team: who left and why, how each player's OVR changed, and your incoming freshmen. You can close the game mid-offseason and pick up at the same step.
 - Players get five seasons. Class years are FR, SO, JR, SR and "5th". There are no redshirts. Every fifth-year player leaves. Juniors and older with a high draft grade may leave for the pro draft; the better the grade, the likelier. About half the seniors who are not drafted come back for a fifth year. A few players leave the sport each year.
 - Players improve each offseason, most in their first years. Some jump a lot, some stall, and growth slows near a player's potential (POT).
-- Recruiting is not built yet. Each program is given generated freshmen to fill its 85 spots. Better programs get better freshmen.
+- Each program is given generated freshmen to fill its 85 spots. Better programs get better freshmen.
 - A program's prestige moves toward its results by at most 3 a year.
 - When a new season starts, every depth chart is re-sorted with the best players first, yours included, and injuries are healed. Check your "Depth chart" before week 1.
 - Full box scores are kept for the current season only.
@@ -76,7 +78,7 @@ CLOUD SAVES
 - If a league shows as not saved, check the connection and that you are signed in, then use "Save all leagues to my account now".
 
 NOT IN THE GAME YET
-- Playing a postseason game live, calling the defense, real bowl or trophy names, a history page for past seasons, dragging players on the depth chart, moving a player to another position, recruiting, the transfer portal, NIL and coaching staff. None of these exist yet.
+- Playing a postseason game live, calling the defense, real bowl or trophy names, a history page for past seasons, dragging players on the depth chart, moving a player to another position, recruiting actions (scouting, offers, visits, signing day), the transfer portal, NIL and coaching staff. None of these exist yet.
 - There is no Premium upgrade inside this game yet.
 - There are no school logos, mascot images or player photos.
 - There are no redshirts. Class years are estimates and can be off by a year for some real players.
