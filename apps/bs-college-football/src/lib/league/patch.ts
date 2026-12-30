@@ -35,6 +35,8 @@ export function applyPatch(state: LeagueState, patch: LeaguePatch): LeagueState 
     games: without(upsert(state.games, patch.games, g => g.id), patch.deleteGames, g => g.id),
     boxScores: without(upsert(state.boxScores, patch.boxScores, b => b.id), patch.deleteBoxScores, b => b.id),
     history: upsert(state.history, patch.history, h => String(h.season)),
+    recruits: without(upsert(state.recruits ?? [], patch.recruits, r => r.id), patch.deleteRecruits, r => r.id),
+    boards: upsert(state.boards ?? [], patch.boards, b => b.programId),
   };
 }
 
@@ -51,6 +53,9 @@ export function mergePatches(a: LeaguePatch, b: LeaguePatch): LeaguePatch {
     games: rows(a.games, b.games, g => g.id),
     boxScores: rows(a.boxScores, b.boxScores, x => x.id),
     history: rows(a.history, b.history, h => String(h.season)),
+    recruits: rows(a.recruits, b.recruits, r => r.id),
+    boards: rows(a.boards, b.boards, x => x.programId),
+    deleteRecruits: both(a.deleteRecruits, b.deleteRecruits),
     deletePlayers: both(a.deletePlayers, b.deletePlayers),
     deletePlayerStats: both(a.deletePlayerStats, b.deletePlayerStats),
     deleteGames: both(a.deleteGames, b.deleteGames),
