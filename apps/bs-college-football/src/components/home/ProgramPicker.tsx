@@ -1,9 +1,10 @@
 'use client';
 
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { CONFERENCES, PROGRAMS, programById, type ProgramIdentity } from '@/lib/data/programs';
 import { STORAGE_PREFIX } from '@/lib/config';
+import { listLeagues } from '@/lib/league/db';
 import { startLeague } from '@/lib/league/session';
 import { useLeagueStore } from '@/lib/store/leagueStore';
 
@@ -16,7 +17,7 @@ function readableOn(hex: string): string {
 }
 
 /** A coloured tile with the abbreviation: the program's identity without any logo. */
-function Badge({ program, size = 40 }: { program: ProgramIdentity; size?: number }) {
+export function ProgramBadge({ program, size = 40 }: { program: ProgramIdentity; size?: number }) {
   return (
     <span
       aria-hidden="true"
@@ -45,6 +46,11 @@ function readPick(): string | null {
   try { return localStorage.getItem(PICK_KEY); } catch { return null; /* storage can be blocked */ }
 }
 
+function forgetPick(): void {
+  try { localStorage.removeItem(PICK_KEY); } catch { /* storage can be blocked */ }
+  window.dispatchEvent(new Event(PICK_EVENT));
+}
+
 const subscribeToNothing = () => () => {};
 function readLinkedPick(): string | null {
   const id = new URLSearchParams(window.location.search).get('program');
@@ -64,11 +70,24 @@ export function ProgramPicker() {
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
 
+  // A pick is for the league about to be made. Once this browser holds a league for that program the pick
+  // is spent: without this, a returning player is shown their own school with "Start league" under it.
+  useEffect(() => {
+    if (!storedPick) return;
+    let cancelled = false;
+    void listLeagues().then(leagues => {
+      if (cancelled || !leagues.some(l => l.userProgramId === storedPick)) return;
+      forgetPick();
+    }).catch(() => { /* no saved leagues to compare with */ });
+    return () => { cancelled = true; };
+  }, [storedPick]);
+
   const start = async (programId: string) => {
     setStarting(true);
     setStartError(null);
     try {
       await startLeague(programId);
+      forgetPick();
       useLeagueStore.getState().reset();
       router.push('/league');
     } catch (err) {
@@ -103,7 +122,7 @@ export function ProgramPicker() {
       <section className="rounded-2xl border bg-[var(--surface)] p-5 sm:p-6" style={{ borderColor: 'var(--border)' }}>
         <p className="text-xs font-bold uppercase tracking-wide text-[var(--text-sec)]">Your program</p>
         <div className="mt-3 flex items-center gap-4">
-          <Badge program={picked} size={64} />
+          <ProgramBadge program={picked} size={64} />
           <div className="min-w-0">
             <h2 className="truncate text-2xl font-extrabold">{picked.school} {picked.nickname}</h2>
             <p className="text-sm text-[var(--text-sec)]">{picked.conference} · {picked.state}</p>
@@ -168,7 +187,7 @@ export function ProgramPicker() {
                     className="flex w-full items-center gap-3 rounded-xl border bg-[var(--surface)] p-3 text-left transition-colors hover:border-[var(--accent)] hover:bg-[var(--surface-2)]"
                     style={{ borderColor: 'var(--border)' }}
                   >
-                    <Badge program={p} />
+                    <ProgramBadge program={p} />
                     <span className="min-w-0">
                       <span className="block truncate font-semibold">{p.school}</span>
                       <span className="block truncate text-xs text-[var(--text-sec)]">{p.nickname} · {p.state}</span>
