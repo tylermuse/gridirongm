@@ -14,6 +14,7 @@
 import { newsPage, type NewsItem, type NewsKind } from '../league/news';
 import { rankPrograms } from '../league/rankings';
 import { REGULAR_SEASON_WEEKS, type Game, type LeagueState } from '../league/types';
+import { gameClips, type ShowClip } from './clips';
 
 export type Host = 'marcus' | 'tony';
 
@@ -33,7 +34,11 @@ export interface ShowStat { label: string; value: string; note?: string }
  * Drawn by the player only. It is never sent to the writer and is no part of
  * the episode's identity, so changing it does not make a new episode.
  */
-export interface TopicGraphic { stats?: ShowStat[]; points?: string[]; board?: ShowBoard; line?: LineScore }
+export interface TopicGraphic {
+  stats?: ShowStat[]; points?: string[]; board?: ShowBoard; line?: LineScore;
+  /** The viewer's game: its scores that can be replayed in the 3D sim, and who played. */
+  clips?: ShowClip[]; homeId?: string; awayId?: string;
+}
 /** A row of a ranking on screen: a program, its place and what it is ranked on. */
 export interface BoardRow {
   rank: number; abbr: string; school: string; color: string;
@@ -134,7 +139,8 @@ function gameTopic(state: LeagueState, item: NewsItem, game: Game): Drafted {
     { label: 'Passing yards', value: String(mine.passYards), note: `${school(them)} ${theirs.passYards}` },
     { label: 'Rushing yards', value: String(mine.rushYards), note: `${school(them)} ${theirs.rushYards}` },
   );
-  return { headline: `${school(me)} ${us > opp ? 'beats' : 'falls to'} ${school(them)}, ${Math.max(us, opp)}-${Math.min(us, opp)}`, icon: '🏈', deep: true, notes, graphic: { stats, line: lineScore(state, game, box?.scoringPlays ?? []) } };
+  const clips = gameClips(box?.scoringPlays ?? [], game.homeId, me);
+  return { headline: `${school(me)} ${us > opp ? 'beats' : 'falls to'} ${school(them)}, ${Math.max(us, opp)}-${Math.min(us, opp)}`, icon: '🏈', deep: true, notes, graphic: { stats, line: lineScore(state, game, box?.scoringPlays ?? []), ...(clips.length ? { clips, homeId: game.homeId, awayId: game.awayId } : {}) } };
 }
 
 /** The game by quarter, from its scoring plays; nothing when they do not add up to the final score. */
