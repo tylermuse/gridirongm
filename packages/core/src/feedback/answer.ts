@@ -24,7 +24,23 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import OpenAI from 'openai';
 import type { FeedbackAnswer, FeedbackAnswerFn, FeedbackAnswerInput } from './server';
 
-const GEMINI_MODEL = 'gemini-2.5-flash-lite';
+/**
+ * Tried in order. Google closed the first to API keys created after it was retired (404, "no longer
+ * available to new users"), so an app with a newer key falls through to the second; apps whose keys
+ * still have the first keep using it.
+ */
+const GEMINI_MODELS = ['gemini-2.5-flash-lite', 'gemini-3.5-flash-lite'];
+/** Where to start in GEMINI_MODELS. Moves on once a model is refused, so a warm server pays for the refusal once. */
+let geminiStart = 0;
+
+/** True when Google says this key cannot use the model at all, as opposed to a slow or failed call. */
+export function isModelUnavailable(error: unknown): boolean {
+  const text = error instanceof Error ? error.message : String(error);
+  return /\b404\b|no longer available|is not found|not supported for generateContent/i.test(text);
+}
+
+/** For tests. */
+export function resetGeminiModelChoice(): void { geminiStart = 0; }
 const OPENAI_MODEL = 'gpt-4o-mini';
 const MAX_OUTPUT_TOKENS = 700;
 
@@ -182,18 +198,24 @@ export function createFeedbackAnswerer(config: FeedbackAnswererConfig): Feedback
     const userContent = buildUserContent(input);
 
     if (process.env.GEMINI_API_KEY) {
-      try {
-        const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-        const model = genAI.getGenerativeModel({ model: GEMINI_MODEL });
-        const result = await model.generateContent({
-          systemInstruction: systemPrompt,
-          contents: [{ role: 'user', parts: [{ text: userContent }] }],
-          generationConfig: { maxOutputTokens: MAX_OUTPUT_TOKENS, responseMimeType: 'application/json', temperature: 0.2 },
-        });
-        const parsed = parseAnswer(result.response.text(), config.helpSheet);
-        if (parsed) return parsed;
-      } catch (e) {
-        console.error('[feedback-answer] gemini', e instanceof Error ? e.message : e);
+      const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+      for (let i = geminiStart; i < GEMINI_MODELS.length; i++) {
+        try {
+          const model = genAI.getGenerativeModel({ model: GEMINI_MODELS[i] });
+          const result = await model.generateContent({
+            systemInstruction: systemPrompt,
+            contents: [{ role: 'user', parts: [{ text: userContent }] }],
+            generationConfig: { maxOutputTokens: MAX_OUTPUT_TOKENS, responseMimeType: 'application/json', temperature: 0.2 },
+          });
+          const parsed = parseAnswer(result.response.text(), config.helpSheet);
+          if (parsed) return parsed;
+          break;
+        } catch (e) {
+          console.error('[feedback-answer] gemini', GEMINI_MODELS[i], e instanceof Error ? e.message : e);
+          // Only a refused model moves on to the next one; any other failure goes straight to OpenAI.
+          if (!isModelUnavailable(e) || i + 1 >= GEMINI_MODELS.length) break;
+          geminiStart = i + 1;
+        }
       }
     }
 
