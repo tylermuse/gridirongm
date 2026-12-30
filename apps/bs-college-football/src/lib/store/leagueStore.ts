@@ -14,13 +14,17 @@ import { create } from 'zustand';
 import { saveChanges } from '../league/db';
 import { applyPatch } from '../league/patch';
 import { loadCurrentLeague } from '../league/session';
-import type { CollegePlayer, LeaguePatch, LeagueState, Program } from '../league/types';
+import type { CollegePlayer, Game, LeaguePatch, LeagueState, Program } from '../league/types';
 
 export interface LeagueIndex {
   playersById: Map<string, CollegePlayer>;
   programsById: Map<string, Program>;
   /** Each program's players, in no particular order. Use the program's depthChart for order. */
   rosterByProgram: Map<string, CollegePlayer[]>;
+  /** This season's games by week. */
+  gamesByWeek: Map<number, Game[]>;
+  /** This season's games by program, in week order. */
+  gamesByProgram: Map<string, Game[]>;
 }
 
 export function buildIndex(league: LeagueState): LeagueIndex {
@@ -30,7 +34,16 @@ export function buildIndex(league: LeagueState): LeagueIndex {
     playersById.set(player.id, player);
     if (player.teamId) rosterByProgram.get(player.teamId)?.push(player);
   }
-  return { playersById, rosterByProgram, programsById: new Map(league.programs.map(p => [p.id, p])) };
+  const gamesByWeek = new Map<number, Game[]>();
+  const gamesByProgram = new Map<string, Game[]>(league.programs.map(p => [p.id, []]));
+  for (const game of [...league.games].sort((a, b) => a.week - b.week)) {
+    if (game.season !== league.meta.season) continue;
+    if (!gamesByWeek.has(game.week)) gamesByWeek.set(game.week, []);
+    gamesByWeek.get(game.week)!.push(game);
+    gamesByProgram.get(game.homeId)?.push(game);
+    gamesByProgram.get(game.awayId)?.push(game);
+  }
+  return { playersById, rosterByProgram, programsById: new Map(league.programs.map(p => [p.id, p])), gamesByWeek, gamesByProgram };
 }
 
 interface LeagueStore {

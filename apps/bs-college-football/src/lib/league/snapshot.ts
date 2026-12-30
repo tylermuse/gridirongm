@@ -31,7 +31,7 @@ export function fromSnapshotJson(json: string): LeagueState {
   }
   const state: LeagueState = {
     meta: parsed.meta, programs: parsed.programs, standings: parsed.standings ?? [],
-    players: parsed.players, playerSeasonStats: parsed.playerSeasonStats ?? [],
+    players: parsed.players, playerSeasonStats: parsed.playerSeasonStats ?? [], games: parsed.games ?? [],
   };
   return migrateLeague(state)?.state ?? state;
 }

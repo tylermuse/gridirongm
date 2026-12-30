@@ -20,7 +20,8 @@ import { rollPersonality, rollPotential } from '@bs/sport-football/players/playe
 import { FIRST_NAMES, LAST_NAMES } from '@bs/sport-football/players/names';
 import { PROGRAMS, type ProgramIdentity } from '../data/programs';
 import { createIdMinter, type IdMinter } from './ids';
-import { createRng, gaussian, pick, withRandom, type Rng } from './random';
+import { createRng, gaussian, pick, rngFor, withRandom, type Rng } from './random';
+import { buildSchedule } from './schedule';
 import {
   CLASS_YEARS, DEFAULT_ROSTER_LIMIT, ROSTER_QUOTA, SCHEMA_VERSION,
   type ClassYear, type CollegePlayer, type LeagueState, type Program, type Standing,
@@ -198,6 +199,8 @@ export function createLeague(options: CreateLeagueOptions): LeagueState {
       createdAt: now, updatedAt: now, schemaVersion: SCHEMA_VERSION,
     },
     programs, standings, players, playerSeasonStats: [],
+    // Its own stream, so the schedule does not depend on how many numbers the rosters drew.
+    games: buildSchedule(programs, season, rngFor(options.seed, season, 0, 'schedule')),
   };
 }
 

@@ -78,6 +78,23 @@ export interface Standing {
 /** Only non-zero stat fields are stored. */
 export type PlayerSeasonStats = { playerId: string; season: number; teamId: string } & Partial<PlayerStats>;
 
+/** One scheduled game. */
+export interface Game {
+  id: string;
+  season: number;
+  /** 1 to REGULAR_SEASON_WEEKS. */
+  week: number;
+  homeId: string;
+  awayId: string;
+  /** Counts in the conference standings. */
+  conference: boolean;
+  /** A rivalry game (lib/data/rivalries.json). */
+  rivalry?: boolean;
+  played: boolean;
+  homeScore: number;
+  awayScore: number;
+}
+
 export type LeaguePhase = 'preseason' | 'regular' | 'postseason' | 'offseason';
 
 export interface LeagueMeta {
@@ -109,6 +126,7 @@ export interface LeagueState {
   standings: Standing[];
   players: CollegePlayer[];
   playerSeasonStats: PlayerSeasonStats[];
+  games: Game[];
 }
 
 /**
@@ -124,6 +142,7 @@ export interface LeaguePatch {
   standings?: Standing[];
   players?: CollegePlayer[];
   playerSeasonStats?: PlayerSeasonStats[];
+  games?: Game[];
   /** Ids of players to remove for good (graduated, cut). Their stat rows stay. */
   deletePlayers?: string[];
 }
@@ -131,11 +150,16 @@ export interface LeaguePatch {
 /**
  * 2: `redshirted` removed from players. The NCAA replaced redshirts with five
  *    seasons in five years in June 2026 (docs/college/NEXT-BUILD.md).
+ * 3: leagues have a schedule (`games`). An older league is given one when loaded.
  */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 export const DEFAULT_ROSTER_LIMIT = 85;
 
 /** Players per position on a full 85-man roster. */
 export const ROSTER_QUOTA: Record<Position, number> = {
   QB: 5, RB: 6, WR: 11, TE: 5, OL: 15, DL: 12, LB: 10, CB: 10, S: 7, K: 2, P: 2,
 };
+
+/** 12 games in 14 weeks, so every program has two open weeks. */
+export const REGULAR_SEASON_WEEKS = 14;
+export const GAMES_PER_PROGRAM = 12;
