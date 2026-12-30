@@ -95,7 +95,10 @@ describe('the coach in the portal', () => {
 
   it('can offer and withdraw, within limits', () => {
     const view = portalView(opened);
-    const targets = view.rows.filter(row => row.player.portal!.from !== ME);
+    // Players he can afford out of his portal money.
+    const targets = view.rows.filter(row => row.player.portal!.from !== ME && row.price <= view.money);
+    const costly = view.rows.find(row => row.player.portal!.from !== ME && row.price > view.money);
+    if (costly) { const no = portalAction(opened, { type: 'offer', playerId: costly.player.id }); expect('error' in no && no.error).toMatch(/portal money left/); }
     let s = opened;
     const first = portalAction(s, { type: 'offer', playerId: targets[0].player.id });
     expect('patch' in first).toBe(true);
@@ -118,7 +121,7 @@ describe('the coach in the portal', () => {
   it('lands players he offers who like his program best, and never goes over 85 with his commitments', () => {
     const view = portalView(opened);
     // Offer the players who like Boise most and would start there.
-    const wanted = view.rows.filter(row => row.player.portal!.from !== ME && row.depth <= 2).sort((a, b) => b.appeal - a.appeal).slice(0, PORTAL_OFFER_MAX);
+    const wanted = view.rows.filter(row => row.player.portal!.from !== ME && row.depth <= 2 && row.price <= view.money / 4).sort((a, b) => b.appeal - a.appeal).slice(0, PORTAL_OFFER_MAX);
     let s = opened;
     for (const row of wanted) s = applyPatch(s, (portalAction(s, { type: 'offer', playerId: row.player.id }) as { patch: object }).patch);
     for (let d = 0; d < PORTAL_DAYS; d++) s = step(s);

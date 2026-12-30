@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { InjuryTag, border, card } from '@/components/league/parts';
+import { coachOf } from '@/lib/league/coaches';
 import { nextOffseasonLabel } from '@/lib/league/offseason';
 import { classLabel, type CollegePlayer } from '@/lib/league/types';
 import { useLeague } from '@/lib/store/leagueStore';
@@ -14,6 +15,8 @@ export default function OffseasonPage() {
   if (!index) return null;
   const { league, user } = index;
   const summary = league.meta.offseason;
+  const job = coachOf(league);
+  const moves = league.meta.carousel?.moves.length ?? 0;
   const next = nextOffseasonLabel(league.meta);
   const steps = ['Departures', 'Transfer portal', 'Player development', 'Signing day', 'New season'];
   const done = { offseason: 0, departures: 1, portal: league.meta.portal?.closed ? 2 : 1, development: 3, incoming: 4 }[league.meta.phase as string] ?? (summary ? 5 : 0);
@@ -45,6 +48,19 @@ export default function OffseasonPage() {
           {summary.prestige && (
             <p className={`${card} px-4 py-3 text-sm`} style={border}>
               {user.school}&rsquo;s prestige after the {summary.season} season: <strong>{summary.prestige.from}</strong> to <strong>{summary.prestige.to}</strong>. It follows results, by at most 3 a year.
+            </p>
+          )}
+          {league.meta.phase === 'departures' && (
+            <p className={`${card} px-4 py-3 text-sm`} style={job.fired ? { borderColor: 'var(--negative, #b91c1c)' } : border}>
+              {job.fired ? 'You have been fired. ' : job.offers.length ? `${job.offers.length} school${job.offers.length === 1 ? ' has' : 's have'} offered you a job. ` : ''}
+              {moves} head coaching job{moves === 1 ? '' : 's'} changed hands this winter, and you can replace assistants now.{' '}
+              <Link href="/league/staff" className="font-semibold underline">Open your coaching staff</Link>
+            </p>
+          )}
+          {league.meta.phase === 'departures' && (
+            <p className={`${card} px-4 py-3 text-sm`} style={border}>
+              Before the portal opens, your better players ask for NIL money. Your staff has paid the best first.{' '}
+              <Link href="/league/nil" className="font-semibold underline">Decide who gets paid</Link>
             </p>
           )}
           {summary.portal && (
