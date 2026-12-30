@@ -24,6 +24,12 @@ export interface QuickSimRules {
   possessionsPerTeam: number;
   /** Rating points added to every rating of every home player for the game. 0 = no home-field edge. */
   homeFieldRatingBonus: number;
+  /** How much the gap between better and worse players counts. Every rating is moved away from the average OVR of the
+   *  players in the game by this factor: 1 leaves ratings as they are, 1.3 makes a 10-point gap play like 13. */
+  ratingGapScale: number;
+  /** Added to that average before stretching. Stretching alone lifts scoring (good offenses gain more than bad ones lose);
+   *  a pivot above the average pulls everyone down a little to cancel it. Ignored when the scale is 1. */
+  ratingGapPivotShift: number;
   /** Chance a game tied after regulation stays a tie. 0 = overtime always produces a winner. */
   regulationTieChance: number;
   /** Ties can only stand through this week (playoff weeks come after it). */
@@ -46,6 +52,8 @@ export const NFL_RULES: RuleSet = {
   quickSim: {
     possessionsPerTeam: 9,
     homeFieldRatingBonus: 0,
+    ratingGapScale: 1,
+    ratingGapPivotShift: 0,
     regulationTieChance: 0.15,
     tiesThroughWeek: 18,
     blowoutRest: { lead: 21, minOverall: 70, overallScale: 0.65 },
@@ -59,18 +67,20 @@ export const NFL_RULES: RuleSet = {
 
 /**
  * Measured on the seeded league in tests/college (138 programs, starting-22 OVR about 55 to 75, 49 dressed):
- * 27.0 points per team, home side +2.8, no ties, favorites by 7 / 14 / 21 winning 69 / 82 / 95%,
- * 2.4% of team scores at 50 or more and none at 60.
- * Known shortfall: the best five programs beat the worst twenty by 27 on average (target near 35) and
- * lose 11% of their games against mid-table programs (target: a few a decade). Nothing in a RuleSet moves
- * that; it needs the sim to reward rating gaps more, which is a balance change of its own.
+ * about 27 points per team (nearer 28 on the real rosters), home side +2.5 to 3, no ties, favorites by 7 / 14 / 21 winning 72 / 86 / 92%.
+ * The best five programs beat the worst twenty by about 37 and lose 3 to 6% of games against mid-table programs.
  */
 export const COLLEGE_RULES: RuleSet = {
   id: 'college',
   quickSim: {
     // 11 gave 29.6 points per team on the same league, over the 26-29 target.
     possessionsPerTeam: 10,
-    homeFieldRatingBonus: 1.75,
+    homeFieldRatingBonus: 2,
+    // College rosters differ far more than pro ones, and the best teams should win like it. At 1 the best five
+    // beat the worst twenty by 26 and lost 11% to mid-table teams; the target is about 35 and a few percent.
+    ratingGapScale: 1.6,
+    // Without this the stretch alone lifted scoring to 30 a team.
+    ratingGapPivotShift: 16,
     regulationTieChance: 0,
     tiesThroughWeek: 0,
     // Not tuned for college: it moves who gets garbage-time stats, and has no effect on the score.
