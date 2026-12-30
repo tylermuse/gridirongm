@@ -7,7 +7,7 @@ import { windowChange, type SubscriberGrowth } from './subscriberGrowth';
 import { MAX_DAILY_BARS, countsByMonth, type Range } from './periods';
 import { Card, Delta, RankedBars, SectionHeading, Toggle } from './ui';
 
-const APP_NAMES: Record<string, string> = { 'bs-football': 'BS Football', 'bs-hoops': 'BS Hoops' };
+const APP_NAMES: Record<string, string> = { 'bs-football': 'BS Football', 'bs-hoops': 'BS Hoops', 'bs-college': 'BS College Football' };
 
 type GroupBy = 'source' | 'landing' | 'app';
 
