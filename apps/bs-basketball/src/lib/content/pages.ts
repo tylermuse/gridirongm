@@ -1046,7 +1046,7 @@ export const seoPages: SEOPage[] = [
 
 <h2>Frequently Asked Questions</h2>
 <h3>Is there a free game like Hoop Land?</h3>
-<p>BS Hoops and Basketball GM are both free and run in a browser. Neither has playable games. Both go much further than Hoop Land on the management side.</p>
+<p>BS Hoops and Basketball GM are both free and run in a browser. Neither has playable games. Both put all of their depth into the management side instead.</p>
 
 <h3>Which of these can I play on a phone?</h3>
 <p>BS Hoops and Basketball GM run in a phone's browser. BS Hoops has a phone layout with the sim buttons in a bar at the bottom of the screen. The NBA 2K franchise modes and Draft Day Sports are console and PC games.</p>
