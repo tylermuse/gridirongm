@@ -1,8 +1,10 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getLastSyncedAt, isCloudSyncAllowed, setCloudSyncEnabled } from '@bs/core/supabase/cloud-saves';
+import { markReturning } from '@/components/home/returning';
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
 import {
   compareCopies, flushLeaguePushes, pullLeagueIndex, pushLeague, pushUnsyncedLeagues, removeCloudLeague, restoreLeague,
@@ -22,12 +24,16 @@ const STATUS_TEXT: Record<CopyStatus, string> = {
 };
 const button = 'rounded-lg px-4 py-2.5 text-sm font-semibold disabled:opacity-60';
 const plain = `${button} border hover:bg-[var(--surface-2)]`;
+const primary = `${button} bg-blue-600 font-bold text-white transition-colors hover:bg-blue-700`;
 const border = { borderColor: 'var(--border)' };
 
 /**
- * Cloud saves on the home page, for a signed-in player: the on/off switch for
- * this device and the leagues on their account, each with what can be done
- * about it. Signed out, it is one line saying what signing in gets you.
+ * Cloud saves on the home page, for a signed-in player: one row with the on/off
+ * switch for this device, then the leagues on their account. A league that needs
+ * a decision (not on this device, or played more recently elsewhere) is always
+ * listed; the ones already up to date here sit behind "Leagues on your account",
+ * so a league does not appear twice on the page. Signed out, it is one line
+ * saying what signing in gets you, and only once there is a league to lose.
  */
 export function CloudLeagues() {
   const router = useRouter();
@@ -39,10 +45,14 @@ export function CloudLeagues() {
   const [message, setMessage] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<{ kind: 'replace' | 'remove'; id: string } | null>(null);
   const [lastSynced, setLastSynced] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
 
   const refresh = useCallback(async () => {
     setLocal(await listLeagues().catch(() => []));
-    setCloud(user ? await pullLeagueIndex() : null);
+    const account = user ? await pullLeagueIndex() : null;
+    setCloud(account);
+    // Signed in on a new device: the leagues to download come first, not the pitch.
+    markReturning('account', !!account?.length);
     setLastSynced(getLastSyncedAt());
   }, [user]);
 
@@ -71,9 +81,12 @@ export function CloudLeagues() {
 
   if (loading) return null;
   if (!user) {
+    if (!local.length) return null;
     return (
-      <p className="mb-8 rounded-xl border bg-[var(--surface)] px-4 py-3 text-sm text-[var(--text-sec)]" style={border}>
-        Your leagues are saved in this browser only. Sign in to keep a copy on your account and carry on from another device.
+      <p className="mb-8 px-1 text-xs text-[var(--text-sec)]">
+        Saved in this browser only.{' '}
+        <Link href="/login" className="font-semibold text-blue-600 underline underline-offset-2">Sign in</Link>
+        {' '}to keep a copy on your account and carry on from another device.
       </p>
     );
   }
@@ -113,54 +126,73 @@ export function CloudLeagues() {
     await refresh();
   };
 
+  const entries = (cloud ?? []).map(entry => ({ entry, status: compareCopies(local.find(l => l.id === entry.id)?.updatedAt, entry.updatedAt) }));
+  // What the player has to decide about is always on the page; the rest is one click away.
+  const waiting = entries.filter(e => e.status === 'account-only' || e.status === 'account-newer');
+  const settled = entries.filter(e => e.status === 'same' || e.status === 'device-newer');
+  const shown = showAll ? entries : waiting;
+
   return (
-    <section className="mb-8 rounded-xl border bg-[var(--surface)] p-4" style={border}>
-      <div className="flex items-start gap-3">
+    <section className="mb-10 rounded-xl border bg-[var(--surface)] px-4 py-3" style={border}>
+      <div className="flex items-center gap-3">
+        <span aria-hidden className="text-lg leading-none">☁️</span>
         <div className="min-w-0 flex-1">
-          <h2 className="font-bold">Cloud saves</h2>
-          <p className="mt-0.5 text-sm text-[var(--text-sec)]">
-            {on
-              ? 'Your leagues are copied to your account a few seconds after each change, so you can carry on from another device.'
-              : 'Off on this device. Your leagues stay in this browser only.'}
+          <h2 className="text-sm font-bold">Cloud saves</h2>
+          <p className="text-xs text-[var(--text-sec)]">
+            {!on
+              ? 'Off on this device. Your leagues stay in this browser only.'
+              : busy === 'sync'
+                ? 'Saving…'
+                : lastSynced
+                  ? `On. Last saved to your account ${new Date(lastSynced).toLocaleString()}.`
+                  : 'On. Your leagues are copied to your account a few seconds after each change.'}
           </p>
-          {on && <p className="mt-1 text-xs text-[var(--text-sec)]">{busy === 'sync' ? 'Saving…' : `Last saved to your account: ${lastSynced ? new Date(lastSynced).toLocaleString() : 'not yet'}`}</p>}
         </div>
         <button onClick={() => void toggle()} disabled={!!busy} role="switch" aria-checked={on} aria-label={on ? 'Turn off cloud saves' : 'Turn on cloud saves'}
-          className="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border disabled:opacity-60" style={{ ...border, background: on ? 'var(--accent)' : 'var(--surface-2)' }}>
+          className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:opacity-60 ${on ? 'bg-blue-500' : 'bg-gray-300'}`}>
           <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-6' : 'translate-x-1'}`} />
         </button>
       </div>
-      {on && local.length > 0 && (
-        <button onClick={() => void syncAll()} disabled={!!busy} className="mt-2 text-xs font-semibold underline disabled:opacity-40">Save all leagues to my account now</button>
-      )}
       {message && <p className="mt-2 text-sm">{message}</p>}
 
-      {cloud && cloud.length > 0 && (
+      {(settled.length > 0 || (on && local.length > 0)) && (
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-blue-600">
+          {settled.length > 0 && (
+            <button onClick={() => setShowAll(v => !v)} aria-expanded={showAll} className="underline underline-offset-2">
+              {showAll ? 'Hide leagues on your account' : `Leagues on your account (${entries.length})`}
+            </button>
+          )}
+          {on && local.length > 0 && (
+            <button onClick={() => void syncAll()} disabled={!!busy} className="underline underline-offset-2 disabled:opacity-40">Save all leagues to my account now</button>
+          )}
+        </div>
+      )}
+
+      {shown.length > 0 && (
         <ul className="mt-3 space-y-2">
-          {cloud.map(entry => {
-            const status = compareCopies(local.find(l => l.id === entry.id)?.updatedAt, entry.updatedAt);
+          {shown.map(({ entry, status }) => {
             const asking = confirming?.id === entry.id ? confirming.kind : null;
             return (
               <li key={entry.id} className="rounded-lg border p-3" style={border}>
                 <div className="flex flex-wrap items-center gap-2">
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1 basis-40">
                     <p className="truncate text-sm font-semibold">{entry.name || programById(entry.userProgramId)?.school}</p>
                     <p className="text-xs text-[var(--text-sec)]">
                       {entry.season} season · {entry.week === 0 ? 'Preseason' : `Week ${entry.week}`} · {STATUS_TEXT[status]}
                     </p>
                   </div>
                   {!asking && (
-                    <>
-                      {status === 'account-only' && <button onClick={() => void restore(entry)} disabled={!!busy} className={`${button} text-white`} style={{ background: 'var(--accent)' }}>{busy === entry.id ? 'Downloading…' : 'Download'}</button>}
-                      {status === 'account-newer' && <button onClick={() => void restore(entry)} disabled={!!busy} className={`${button} text-white`} style={{ background: 'var(--accent)' }}>{busy === entry.id ? 'Downloading…' : 'Use newer copy'}</button>}
+                    <div className="flex w-full gap-2 sm:w-auto">
+                      {status === 'account-only' && <button onClick={() => void restore(entry)} disabled={!!busy} className={primary}>{busy === entry.id ? 'Downloading…' : 'Download'}</button>}
+                      {status === 'account-newer' && <button onClick={() => void restore(entry)} disabled={!!busy} className={primary}>{busy === entry.id ? 'Downloading…' : 'Use newer copy'}</button>}
                       {status === 'device-newer' && <button onClick={() => setConfirming({ kind: 'replace', id: entry.id })} disabled={!!busy} className={plain} style={border}>Use account copy</button>}
                       <button onClick={() => setConfirming({ kind: 'remove', id: entry.id })} disabled={!!busy} className={plain} style={border}>Remove</button>
-                    </>
+                    </div>
                   )}
                 </div>
                 {asking && (
                   <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-                    <p className="min-w-0 flex-1">
+                    <p className="min-w-0 flex-1 basis-56">
                       {asking === 'replace'
                         ? 'This device has newer progress than your account. Replace it with the older account copy? The newer progress will be lost.'
                         : 'Remove this league from your account? The copy on this device is kept.'}
