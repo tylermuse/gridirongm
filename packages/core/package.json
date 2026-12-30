@@ -27,6 +27,8 @@
     "./billing/checkout-events": "./src/billing/checkoutEvents.ts",
     "./podcast": "./src/podcast/index.ts",
     "./speech": "./src/speech/spokenDecimals.ts",
+    "./show/tts": "./src/show/tts.ts",
+    "./show/writer": "./src/show/writer.ts",
     "./supabase/cloud-saves": "./src/supabase/cloudSaves.ts",
     "./supabase/draft-classes": "./src/supabase/draftClasses.ts",
     "./draft-class-handoff": "./src/draftClassHandoff.ts",
