@@ -39,10 +39,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={barlowCondensed.variable} suppressHydrationWarning>
       <head>
-        {/* Dark mode is opt-in (Settings). Runs before paint so a dark-mode player never sees a light flash; it changes <html>, hence suppressHydrationWarning. */}
+        {/* Runs before paint and changes <html>, hence suppressHydrationWarning. Dark mode is opt-in (Settings), so a dark-mode player never sees a light flash; and a browser that holds a league is marked so the front page opens on the leagues, not the pitch. */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{if(localStorage.getItem('${STORAGE_PREFIX}theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();`,
+            __html: `(function(){try{if(localStorage.getItem('${STORAGE_PREFIX}theme')==='dark')document.documentElement.setAttribute('data-theme','dark');if(localStorage.getItem('${STORAGE_PREFIX}returning')==='1'||localStorage.getItem('${STORAGE_PREFIX}league'))document.documentElement.setAttribute('data-returning','');}catch(e){}})();`,
           }}
         />
       </head>

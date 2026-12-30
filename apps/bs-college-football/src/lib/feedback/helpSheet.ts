@@ -102,7 +102,7 @@ CLOUD SAVES
 - Signed in, the home page shows "Cloud saves". While it is on, each league is copied to your account when you create it, a few seconds after a change (simming a whole season is one upload), and when you leave the tab. Leagues made before you signed in are copied when you open the home page. The switch is per device.
 - On another device, sign in and open the home page: leagues on your account are listed under "Cloud saves" with "Download". If the account copy was played more recently than the copy on this device, the button reads "Use newer copy".
 - If this device has newer progress than the account, "Use account copy" asks first, because the newer progress would be lost. Copies are never merged: one replaces the other.
-- "Remove" takes a league off your account only; the copy on this device stays. "Delete" under "Your leagues" deletes the copy on this device only; the account copy stays until removed.
+- Under "Cloud saves", "Leagues on your account" lists them all. "Remove" takes one off the account only; the device copy stays. "Delete" under "Your leagues" deletes only the device copy.
 - "Save all leagues to my account now" uploads every league on this device straight away.
 - If a league shows as not saved, check the connection and that you are signed in, then use "Save all leagues to my account now".
 
