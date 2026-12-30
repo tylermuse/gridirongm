@@ -15,7 +15,8 @@ import { POSITIONS } from '@bs/sport-football/types';
 import namePool from '../data/names.json';
 import { createIdMinter } from './ids';
 import { gaussian, rngFor, withRandom, type Rng } from './random';
-import { CLASS_ADJ, programTalent } from './talent';
+import { CLASS_ADJ, programTalent, squeezeRatings } from './talent';
+import { squeezeTop } from './tuning';
 import { PRIORITY_KEYS, ROSTER_QUOTA, type CollegePlayer, type Program, type Recruit, type RecruitPriority } from './types';
 
 /** Prospects per program in a class: a little more than programs sign, so some go unsigned. */
@@ -75,7 +76,7 @@ const ELITE_LIFT = 1.2;
  * and gives the same ratings both times.
  */
 export function recruitRatings(seed: number, season: number, recruit: Pick<Recruit, 'id' | 'position' | 'talent'>): PlayerRatings {
-  return withRandom(rngFor(seed, season, 0, `recruit:${recruit.id}`), () => generateRatings(recruit.position, recruit.talent));
+  return squeezeRatings(withRandom(rngFor(seed, season, 0, `recruit:${recruit.id}`), () => generateRatings(recruit.position, recruit.talent)), recruit.position);
 }
 
 /**
@@ -127,6 +128,7 @@ export function generateRecruitClass(
     const overall = recruitRatings(seed, season, { id, position, talent }).overall;
     // The shared generators draw from Math.random; lend them this class's rng.
     const rolled = withRandom(rng, () => ({ potential: rollPotential(overall, 18), height: generateHeight(position), weight: generateWeight(position) }));
+    rolled.potential = Math.max(overall, squeezeTop(rolled.potential));
     const read = overall * 0.55 + rolled.potential * 0.45 + gaussian(rng, 0, SCOUTING_NOISE) - (position === 'K' || position === 'P' ? SPECIALIST_PENALTY : 0);
     return { id, firstName, lastName, position, homeState: homeState(rng), ...rolled, talent, overall, read };
   });
