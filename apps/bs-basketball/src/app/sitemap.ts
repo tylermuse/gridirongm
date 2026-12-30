@@ -31,6 +31,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const rosters: MetadataRoute.Sitemap = getLeague2026().teams.map(t => page(`/rosters/2026/${t.slug}`, 0.6, 'monthly'));
   const players: MetadataRoute.Sitemap = getPlayers2026().map(p => page(`/rosters/2026/players/${p.slug}`, 0.5, 'weekly'));
   const tradeTeams: MetadataRoute.Sitemap = getTradeMachineData().teams.map(t => page(`/trade-machine/${t.slug}`, 0.7, 'weekly'));
+  // One playoff-odds page per team; same slugs as the roster pages, rebuilt weekly with the hub.
+  const oddsTeams: MetadataRoute.Sitemap = getLeague2026().teams.map(t => page(`/predictions/${t.slug}`, 0.7, 'weekly'));
 
   return [
     page('/', 1, 'weekly'),
@@ -38,6 +40,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...blog,
     ...landing,
     page('/predictions', 0.9, 'weekly'),
+    ...oddsTeams,
     page('/trade-machine', 0.9, 'weekly'),
     ...tradeTeams,
     page('/player-tiers', 0.8, 'monthly'),

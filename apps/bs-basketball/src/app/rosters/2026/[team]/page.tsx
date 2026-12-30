@@ -10,6 +10,7 @@ import {
   teamOutlook,
 } from '@/lib/content/rosters2026';
 import { Breadcrumbs, ContentFrame, JsonLd, PlayCta, breadcrumbJsonLd } from '@/components/content/ContentBits';
+import { SHARE_IMAGE } from '@/lib/content/shareImage';
 
 export const dynamicParams = false;
 
@@ -29,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = `${t.fullName} 2026-27 Roster, Ratings & Payroll`;
   const description = `The ${t.fullName} 2026-27 roster in BS Hoops: ${t.players.length} players led by ${lead}, with overall and potential ratings, ages, contracts, a ${money(t.payroll)} payroll and cap outlook.`;
   const url = `${SITE}/rosters/2026/${t.slug}`;
-  return { title, description, alternates: { canonical: url }, openGraph: { title, description, url } };
+  return { title, description, alternates: { canonical: url }, openGraph: { title, description, url, images: [SHARE_IMAGE] } };
 }
 
 export default async function TeamRosterPage({ params }: Props) {
@@ -209,6 +210,7 @@ export default async function TeamRosterPage({ params }: Props) {
           ))}
           <Link href="/rosters/2026" className="text-sm px-3 py-1.5 rounded-full font-semibold text-[var(--accent)]">All 30 teams →</Link>
           <Link href={`/trade-machine/${t.slug}`} className="text-sm px-3 py-1.5 rounded-full font-semibold text-[var(--accent)]">{t.name} trade machine →</Link>
+          <Link href={`/predictions/${t.slug}`} className="text-sm px-3 py-1.5 rounded-full font-semibold text-[var(--accent)]">{t.name} playoff odds →</Link>
         </div>
       </section>
     </ContentFrame>
