@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
+import { SHARE_IMAGE } from '@/lib/content/shareImage';
 import ReferenceChrome from '@/components/reference/ReferenceChrome';
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import {
@@ -37,7 +38,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title,
     description,
-    openGraph: { title, description, url: `https://bs-football.com/rosters/${era}/${team}` },
+    openGraph: { title, description, url: `https://bs-football.com/rosters/${era}/${team}`, images: [SHARE_IMAGE] },
     alternates: { canonical: `https://bs-football.com/rosters/${era}/${team}` },
   };
 }

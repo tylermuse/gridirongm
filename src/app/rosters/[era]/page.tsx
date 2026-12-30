@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
+import { SHARE_IMAGE } from '@/lib/content/shareImage';
 import ReferenceChrome from '@/components/reference/ReferenceChrome';
 import { listEras, getEraMeta, getTeams } from '@/lib/data/referenceRosters';
 
@@ -20,7 +21,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title,
     description: meta.blurb,
-    openGraph: { title, description: meta.blurb, url: `https://bs-football.com/rosters/${era}` },
+    openGraph: { title, description: meta.blurb, url: `https://bs-football.com/rosters/${era}`, images: [SHARE_IMAGE] },
     alternates: { canonical: `https://bs-football.com/rosters/${era}` },
   };
 }
