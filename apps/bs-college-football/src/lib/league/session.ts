@@ -4,7 +4,7 @@
  * random seed, the clock and storage are supplied here.
  */
 import { STORAGE_PREFIX } from '../config';
-import { cancelLeaguePush } from './cloud';
+import { cancelLeaguePush, scheduleLeaguePush } from './cloud';
 import type { CoachesFile } from './coaches';
 import { createLeague, type RosterFile } from './createLeague';
 import { deleteLeague, loadLeague, saveLeague } from './db';
@@ -31,6 +31,8 @@ export async function startLeague(userProgramId: string): Promise<LeagueState> {
   const [roster, coaches] = await Promise.all([loadRoster(), loadCoaches()]);
   const league = createLeague({ seed, userProgramId, roster, coaches, now: Date.now() });
   await saveLeague(league);
+  // On the account from the start, not only after the first week is played. A no-op when signed out.
+  scheduleLeaguePush(league);
   localStorage.setItem(CURRENT_LEAGUE_KEY, league.meta.id);
   window.dispatchEvent(new Event(CHANGE_EVENT));
   return league;
