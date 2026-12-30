@@ -35,10 +35,18 @@ describe('market value by position, at the rating of a real starter', () => {
     expect(market('DL', 84, 'EDGE')).toBeGreaterThan(27); // edge: $32M
   });
 
+  it('veteran corners and linebackers rated in the 60s ask near their real deals', () => {
+    expect(estimateSalary(74, 'CB', 28, 74)).toBeGreaterThan(18);  // Denzel Ward, $20.1M
+    expect(estimateSalary(63, 'CB', 28, 63)).toBeGreaterThan(9);   // Taron Johnson, $10.3M
+    expect(estimateSalary(69, 'LB', 26, 69)).toBeGreaterThan(10.5); // Patrick Queen, $13.7M
+    expect(estimateSalary(76, 'LB', 28, 76)).toBeGreaterThan(14);  // Roquan Smith, $20M
+    expect(estimateSalary(75, 'LB', 27, 75)).toBeLessThan(17);     // Devin Lloyd, $14M
+  });
+
   it('depth stays cheap', () => {
     for (const pos of ['CB', 'WR', 'S', 'TE', 'LB'] as Position[]) expect(market(pos, 50)).toBeLessThan(3);
     // A raw prospect's upside adds at most 35% to what he is worth today.
-    expect(estimateSalary(47, 'CB', 22, 65)).toBeLessThan(2);
+    expect(estimateSalary(47, 'CB', 22, 65)).toBeLessThan(2.5);
   });
 
   it('never goes down as the rating goes up', () => {
@@ -54,8 +62,8 @@ describe('re-signing ask', () => {
     const porter = player('porter', 'CB', 65, 25, 69);
     const roster = [player('cb1', 'CB', 72), porter, player('cb3', 'CB', 60), player('cb4', 'CB', 55)];
     const ask = computeResigningEntry(porter, team, roster, 2026).askingSalary;
-    expect(ask).toBeGreaterThanOrEqual(11);
-    expect(ask).toBeLessThanOrEqual(17);
+    expect(ask).toBeGreaterThanOrEqual(12);
+    expect(ask).toBeLessThanOrEqual(18);
   });
 
   it('a third corner or receiver is a starter, not marked-down depth', () => {

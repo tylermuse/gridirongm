@@ -122,19 +122,24 @@ export function maxReasonableAAV(overall: number, position?: Position, capInflat
  *   TE       71 / $13M   63 / $9M    55 / $5M    49 / $2M
  *   S        80 / $18M   71 / $13M   63 / $6M    55 / $2M
  *
- * The points sit about 6% under those figures between 60 and 85 OVR: priced at the full figure, league payroll
- * ran about 5% higher after four simulated seasons and pushed most teams over the cap. LB was already
- * re-calibrated this way and is unchanged. Position ceilings still apply on top.
+ * Most points sit about 6% under those figures between 60 and 85 OVR: priced at the full figure, league payroll
+ * ran about 5% higher after four simulated seasons and pushed most teams over the cap.
+ *
+ * CB and LB are the exception (Tyler 12/30: still under real deals). Rank alone underprices their veterans: the
+ * file rates many well-paid starters in the high 50s and 60s (Quay Walker 63 / $13.5M, Patrick Queen 69 / $13.7M,
+ * Carlton Davis 63 / $18M), so between 55 and 75 these two sit halfway between the rank fit and what veterans
+ * (27+) at that rating are really paid: CB 57 / $8.5M, 62 / $10M, 67 / $18.6M; LB 57 / $4.2M, 67 / $10.2M.
+ * Position ceilings still apply on top.
  */
 type CurvePoints = readonly (readonly [number, number])[];
 const MIN = LEAGUE_MINIMUM_SALARY;
 const OL_CURVE: CurvePoints = [[40, MIN], [45, 1.1], [50, 1.7], [55, 4.2], [60, 9], [65, 15], [70, 18.5], [75, 20.5], [80, 23.5], [85, 26], [90, 29.5], [99, 30]];
 const MARKET_CURVE: Record<string, CurvePoints> = {
   WR: [[40, MIN], [50, 1.3], [55, 2.5], [60, 6.5], [65, 15], [70, 20.5], [75, 25.5], [80, 29], [85, 33], [90, 39], [99, 41]],
-  CB: [[40, MIN], [50, 1.3], [55, 2.2], [60, 4.5], [65, 11], [70, 15], [75, 18.5], [80, 21.5], [85, 25.5], [90, 31], [99, 32]],
+  CB: [[40, MIN], [50, 1.5], [55, 3.5], [60, 7], [65, 13], [70, 17.5], [75, 20.5], [80, 23.5], [85, 27.5], [90, 31], [99, 32]],
   TE: [[40, MIN], [45, 1.1], [50, 2.2], [55, 4.5], [60, 7], [65, 10], [70, 12], [75, 14.5], [80, 16.5], [85, 18.5], [99, 20]],
   S: [[40, MIN], [50, 1.3], [55, 1.8], [60, 3.5], [65, 6.5], [70, 11], [75, 14], [80, 17], [85, 20.5], [99, 25]],
-  LB: [[40, MIN], [55, 2], [65, 6], [75, 13], [85, 20], [99, 23]],
+  LB: [[40, MIN], [50, 1.4], [55, 2.5], [60, 5], [65, 8.5], [70, 11.5], [75, 14], [80, 17], [85, 20], [99, 23]],
   EDGE: [[40, MIN], [50, 1.3], [55, 2.2], [60, 4.5], [65, 11.5], [70, 17], [75, 23], [80, 27.5], [85, 31], [90, 41], [95, 45], [99, 46]],
   DT: [[40, MIN], [45, 1.2], [50, 3], [55, 6], [60, 12], [65, 17.5], [70, 22], [75, 26.5], [80, 29], [99, 32]],
   // DL with no sub-position: the whole line ranked together.
