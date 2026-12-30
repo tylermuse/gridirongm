@@ -1,0 +1,57 @@
+'use client';
+
+import { useLeagueStore } from '@/lib/store/leagueStore';
+import { REGULAR_SEASON_WEEKS } from '@/lib/league/types';
+
+/** Where the season stands, the next game, and the buttons that move it on. Shown at the top of every league page. */
+export function SeasonBar() {
+  const league = useLeagueStore(s => s.league);
+  const index = useLeagueStore(s => s.index);
+  const sim = useLeagueStore(s => s.sim);
+  const simming = useLeagueStore(s => s.simming);
+  if (!league || !index) return null;
+
+  const me = league.meta.userProgramId;
+  const standing = index.standingByProgram.get(me);
+  const record = `${standing?.wins ?? 0}-${standing?.losses ?? 0}`;
+  const done = league.meta.week >= REGULAR_SEASON_WEEKS;
+  const nextWeek = league.meta.week + 1;
+  const next = index.gamesByWeek.get(nextWeek)?.find(g => g.homeId === me || g.awayId === me);
+  const last = [...(index.gamesByProgram.get(me) ?? [])].reverse().find(g => g.played);
+  const name = (id: string) => index.programsById.get(id)?.school ?? '';
+
+  let nextText = 'Open week';
+  if (next) nextText = next.homeId === me ? `vs ${name(next.awayId)}` : `at ${name(next.homeId)}`;
+  let lastText = '';
+  if (last) {
+    const home = last.homeId === me;
+    const us = home ? last.homeScore : last.awayScore, them = home ? last.awayScore : last.homeScore;
+    lastText = `Last game: ${us > them ? 'won' : 'lost'} ${us}-${them} ${home ? 'vs' : 'at'} ${name(home ? last.awayId : last.homeId)}`;
+  }
+
+  return (
+    <section className="mb-6 rounded-xl border bg-[var(--surface)] p-4" style={{ borderColor: 'var(--border)' }}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-bold uppercase tracking-wide text-[var(--text-sec)]">
+            {done ? 'Regular season complete' : `Week ${nextWeek} of ${REGULAR_SEASON_WEEKS}`} · {record}
+          </p>
+          <p className="truncate text-lg font-extrabold">{done ? 'The postseason is not built yet' : nextText}</p>
+          {lastText && <p className="truncate text-sm text-[var(--text-sec)]">{lastText}</p>}
+        </div>
+        {!done && (
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => void sim()} disabled={simming}
+              className="rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60" style={{ background: 'var(--accent)' }}>
+              {simming ? 'Simulating…' : 'Sim week'}
+            </button>
+            <button onClick={() => void sim(true)} disabled={simming}
+              className="rounded-lg border px-4 py-2.5 text-sm font-semibold hover:bg-[var(--surface-2)] disabled:opacity-60" style={{ borderColor: 'var(--border)' }}>
+              Sim to end of season
+            </button>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

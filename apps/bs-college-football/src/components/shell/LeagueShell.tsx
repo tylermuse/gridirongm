@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { openFeedback } from '@bs/core/feedback/client';
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
+import { SeasonBar } from '@/components/league/SeasonBar';
 import { useLeagueStore } from '@/lib/store/leagueStore';
 
 /** Pages in the league. Each step of the build adds its own here. */
@@ -111,6 +112,7 @@ export function LeagueShell({ children }: { children: ReactNode }) {
           <div className="min-w-0 flex-1">{programCard}</div>
         </div>
         {error && <p className="mb-4 rounded-lg px-3 py-2 text-sm" style={{ background: 'var(--surface-2)', color: 'var(--red)' }}>{error}</p>}
+        <SeasonBar />
         {children}
       </div>
 

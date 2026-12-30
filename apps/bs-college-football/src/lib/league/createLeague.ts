@@ -201,6 +201,7 @@ export function createLeague(options: CreateLeagueOptions): LeagueState {
     programs, standings, players, playerSeasonStats: [],
     // Its own stream, so the schedule does not depend on how many numbers the rosters drew.
     games: buildSchedule(programs, season, rngFor(options.seed, season, 0, 'schedule')),
+    boxScores: [],
   };
 }
 

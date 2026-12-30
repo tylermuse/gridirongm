@@ -17,7 +17,7 @@ export default function RosterPage() {
     <>
       <h1 className="text-2xl font-extrabold tracking-tight">Roster</h1>
       <p className="mt-1 text-sm text-[var(--text-sec)]">
-        {mine.length} players, best first at each position. {real} are from the real roster. Games are not built yet.
+        {mine.length} players, best first at each position. The top of each list dresses for games; an injured player sits out. {real} are from the real roster.
       </p>
       <div className="mt-6 space-y-6">
         {POSITIONS.map(position => {
@@ -42,7 +42,14 @@ export default function RosterPage() {
                   <tbody>
                     {players.map(p => (
                       <tr key={p.id} className="border-t" style={{ borderColor: 'var(--border)' }}>
-                        <td className="px-3 py-2 font-semibold">{p.firstName} {p.lastName}</td>
+                        <td className="px-3 py-2 font-semibold">
+                          {p.firstName} {p.lastName}
+                          {p.injury && p.injury.weeksLeft > 0 && (
+                            <span className="ml-2 whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-semibold" style={{ background: 'var(--surface-2)', color: 'var(--red)' }}>
+                              {p.injury.type} · out {p.injury.weeksLeft} wk
+                            </span>
+                          )}
+                        </td>
                         <td className="px-3 py-2 text-[var(--text-sec)]">{p.subPosition ?? p.position}</td>
                         <td className="px-3 py-2">{p.classYear}</td>
                         <td className="px-3 py-2 text-[var(--text-sec)]">{p.height} / {p.weight}</td>

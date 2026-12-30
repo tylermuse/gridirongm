@@ -18,3 +18,11 @@ export const isIndependent = (conference: string) => /independent/i.test(confere
 export const NON_CONFERENCE_WEEKS = 4;
 /** Rivalry games go in these weeks where both teams are free, first choice first. */
 export const RIVALRY_WEEKS: readonly number[] = [14, 13];
+
+/** Chance a player who dressed is hurt in a game. About two players a team every three games (tune). */
+export const INJURY_CHANCE_PER_GAME = 0.014;
+/** What he hurt and how long he is out: [type, fewest weeks, most weeks, relative chance] (tune). */
+export const INJURY_TYPES: readonly [string, number, number, number][] = [
+  ['Ankle sprain', 1, 3, 24], ['Hamstring', 1, 4, 18], ['Shoulder', 1, 5, 14], ['Concussion', 1, 3, 12],
+  ['Knee sprain', 2, 6, 12], ['Wrist', 1, 4, 8], ['Foot', 3, 8, 6], ['Torn knee ligament', 10, 14, 4], ['Broken collarbone', 6, 10, 2],
+];

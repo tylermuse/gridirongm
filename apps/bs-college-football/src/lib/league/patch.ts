@@ -32,6 +32,7 @@ export function applyPatch(state: LeagueState, patch: LeaguePatch): LeagueState 
     players,
     playerSeasonStats: upsert(state.playerSeasonStats, patch.playerSeasonStats, s => `${s.playerId}|${s.season}`),
     games: upsert(state.games, patch.games, g => g.id),
+    boxScores: upsert(state.boxScores, patch.boxScores, b => b.id),
   };
 }
 
@@ -45,6 +46,7 @@ export function mergePatches(a: LeaguePatch, b: LeaguePatch): LeaguePatch {
     players: rows(a.players, b.players, p => p.id),
     playerSeasonStats: rows(a.playerSeasonStats, b.playerSeasonStats, s => `${s.playerId}|${s.season}`),
     games: rows(a.games, b.games, g => g.id),
+    boxScores: rows(a.boxScores, b.boxScores, x => x.id),
     deletePlayers: a.deletePlayers || b.deletePlayers ? [...(a.deletePlayers ?? []), ...(b.deletePlayers ?? [])] : undefined,
   };
 }

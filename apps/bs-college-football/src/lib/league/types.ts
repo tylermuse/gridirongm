@@ -5,7 +5,7 @@
  * cloud snapshot serializes. Modules under lib/league use relative imports
  * only, so the root test suite can load them.
  */
-import type { PersonalityTrait, PlayerRatings, PlayerStats, Position, SubPosition } from '@bs/sport-football/types';
+import type { PersonalityTrait, PlayerRatings, PlayerStats, Position, ScoringPlay, SubPosition } from '@bs/sport-football/types';
 
 export type ClassYear = 'FR' | 'SO' | 'JR' | 'SR';
 export const CLASS_YEARS: readonly ClassYear[] = ['FR', 'SO', 'JR', 'SR'];
@@ -78,7 +78,27 @@ export interface Standing {
 /** Only non-zero stat fields are stored. */
 export type PlayerSeasonStats = { playerId: string; season: number; teamId: string } & Partial<PlayerStats>;
 
-/** One scheduled game. */
+/** A game's leader in one category: [playerId, category, yards, touchdowns]. */
+export type GameLeader = [string, 'pass' | 'rush' | 'rec', number, number];
+
+/** One side's compact line, kept for every played game. */
+export interface GameTeamLine {
+  passYards: number;
+  rushYards: number;
+  interceptions: number;
+  leaders: GameLeader[];
+}
+
+/** The full record of a game: every player's line and the scoring summary. Kept only for the user's games (about 15 KB each). */
+export interface BoxScore {
+  /** The game's id. */
+  id: string;
+  season: number;
+  playerStats: Record<string, Partial<PlayerStats>>;
+  scoringPlays: ScoringPlay[];
+}
+
+/** One scheduled game. Once played it also holds the score and each side's compact line. */
 export interface Game {
   id: string;
   season: number;
@@ -93,6 +113,8 @@ export interface Game {
   played: boolean;
   homeScore: number;
   awayScore: number;
+  home?: GameTeamLine;
+  away?: GameTeamLine;
 }
 
 export type LeaguePhase = 'preseason' | 'regular' | 'postseason' | 'offseason';
@@ -127,6 +149,7 @@ export interface LeagueState {
   players: CollegePlayer[];
   playerSeasonStats: PlayerSeasonStats[];
   games: Game[];
+  boxScores: BoxScore[];
 }
 
 /**
@@ -143,6 +166,7 @@ export interface LeaguePatch {
   players?: CollegePlayer[];
   playerSeasonStats?: PlayerSeasonStats[];
   games?: Game[];
+  boxScores?: BoxScore[];
   /** Ids of players to remove for good (graduated, cut). Their stat rows stay. */
   deletePlayers?: string[];
 }
@@ -163,3 +187,13 @@ export const ROSTER_QUOTA: Record<Position, number> = {
 /** 12 games in 14 weeks, so every program has two open weeks. */
 export const REGULAR_SEASON_WEEKS = 14;
 export const GAMES_PER_PROGRAM = 12;
+
+/**
+ * Players per position who dress for a game: the two-deep the sim is handed
+ * (BUILD-SPEC decision 13). The sim averages line play over every lineman it
+ * is given and writes a stat line for every player it is given, so it never
+ * gets all 85.
+ */
+export const DRESSED_QUOTA: Record<Position, number> = {
+  QB: 2, RB: 4, WR: 7, TE: 3, OL: 8, DL: 8, LB: 6, CB: 5, S: 4, K: 1, P: 1,
+};

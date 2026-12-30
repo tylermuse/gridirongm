@@ -14,7 +14,8 @@ import { create } from 'zustand';
 import { saveChanges } from '../league/db';
 import { applyPatch } from '../league/patch';
 import { loadCurrentLeague } from '../league/session';
-import type { CollegePlayer, Game, LeaguePatch, LeagueState, Program } from '../league/types';
+import { simWeek } from '../league/simWeek';
+import type { CollegePlayer, Game, LeaguePatch, LeagueState, PlayerSeasonStats, Program, Standing } from '../league/types';
 
 export interface LeagueIndex {
   playersById: Map<string, CollegePlayer>;
@@ -25,6 +26,10 @@ export interface LeagueIndex {
   gamesByWeek: Map<number, Game[]>;
   /** This season's games by program, in week order. */
   gamesByProgram: Map<string, Game[]>;
+  /** This season's standing per program. */
+  standingByProgram: Map<string, Standing>;
+  /** This season's stat line per player. */
+  statsByPlayer: Map<string, PlayerSeasonStats>;
 }
 
 export function buildIndex(league: LeagueState): LeagueIndex {
@@ -43,7 +48,12 @@ export function buildIndex(league: LeagueState): LeagueIndex {
     gamesByProgram.get(game.homeId)?.push(game);
     gamesByProgram.get(game.awayId)?.push(game);
   }
-  return { playersById, rosterByProgram, programsById: new Map(league.programs.map(p => [p.id, p])), gamesByWeek, gamesByProgram };
+  const season = league.meta.season;
+  return {
+    playersById, rosterByProgram, programsById: new Map(league.programs.map(p => [p.id, p])), gamesByWeek, gamesByProgram,
+    standingByProgram: new Map(league.standings.filter(s => s.season === season).map(s => [s.programId, s])),
+    statsByPlayer: new Map(league.playerSeasonStats.filter(s => s.season === season).map(s => [s.playerId, s])),
+  };
 }
 
 interface LeagueStore {
@@ -56,6 +66,10 @@ interface LeagueStore {
   load: () => Promise<void>;
   /** Save a change, then show it. Rejects, and changes nothing on screen, if the save fails. */
   commit: (patch: LeaguePatch) => Promise<void>;
+  /** True while weeks are being simulated. */
+  simming: boolean;
+  /** Play one week, or every remaining week of the regular season. Each week is saved before the next starts. */
+  sim: (toEnd?: boolean) => Promise<void>;
   /** Forget the open league (after it is deleted or another is opened). */
   reset: () => void;
 }
@@ -63,7 +77,7 @@ interface LeagueStore {
 export const SAVE_FAILED = 'That change could not be saved. Your browser may be out of space or blocking storage for this site.';
 
 export const useLeagueStore = create<LeagueStore>((set, get) => ({
-  league: null, index: null, status: 'idle', error: null,
+  league: null, index: null, status: 'idle', error: null, simming: false,
 
   load: async () => {
     if (get().status === 'loading') return;
@@ -91,6 +105,24 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     }
     const next = applyPatch(league, stamped);
     set({ league: next, index: buildIndex(next), error: null });
+  },
+
+  sim: async (toEnd = false) => {
+    if (get().simming) return;
+    set({ simming: true });
+    try {
+      for (;;) {
+        const league = get().league;
+        const result = league && simWeek(league);
+        if (!result) break;
+        await get().commit(result.patch);
+        if (!toEnd) break;
+      }
+    } catch {
+      // commit has already put the message on screen; stop here with the last saved week showing.
+    } finally {
+      set({ simming: false });
+    }
   },
 
   reset: () => set({ league: null, index: null, status: 'idle', error: null }),
