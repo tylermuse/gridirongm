@@ -4,30 +4,32 @@
  * Four steps, each one call to advanceOffseason and each its own phase, so a
  * league reloaded mid-offseason resumes where it was:
  *
- *   offseason ─ departures ─▶ departures ─ development ─▶ development
- *             ─ incoming class ─▶ incoming ─ new season ─▶ preseason
+ *   offseason ─ departures ─▶ departures ─ portal opens ─▶ portal (ten days)
+ *             ─ development ─▶ development ─ signing day ─▶ incoming
+ *             ─ new season ─▶ preseason
  *
- * Awards were handed out when the champion was crowned. Until recruiting
- * exists, the incoming class is placeholderClass(): generated freshmen who
- * fill each program's position quotas at its talent level. Recruiting replaces
- * that one function.
+ * Awards were handed out when the champion was crowned. The incoming class is
+ * the recruiting class: signingDay() signs it and turns it into freshmen.
  */
 import { applyPatch, mergePatches } from './patch';
+import { coachOf, coachingBonus, runCarousel, staffOf, takeJob, teachingScore } from './coaches';
+import { defaultRetention } from './nil';
+import { PORTAL_DAYS, openPortal, portalDay } from './portal';
 import { openRecruiting } from './recruiting';
 import { generateRecruitClass } from './recruits';
+import { signingDay } from './signing';
 import { POSITION_WEIGHTS, recalculateOvr } from '@bs/sport-football/players/ratings';
-import { POSITIONS, backfillTeamSubPositions, type PlayerRatings, type Position } from '@bs/sport-football/types';
+import { POSITIONS, type PlayerRatings, type Position } from '@bs/sport-football/types';
 import { awardScore } from './awards';
-import { depthChartOf, generateFreshman } from './createLeague';
-import { createIdMinter } from './ids';
+import { depthChartOf } from './createLeague';
 import { gaussian, rngFor, type Rng } from './random';
 import { buildSchedule } from './schedule';
 import {
   DEVELOPMENT_GAIN, DEVELOPMENT_JUMP, DEVELOPMENT_STALL_CHANCE, DRAFT_EXPORT_SIZE, DRAFT_GRADE_SPECIALIST_CAP, DRAFT_GRADE_WEIGHTS, DRAFT_SLOTS,
-  FIFTH_YEAR_RETURN, GAME_HISTORY_SEASONS, LEAVE_SPORT_CHANCE, PRESTIGE_MAX_STEP, declareChance,
+  GAME_HISTORY_SEASONS, fifthYearReturn, LEAVE_SPORT_CHANCE, PRESTIGE_MAX_STEP, declareChance,
 } from './tuning';
 import {
-  CLASS_YEARS, ROSTER_QUOTA,
+  CLASS_YEARS,
   type ClassYear, type CollegePlayer, type HistoryRow, type LeagueMeta, type LeaguePatch, type LeagueState, type OffseasonSummary,
   type PlayerSeasonStats, type Program, type Standing,
 } from './types';
@@ -36,8 +38,9 @@ import {
 export function nextOffseasonLabel(meta: LeagueMeta): string | null {
   switch (meta.phase) {
     case 'offseason': return 'Departures';
-    case 'departures': return 'Player development';
-    case 'development': return 'Incoming class';
+    case 'departures': return 'Transfer portal opens';
+    case 'portal': return meta.portal && !meta.portal.closed ? `Portal day ${meta.portal.day + 1} of ${PORTAL_DAYS}` : 'Player development';
+    case 'development': return 'Signing day';
     case 'incoming': return `Start the ${meta.season + 1} season`;
     default: return null;
   }
@@ -85,6 +88,7 @@ function departures(state: LeagueState, rng: Rng): LeaguePatch {
   const grades = draftGrades(state);
   const draftRank = new Map([...grades].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([id], i) => [id, i + 1]));
 
+  const fifth = fifthYearReturn(meta, state.history.filter(h => h.season < season).length);
   const leaving = new Map<string, 'draft' | 'graduated' | 'left'>();
   for (const p of state.players) {
     if (!p.teamId) continue;
@@ -92,7 +96,7 @@ function departures(state: LeagueState, rng: Rng): LeaguePatch {
     const draftable = rank <= DRAFT_SLOTS;
     if (p.classYear === 'GR') leaving.set(p.id, draftable ? 'draft' : 'graduated');
     else if (draftable && rng() < declareChance(rank)) leaving.set(p.id, 'draft');
-    else if (p.classYear === 'SR' && rng() >= FIFTH_YEAR_RETURN) leaving.set(p.id, 'graduated');
+    else if (p.classYear === 'SR' && rng() >= fifth) leaving.set(p.id, 'graduated');
     else if (rng() < LEAVE_SPORT_CHANCE) leaving.set(p.id, 'left');
   }
 
@@ -135,9 +139,13 @@ function departures(state: LeagueState, rng: Rng): LeaguePatch {
   };
   left.sort((a, b) => b.overall - a.overall);
   void programsById;
+  // The coaching carousel: firings, retirements, hires, and any job offers for the player.
+  const carousel = runCarousel({ ...state, programs }, history.records, rngFor(meta.seed, season, 0, 'carousel'));
+  // Winter: the coach's players ask for NIL money. His staff pays the best first; he can change that before the portal opens.
+  const retained = defaultRetention(state, state.players.filter(p => p.teamId && !leaving.has(p.id)));
   return {
-    meta: { ...meta, phase: 'departures', offseason: { season, left, developed: [], arrived: [] } },
-    programs, players: kept, deletePlayers, deletePlayerStats, history: [history],
+    meta: { ...meta, phase: 'departures', offseason: { season, left, developed: [], arrived: [] }, coach: carousel.coach, carousel: { season, moves: carousel.moves } },
+    programs: carousel.programs, players: [...kept, ...retained], deletePlayers, deletePlayerStats, history: [history],
   };
 }
 
@@ -165,10 +173,14 @@ function development(state: LeagueState, rng: Rng): LeaguePatch {
   const { meta } = state;
   const developed: OffseasonSummary['developed'] = [];
   const players: CollegePlayer[] = [];
+  // Coaches get their own stream of random numbers, so they do not disturb the rest of development.
+  const coachRng = rngFor(meta.seed, meta.season, 0, 'coaching');
+  const staffs = new Map(state.programs.map(program => [program.id, staffOf(state, program)]));
   for (const p of state.players) {
     if (!p.teamId) continue;
     const next = CLASS_YEARS[Math.min(CLASS_YEARS.length - 1, CLASS_YEARS.indexOf(p.classYear) + 1)];
-    const gain = developmentGain(rng, next, p.ratings.overall, p.potential);
+    const staff = staffs.get(p.teamId);
+    const gain = developmentGain(rng, next, p.ratings.overall, p.potential) + (staff ? coachingBonus(coachRng, teachingScore(staff, p.position)) : 0);
     const ratings = { ...p.ratings } as unknown as Record<string, number>;
     const weights = POSITION_WEIGHTS[p.position] as Record<string, number>;
     for (const key of RATING_KEYS) if ((weights[key] ?? 0) > 0 || key === 'stamina') ratings[key] = Math.max(20, Math.min(99, ratings[key] + gain));
@@ -184,36 +196,12 @@ function development(state: LeagueState, rng: Rng): LeaguePatch {
   return { meta: { ...meta, phase: 'development', offseason: { ...meta.offseason!, developed } }, players };
 }
 
-/**
- * The incoming class until recruiting exists: each program gets generated
- * freshmen to fill its position quotas, at the level its prestige earns.
- */
-export function placeholderClass(state: LeagueState, rng: Rng, nextId: number): { players: CollegePlayer[]; nextId: number } {
-  const ids = createIdMinter(nextId);
-  const roster = new Map<string, CollegePlayer[]>(state.programs.map(p => [p.id, []]));
-  for (const p of state.players) if (p.teamId) roster.get(p.teamId)?.push(p);
-  const players: CollegePlayer[] = [];
-  for (const program of state.programs) {
-    const mine = roster.get(program.id)!;
-    const taken = new Set(mine.map(p => `${p.firstName} ${p.lastName}`));
-    const arrivals: CollegePlayer[] = [];
-    for (const position of POSITIONS) {
-      const have = mine.filter(p => p.position === position).length;
-      for (let i = have; i < ROSTER_QUOTA[position]; i++) arrivals.push(generateFreshman(rng, ids, program, position, taken));
-    }
-    // Sub-positions are split within the whole roster, so label the newcomers alongside the players already there.
-    const whole = [...mine.map(p => ({ ...p })), ...arrivals];
-    backfillTeamSubPositions(whole);
-    players.push(...whole.slice(mine.length));
-  }
-  return { players, nextId: ids.counter };
-}
-
+/** Signing day: the recruiting class signs and becomes next season's freshmen. */
 function incoming(state: LeagueState, rng: Rng): LeaguePatch {
   const { meta } = state;
-  const { players, nextId } = placeholderClass(state, rng, meta.nextId);
+  const { players, deleteRecruits, summary, nextId } = signingDay(state, rng);
   const arrived = players.filter(p => p.teamId === meta.userProgramId).sort((a, b) => b.ratings.overall - a.ratings.overall).map(p => p.id);
-  return { meta: { ...meta, phase: 'incoming', nextId, offseason: { ...meta.offseason!, arrived } }, players };
+  return { meta: { ...meta, phase: 'incoming', nextId, offseason: { ...meta.offseason!, arrived, signing: summary } }, players, deleteRecruits };
 }
 
 function newSeason(state: LeagueState): LeaguePatch {
@@ -253,7 +241,8 @@ function newSeason(state: LeagueState): LeaguePatch {
   const recruiting = generateRecruitClass(meta.seed, season, programs, state.players, meta.nextId);
   const patch: LeaguePatch = {
     meta: {
-      ...meta, season, week: 0, phase: 'preseason', postseason: undefined, nextId: recruiting.nextId,
+      ...meta, season, week: 0, phase: 'preseason', postseason: undefined, portal: undefined, nextId: recruiting.nextId,
+      coach: meta.coach ? { ...meta.coach, offers: [], fired: undefined } : undefined,
       offseason: meta.offseason ? { ...meta.offseason, prestige: userPrestige } : undefined,
     },
     programs, standings, players: healed, deleteBoxScores, deleteGames, deletePlayers, deletePlayerStats,
@@ -274,7 +263,17 @@ export function advanceOffseason(state: LeagueState): OffseasonStep | null {
   const rng = (tag: string) => rngFor(meta.seed, meta.season, 0, tag);
   switch (meta.phase) {
     case 'offseason': return { label, patch: departures(state, rng('departures')) };
-    case 'departures': return { label, patch: development(state, rng('development')) };
+    case 'departures': {
+      // A fired coach who has not chosen takes the best job on offer.
+      const coach = coachOf(state);
+      const moved = coach.fired && coach.offers.length ? takeJob(state, coach.offers[0]) : null;
+      if (moved && 'patch' in moved) {
+        const after = applyPatch(state, moved.patch);
+        return { label, patch: mergePatches(moved.patch, openPortal(after, rngFor(after.meta.seed, after.meta.season, 0, 'portal'))) };
+      }
+      return { label, patch: openPortal(state, rng('portal')) };
+    }
+    case 'portal': return { label, patch: meta.portal && !meta.portal.closed ? portalDay(state) : development(state, rng('development')) };
     case 'development': return { label, patch: incoming(state, rng('incoming')) };
     default: return { label, patch: newSeason(state) };
   }

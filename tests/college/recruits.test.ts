@@ -173,10 +173,10 @@ describe('saving', () => {
     for (;;) { const r = simWeek(state); if (!r) break; state = applyPatch(state, r.patch); }
     for (let i = 0; i < 10; i++) { const s = advancePostseason(state); if (!s) break; state = applyPatch(state, s.patch); }
     // Recruiting changes who is after a prospect, never the prospect himself.
-    const core = (r: Recruit) => ({ ...r, considering: [], committedTo: null });
+    const core = (r: Recruit) => ({ ...r, considering: [], committedTo: null, flippedFrom: undefined });
     expect(state.recruits.map(core)).toEqual(cls.map(core));
     const t0 = performance.now();
-    for (let i = 0; i < 6; i++) { const s = advanceOffseason(state); if (!s) break; state = applyPatch(state, s.patch); }
+    for (let i = 0; i < 20; i++) { const s = advanceOffseason(state); if (!s) break; state = applyPatch(state, s.patch); }
     expect(state.meta.season).toBe(league.meta.season + 1);
     const old = new Set(cls.map(r => r.id));
     expect(state.recruits).toHaveLength(cls.length);

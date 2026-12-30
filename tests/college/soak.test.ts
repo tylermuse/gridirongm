@@ -51,8 +51,13 @@ function soak(seed: number) {
     checkLeague(state, `${tag} preseason`, bad);
     for (const program of state.programs) {
       const size = state.players.filter(p => p.teamId === program.id).length;
-      if (size !== 85) bad.push(`${tag}: ${program.id} starts with ${size}`);
-      for (const pos of POSITIONS) if (program.depthChart[pos].length !== ROSTER_QUOTA[pos]) bad.push(`${tag}: ${program.id} ${pos} ${program.depthChart[pos].length}`);
+      // A recruited class does not land exactly on every quota: a program keeps its commitments and lives with being a
+      // little long at one position and short at another, but never too short to dress a team.
+      if (size > 85 || size < 83) bad.push(`${tag}: ${program.id} starts with ${size}`);
+      for (const pos of POSITIONS) {
+        const n = program.depthChart[pos].length;
+        if (n < Math.max(DRESSED_QUOTA[pos], ROSTER_QUOTA[pos] - 2) || n > ROSTER_QUOTA[pos] + 3) bad.push(`${tag}: ${program.id} ${pos} ${n}`);
+      }
     }
     const byId = new Map(state.players.map(p => [p.id, p]));
     const ovr = state.programs.map(p => starterOvr(p, byId)).sort((a, b) => b - a);
@@ -83,8 +88,8 @@ function soak(seed: number) {
 
     const before = state.players.filter(p => p.teamId).length;
     const phases: string[] = [];
-    for (let guard = 0; guard < 6; guard++) { const step = advanceOffseason(state); if (!step) break; phases.push(state.meta.phase); state = applyPatch(state, step.patch); }
-    if (phases.join() !== 'offseason,departures,development,incoming') bad.push(`${tag}: offseason phases ${phases.join()}`);
+    for (let guard = 0; guard < 20; guard++) { const step = advanceOffseason(state); if (!step) break; if (phases[phases.length - 1] !== state.meta.phase) phases.push(state.meta.phase); state = applyPatch(state, step.patch); }
+    if (phases.join() !== 'offseason,departures,portal,development,incoming') bad.push(`${tag}: offseason phases ${phases.join()}`);
     if (state.meta.season !== season + 1 || state.meta.phase !== 'preseason' || state.meta.week !== 0) bad.push(`${tag}: did not roll over`);
     if (state.history.length !== n + 1 || state.history[n].championId !== champion) bad.push(`${tag}: history`);
     if (state.boxScores.length) bad.push(`${tag}: ${state.boxScores.length} box scores kept`);

@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { POSITIONS } from '@bs/sport-football/types';
 import { border, card } from '@/components/league/parts';
 import { Board } from '@/components/recruiting/Board';
@@ -29,6 +30,16 @@ export default function RecruitsPage() {
       && (!q || `${r.firstName} ${r.lastName}`.toLowerCase().includes(q)));
   }, [recruits, position, stars, state, search]);
   if (!index || !recruits) return null;
+  if (!recruits.length) {
+    return (
+      <>
+        <h1 className="mb-1 text-2xl font-extrabold tracking-tight">Recruits</h1>
+        <p className={`${card} p-4 text-sm`} style={border}>
+          This class has signed. See how it went on <Link href="/league/signing-day" className="font-semibold underline">Signing day</Link>. The next class arrives when the new season starts.
+        </p>
+      </>
+    );
+  }
   const home = index.user.state;
   const me = index.user.id;
   const open = recruitingIsOpen(index.league);

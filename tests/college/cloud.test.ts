@@ -130,7 +130,7 @@ describe('size after ten seasons', () => {
       // Measured at the largest point of the year: after the title game, before the offseason trims box scores.
       if (n === 1 || n === 5 || n === 10) sizes.push(`season ${n}: ${mb(toSnapshotJson(state).length)} MB of JSON, ${mb((await encodeLeague(state)).length)} MB uploaded`);
       if (n === 10) break;
-      for (let i = 0; i < 6; i++) { const s = advanceOffseason(state); if (!s) break; state = applyPatch(state, s.patch); }
+      for (let i = 0; i < 20; i++) { const s = advanceOffseason(state); if (!s) break; state = applyPatch(state, s.patch); }
     }
     console.log(sizes.join('\n'));
     const uploaded = (await encodeLeague(state)).length;
