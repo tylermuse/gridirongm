@@ -296,7 +296,7 @@ def latest_ovr(p):
 def gpos(p):
     if p.get('pos'): return p['pos']
     r=p.get('ratings') or []; return r[-1].get('pos') if r else None
-NICK={('pat','patrick'),('mike','michael'),('rob','robert'),('chris','christopher'),('will','william'),('nate','nathaniel'),('joe','joseph'),('greg','gregory'),('cam','cameron'),('dax','daxton'),('kam','kamren'),('kenny','kenneth'),('josh','joshua'),('jake','jacob')}
+NICK={('pat','patrick'),('mike','michael'),('rob','robert'),('chris','christopher'),('will','william'),('nate','nathaniel'),('joe','joseph'),('greg','gregory'),('cam','cameron'),('dax','daxton'),('kam','kamren'),('kenny','kenneth'),('josh','joshua'),('jake','jacob'),('pop','demario')}
 
 def roster_status(ep):
     """'ps' / 'ir' for a player ESPN lists off the active roster, else None."""
@@ -337,6 +337,19 @@ def reconcile(d, espn, ok, status_only=False):
             for c in by_last.get(eln,[]):
                 if c['tid']==tid: pool.setdefault(c['pid'],c)
             elig=[c for c in pool.values() if c['pid'] not in claimed and (c['pid'] in exact or c['tid']==tid)]
+            # A full-name match always beats a same-team last-name guess, and the
+            # guess needs a first name that could be the same person. Without this, ESPN's Jayden
+            # Williams (ARI, IR) claimed the file's Jonah Williams and Paris
+            # Johnson Jr. lost his IR tag to Xavier Johnson; the wrong player got
+            # the IR tag with no injury, and the guessed jersey made the same
+            # mistake stick the next week (Dec 30 2026).
+            exact_elig=[c for c in elig if c['pid'] in exact]
+            if exact_elig: elig=exact_elig
+            else:
+                ef=(normtoks(ep['name']) or [''])[0]
+                # Same initial is enough: ESPN spells first names its own way
+                # (Nate/Nathan Landman, Kain/Kaim Medrano, J.T./Jaylahn Tuimoloau).
+                elig=[c for c in elig if ef and c['first'] and (ef[0]==c['first'][0] or (ef,c['first']) in NICK or (c['first'],ef) in NICK)]
             if not elig: continue
             def st(c): return (3 if ej and c['jersey']==ej else 0)+(2 if eg and grp(c['pos'])==eg else 0)+(2 if c['tid']==tid else 0)
             ch=max(elig,key=lambda c:(st(c),c['ovr'],1 if c['pid'] in exact else 0))
