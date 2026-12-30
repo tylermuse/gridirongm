@@ -3,9 +3,10 @@
  *
  * With a roster file (the real 2026 rosters, lib/data/roster.json) every
  * program starts from its real players. The file has names, positions, class
- * years, sizes, home states and recruiting stars, and no ratings, so ratings
- * and potential are generated here from the program's prestige, the player's
- * stars and his class year. Each program is then cut to the position quota,
+ * years, sizes, home states, recruiting stars and how each player ranks at his
+ * position on real production, and no ratings, so ratings and potential are
+ * generated here from the program's prestige, the player's stars, his class
+ * year and that production (form.ts). Each program is then cut to the position quota,
  * keeping the best-rated players; a position the real roster is short at is
  * filled with generated walk-ons. Players cut are dropped.
  *
@@ -27,6 +28,7 @@ import { generateStaff, type CoachesFile } from './coaches';
 import { PROGRAMS, type ProgramIdentity } from '../data/programs';
 import { CLASS_ADJ, programTalent, squeezeRatings } from './talent';
 import { squeezeTop } from './tuning';
+import { FORM_SD, formRoll, unprovenShares, type UnprovenShares } from './form';
 import { applyPatch } from './patch';
 import { openRecruiting } from './recruiting';
 import { generateRecruitClass } from './recruits';
@@ -38,8 +40,11 @@ import {
   type ClassYear, type CollegePlayer, type LeagueState, type Program, type Recruit, type Standing,
 } from './types';
 
-/** One real player: [firstName, lastName, position, classYear, heightIn, weight, homeState, stars, jerseyNumber]. */
-export type RosterRow = [string, string, string, string, number, number, string, number, number];
+/**
+ * One real player: [firstName, lastName, position, classYear, heightIn, weight, homeState, stars, jerseyNumber, form].
+ * `form` (form.ts) is missing for a player with no recorded stats.
+ */
+export type RosterRow = [string, string, string, string, number, number, string, number, number, number?];
 export interface RosterFile {
   season: number;
   source: string;
@@ -65,6 +70,8 @@ export interface CreateLeagueOptions {
 export { programTalent, CLASS_ADJ };
 /** Rating points per recruiting star above or below the program's own average. */
 const STAR_WEIGHT = 2.5;
+/** The same for a real player with production on record: what he has done says more than what scouts expected. */
+const PROVEN_STAR_WEIGHT = 1.25;
 const CLASS_SHARE: [ClassYear, number][] = [['FR', 0.30], ['SO', 0.26], ['JR', 0.23], ['SR', 0.21]];
 
 const isPosition = (p: string): p is Position => (POSITIONS as string[]).includes(p);
@@ -75,6 +82,8 @@ const heightText = (inches: number) => `${Math.floor(inches / 12)}'${inches % 12
 interface Draft {
   firstName: string; lastName: string; position: Position; classYear: ClassYear;
   heightIn: number; weight: number; homeState: string; stars: 2 | 3 | 4 | 5; jerseyNumber: number; real: boolean;
+  /** Real production, when he has any on record. */
+  form?: number;
 }
 
 function rollClassYear(rng: Rng): ClassYear {
@@ -102,9 +111,12 @@ function generatedDraft(rng: Rng, program: ProgramIdentity, position: Position, 
   };
 }
 
-function toPlayer(rng: Rng, ids: IdMinter, program: ProgramIdentity, d: Draft, averageStars: number, walkOn: boolean): CollegePlayer {
-  const talent = programTalent(program.prestige) + CLASS_ADJ[d.classYear] + (d.stars - averageStars) * STAR_WEIGHT
-    + (walkOn ? -6 : 0) + gaussian(rng, 0, 4);
+function toPlayer(rng: Rng, ids: IdMinter, program: ProgramIdentity, d: Draft, averageStars: number, walkOn: boolean, unproven?: UnprovenShares): CollegePlayer {
+  // Luck for a generated player; for a real one, mostly what he has done on the field. Two draws either way.
+  const luck = d.real && unproven ? FORM_SD * formRoll(gaussian(rng, 0, 1), d.form, unproven[d.position] ?? 1) : gaussian(rng, 0, 4);
+  const proven = d.real && d.form !== undefined;
+  const talent = programTalent(program.prestige) + CLASS_ADJ[d.classYear] + (d.stars - averageStars) * (proven ? PROVEN_STAR_WEIGHT : STAR_WEIGHT)
+    + (walkOn ? -6 : 0) + luck;
   const classIndex = CLASS_YEARS.indexOf(d.classYear);
   const age = 18 + classIndex;
   // The shared generators draw from Math.random; lend them this league's rng.
@@ -128,22 +140,22 @@ function toPlayer(rng: Rng, ids: IdMinter, program: ProgramIdentity, d: Draft, a
   });
 }
 
-function buildRoster(rng: Rng, ids: IdMinter, program: ProgramIdentity, rows: RosterRow[] | undefined): CollegePlayer[] {
+function buildRoster(rng: Rng, ids: IdMinter, program: ProgramIdentity, rows: RosterRow[] | undefined, unproven?: UnprovenShares): CollegePlayer[] {
   const taken = new Set<string>();
   const drafts: Draft[] = [];
-  for (const [firstName, lastName, position, classYear, heightIn, weight, homeState, stars, jerseyNumber] of rows ?? []) {
+  for (const [firstName, lastName, position, classYear, heightIn, weight, homeState, stars, jerseyNumber, form] of rows ?? []) {
     if (!isPosition(position)) continue;
     taken.add(`${firstName} ${lastName}`);
     drafts.push({
       firstName, lastName, position, classYear: isClassYear(classYear) ? classYear : 'FR',
-      heightIn, weight, homeState, stars: clampStars(stars), jerseyNumber, real: true,
+      heightIn, weight, homeState, stars: clampStars(stars), jerseyNumber, real: true, form,
     });
   }
   if (!rows) {
     for (const position of POSITIONS) for (let i = 0; i < ROSTER_QUOTA[position]; i++) drafts.push(generatedDraft(rng, program, position, taken, false));
   }
   const averageStars = drafts.length ? drafts.reduce((s, d) => s + d.stars, 0) / drafts.length : 2;
-  const candidates = drafts.map(d => toPlayer(rng, ids, program, d, averageStars, false));
+  const candidates = drafts.map(d => toPlayer(rng, ids, program, d, averageStars, false, unproven));
 
   const roster: CollegePlayer[] = [];
   for (const position of POSITIONS) {
@@ -174,6 +186,7 @@ export function createLeague(options: CreateLeagueOptions): LeagueState {
   const roster = options.roster ?? null;
   const season = roster?.season ?? options.season ?? 2026;
   const now = options.now ?? 0;
+  const unproven = roster ? unprovenShares(roster.programs) : undefined;
 
   // Derived from the seed so two leagues on one device (or one account) do not collide; callers pick a random seed.
   const leagueId = `l${(options.seed >>> 0).toString(36)}`;
@@ -182,7 +195,7 @@ export function createLeague(options: CreateLeagueOptions): LeagueState {
   const standings: Standing[] = [];
   for (const identity of PROGRAMS) {
     // A league from real rosters uses them for every program; a program missing from the file is generated.
-    const squad = buildRoster(rng, ids, identity, roster ? roster.programs[identity.id] ?? [] : undefined);
+    const squad = buildRoster(rng, ids, identity, roster ? roster.programs[identity.id] ?? [] : undefined, unproven);
     players.push(...squad);
     programs.push({
       id: identity.id, school: identity.school, nickname: identity.nickname, abbreviation: identity.abbreviation,

@@ -128,10 +128,15 @@ describe('keeping players', () => {
     const askers = nilView(winter).asks;
     let none = winter;
     for (const row of askers) if (row.paid) none = applyPatch(none, ok(nilAction(none, { type: 'drop', playerId: row.player.id })));
-    const leftWhen = (s: LeagueState) => { const opened = step(s); return { opened, gone: inPortal(opened).filter(p => p.portal!.from === ME && askOf(p.ratings.overall) > 0) }; };
+    // One opening is a handful of players, so count over 20 rolls of the same winter.
+    const ROLLS = 20;
+    const leftWhen = (s: LeagueState) => {
+      const openings = Array.from({ length: ROLLS }, (_, i) => step({ ...s, meta: { ...s.meta, seed: s.meta.seed + i } }));
+      return { opened: openings[0], gone: openings.flatMap(o => inPortal(o).filter(p => p.portal!.from === ME && askOf(p.ratings.overall) > 0)) };
+    };
     const paid = leftWhen(winter), unpaid = leftWhen(none);
-    console.log(`${askers.length} askers: ${paid.gone.length} entered the portal when the staff paid ${askers.filter(r => r.paid).length}, ${unpaid.gone.length} when nobody was paid`);
-    expect(unpaid.gone.length).toBeGreaterThan(paid.gone.length);
+    console.log(`${askers.length} askers, ${ROLLS} rolls: ${paid.gone.length} entered the portal when the staff paid ${askers.filter(r => r.paid).length}, ${unpaid.gone.length} when nobody was paid`);
+    expect(unpaid.gone.length).toBeGreaterThan(paid.gone.length * 2);
     expect(unpaid.gone.some(p => p.portal!.why === 'money')).toBe(true);
     expect(unpaid.opened.meta.offseason!.unpaid).toBe(askers.length);
     expect(paid.opened.meta.offseason!.unpaid).toBe(askers.filter(r => !r.paid).length);

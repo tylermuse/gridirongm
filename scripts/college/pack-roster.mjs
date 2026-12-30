@@ -12,6 +12,8 @@
  * program's real roster. It is a starting point for talent, not a ranking
  * anyone published: service academies recruit few rated players and land low.
  *
+ * Run add-production.mjs next: it adds the production column this script leaves out.
+ *
  * The roster loads inside the app only. Do not put it behind a download link:
  * CollegeFootballData's terms bar offering its data as a standalone dataset.
  */
