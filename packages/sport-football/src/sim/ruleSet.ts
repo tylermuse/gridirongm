@@ -1,8 +1,8 @@
 /**
  * RuleSet: the numbers that differ between leagues playing the same game.
  *
- * NFL_RULES reproduces BS Football exactly: every value below was a constant
- * inside the engine, lifted out unchanged. The seeded snapshot
+ * NFL_RULES is BS Football: the values below were constants inside the engine,
+ * lifted out unchanged (passRush has been retuned since). The seeded snapshot
  * (tests/unit/simSnapshot.test.ts) holds that. Pass nothing and you get it.
  *
  * COLLEGE_RULES is BS College Football's set. Its values were tuned against
@@ -40,6 +40,20 @@ export interface QuickSimRules {
   blowoutRest: { lead: number; minOverall: number; overallScale: number } | null;
   /** Checked in order; the first tier a team meets applies. Empty = teams keep scoring. */
   scoringStall: ScoringStallTier[];
+  passRush: PassRushRules;
+}
+
+/** How often the quick sim's quarterback is sacked, and who gets credit. */
+export interface PassRushRules {
+  /** Sack chance per dropback when the lines are even, before the blitz slider. */
+  base: number;
+  /** Floor and ceiling of the sack chance after the matchup and the blitz slider. */
+  min: number;
+  max: number;
+  /** How likely a linebacker is to get the sack, next to 4.0 for a defensive lineman and 0.4 for a defensive back. */
+  lbWeight: number;
+  /** Exponent on passRush / 70 when picking the sacker. Higher hands more of the sacks to the best rusher. */
+  ratingCurve: number;
 }
 
 /** Rules the live engines (play-by-play and Live Coach) read. */
@@ -119,6 +133,10 @@ export const NFL_RULES: RuleSet = {
       { minPoints: 35, chance: 0.35 },
       { minPoints: 28, minLead: 21, chance: 0.2 },
     ],
+    // Raised Dec 30 2026 (was 21-26 sacks a team, 10-14% of them by LBs). Over 16 simmed seasons: 36-39 sacks per
+    // team per 17 games (NFL about 40), LBs 24-29%, the leading DL usually at 15-22 and the leading LB at 8-13.
+    // A steeper curve gives the top DL 25+ at this rate.
+    passRush: { base: 0.064, min: 0.02, max: 0.13, lbWeight: 3.8, ratingCurve: 1.25 },
   },
   // Every value here is "off": the live engines play exactly as they did before they read a RuleSet.
   live: {
@@ -159,6 +177,8 @@ export const COLLEGE_RULES: RuleSet = {
       { minPoints: 56, chance: 0.5 },
       { minPoints: 49, chance: 0.25 },
     ],
+    // The values college was calibrated with; the NFL set's Dec 30 2026 raise was not applied here.
+    passRush: { base: 0.04, min: 0.015, max: 0.10, lbWeight: 2, ratingCurve: 2 },
   },
   live: {
     homeFieldRatingBonus: 2,

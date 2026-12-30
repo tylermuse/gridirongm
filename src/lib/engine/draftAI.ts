@@ -76,9 +76,16 @@ export function scoreProspect(
   let score = base + needScore + posValue;
   score += (rng() - 0.5) * 8;
 
-  // Position max enforcement: heavily penalize positions already at or above max
+  // Full at the position. Rosters run past 53 at draft time (cuts come later), so
+  // most teams are "full" somewhere and a few everywhere: take a small deduction
+  // that a clearly better player overcomes, not a near-ban that lets the class's
+  // best prospect slide. QB, K and P keep the near-ban (one starter each).
   if (count >= limits.max) {
-    score *= 0.05; // Nearly eliminate chance of drafting surplus positions
+    if (prospect.position === 'QB' || prospect.position === 'K' || prospect.position === 'P') {
+      score *= 0.05;
+    } else {
+      score -= Math.min(60, (count - limits.max + 1) * 12);
+    }
   }
 
   // QB premium: QBs are the most valuable position in football. Teams

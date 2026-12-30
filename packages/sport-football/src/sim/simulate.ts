@@ -1,7 +1,7 @@
 import { DEEP_PICK_SHARE, rollPickAirYards, rollReturn } from './returns';
 import type { SimPlayer as Player, PlayerStats, GameResult, ScoringPlay, BettingLine } from '../types';
 import { pushSimTelemetryRecord, meanStarterOvr } from './simTelemetry';
-import { NFL_RULES, scoringStallChance, type RuleSet } from './ruleSet';
+import { NFL_RULES, scoringStallChance, type PassRushRules, type RuleSet } from './ruleSet';
 
 // ---------------------------------------------------------------------------
 // Injury / play-through helpers
@@ -324,6 +324,7 @@ function simulatePlay(
   rivalryIntensity: number = 0,
   gamePlan?: GamePlan,
   defGamePlan?: GamePlan,
+  passRush: PassRushRules = NFL_RULES.quickSim.passRush,
 ): PlayResult {
   const qbs = offense.filter(p => p.position === 'QB' && playerAvailable(p));
   const rbs = offense.filter(p => p.position === 'RB' && playerAvailable(p));
@@ -471,23 +472,20 @@ function simulatePlay(
     }
 
     // ── Sack check ──
-    // NFL avg ~6.3% of dropbacks result in sack. Elite rusher ~10-16 sacks/season, avg DL 3-7.
-    // Reduced base and tighter scaling so 60-rated DL doesn't approach 10 sacks.
+    // Rate and sacker weights come from the league's rules (ruleSet.ts, passRush).
     // Defensive blitz slider: 0 → 0.7x sack rate (rarely blitz), 100 → 1.4x.
     const blitzMult = defGamePlan?.blitzRate !== undefined
       ? 0.7 + (defGamePlan.blitzRate / 100) * 0.7
       : 0.85; // AI defenses shouldn't behave as if max-blitzing every play
-    const sackChance = clamp(((dlPower - olPower) / 600 + 0.04) * blitzMult, 0.015, 0.10);
+    const sackChance = clamp(((dlPower - olPower) / 600 + passRush.base) * blitzMult, passRush.min, passRush.max);
     if (Math.random() < sackChance) {
       const sackYards = -(3 + Math.floor(Math.random() * 6));
-      // Sack distribution: EDGE/DE ~55%, DT ~15%, LB ~25%, DB ~5%
       // Rating-gated: low passRush players rarely get sacks
       const sackerPool = [...dls.slice(0, 4), ...lbs.slice(0, 3), ...cbs.slice(0, 1), ...safeties.slice(0, 1)];
       const sacker = sackerPool.length > 0
         ? weightedPick(sackerPool, sackerPool.map(p => {
-            const posWeight = p.position === 'DL' ? 4.0 : p.position === 'LB' ? 2.0 : 0.4;
-            // Steeper rating curve: 60-rated gets ~0.73x, 80-rated gets ~1.14x, 90-rated gets ~1.65x
-            const ratingFactor = Math.pow(p.ratings.passRush / 70, 2);
+            const posWeight = p.position === 'DL' ? 4.0 : p.position === 'LB' ? passRush.lbWeight : 0.4;
+            const ratingFactor = Math.pow(p.ratings.passRush / 70, passRush.ratingCurve);
             return posWeight * ratingFactor;
           }))
         : allDefenders[0];
@@ -774,6 +772,7 @@ function simulateDrive(
   /** Running score margin (offense − defense) and quarter at the start of the
    *  drive. Used for the late-game 2-point-conversion decision after a TD. */
   scoringContext?: { margin: number; quarter: number },
+  passRush?: PassRushRules,
 ): DriveResult {
   const plays: PlayResult[] = [];
   let fieldPosition = startFieldPosition !== undefined
@@ -787,7 +786,7 @@ function simulateDrive(
   // Combined with the 25-37 starting field position, drives that sustain to
   // play 10 reach the red zone and can score via the goal-line boost.
   for (let playNum = 0; playNum < 10; playNum++) {
-    const play = simulatePlay(offense, defense, down, yardsToGo, fieldPosition, rivalryIntensity, gamePlan, defGamePlan);
+    const play = simulatePlay(offense, defense, down, yardsToGo, fieldPosition, rivalryIntensity, gamePlan, defGamePlan, passRush);
     plays.push(play);
 
     if (play.touchdown) {
@@ -1161,7 +1160,7 @@ export function simulateGame(
     // uses the offensive sliders, their defense uses the defensive sliders.
     const homePlan = userGamePlan?.userTeamSide === 'home' ? userGamePlan.plan : undefined;
     const awayDefPlan = userGamePlan?.userTeamSide === 'away' ? userGamePlan.plan : undefined;
-    const homeDrive = simulateDrive(restStarters(effectiveHomeRoster, homeBlowout), restStarters(effectiveAwayRoster, awayBlowout), mcafeeMode, rivalryIntensity, homePlan, awayDefPlan, nextStart, { margin: homeScore - awayScore, quarter });
+    const homeDrive = simulateDrive(restStarters(effectiveHomeRoster, homeBlowout), restStarters(effectiveAwayRoster, awayBlowout), mcafeeMode, rivalryIntensity, homePlan, awayDefPlan, nextStart, { margin: homeScore - awayScore, quarter }, rule.passRush);
     nextStart = carryOver(homeDrive);
     const homeStall = scoringStallChance(rule.scoringStall, homeScore, homeScore - awayScore);
     const homePoints = homeStall > 0 && Math.random() < homeStall ? 0 : homeDrive.points;
@@ -1187,7 +1186,7 @@ export function simulateGame(
     // Away offense drives — same scoring fatigue
     const awayPlan = userGamePlan?.userTeamSide === 'away' ? userGamePlan.plan : undefined;
     const homeDefPlan = userGamePlan?.userTeamSide === 'home' ? userGamePlan.plan : undefined;
-    const awayDrive = simulateDrive(restStarters(effectiveAwayRoster, awayBlowout), restStarters(effectiveHomeRoster, homeBlowout), mcafeeMode, rivalryIntensity, awayPlan, homeDefPlan, nextStart, { margin: awayScore - homeScore, quarter });
+    const awayDrive = simulateDrive(restStarters(effectiveAwayRoster, awayBlowout), restStarters(effectiveHomeRoster, homeBlowout), mcafeeMode, rivalryIntensity, awayPlan, homeDefPlan, nextStart, { margin: awayScore - homeScore, quarter }, rule.passRush);
     nextStart = carryOver(awayDrive);
     const awayStall = scoringStallChance(rule.scoringStall, awayScore, awayScore - homeScore);
     const awayPoints = awayStall > 0 && Math.random() < awayStall ? 0 : awayDrive.points;

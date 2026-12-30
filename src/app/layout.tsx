@@ -7,6 +7,7 @@ import { ServiceWorkerRegister } from '@/components/providers/ServiceWorkerRegis
 import { RolloverErrorBeacon } from '@/components/providers/RolloverErrorBeacon';
 import { ExpansionTakeoverErrorBeacon } from '@/components/providers/ExpansionTakeoverErrorBeacon';
 import { GoogleAnalytics } from '@/components/providers/GoogleAnalytics';
+import { DOM_GUARD_SCRIPT } from '@bs/core/dom-guard';
 import './globals.css';
 
 const ADSENSE_CLIENT_ID = process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID;
@@ -55,6 +56,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             __html: `(function(){try{if(localStorage.getItem('bsfootball-theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();`,
           }}
         />
+        {/* Stops the "removeChild ... not a child of this node" crash when page
+            translation or an extension rewrites the DOM under React. Must run
+            before React loads. See @bs/core/dom-guard. */}
+        <script dangerouslySetInnerHTML={{ __html: DOM_GUARD_SCRIPT }} />
       </head>
       <body className="antialiased min-h-screen">
         <Providers>

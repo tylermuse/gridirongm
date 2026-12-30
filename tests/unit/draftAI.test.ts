@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { POSITIONS, type Position } from '@/types';
+import { POSITIONS, ROSTER_LIMITS, type Position } from '@/types';
 import {
   rankProspects, scoreProspect, teamContextFromRoster, chooseDraftPick, mockFollowChance,
   type DraftAIProspect, type DraftAITeamContext,
@@ -39,10 +39,26 @@ describe('draftAI', () => {
     expect(withoutDev - withDev).toBe(180);
   });
 
-  it('nearly eliminates positions already at the roster max', () => {
-    const team = fullRoster(); team.countByPosition.WR = 6;
-    const r = rankProspects([p('wr', 'WR', 80), p('s', 'S', 60)], team, half);
+  it('a team full at a position passes on an equal player there, but not on a much better one', () => {
+    const team = fullRoster(); team.countByPosition.WR = 8;
+    const equal = rankProspects([p('wr', 'WR', 62), p('cb', 'CB', 62)], team, half);
+    expect(equal[0].playerId).toBe('cb');
+    const star = rankProspects([p('wr', 'WR', 80), p('s', 'S', 60)], team, half);
+    expect(star[0].playerId).toBe('wr');
+  });
+
+  it('nearly eliminates a QB for a team already at the QB max', () => {
+    const team = fullRoster(); team.countByPosition.QB = 3;
+    const r = rankProspects([p('qb', 'QB', 80), p('s', 'S', 50)], team, half);
     expect(r[0].playerId).toBe('s');
+  });
+
+  it('a team full everywhere but missing a kicker still takes the star over the kicker', () => {
+    const team = fullRoster();
+    for (const pos of POSITIONS) team.countByPosition[pos] = ROSTER_LIMITS[pos].max + 2;
+    team.countByPosition.K = 0;
+    const r = rankProspects([p('k', 'K', 60), p('p', 'P', 60), p('wr', 'WR', 79)], team, half);
+    expect(r[0].playerId).toBe('wr');
   });
 
   it('builds team context from a roster', () => {

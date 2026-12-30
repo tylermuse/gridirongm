@@ -22,7 +22,7 @@ import type {
   HoldoutEntry, TradeRumor, Rivalry, RivalryEvent,
   ExpansionTeamConfig, SocialPost, ImportedProspect, ApprovalState, PlayoffMatchup,
 } from '@/types';
-import { emptyRecord, emptyStats, POSITIONS, ROSTER_LIMITS, DEFAULT_LEAGUE_SETTINGS, calculateDeadCap, calculateCapSavings, generateGuaranteed, getCapHit, getUnamortizedBonus, calculateDeadCapV2, calculateCapSavingsV2, materializeContractYears, deriveSubPosition, backfillTeamSubPositions, isValidSubPositionForPosition, assignOlSlots, assignJerseyNumber, reconcileJerseys, isPracticeSquadEligible, PRACTICE_SQUAD_LIMIT, type Position, type SubPosition, type DeadCapEntry, type ContractYear, type ContractRestructure } from '@/types';
+import { emptyRecord, emptyStats, POSITIONS, ROSTER_LIMITS, DEFAULT_LEAGUE_SETTINGS, calculateDeadCap, calculateCapSavings, generateGuaranteed, getCapHit, getUnamortizedBonus, calculateDeadCapV2, calculateCapSavingsV2, materializeContractYears, deriveSubPosition, backfillTeamSubPositions, isValidSubPositionForPosition, assignOlSlots, assignJerseyNumber, reconcileJerseys, isPracticeSquadEligible, PRACTICE_SQUAD_LIMIT, type Position, type SubPosition, type DeadCapEntry, type ContractYear, type ContractRestructure, type DraftClassStrength } from '@/types';
 import { LEAGUE_TEAMS } from '@/lib/data/teams';
 import { loadLeagueFromUrl } from '@/lib/data/leagueImport';
 import { PHOTO_BACKFILL_VERSION, applyPhotoBackfill, loadPhotoIndex, needsPhotoBackfill } from '@/lib/data/photoBackfill';
@@ -1191,9 +1191,9 @@ function generateWeekNews(
  *  small math) but the function is pure relative to its season arg, so
  *  the page memoizes results.
  */
-export function generateDraftClassPreview(season: number): { season: number; groups: { position: string; grade: string; depthNote: string; ovrLow: number; ovrHigh: number; topOvr: number }[] } {
+export function generateDraftClassPreview(season: number, strength?: DraftClassStrength): { season: number; groups: { position: string; grade: string; depthNote: string; ovrLow: number; ovrHigh: number; topOvr: number }[] } {
   // Generate a sample class to estimate quality distributions
-  const sample = generateDraftClass(224, { chaosDraft: false });
+  const sample = generateDraftClass(224, { chaosDraft: false, strength });
   const POSITIONS_TO_RATE: Position[] = ['QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'CB', 'S'];
 
   function gradeFromOvrs(ovrs: number[]): { grade: string; depthNote: string; ovrLow: number; ovrHigh: number; topOvr: number } {
@@ -3784,7 +3784,7 @@ export const useGameStore = create<GameStore>()(
         // state.season + 1. Otherwise it's the current state.season.
         const targetYear = state.draftResults.length > 0 ? state.season + 1 : state.season;
         if (state.draftClassPreview && state.draftClassPreview.season === targetYear) return;
-        set({ draftClassPreview: generateDraftClassPreview(targetYear) });
+        set({ draftClassPreview: generateDraftClassPreview(targetYear, state.leagueSettings?.draftClassStrength) });
       },
 
       simWeek: () => {
@@ -3854,7 +3854,7 @@ export const useGameStore = create<GameStore>()(
         // Generate draft class preview when crossing the trade deadline
         const tradeDeadline = (state.leagueSettings ?? DEFAULT_LEAGUE_SETTINGS).tradeDeadlineWeek;
         if (state.week === tradeDeadline && (!state.draftClassPreview || state.draftClassPreview.season !== state.season)) {
-          set({ draftClassPreview: generateDraftClassPreview(state.season) });
+          set({ draftClassPreview: generateDraftClassPreview(state.season, state.leagueSettings?.draftClassStrength) });
         }
 
         // Generate weekly recap from this week's games
@@ -5207,7 +5207,7 @@ export const useGameStore = create<GameStore>()(
             }
           }
         } else {
-          baseDraftClass = generateDraftClass(224, { chaosDraft: draftSettings.chaosDraft }).map((player) => ({
+          baseDraftClass = generateDraftClass(224, { chaosDraft: draftSettings.chaosDraft, strength: draftSettings.draftClassStrength }).map((player) => ({
             ...player,
             draftYear: targetDraftYear,
           }));
@@ -10980,7 +10980,14 @@ export const useGameStore = create<GameStore>()(
             return { ...p, personality };
           });
         }
-        set({ leagueSettings: newSettings, teams: updatedTeams, players: updatedPlayers });
+        // Draft Class Strength changed: redo the cached Draft Preview sample so its
+        // grades match the class the next draft will generate. Left alone once the
+        // class exists (draft phase), since that class is not regenerated.
+        const strengthChanged = (newSettings.draftClassStrength ?? 'normal') !== (oldSettings.draftClassStrength ?? 'normal');
+        const refreshedPreview = strengthChanged && state.draftClassPreview && state.phase !== 'draft'
+          ? { draftClassPreview: generateDraftClassPreview(state.draftClassPreview.season, newSettings.draftClassStrength) }
+          : {};
+        set({ leagueSettings: newSettings, teams: updatedTeams, players: updatedPlayers, ...refreshedPreview });
       },
 
       initLiveScoreboard: (excludeGameId: string) => {

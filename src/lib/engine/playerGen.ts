@@ -1,7 +1,7 @@
 function uuid(): string {
   return crypto.randomUUID();
 }
-import type { Player, Position } from '@/types';
+import type { DraftClassStrength, Player, Position } from '@/types';
 import { emptyStats, deriveSubPosition, backfillTeamSubPositions } from '@/types';
 import { randomName } from '@/lib/data/names';
 import { estimateSalary } from './salary';
@@ -226,13 +226,21 @@ const SCOUTING_LABELS = [
   'Sleeper',
 ];
 
+/** Talent-mean shift at the top of a generated class for each "Draft Class Strength" setting. */
+export const DRAFT_CLASS_STRENGTH_SHIFT: Record<DraftClassStrength, number> = { weak: -4, normal: 0, strong: 5 };
+
 /** Generates a class of draft prospects.
  *  Top picks should be mid-level starter quality (~75-80 OVR),
  *  declining through mid-round role players (~55-65) to late-round
  *  projects (~35-45). This mirrors real pro draft talent distribution.
  */
-export function generateDraftClass(count: number, options?: { chaosDraft?: boolean }): Player[] {
+export function generateDraftClass(count: number, options?: { chaosDraft?: boolean; strength?: DraftClassStrength }): Player[] {
   const chaosDraft = options?.chaosDraft ?? false;
+  // League setting "Draft Class Strength". The shift is largest at the top of
+  // the class and fades to 30% of itself by the last prospect, so Strong adds
+  // blue-chip talent more than it lifts late-round depth. Normal is a shift of
+  // 0 and leaves the curve exactly as it was.
+  const strengthShift = DRAFT_CLASS_STRENGTH_SHIFT[options?.strength ?? 'normal'] ?? 0;
   const prospects: Player[] = [];
 
   // Weighted position distribution — matches real NFL draft proportions
@@ -266,9 +274,10 @@ export function generateDraftClass(count: number, options?: { chaosDraft?: boole
     // Talent curve: top picks ~76, mid-round ~57, late-round ~38 (tightened
     // Nov-27 so round 1-2 stops landing 67+ OVR and year 2+ stays competitive)
     const progress = i / count;
-    let talent = gaussian(76 - progress * 38, 5);
+    const shift = strengthShift * (1 - progress * 0.7);
+    let talent = gaussian(76 - progress * 38 + shift, 5);
     // Ensure top 6 picks are truly elite (blue-chip prospects every class)
-    if (i < 6) talent = Math.max(talent, 66 + Math.random() * 8);
+    if (i < 6) talent = Math.max(talent, 66 + shift + Math.random() * 8);
     // K/P should be lower rated — they don't need elite OVR
     if (position === 'K' || position === 'P') {
       talent = Math.min(talent, 35 + Math.random() * 30); // 35-65 OVR range
