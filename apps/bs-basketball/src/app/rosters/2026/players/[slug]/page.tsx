@@ -12,6 +12,7 @@ import {
   type RankedPlayer,
 } from '@/lib/content/rosters2026';
 import { Breadcrumbs, ContentFrame, JsonLd, PlayCta, breadcrumbJsonLd } from '@/components/content/ContentBits';
+import { SHARE_IMAGE } from '@/lib/content/shareImage';
 
 /**
  * /rosters/2026/players/[slug] — one player's BS Hoops ratings, rank, contract
@@ -93,8 +94,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     title,
     description,
     alternates: { canonical: url },
-    openGraph: { title, description, url, type: 'profile' },
-    twitter: { card: 'summary', title, description },
+    openGraph: { title, description, url, type: 'profile', images: [SHARE_IMAGE] },
+    twitter: { card: 'summary', title, description, images: [SHARE_IMAGE] },
   };
 }
 
