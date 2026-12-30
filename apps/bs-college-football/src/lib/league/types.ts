@@ -24,8 +24,6 @@ export interface CollegePlayer {
   /** Program id, or null once he has left. */
   teamId: string | null;
   classYear: ClassYear;
-  /** Has used his redshirt year. The roster source cannot tell us, so everyone starts false. */
-  redshirted: boolean;
   /** Seasons of competition already used. */
   seasonsPlayed: number;
   homeState: string;
@@ -113,7 +111,28 @@ export interface LeagueState {
   playerSeasonStats: PlayerSeasonStats[];
 }
 
-export const SCHEMA_VERSION = 1;
+/**
+ * A change to a league, as rows. Every engine function returns one of these:
+ * the store applies it to the league in memory (patch.ts) and hands the same
+ * object to saveChanges (db.ts), so memory and disk cannot drift apart.
+ * Anything left out is not touched.
+ */
+export interface LeaguePatch {
+  meta?: LeagueMeta;
+  /** Rows to add or replace, matched by their key. */
+  programs?: Program[];
+  standings?: Standing[];
+  players?: CollegePlayer[];
+  playerSeasonStats?: PlayerSeasonStats[];
+  /** Ids of players to remove for good (graduated, cut). Their stat rows stay. */
+  deletePlayers?: string[];
+}
+
+/**
+ * 2: `redshirted` removed from players. The NCAA replaced redshirts with five
+ *    seasons in five years in June 2026 (docs/college/NEXT-BUILD.md).
+ */
+export const SCHEMA_VERSION = 2;
 export const DEFAULT_ROSTER_LIMIT = 85;
 
 /** Players per position on a full 85-man roster. */

@@ -5,7 +5,7 @@
  */
 import { STORAGE_PREFIX } from '../config';
 import { createLeague, type RosterFile } from './createLeague';
-import { loadLeague, saveLeague } from './db';
+import { deleteLeague, loadLeague, saveLeague } from './db';
 import type { LeagueState } from './types';
 
 export const CURRENT_LEAGUE_KEY = `${STORAGE_PREFIX}league`;
@@ -32,4 +32,19 @@ export async function loadCurrentLeague(): Promise<LeagueState | null> {
   let id: string | null = null;
   try { id = localStorage.getItem(CURRENT_LEAGUE_KEY); } catch { /* storage can be blocked */ }
   return id ? loadLeague(id) : null;
+}
+
+/** Make another of this browser's leagues the open one. */
+export function openLeague(leagueId: string): void {
+  localStorage.setItem(CURRENT_LEAGUE_KEY, leagueId);
+  window.dispatchEvent(new Event(CHANGE_EVENT));
+}
+
+/** Delete a league from this browser for good. */
+export async function removeLeague(leagueId: string): Promise<void> {
+  await deleteLeague(leagueId);
+  try {
+    if (localStorage.getItem(CURRENT_LEAGUE_KEY) === leagueId) localStorage.removeItem(CURRENT_LEAGUE_KEY);
+  } catch { /* storage can be blocked */ }
+  window.dispatchEvent(new Event(CHANGE_EVENT));
 }

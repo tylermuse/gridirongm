@@ -1,0 +1,84 @@
+'use client';
+
+/**
+ * The open league, in memory, for every page under /league.
+ *
+ * Thin on purpose. The rules live in pure functions in lib/league that take a
+ * league and return a LeaguePatch. `commit` applies the patch here and saves
+ * the same patch, in one transaction, so memory and disk stay the same.
+ *
+ * The index is rebuilt whenever the league changes. Pages read players and
+ * programs through it and never scan all 11,730 players while rendering.
+ */
+import { create } from 'zustand';
+import { saveChanges } from '../league/db';
+import { applyPatch } from '../league/patch';
+import { loadCurrentLeague } from '../league/session';
+import type { CollegePlayer, LeaguePatch, LeagueState, Program } from '../league/types';
+
+export interface LeagueIndex {
+  playersById: Map<string, CollegePlayer>;
+  programsById: Map<string, Program>;
+  /** Each program's players, in no particular order. Use the program's depthChart for order. */
+  rosterByProgram: Map<string, CollegePlayer[]>;
+}
+
+export function buildIndex(league: LeagueState): LeagueIndex {
+  const playersById = new Map<string, CollegePlayer>();
+  const rosterByProgram = new Map<string, CollegePlayer[]>(league.programs.map(p => [p.id, []]));
+  for (const player of league.players) {
+    playersById.set(player.id, player);
+    if (player.teamId) rosterByProgram.get(player.teamId)?.push(player);
+  }
+  return { playersById, rosterByProgram, programsById: new Map(league.programs.map(p => [p.id, p])) };
+}
+
+interface LeagueStore {
+  league: LeagueState | null;
+  index: LeagueIndex | null;
+  /** 'idle' before the first load; 'none' when this browser has no open league. */
+  status: 'idle' | 'loading' | 'ready' | 'none';
+  /** A message for the player when the last change could not be saved. */
+  error: string | null;
+  load: () => Promise<void>;
+  /** Save a change, then show it. Rejects, and changes nothing on screen, if the save fails. */
+  commit: (patch: LeaguePatch) => Promise<void>;
+  /** Forget the open league (after it is deleted or another is opened). */
+  reset: () => void;
+}
+
+export const SAVE_FAILED = 'That change could not be saved. Your browser may be out of space or blocking storage for this site.';
+
+export const useLeagueStore = create<LeagueStore>((set, get) => ({
+  league: null, index: null, status: 'idle', error: null,
+
+  load: async () => {
+    if (get().status === 'loading') return;
+    set({ status: 'loading', error: null });
+    try {
+      const league = await loadCurrentLeague();
+      set({ league, index: league ? buildIndex(league) : null, status: league ? 'ready' : 'none' });
+    } catch (err) {
+      console.error('[league] load failed', err);
+      set({ league: null, index: null, status: 'none' });
+    }
+  },
+
+  commit: async (patch) => {
+    const league = get().league;
+    if (!league) return;
+    const stamped: LeaguePatch = { ...patch, meta: { ...(patch.meta ?? league.meta), updatedAt: Date.now() } };
+    try {
+      // Saved before it is shown, so the screen is never ahead of what a reload would bring back.
+      await saveChanges(league.meta.id, stamped);
+    } catch (err) {
+      console.error('[league] save failed', err);
+      set({ error: SAVE_FAILED });
+      throw err;
+    }
+    const next = applyPatch(league, stamped);
+    set({ league: next, index: buildIndex(next), error: null });
+  },
+
+  reset: () => set({ league: null, index: null, status: 'idle', error: null }),
+}));

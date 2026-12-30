@@ -15,7 +15,8 @@
  * nothing writes to them yet.
  */
 import Dexie, { type Table } from 'dexie';
-import type { CollegePlayer, LeagueMeta, LeagueState, PlayerSeasonStats, Program, Standing } from './types';
+import { migrateLeague } from './migrate';
+import type { CollegePlayer, LeagueMeta, LeaguePatch, LeagueState, PlayerSeasonStats, Program, Standing } from './types';
 
 type InLeague<T> = T & { leagueId: string };
 
@@ -62,27 +63,11 @@ const untag = <T extends { leagueId: string }>(rows: T[]): Omit<T, 'leagueId'>[]
   return rest as Omit<T, 'leagueId'>;
 });
 
-/** Write every row of a league. Used at creation and when restoring a cloud snapshot. */
-export async function saveLeague(state: LeagueState): Promise<void> {
-  const d = db();
-  const id = state.meta.id;
-  await d.transaction('rw', [d.leagues, d.programs, d.standings, d.players, d.playerSeasonStats], async () => {
-    await d.leagues.put(state.meta);
-    await d.programs.bulkPut(tag(id, state.programs));
-    await d.standings.bulkPut(tag(id, state.standings));
-    await d.players.bulkPut(tag(id, state.players));
-    await d.playerSeasonStats.bulkPut(tag(id, state.playerSeasonStats));
-  });
-}
-
-/** Rows that changed since the last save. Anything left out is not touched. */
-export interface LeaguePatch {
-  meta?: LeagueMeta;
-  programs?: Program[];
-  standings?: Standing[];
-  players?: CollegePlayer[];
-  playerSeasonStats?: PlayerSeasonStats[];
-}
+/**
+ * Write a patch: the rows given are added or replaced, the ids in deletePlayers
+ * are removed, and nothing else is touched. One transaction, so a change is
+ * saved whole or not at all.
+ */
 export async function saveChanges(leagueId: string, patch: LeaguePatch): Promise<void> {
   const d = db();
   await d.transaction('rw', [d.leagues, d.programs, d.standings, d.players, d.playerSeasonStats], async () => {
@@ -91,7 +76,13 @@ export async function saveChanges(leagueId: string, patch: LeaguePatch): Promise
     if (patch.standings?.length) await d.standings.bulkPut(tag(leagueId, patch.standings));
     if (patch.players?.length) await d.players.bulkPut(tag(leagueId, patch.players));
     if (patch.playerSeasonStats?.length) await d.playerSeasonStats.bulkPut(tag(leagueId, patch.playerSeasonStats));
+    if (patch.deletePlayers?.length) await d.players.bulkDelete(patch.deletePlayers.map(id => [leagueId, id] as [string, string]));
   });
+}
+
+/** Write every row of a league. Used at creation and when restoring a cloud snapshot. */
+export function saveLeague(state: LeagueState): Promise<void> {
+  return saveChanges(state.meta.id, state);
 }
 
 export async function loadLeague(leagueId: string): Promise<LeagueState | null> {
@@ -104,13 +95,18 @@ export async function loadLeague(leagueId: string): Promise<LeagueState | null> 
     d.players.where('leagueId').equals(leagueId).toArray(),
     d.playerSeasonStats.where('leagueId').equals(leagueId).toArray(),
   ]);
-  return {
+  const state: LeagueState = {
     meta,
     programs: untag(programs) as Program[],
     standings: untag(standings) as Standing[],
     players: untag(players) as CollegePlayer[],
     playerSeasonStats: untag(playerSeasonStats) as PlayerSeasonStats[],
   };
+  // A league saved by an older version of the game is brought up to date once, here, and written back.
+  const migrated = migrateLeague(state);
+  if (!migrated) return state;
+  await saveChanges(leagueId, migrated.patch);
+  return migrated.state;
 }
 
 /** Leagues on this device, most recently played first. Reads the small meta rows only. */

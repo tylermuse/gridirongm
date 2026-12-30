@@ -115,7 +115,7 @@ function toPlayer(rng: Rng, ids: IdMinter, program: ProgramIdentity, d: Draft, a
       id: ids.next(),
       firstName: d.firstName, lastName: d.lastName, position: d.position,
       age, ratings, potential: rollPotential(ratings.overall, age),
-      teamId: program.id, classYear: d.classYear, redshirted: false, seasonsPlayed: classIndex,
+      teamId: program.id, classYear: d.classYear, seasonsPlayed: classIndex,
       homeState: d.homeState || program.state, stars: d.stars, injury: null,
       mood: 60 + Math.floor(Math.random() * 30), personality, discipline: generateDisciplineRating(personality),
       jerseyNumber: d.jerseyNumber || undefined,

@@ -1,11 +1,11 @@
 'use client';
 
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CONFERENCES, PROGRAMS, programById, type ProgramIdentity } from '@/lib/data/programs';
 import { STORAGE_PREFIX } from '@/lib/config';
-import { CURRENT_LEAGUE_KEY, startLeague } from '@/lib/league/session';
+import { startLeague } from '@/lib/league/session';
+import { useLeagueStore } from '@/lib/store/leagueStore';
 
 const PICK_KEY = `${STORAGE_PREFIX}program`;
 
@@ -44,9 +44,6 @@ function subscribeToPick(onChange: () => void): () => void {
 function readPick(): string | null {
   try { return localStorage.getItem(PICK_KEY); } catch { return null; /* storage can be blocked */ }
 }
-function readLeague(): string | null {
-  try { return localStorage.getItem(CURRENT_LEAGUE_KEY); } catch { return null; }
-}
 
 export function ProgramPicker() {
   const [query, setQuery] = useState('');
@@ -55,7 +52,6 @@ export function ProgramPicker() {
   const [sessionPick, setSessionPick] = useState<string | null>(null);
   const storedPick = useSyncExternalStore(subscribeToPick, readPick, () => null);
   const pickedId = sessionPick ?? storedPick;
-  const currentLeagueId = useSyncExternalStore(subscribeToPick, readLeague, () => null);
   const router = useRouter();
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
@@ -65,6 +61,7 @@ export function ProgramPicker() {
     setStartError(null);
     try {
       await startLeague(programId);
+      useLeagueStore.getState().reset();
       router.push('/league');
     } catch (err) {
       console.error('[startLeague]', err);
@@ -113,11 +110,6 @@ export function ProgramPicker() {
           >
             {starting ? 'Building 138 rosters…' : 'Start league'}
           </button>
-          {currentLeagueId && !starting && (
-            <Link href="/league" className="rounded-lg border px-4 py-2.5 text-sm font-semibold hover:bg-[var(--surface-2)]" style={{ borderColor: 'var(--border)' }}>
-              Open your league
-            </Link>
-          )}
         </div>
         <p className="mt-3 text-xs text-[var(--text-sec)]">
           A new league starts from the real 2026 rosters, 85 players a program. It is saved in this browser.

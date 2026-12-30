@@ -8,6 +8,7 @@
  * (BUILD-SPEC section 10): under 5 MB after 10 seasons.
  */
 import { decodeSave, encodeSave } from '@bs/core/supabase/cloud-saves';
+import { migrateLeague } from './migrate';
 import { SCHEMA_VERSION, type LeagueState } from './types';
 
 export interface LeagueSnapshot extends LeagueState {
@@ -16,7 +17,7 @@ export interface LeagueSnapshot extends LeagueState {
 }
 
 export function toSnapshotJson(state: LeagueState): string {
-  const snapshot: LeagueSnapshot = { format: 'bs-college-league', schemaVersion: SCHEMA_VERSION, ...state };
+  const snapshot: LeagueSnapshot = { format: 'bs-college-league', schemaVersion: state.meta.schemaVersion, ...state };
   return JSON.stringify(snapshot);
 }
 
@@ -25,13 +26,14 @@ export function fromSnapshotJson(json: string): LeagueState {
   if (parsed.format !== 'bs-college-league' || !parsed.meta || !Array.isArray(parsed.programs) || !Array.isArray(parsed.players)) {
     throw new Error('Not a BS College Football league file.');
   }
-  if ((parsed.schemaVersion ?? 0) > SCHEMA_VERSION) {
+  if ((parsed.meta.schemaVersion ?? 0) > SCHEMA_VERSION) {
     throw new Error('This league was saved by a newer version of the game.');
   }
-  return {
+  const state: LeagueState = {
     meta: parsed.meta, programs: parsed.programs, standings: parsed.standings ?? [],
     players: parsed.players, playerSeasonStats: parsed.playerSeasonStats ?? [],
   };
+  return migrateLeague(state)?.state ?? state;
 }
 
 /** The string that would be uploaded for this league (gzip, then base64). */
