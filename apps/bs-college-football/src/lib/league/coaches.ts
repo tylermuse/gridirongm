@@ -1,9 +1,12 @@
 /**
  * Coaches (docs/college/NEXT-BUILD.md step 19).
  *
- * Every program has a head coach, two coordinators and seven position coaches,
- * all with generated names. The player is the head coach of his own program,
- * so that program has no head coach in its staff.
+ * Every program has a head coach, two coordinators and seven position coaches.
+ * A league made from the real coaches file (lib/data/coaches.json) starts with
+ * the real head coach at every program and his real assistants where they are
+ * known; everyone else, and every later hire, has a generated name. Ratings
+ * are always generated. The player is the head coach of his own program, so
+ * that program has no head coach in its staff.
  *
  *  - Teaching: a player's position coach, his coordinator and the head coach
  *    nudge how much he improves each offseason.
@@ -59,15 +62,51 @@ function newCoach(rng: Rng, prestige: number, since: number, lift = 0): Coach {
   };
 }
 
-/** A whole new staff, as a league starts with. Tenures are spread so not everyone is in year one. */
-export function generateStaff(seed: number, program: Pick<Program, 'id' | 'prestige'>, season: number, withHead: boolean): Program['staff'] {
+/** One program's real staff: its head coach with his record at the school, and assistants by role. */
+export interface RealStaff extends Partial<Record<Exclude<StaffRole, 'HC'>, string>> {
+  HC?: {
+    name: string;
+    /** His first season at the school. */
+    since: number;
+    /** His record there before the file's season. */
+    wins: number; losses: number;
+    /** His last seasons there, oldest first, as [wins, losses]. */
+    recent?: [number, number][];
+    age?: number;
+  };
+}
+/** The real coaches file, built by scripts/college/build-college-coaches.mjs. */
+export interface CoachesFile { season: number; source: string; programs: Record<string, RealStaff> }
+
+/**
+ * A whole new staff, as a league starts with. Tenures are spread so not everyone is in year one.
+ * With `real`, coaches who are known take their real names: the head coach also gets his real tenure,
+ * record and age, and his seat is as warm as his last seasons at the school make it. Ratings stay generated,
+ * and a staff draws the same random numbers with or without real names.
+ */
+export function generateStaff(seed: number, program: Pick<Program, 'id' | 'prestige'>, season: number, withHead: boolean, real?: RealStaff | null): Program['staff'] {
   const rng = rngFor(seed, 0, 0, `staff:${program.id}`);
   const staff: NonNullable<Program['staff']> = {};
   for (const role of STAFF_ROLES) {
     const coach = newCoach(rng, program.prestige, season - Math.floor(rng() * 8), role === 'HC' ? 2 : 0);
     // Some head coaches start the league already under pressure, and a few are near the end.
     const seat = rng(), late = rng();
-    if (role === 'HC') { coach.age = Math.max(coach.age, 38) + (late < 0.15 ? 6 : 0); coach.under = seat < 0.12 ? 2 : seat < 0.35 ? 1 : 0; }
+    if (role === 'HC') {
+      coach.age = Math.max(coach.age, 38) + (late < 0.15 ? 6 : 0); coach.under = seat < 0.12 ? 2 : seat < 0.35 ? 1 : 0;
+      const hc = real?.HC;
+      if (hc?.name) {
+        coach.name = hc.name;
+        coach.since = Math.min(season, hc.since);
+        coach.wins = hc.wins; coach.losses = hc.losses;
+        const tenure = season - coach.since;
+        // A known age is his; otherwise keep the rolled one, but old enough to have been there that long.
+        coach.age = hc.age ?? Math.max(coach.age, 34 + tenure);
+        // Bad seasons in a row, as the carousel counts them. Never more than two: nobody starts a league already fired.
+        let under = 0;
+        for (const [w, l] of hc.recent ?? []) { const diff = overUnder(program.prestige, w, l); under = diff <= -WELL_UNDER ? under + 1 : diff >= 0 ? 0 : under; }
+        coach.under = Math.min(FIRE_AFTER - 1, under);
+      }
+    } else if (real?.[role]) coach.name = real[role]!;
     if (role !== 'HC' || withHead) staff[role] = coach;
   }
   return staff;
