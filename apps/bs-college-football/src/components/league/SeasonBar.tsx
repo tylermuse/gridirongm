@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useLeagueStore } from '@/lib/store/leagueStore';
-import { nextOffseasonLabel } from '@/lib/league/offseason';
+import { lastOffseasonResult, nextOffseasonLabel } from '@/lib/league/offseason';
 import { nextPostseasonLabel } from '@/lib/league/postseason';
 import { REGULAR_SEASON_WEEKS } from '@/lib/league/types';
 
@@ -36,6 +36,7 @@ export function SeasonBar() {
   const stage = nextPostseasonLabel(league.meta);
   const champion = league.meta.postseason?.championId;
   const offseason = nextOffseasonLabel(league.meta);
+  const result = offseason ? lastOffseasonResult(league) : null;
   const preseason = league.meta.week === 0 && league.meta.phase === 'preseason';
   let eyebrow = `Week ${nextWeek} of ${REGULAR_SEASON_WEEKS} · ${record}`;
   let headline = nextText;
@@ -61,6 +62,12 @@ export function SeasonBar() {
         <div className="min-w-0 text-sm text-[var(--text-sec)]">
           <p className="truncate">{eyebrow} · <span className="font-semibold text-[var(--text)]">{headline}</span></p>
           {detail && <p className="hidden truncate text-xs sm:block">{detail}</p>}
+          {result && (
+            <p className="text-xs text-[var(--text)]" role="status" aria-live="polite">
+              {result.text}{' '}
+              <Link href={result.href} className="font-semibold text-blue-600 hover:underline">{result.link}</Link>
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-1 md:gap-2">
           {!done && !offseason && (
