@@ -1,10 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { trackEvent } from '@bs/core/analytics/track';
+import { DRAFT_CLASS_PLAY_PATH, offerDraftClass } from '@bs/core/draft-class-handoff';
 import { saveDraftClass } from '@bs/core/supabase/draft-classes';
 import { border, card } from '@/components/league/parts';
 import { buildDraftClassFile, careerStats, draftClassFileName, draftClassOf, draftClassSeasons, projectedRound, type ExportedCollegeStats } from '@/lib/league/draftClass';
+import { FOOTBALL_URL } from '@/lib/config';
 import { DRAFT_SLOTS } from '@/lib/league/tuning';
 import { classLabel, type CollegePlayer, type PlayerSeasonStats } from '@/lib/league/types';
 import { useLeague, useLeagueStore } from '@/lib/store/leagueStore';
@@ -20,7 +23,7 @@ function statLine(position: string, s: ExportedCollegeStats): string {
   return `${n(s.tackles)} tackles, ${n(s.sacks)} sacks, ${n(s.interceptions)} INT`;
 }
 
-/** A season's draft class: your players who left for the pros, the whole class, and the file to take into BS Football. */
+/** A season's draft class: your players who left for the pros, the whole class, and the way to take it into BS Football. */
 export default function DraftClassPage() {
   const index = useLeague();
   const commit = useLeagueStore(s => s.commit);
@@ -28,6 +31,9 @@ export default function DraftClassPage() {
   const [showAll, setShowAll] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Stops answering the BS Football tab. One hand-off at a time, and none after this page is left.
+  const [offer] = useState(() => ({ stop: null as (() => void) | null }));
+  useEffect(() => () => offer.stop?.(), [offer]);
 
   const league = index?.league;
   const seasons = useMemo(() => (league ? draftClassSeasons(league) : []), [league]);
@@ -45,26 +51,69 @@ export default function DraftClassPage() {
   const mine = players.filter(p => p.departed!.programId === league.meta.userProgramId);
   const shown = showAll ? players : players.slice(0, 32);
 
-  const exportClass = async () => {
+  /** The class file. The export ids are saved first, so building it again gives the same file. */
+  const buildFile = async () => {
+    const built = buildDraftClassFile(league, season, new Date().toISOString());
+    if (!built) return null;
+    if (built.patch.players?.length) await commit(built.patch);
+    return built.file;
+  };
+  /** Signed in: the class is also saved to the account, where BS Football lists it. */
+  const saveToAccount = (file: NonNullable<Awaited<ReturnType<typeof buildFile>>>, json: string) =>
+    saveDraftClass({ leagueId: league.meta.id, leagueName: league.meta.name, season, draftYear: file.draftYear, json });
+
+  /** Opens BS Football in a new tab and hands it this class directly: no file, and no account needed. */
+  const playInFootball = async () => {
+    // Opened before anything is awaited, or the browser treats it as a pop-up.
+    const tab = window.open(`${FOOTBALL_URL}${DRAFT_CLASS_PLAY_PATH}`, '_blank');
+    if (!tab) {
+      setMessage('Your browser blocked the new tab. Allow pop-ups for this site and press the button again, or download the file instead.');
+      return;
+    }
+    setBusy(true); setMessage(null);
+    offer.stop?.();
+    let json: string | null = null;
+    let received = false;
+    const stopListening = offerDraftClass({
+      self: window, tab, tabOrigin: new URL(FOOTBALL_URL).origin,
+      json: () => json,
+      onReceived: () => { received = true; setMessage('BS Football has the class. Finish there, in the tab that just opened.'); },
+    });
+    // It normally answers within a second or two. This page keeps listening after the note, so a slow tab still gets the class.
+    const slow = window.setTimeout(() => {
+      if (!received) setMessage('BS Football has not picked the class up yet. Keep this tab open. If the new tab says no class came through, press the button again or download the file instead.');
+    }, 15000);
+    offer.stop = () => { window.clearTimeout(slow); stopListening(); };
+    try {
+      const file = await buildFile();
+      if (!file) { setMessage('The class could not be made. Try again.'); return; }
+      json = JSON.stringify(file);
+      trackEvent('draft_class_play_in_football', { season, prospects: file.prospects.length });
+      if (!received) setMessage('Sending the class to BS Football, in the tab that just opened…');
+      void saveToAccount(file, json);
+    } catch {
+      setMessage('The class could not be made. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const downloadClass = async () => {
     setBusy(true); setMessage(null);
     try {
-      const built = buildDraftClassFile(league, season, new Date().toISOString());
-      if (!built) return;
-      // The export ids are saved first, so exporting again gives the same file.
-      if (built.patch.players?.length) await commit(built.patch);
-      const url = URL.createObjectURL(new Blob([JSON.stringify(built.file)], { type: 'application/json' }));
+      const file = await buildFile();
+      if (!file) return;
+      const json = JSON.stringify(file);
+      const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
       const a = document.createElement('a');
-      a.href = url; a.download = draftClassFileName(built.file);
+      a.href = url; a.download = draftClassFileName(file);
       document.body.appendChild(a); a.click(); a.remove();
       URL.revokeObjectURL(url);
-      const downloaded = `Downloaded ${built.file.prospects.length} players as ${a.download}.`;
+      const downloaded = `Downloaded ${file.prospects.length} players as ${a.download}. In BS Football, open the Draft page and choose Import Draft Class.`;
       setMessage(downloaded);
-      // Signed in: the class is also saved to the account, where BS Football's import screen lists it.
-      const saved = await saveDraftClass({
-        leagueId: league.meta.id, leagueName: league.meta.name, season, draftYear: built.file.draftYear, json: JSON.stringify(built.file),
-      });
+      const saved = await saveToAccount(file, json);
       setMessage(`${downloaded} ${
-        saved.ok ? 'Also saved to your account: in BS Football it is listed under Import Draft Class.'
+        saved.ok ? 'Also saved to your account: BS Football lists it there.'
           : saved.reason === 'signed-out' ? 'Sign in to also save it to your account, so BS Football can list it without the file.'
             : 'It could not be saved to your account this time; the downloaded file works the same way.'
       }`);
@@ -119,14 +168,17 @@ export default function DraftClassPage() {
               {seasons.map(s => <option key={s} value={s}>{s} season ({s + 1} draft)</option>)}
             </select>
             <span className="text-sm text-[var(--text-sec)]">{players.length} players</span>
-            <button onClick={() => void exportClass()} disabled={busy}
+            <button onClick={() => void playInFootball()} disabled={busy}
               className="ml-auto rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60" style={{ background: 'var(--accent)' }}>
-              {busy ? 'Working…' : 'Export draft class'}
+              {busy ? 'Working…' : 'Play this draft in BS Football'}
             </button>
             <p className="w-full text-xs text-[var(--text-sec)]">
-              Downloads one file with every player here. In BS Football, open the Draft page and choose Import Draft Class.
+              Opens BS Football in a new tab with every player here as its draft class. Nothing to download.{' '}
+              <button type="button" onClick={() => void downloadClass()} disabled={busy} className="font-semibold underline hover:text-[var(--text)] disabled:opacity-60">
+                Download the file instead
+              </button>
             </p>
-            {message && <p className="w-full text-sm">{message}</p>}
+            {message && <p className="w-full text-sm" role="status">{message}</p>}
           </div>
 
           <section>

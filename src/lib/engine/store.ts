@@ -233,6 +233,9 @@ export interface MockDraftStartPlan {
 
 export type MockDraftStartStage = 'loading' | 'season' | 'playoffs' | 'offseason' | 'draft' | 'done';
 
+/** Where a new league was started from, for the league_created analytics event. */
+export type LeagueEntry = 'home_real' | 'home_fictional' | 'trade_machine' | 'mock_draft' | 'college_draft';
+
 interface GameStore extends LeagueState {
   initialized: boolean;
   /** Dev-only sim-balance telemetry — capped at SIM_TELEMETRY_CAP rows.
@@ -240,7 +243,7 @@ interface GameStore extends LeagueState {
    *  save storage (runtime only). */
   simTelemetry?: SimTelemetryRecord[];
   /** `source: 'exhibition'` tags the analytics event for a /live exhibition, which loads a league only to play one game. */
-  newLeague: (teamId: string, leagueFileUrl?: string, startMode?: 'offseason' | 'regular', isSpectator?: boolean, opts?: { source?: 'exhibition'; entry?: 'home_real' | 'home_fictional' | 'trade_machine' | 'mock_draft' }) => Promise<void>;
+  newLeague: (teamId: string, leagueFileUrl?: string, startMode?: 'offseason' | 'regular', isSpectator?: boolean, opts?: { source?: 'exhibition'; entry?: LeagueEntry }) => Promise<void>;
   /**
    * New league that opens at the draft a /mock-draft just ran: starts at the
    * current real week, has the AI run every team (user's included) through the
@@ -254,6 +257,19 @@ interface GameStore extends LeagueState {
     plan: MockDraftStartPlan,
     onProgress?: (stage: MockDraftStartStage, detail?: string) => void,
   ) => Promise<{ applied: number; skipped: number }>;
+  /**
+   * New league that opens at the draft with an imported class on the board
+   * (BS College Football's "Play this draft"): the same AI-run season and
+   * offseason as startAtMockDraft, with the class waiting for that draft
+   * replaced by `prospects` just before the draft opens. Resolves with the
+   * draft open and no pick made.
+   */
+  startAtImportedDraft: (
+    teamId: string,
+    leagueFileUrl: string,
+    prospects: import('@/types').ImportedProspect[],
+    onProgress?: (stage: MockDraftStartStage, detail?: string) => void,
+  ) => Promise<{ count: number; skipped: number; removed?: number }>;
   resetLeague: () => void;
   /** Set the game plan for the user team's NEXT regular-season game. Cleared when that week is simmed. */
   setNextGamePlan: (plan: {
@@ -579,6 +595,64 @@ export function replaceableProspectIds(state: Pick<LeagueState, 'phase' | 'playe
   return state.players
     .filter(p => p.teamId === null && p.experience === 0 && p.draftYear === year && p.contract.yearsLeft === 0)
     .map(p => p.id);
+}
+
+/**
+ * The year of the draft this league holds next. In the draft, that draft's own year. During a season, next year's:
+ * the season has a champion by the time its draft opens. In the offseason before it, the rule advanceToDraft uses.
+ */
+export function nextDraftYear(state: Pick<LeagueState, 'phase' | 'season' | 'currentDraftYear' | 'champions'>): number {
+  if (state.phase === 'draft') return state.currentDraftYear ?? state.season;
+  if (state.phase === 'preseason' || state.phase === 'regular' || state.phase === 'playoffs') return state.season + 1;
+  return state.champions.some(c => c.season === state.season) ? state.season + 1 : state.season;
+}
+
+/**
+ * Starts a league at the current real week and has the AI run every team, the user's included, through the rest of
+ * the season, the playoffs, re-signing and free agency. Resolves in the draft with no pick made and the user's team
+ * handed back. `beforeDraft` runs in free agency, just before the draft opens.
+ */
+async function openNewLeagueAtDraft(
+  teamId: string,
+  leagueFileUrl: string,
+  onProgress?: (stage: MockDraftStartStage, detail?: string) => void,
+  opts?: { entry?: LeagueEntry; beforeDraft?: () => void },
+): Promise<void> {
+  const get = () => useGameStore.getState();
+  // Let the browser paint between weeks so the progress overlay stays live.
+  const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+  onProgress?.('loading');
+  // Spectator: the AI makes every team's moves, the user's included, until the draft.
+  await get().newLeague(teamId, leagueFileUrl, 'regular', true, opts?.entry ? { entry: opts.entry } : undefined);
+  if (!get().initialized) throw new Error('League failed to load');
+
+  for (let guard = 0; get().phase === 'regular' && guard < 30; guard++) {
+    onProgress?.('season', `Week ${get().week}`);
+    get().simWeek();
+    await breathe();
+  }
+  if (get().phase === 'playoffs') {
+    onProgress?.('playoffs');
+    await breathe();
+    get().simAllPlayoffGames();
+    get().advanceToResigning();
+  }
+  if (get().phase === 'resigning') {
+    onProgress?.('offseason', 'Re-signing');
+    await breathe();
+    get().advanceToFreeAgency();
+  }
+  if (get().phase === 'freeAgency') {
+    onProgress?.('offseason', 'Free agency');
+    await breathe();
+    opts?.beforeDraft?.();
+    get().advanceToDraft();
+  }
+  if (get().phase !== 'draft') throw new Error(`Expected the draft, reached ${get().phase}`);
+
+  // Hand the user their team back for the draft.
+  const userTeamId = get().teams.find((t) => t.abbreviation === teamId)?.id ?? get().userTeamId;
+  useGameStore.setState({ isSpectator: false, userTeamId });
 }
 
 export function queuedDraftPick(state: Pick<LeagueState, 'queuedDraftClass' | 'currentDraftYear' | 'freeAgents' | 'players' | 'userTeamId'>, pickingTeamId: string): string | undefined {
@@ -3067,7 +3141,7 @@ export const useGameStore = create<GameStore>()(
       initialized: false,
       ...EMPTY_LEAGUE_STATE,
 
-      newLeague: async (userTeamId: string, leagueFileUrl?: string, startMode?: 'offseason' | 'regular', isSpectator?: boolean, opts?: { source?: 'exhibition'; entry?: 'home_real' | 'home_fictional' | 'trade_machine' | 'mock_draft' }) => {
+      newLeague: async (userTeamId: string, leagueFileUrl?: string, startMode?: 'offseason' | 'regular', isSpectator?: boolean, opts?: { source?: 'exhibition'; entry?: LeagueEntry }) => {
         try {
           resetUsedNames();
           if (!leagueFileUrl) throw new Error('No league file URL provided');
@@ -3579,39 +3653,7 @@ export const useGameStore = create<GameStore>()(
       },
 
       startAtMockDraft: async (teamId, leagueFileUrl, plan, onProgress) => {
-        // Let the browser paint between weeks so the progress overlay stays live.
-        const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
-        onProgress?.('loading');
-        // Spectator: the AI makes every team's moves, the user's included, until the draft.
-        await get().newLeague(teamId, leagueFileUrl, 'regular', true);
-        if (!get().initialized) throw new Error('League failed to load');
-
-        for (let guard = 0; get().phase === 'regular' && guard < 30; guard++) {
-          onProgress?.('season', `Week ${get().week}`);
-          get().simWeek();
-          await breathe();
-        }
-        if (get().phase === 'playoffs') {
-          onProgress?.('playoffs');
-          await breathe();
-          get().simAllPlayoffGames();
-          get().advanceToResigning();
-        }
-        if (get().phase === 'resigning') {
-          onProgress?.('offseason', 'Re-signing');
-          await breathe();
-          get().advanceToFreeAgency();
-        }
-        if (get().phase === 'freeAgency') {
-          onProgress?.('offseason', 'Free agency');
-          await breathe();
-          get().advanceToDraft();
-        }
-        if (get().phase !== 'draft') throw new Error(`Expected the draft, reached ${get().phase}`);
-
-        // Hand the user their team back for the draft.
-        const userTeamId = get().teams.find((t) => t.abbreviation === teamId)?.id ?? get().userTeamId;
-        set({ isSpectator: false, userTeamId });
+        await openNewLeagueAtDraft(teamId, leagueFileUrl, onProgress);
 
         // Put the draft in the mock's order. A slot is a (round, original team)
         // pick; the mock's owner gets it even if the AI traded it during the sim.
@@ -3672,6 +3714,20 @@ export const useGameStore = create<GameStore>()(
         }
         onProgress?.('done');
         return { applied, skipped };
+      },
+
+      startAtImportedDraft: async (teamId, leagueFileUrl, prospects, onProgress) => {
+        let imported: { count: number; skipped: number; removed?: number; blocked?: boolean } | null = null;
+        await openNewLeagueAtDraft(teamId, leagueFileUrl, onProgress, {
+          entry: 'college_draft',
+          // Before the draft opens, so the class is ranked, scouted and projected exactly like one that was already waiting.
+          beforeDraft: () => { imported = get().importDraftClass(prospects, nextDraftYear(get()), 'replace'); },
+        });
+        // No pick has been made, so the open draft's board can still be replaced if the class did not go in above.
+        const result = imported ?? get().importDraftClass(prospects, undefined, 'replace');
+        if (result.blocked || result.count === 0) throw new Error('The draft class could not be loaded');
+        onProgress?.('done');
+        return { count: result.count, skipped: result.skipped, removed: result.removed };
       },
 
       resetLeague: () => {
