@@ -263,6 +263,7 @@ export default function PlayerPage({ params }: { params: Promise<{ id: string }>
                     {player.college && (
                       <span className="text-sm text-[var(--text-sec)]">· {player.college}</span>
                     )}
+                    {player.collegeCareer?.coachedByUser && <Badge variant="green">You coached him</Badge>}
                     {player.retired && <Badge variant="red">Retired</Badge>}
                   </div>
                   {jerseyMessage && (

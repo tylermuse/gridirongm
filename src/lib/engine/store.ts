@@ -29,6 +29,7 @@ import { PHOTO_BACKFILL_VERSION, applyPhotoBackfill, loadPhotoIndex, needsPhotoB
 import { applyEraHeadCoach } from '@/lib/data/eraCoachingStaff';
 import { applyRealHeadCoach, applyRealStaff } from '@/lib/data/realHeadCoaches';
 import { NFL_2026_FIRST_ROUND, isNfl2026Roster, type MockDraftPick } from '@/lib/data/nfl2026Draft';
+import { carryCollegeStory } from './draftClassFile';
 import { generateRoster, generateDraftClass, generatePlayer, generateCombineStats, recalculateOvr, generateCollegeStats } from './playerGen';
 import { resetUsedNames } from '../data/names';
 import { generateSchedule } from './schedule';
@@ -11367,6 +11368,7 @@ export const useGameStore = create<GameStore>()(
         let count = 0;
         let skipped = 0;
         const newPlayers: Player[] = [];
+        const exportedRank = new Map<Player, number>();
 
         for (const prospect of prospects) {
           // Validate required fields
@@ -11435,6 +11437,9 @@ export const useGameStore = create<GameStore>()(
           player.draftProfile = 'normal';
           player.combineStats = generateCombineStats(pos, player.ratings, Math.floor(Math.random() * 10000));
           player.subPosition = deriveSubPosition(player);
+          // A bs-draft-class file brings more than a name and ratings. An old file has none of it, and this makes no random calls.
+          carryCollegeStory(player, prospect);
+          if (typeof prospect.rank === 'number' && Number.isFinite(prospect.rank)) exportedRank.set(player, prospect.rank);
 
           newPlayers.push(player);
           count++;
@@ -11450,6 +11455,10 @@ export const useGameStore = create<GameStore>()(
         });
         for (let i = 0; i < sorted.length; i++) {
           sorted[i].projectedRank = i + 1;
+        }
+        // A ranked file keeps its own order: the rank is the college game's draft grade, which knows more than OVR does.
+        if (exportedRank.size === newPlayers.length) {
+          [...newPlayers].sort((a, b) => exportedRank.get(a)! - exportedRank.get(b)!).forEach((p, i) => { p.projectedRank = i + 1; });
         }
 
         // Replace: the file is good (count > 0), so clear the class it replaces, and what pointed at those prospects.

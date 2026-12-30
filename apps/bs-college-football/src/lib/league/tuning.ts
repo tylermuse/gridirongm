@@ -48,10 +48,20 @@ export const DRAFT_GRADE_WEIGHTS = { overall: 0.6, potential: 0.25, production: 
 export const DRAFT_GRADE_SPECIALIST_CAP = 45;
 /** Players whose grade is inside this many may leave for the draft: the size of a pro draft. */
 export const DRAFT_SLOTS = 224;
+/** How many leaving players an exported draft class holds: the draft plus 40% more as undrafted free agents. */
+export const DRAFT_EXPORT_SIZE = Math.round(DRAFT_SLOTS * 1.4);
 /** Chance a draftable player leaves: near-certain through the first round, about even near pick 150, a long shot at the end. */
 export const declareChance = (rank: number) => (rank <= 32 ? 0.97 : Math.max(0.2, 0.97 - ((rank - 32) / (DRAFT_SLOTS - 32)) * 0.75));
 /** Share of seniors not headed to the draft who come back for a fifth year. */
 export const FIFTH_YEAR_RETURN = 0.45;
+/**
+ * Real rosters cannot show redshirts, so some of their listed seniors are already in a fifth year.
+ * In a real-roster league's first winter that share of seniors is treated as out of eligibility. (tune)
+ */
+export const REAL_SENIORS_ALREADY_FIFTH = 0.35;
+/** The chance a senior comes back for a fifth year this winter. */
+export const fifthYearReturn = (meta: { rosterSource: 'real' | 'generated' }, seasonsPlayed: number) =>
+  FIFTH_YEAR_RETURN * (meta.rosterSource === 'real' && seasonsPlayed === 0 ? 1 - REAL_SENIORS_ALREADY_FIFTH : 1);
 /** Chance any other player leaves the sport: about two a team. */
 export const LEAVE_SPORT_CHANCE = 0.025;
 /** Average OVR gained on becoming each class. */

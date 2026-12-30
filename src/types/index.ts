@@ -7,16 +7,6 @@ import type {
   DefensiveScheme, GameResult, OffensiveScheme, PersonalityTrait, PlayerRatings, PlayerStats, Position, QBTier, SubPosition,
 } from '@bs/sport-football/types';
 
-/** NFL Passer Rating (scale 0-158.3). Pass attempts must be > 0. */
-export function calcPasserRating(comp: number, att: number, yds: number, td: number, int: number): number {
-  if (att === 0) return 0;
-  const a = Math.min(2.375, Math.max(0, ((comp / att) - 0.3) * 5));
-  const b = Math.min(2.375, Math.max(0, ((yds / att) - 3) * 0.25));
-  const c = Math.min(2.375, Math.max(0, (td / att) * 20));
-  const d = Math.min(2.375, Math.max(0, 2.375 - ((int / att) * 25)));
-  return Math.round(((a + b + c + d) / 6) * 1000) / 10;
-}
-
 // Roster position caps aligned to real NFL 53-man construction:
 //   OL typically 9-10, DL 8-10, LB 6-8, WR 5-6. Undersized DL/OL/LB caps
 //   were starving the draft AI — imported rosters entered the draft
@@ -104,6 +94,35 @@ export interface ImportedProspect {
   potential?: number;     // 40-99, defaults to overall + random 5-15
   /** Optional detailed ratings — if not provided, generated from overall. */
   ratings?: Partial<PlayerRatings>;
+  // ── Only in a `bs-draft-class` file from BS College Football (src/lib/engine/draftClassFile.ts). All optional. ──
+  /** The college game's export id for this player. */
+  id?: string;
+  /** 1 is the best prospect in the file. Kept as his projected rank. */
+  rank?: number;
+  subPosition?: string;
+  classYear?: string;
+  height?: string;
+  weight?: number;
+  collegeStats?: CollegeStats;
+  awards?: { award: string; season: number }[];
+  heismanWinner?: boolean;
+  heismanFinalist?: boolean;
+  personality?: string;
+  discipline?: number;
+  stars?: number;
+  coachedByUser?: boolean;
+}
+
+/** What a prospect imported from BS College Football brings with him. Optional and absent on every other player, so
+ *  it needs no SAVE_VERSION bump. */
+export interface CollegeCareer {
+  exportId?: string;
+  /** He played for the program the user ran in the college game. */
+  coachedByUser?: boolean;
+  /** Stars as a high-school recruit. */
+  stars?: number;
+  classYear?: string;
+  awards?: { award: string; season: number }[];
 }
 
 /** An open trade request ("trade me") a disgruntled player has filed — the
@@ -227,6 +246,8 @@ export interface Player {
   college?: string;
   /** Auto-generated college stats for draft scouting flavor */
   collegeStats?: CollegeStats;
+  /** Set only on a prospect imported from a BS College Football draft class. */
+  collegeCareer?: CollegeCareer;
   /** Heisman winner flag (top prospect in the class) */
   heismanWinner?: boolean;
   /** Heisman finalist flag (top ~3 offensive prospects in the class). The
