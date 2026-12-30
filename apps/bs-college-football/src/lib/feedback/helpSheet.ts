@@ -55,8 +55,17 @@ WHAT EXISTS TODAY
 - "Sign Up Free" opens the sign-up page. An account is optional. You can use "Continue with Google", "Discord", or an email and password. Accounts are shared with BS Football and BS Hoops.
 - "Feedback & questions" is in the league menu, and the "Feedback" button at the bottom right opens the same thing.
 
+CLOUD SAVES
+- Leagues are always saved in this browser. Signed out, that is the only copy: clearing site data or switching device loses it.
+- Signed in, the home page shows "Cloud saves". While it is on, each league is copied to your account a few seconds after a change (simming a whole season is one upload), and when you leave the tab. The switch is per device.
+- On another device, sign in and open the home page: leagues on your account are listed under "Cloud saves" with "Download". If the account copy was played more recently than the copy on this device, the button reads "Use newer copy".
+- If this device has newer progress than the account, "Use account copy" asks first, because the newer progress would be lost. Copies are never merged: one replaces the other.
+- "Remove" takes a league off your account only; the copy on this device stays. "Delete" under "Your leagues" deletes the copy on this device only; the account copy stays until removed.
+- "Save all leagues to my account now" uploads every league on this device straight away.
+- If a league shows as not saved, check the connection and that you are signed in, then use "Save all leagues to my account now".
+
 NOT IN THE GAME YET
-- Watching or coaching a game, real bowl or trophy names, a history page for past seasons, exporting players to BS Football, dragging players on the depth chart, moving a player to another position, recruiting, the transfer portal, NIL, coaching staff and cloud saves. None of these exist yet.
+- Watching or coaching a game, real bowl or trophy names, a history page for past seasons, exporting players to BS Football, dragging players on the depth chart, moving a player to another position, recruiting, the transfer portal, NIL and coaching staff. None of these exist yet.
 - There is no Premium upgrade inside this game yet.
 - There are no school logos, mascot images or player photos.
 - There are no redshirts. Class years are estimates and can be off by a year for some real players.

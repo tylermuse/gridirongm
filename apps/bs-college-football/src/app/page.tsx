@@ -1,3 +1,4 @@
+import { CloudLeagues } from '@/components/home/CloudLeagues';
 import { ProgramPicker } from '@/components/home/ProgramPicker';
 import { YourLeagues } from '@/components/home/YourLeagues';
 import { APP_DESCRIPTION, APP_TAGLINE } from '@/lib/config';
@@ -9,6 +10,7 @@ export default function HomePage() {
       <p className="mt-2 max-w-2xl text-[var(--text-sec)]">{APP_DESCRIPTION}</p>
       <div className="mb-6" />
       <YourLeagues />
+      <CloudLeagues />
       <h2 className="mb-1 text-lg font-extrabold">Start a new league</h2>
       <p className="mb-4 text-sm text-[var(--text-sec)]">Pick your program to begin.</p>
       <ProgramPicker />

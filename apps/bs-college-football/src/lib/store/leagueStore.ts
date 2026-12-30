@@ -10,6 +10,7 @@
  * The index is rebuilt whenever the league changes. Pages read players and
  * programs through it and never scan all 11,730 players while rendering.
  */
+import { scheduleLeaguePush } from '../league/cloud';
 import { useMemo } from 'react';
 import { create } from 'zustand';
 import { saveChanges } from '../league/db';
@@ -110,6 +111,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     }
     const next = applyPatch(league, stamped);
     set({ league: next, index: buildIndex(next), error: null });
+    scheduleLeaguePush(next);
   },
 
   sim: async (toEnd = false) => {
