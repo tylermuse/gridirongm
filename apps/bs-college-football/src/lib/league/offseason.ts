@@ -46,6 +46,42 @@ export function nextOffseasonLabel(meta: LeagueMeta): string | null {
   }
 }
 
+/**
+ * One line on what the offseason step that just ran did to the user's program, for the bar at the top of
+ * every page: without it, pressing "Continue" away from the Offseason page looks like nothing happened.
+ */
+export function lastOffseasonResult(state: LeagueState): { text: string; href: string; link: string } | null {
+  const { meta } = state;
+  const summary = meta.offseason;
+  if (!summary) return null;
+  const offseasonPage = { href: '/league/offseason', link: 'See what changed' };
+  switch (meta.phase) {
+    case 'departures': {
+      const drafted = summary.left.filter(p => p.reason === 'draft').length;
+      return { text: `Departures done: ${summary.left.length} of your players left${drafted ? `, ${drafted} for the pro draft` : ''}.`, ...offseasonPage };
+    }
+    case 'portal': {
+      if (!meta.portal) return null;
+      const out = summary.portal?.left.filter(m => m.to !== m.from).length ?? 0, joined = summary.portal?.joined.length ?? 0;
+      const day = meta.portal.closed ? 'The portal has closed' : meta.portal.day === 0 ? 'The transfer portal is open' : `Portal day ${meta.portal.day} of ${PORTAL_DAYS} done`;
+      const moved = meta.portal.day === 0 && !meta.portal.closed ? `${out} of your players ${out === 1 ? 'has' : 'have'} gone in.` : `${out} of your players ${out === 1 ? 'has' : 'have'} left and ${joined} ${joined === 1 ? 'has' : 'have'} transferred in.`;
+      return { text: `${day}: ${moved}`, href: '/league/portal', link: 'Open the portal' };
+    }
+    case 'development': {
+      const up = summary.developed.filter(d => d.to > d.from);
+      const best = up[0];
+      const who = best ? state.players.find(p => p.id === best.playerId) : undefined;
+      const top = best && who ? ` The biggest jump was ${who.firstName} ${who.lastName}, ${best.from} to ${best.to} OVR.` : '';
+      return { text: `Player development done: ${up.length} of your ${summary.developed.length} players improved, and everyone moved up a class.${top}`, ...offseasonPage };
+    }
+    case 'incoming': {
+      const rank = summary.signing?.classes.find(c => c.programId === meta.userProgramId)?.rank;
+      return { text: `Signing day done: ${summary.arrived.length} new players joined your roster${rank ? `, the No. ${rank} class in the country` : ''}.`, href: '/league/signing-day', link: 'See your class' };
+    }
+    default: return null;
+  }
+}
+
 /** 0 to 100: how a pro team would rate him today. OVR mostly, then upside, then what he did this season. */
 export function draftGrades(state: LeagueState): Map<string, number> {
   const season = state.meta.season;
