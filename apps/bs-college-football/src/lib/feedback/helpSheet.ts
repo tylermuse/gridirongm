@@ -44,7 +44,7 @@ WHAT EXISTS TODAY
 - Full box scores are kept for the current season only.
 - The "Draft class" page lists the players who left for the pros after a season, best draft grade first: the 314 best of those who declared or ran out of eligibility. The first 224 are projected to be drafted, shown with a projected round from 1 to 7; the rest read "Undrafted". "Your players" at the top are the ones from your program. It is empty until "Departures" has run in the first offseason.
 - Draft grade is mostly OVR, then potential, then that season's production. Kickers and punters grade low on purpose.
-- "Export draft class" downloads one file holding that class, for the next year's draft in BS Football. Exporting the same class again gives the same players with the same ids. BS Football cannot import the file yet.
+- "Export draft class" downloads one file holding that class, for the next year's draft in BS Football. Exporting the same class again gives the same players with the same ids. To use it, open BS Football, go to its "Draft" page and choose "Import Draft Class". Ratings are re-scaled there to fit that league, so a player's OVR in BS Football is lower than here; the order of the class is kept.
 - Draft classes are kept for the last few seasons; older ones are removed, except award winners.
 - Career stats on the page count only seasons played in this league. A real player's earlier seasons are not included.
 - Players get hurt in games. An injured player shows his injury and how many weeks he is out next to his name on "Roster", sits out until then, and comes back on his own.
@@ -70,7 +70,7 @@ CLOUD SAVES
 - If a league shows as not saved, check the connection and that you are signed in, then use "Save all leagues to my account now".
 
 NOT IN THE GAME YET
-- Watching or coaching a game, real bowl or trophy names, a history page for past seasons, importing a draft class into BS Football, dragging players on the depth chart, moving a player to another position, recruiting, the transfer portal, NIL and coaching staff. None of these exist yet.
+- Watching or coaching a game, real bowl or trophy names, a history page for past seasons, dragging players on the depth chart, moving a player to another position, recruiting, the transfer portal, NIL and coaching staff. None of these exist yet.
 - There is no Premium upgrade inside this game yet.
 - There are no school logos, mascot images or player photos.
 - There are no redshirts. Class years are estimates and can be off by a year for some real players.

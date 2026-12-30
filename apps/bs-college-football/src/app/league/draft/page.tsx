@@ -113,7 +113,7 @@ export default function DraftClassPage() {
               {busy ? 'Working…' : 'Export draft class'}
             </button>
             <p className="w-full text-xs text-[var(--text-sec)]">
-              Downloads one file with every player here, for the {season + 1} draft in BS Football. Importing it there is not built yet.
+              Downloads one file with every player here. In BS Football, open the Draft page and choose Import Draft Class.
             </p>
             {message && <p className="w-full text-sm">{message}</p>}
           </div>

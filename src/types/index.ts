@@ -104,6 +104,35 @@ export interface ImportedProspect {
   potential?: number;     // 40-99, defaults to overall + random 5-15
   /** Optional detailed ratings — if not provided, generated from overall. */
   ratings?: Partial<PlayerRatings>;
+  // ── Only in a `bs-draft-class` file from BS College Football (src/lib/engine/draftClassFile.ts). All optional. ──
+  /** The college game's export id for this player. */
+  id?: string;
+  /** 1 is the best prospect in the file. Kept as his projected rank. */
+  rank?: number;
+  subPosition?: string;
+  classYear?: string;
+  height?: string;
+  weight?: number;
+  collegeStats?: CollegeStats;
+  awards?: { award: string; season: number }[];
+  heismanWinner?: boolean;
+  heismanFinalist?: boolean;
+  personality?: string;
+  discipline?: number;
+  stars?: number;
+  coachedByUser?: boolean;
+}
+
+/** What a prospect imported from BS College Football brings with him. Optional and absent on every other player, so
+ *  it needs no SAVE_VERSION bump. */
+export interface CollegeCareer {
+  exportId?: string;
+  /** He played for the program the user ran in the college game. */
+  coachedByUser?: boolean;
+  /** Stars as a high-school recruit. */
+  stars?: number;
+  classYear?: string;
+  awards?: { award: string; season: number }[];
 }
 
 /** An open trade request ("trade me") a disgruntled player has filed — the
@@ -227,6 +256,8 @@ export interface Player {
   college?: string;
   /** Auto-generated college stats for draft scouting flavor */
   collegeStats?: CollegeStats;
+  /** Set only on a prospect imported from a BS College Football draft class. */
+  collegeCareer?: CollegeCareer;
   /** Heisman winner flag (top prospect in the class) */
   heismanWinner?: boolean;
   /** Heisman finalist flag (top ~3 offensive prospects in the class). The

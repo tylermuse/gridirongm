@@ -11,7 +11,7 @@
  * - Leave out anything you are not sure of. The model returns no answer for
  *   what the sheet does not cover, and the developer answers it by hand.
  *
- * Last checked against the code: 2026-12-28 (award winners, create player, draft class and spectating lines added 2026-11-17 from player questions; "Play Action" added 2026-11-19; draft class "Import Mode" added 2026-12-20; "+ Add Player" and "Change Position" added 2026-12-28).
+ * Last checked against the code: 2026-12-28 (award winners, create player, draft class and spectating lines added 2026-11-17 from player questions; "Play Action" added 2026-11-19; draft class "Import Mode" added 2026-12-20; "+ Add Player" and "Change Position" added 2026-12-28; BS College Football draft class files added 2026-12-29).
  * Weekly review 2026-12-28: Discord sign-in removed (the button is hidden), Hail Mary line added,
  * duplicate expansion and create-player lines dropped for the size budget.
  */
@@ -123,7 +123,7 @@ DRAFT
 - The draft ends after the last pick, or sooner if the prospects run out first (an imported league with more than 32 teams has more picks than prospects). Either way the top bar then shows "Draft Recap" and "Start New Season →".
 - Scouting: click "Scout" on a prospect to spend 1 scout point and unlock his full report. "Scout Pts" shows what you have left, and "Auto-scout" spends the rest. Free accounts get 10 points per draft, Premium 30.
 - "Draft Preview" in the sidebar shows the upcoming class. It unlocks after the trade deadline.
-- Editing or replacing the draft class: on the "Draft" page, "📥 Import Draft Class" loads your own class from a file, and "📤 Export Current Class" downloads the current one so you can edit it and import it back. Under "Import Mode", "Add to class" adds your prospects to the class that is already there and "Replace class" removes that class's un-drafted prospects first; "Replace class" is only available before the first pick of the draft. With "God Mode" on you can also use "Edit Player" on any player's card.
+- Editing or replacing the draft class: on the "Draft" page, "📥 Import Draft Class" loads a class from a file; "📤 Export Current Class" downloads the current one to edit. Under "Import Mode", "Add to class" keeps the existing class; "Replace class" removes its un-drafted prospects first (only before the first pick). BS College Football class files load too: ratings are scaled to this league and "You coached him" marks your players. With "God Mode" on you can also use "Edit Player" on any player's card.
 - A drafted rookie is slotted into your depth chart by overall rating, so he starts right away if he is your best player at the position. Rookies get a 4-year contract.
 - Not in the game: scouting tiers such as "pro-level scouting". There is one "Scout" action.
 
