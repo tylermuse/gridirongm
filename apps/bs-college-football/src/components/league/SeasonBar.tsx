@@ -1,6 +1,8 @@
 'use client';
 
+import Link from 'next/link';
 import { useLeagueStore } from '@/lib/store/leagueStore';
+import { nextOffseasonLabel } from '@/lib/league/offseason';
 import { nextPostseasonLabel } from '@/lib/league/postseason';
 import { REGULAR_SEASON_WEEKS } from '@/lib/league/types';
 
@@ -33,11 +35,13 @@ export function SeasonBar() {
 
   const stage = nextPostseasonLabel(league.meta);
   const champion = league.meta.postseason?.championId;
+  const offseason = nextOffseasonLabel(league.meta);
+  const preseason = league.meta.week === 0 && league.meta.phase === 'preseason';
   let eyebrow = `Week ${nextWeek} of ${REGULAR_SEASON_WEEKS} · ${record}`;
   let headline = nextText;
-  if (champion) {
-    eyebrow = `${league.meta.season} season complete · ${record}`;
-    headline = `${name(champion)} are national champions`;
+  if (offseason) {
+    eyebrow = `${league.meta.season} offseason`;
+    headline = league.meta.phase === 'offseason' && champion ? `${name(champion)} are national champions` : `Next: ${offseason}`;
   } else if (done) {
     eyebrow = `Postseason · ${record}`;
     headline = `Next: ${stage ?? 'the postseason'}`;
@@ -49,11 +53,17 @@ export function SeasonBar() {
         <div className="min-w-0 flex-1">
           <p className="text-xs font-bold uppercase tracking-wide text-[var(--text-sec)]">{eyebrow}</p>
           <p className="truncate text-lg font-extrabold">{headline}</p>
-          {lastText && <p className="truncate text-sm text-[var(--text-sec)]">{lastText}</p>}
-          {champion && <p className="text-sm text-[var(--text-sec)]">The offseason is not built yet.</p>}
+          {lastText && !offseason && <p className="truncate text-sm text-[var(--text-sec)]">{lastText}</p>}
+          {offseason && league.meta.phase === 'offseason' && <p className="text-sm text-[var(--text-sec)]">Next: {offseason}</p>}
+          {preseason && league.history.length > 0 && <p className="text-sm text-[var(--text-sec)]">A new season. Check your depth chart before week 1.</p>}
         </div>
-        {!done && (
+        {!done && !offseason && (
           <div className="flex flex-wrap gap-2">
+            {next && (
+              <Link href="/league/live" className="rounded-lg border px-4 py-2.5 text-sm font-semibold hover:bg-[var(--surface-2)]" style={{ borderColor: 'var(--border)' }}>
+                Play live
+              </Link>
+            )}
             <button onClick={() => void sim()} disabled={simming}
               className="rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60" style={{ background: 'var(--accent)' }}>
               {simming ? 'Simulating…' : 'Sim week'}
@@ -63,6 +73,12 @@ export function SeasonBar() {
               Sim to end of season
             </button>
           </div>
+        )}
+        {offseason && (
+          <button onClick={() => void advance()} disabled={simming}
+            className="rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60" style={{ background: 'var(--accent)' }}>
+            {simming ? 'Working…' : 'Continue'}
+          </button>
         )}
         {done && stage && (
           <button onClick={() => void advance()} disabled={simming}

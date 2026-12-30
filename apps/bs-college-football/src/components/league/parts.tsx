@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { POSITIONS } from '@bs/sport-football/types';
 import { recordText, type LeagueView } from '@/lib/store/leagueStore';
-import type { CollegePlayer, Game, Program } from '@/lib/league/types';
+import { classLabel, type CollegePlayer, type Game, type Program } from '@/lib/league/types';
 
 export const card = 'rounded-xl border bg-[var(--surface)]';
 export const border = { borderColor: 'var(--border)' };
@@ -112,7 +112,7 @@ export function RosterTables({ index, program }: { index: LeagueView; program: P
                         <InjuryTag player={p} />
                       </td>
                       <td className="px-3 py-2 text-[var(--text-sec)]">{p.subPosition ?? p.position}</td>
-                      <td className="px-3 py-2">{p.classYear}</td>
+                      <td className="px-3 py-2">{classLabel(p.classYear)}</td>
                       <td className="px-3 py-2 text-[var(--text-sec)]">{p.height} / {p.weight}</td>
                       <td className="px-3 py-2 text-[var(--text-sec)]">{p.homeState}</td>
                       <td className="px-3 py-2 text-right">{p.stars}</td>

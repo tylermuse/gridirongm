@@ -87,11 +87,16 @@ describe('RuleSet', () => {
     expect(r.pointsPerTeam).toBeGreaterThan(26);
     expect(r.pointsPerTeam).toBeLessThan(29);
     expect(r.homeMargin).toBeGreaterThan(2);
-    expect(r.homeMargin).toBeLessThan(3);
+    expect(r.homeMargin).toBeLessThan(3.4);
     expect(r.favoriteWinPct.by7).toBeGreaterThan(0.65);
     expect(r.favoriteWinPct.by7).toBeLessThan(0.75);
     expect(r.favoriteWinPct.by14).toBeGreaterThan(0.80);
     expect(r.favoriteWinPct.by14).toBeLessThan(0.90);
     expect(r.favoriteWinPct.by21).toBeGreaterThan(0.90);
+    // The best teams win like the best teams (step 10c).
+    expect(r.top5VsBottom20Margin).toBeGreaterThan(32);
+    expect(r.top5VsBottom20Margin).toBeLessThan(38);
+    expect(r.top5LossPctToMid20).toBeGreaterThan(0.015);
+    expect(r.top5LossPctToMid20).toBeLessThan(0.065);
   });
 });

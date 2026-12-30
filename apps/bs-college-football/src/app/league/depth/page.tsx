@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { POSITIONS, type Position } from '@bs/sport-football/types';
 import { InjuryTag, border, card } from '@/components/league/parts';
 import { autoSortDepthChart, moveInDepthChart } from '@/lib/league/depthChart';
-import { DRESSED_QUOTA, type CollegePlayer } from '@/lib/league/types';
+import { classLabel, DRESSED_QUOTA, type CollegePlayer } from '@/lib/league/types';
 import { useLeague, useLeagueStore } from '@/lib/store/leagueStore';
 
 /**
@@ -67,7 +67,7 @@ export default function DepthChartPage() {
                 <InjuryTag player={p} />
               </p>
               <p className="truncate text-xs text-[var(--text-sec)]">
-                {p.subPosition ?? p.position} · {p.classYear} · {i < dresses ? 'Dresses' : 'Does not dress'}
+                {p.subPosition ?? p.position} · {classLabel(p.classYear)} · {i < dresses ? 'Dresses' : 'Does not dress'}
               </p>
             </div>
             <span className="w-8 shrink-0 text-right text-sm font-bold tabular-nums">{p.ratings.overall}</span>
