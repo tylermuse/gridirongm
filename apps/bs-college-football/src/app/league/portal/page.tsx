@@ -8,7 +8,7 @@ import { classLabel, type PortalMove } from '@/lib/league/types';
 import { POSITIONS } from '@bs/sport-football/types';
 import { useLeague, useLeagueStore } from '@/lib/store/leagueStore';
 
-const btn = 'rounded-lg border px-2.5 py-1.5 text-xs font-semibold hover:bg-[var(--surface-2)] disabled:opacity-40 disabled:hover:bg-transparent';
+const btn = 'rounded-lg border border-transparent bg-[var(--surface-2)] px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-[var(--border)] disabled:opacity-40';
 const WHY: Record<PortalMove['why'], string> = { 'playing time': 'Wants to play', 'bigger program': 'Wants a bigger program', unhappy: 'Unhappy', 'fresh start': 'Wants a fresh start', money: 'Was not paid', 'coaching change': 'New head coach' };
 const ordinal = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][n % 10 > 3 || (n % 100 > 10 && n % 100 < 14) ? 0 : n % 10]}`;
 const PAGE = 50;
@@ -52,7 +52,7 @@ export default function PortalPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="mb-1 text-2xl font-extrabold tracking-tight">Transfer portal</h1>
+        <h1 className="mb-1 text-2xl font-black font-display tracking-tight leading-tight">Transfer portal</h1>
         <p className="text-sm text-[var(--text-sec)]">
           For ten days after the season, players who want out can change schools. Unlike high school prospects, you can see exactly how good they are.
           Offer the ones you want; each picks the offer he likes best on the day he makes up his mind.
@@ -95,7 +95,7 @@ export default function PortalPage() {
       {mine && (mine.left.length > 0 || mine.joined.length > 0) && (
         <div className="grid gap-4 md:grid-cols-2">
           <section>
-            <h2 className="mb-2 text-sm font-bold">Left your program <span className="font-normal text-[var(--text-sec)]">{mine.left.length}</span></h2>
+            <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">Left your program <span className="font-normal text-[var(--text-sec)]">{mine.left.length}</span></h2>
             {mine.left.length ? (
               <ul className={`${card} divide-y text-sm`} style={border}>
                 {mine.left.map(move => (
@@ -109,7 +109,7 @@ export default function PortalPage() {
             ) : <p className={`${card} p-3 text-sm text-[var(--text-sec)]`} style={border}>Nobody.</p>}
           </section>
           <section>
-            <h2 className="mb-2 text-sm font-bold">Transferred in <span className="font-normal text-[var(--text-sec)]">{mine.joined.length}</span></h2>
+            <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">Transferred in <span className="font-normal text-[var(--text-sec)]">{mine.joined.length}</span></h2>
             {mine.joined.length ? (
               <ul className={`${card} divide-y text-sm`} style={border}>
                 {mine.joined.map(id => index.players.get(id)).filter(p => !!p).map(p => (
@@ -128,7 +128,7 @@ export default function PortalPage() {
       {view && view.rows.length > 0 && (
         <section>
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-bold">In the portal <span className="font-normal text-[var(--text-sec)]">{rows.length}</span></h2>
+            <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">In the portal <span className="font-normal text-[var(--text-sec)]">{rows.length}</span></h2>
             <select aria-label="Position" className="ml-auto rounded-lg border bg-[var(--surface)] px-2 py-1.5 text-sm" style={border} value={position} onChange={e => { setPosition(e.target.value); setShown(PAGE); }}>
               <option value="">All positions</option>
               {POSITIONS.map(pos => <option key={pos} value={pos}>{pos}</option>)}
@@ -143,14 +143,14 @@ export default function PortalPage() {
           <div className={`${card} overflow-x-auto`} style={border}>
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-xs uppercase tracking-wide text-[var(--text-sec)]">
-                  <th className="px-3 py-2 font-semibold">Player</th>
-                  <th className="px-3 py-2 text-right font-semibold">OVR / POT</th>
-                  <th className="px-3 py-2 font-semibold">Leaving</th>
-                  <th className="px-3 py-2 text-right font-semibold">Cost</th>
-                  <th className="px-3 py-2 text-right font-semibold">Likes you</th>
-                  <th className="px-3 py-2 font-semibold">With you</th>
-                  <th className="px-3 py-2 font-semibold">Offers</th>
+                <tr className="border-b border-[var(--border)] text-left text-xs uppercase tracking-wider text-[var(--text-sec)]">
+                  <th className="px-3 py-2 font-bold">Player</th>
+                  <th className="px-3 py-2 text-right font-bold">OVR / POT</th>
+                  <th className="px-3 py-2 font-bold">Leaving</th>
+                  <th className="px-3 py-2 text-right font-bold">Cost</th>
+                  <th className="px-3 py-2 text-right font-bold">Likes you</th>
+                  <th className="px-3 py-2 font-bold">With you</th>
+                  <th className="px-3 py-2 font-bold">Offers</th>
                   <th className="px-3 py-2" />
                 </tr>
               </thead>
@@ -191,7 +191,7 @@ export default function PortalPage() {
 
       {portal && portal.news.length > 0 && (
         <section>
-          <h2 className="mb-2 text-sm font-bold">Biggest moves</h2>
+          <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">Biggest moves</h2>
           <ul className={`${card} divide-y text-sm`} style={border}>
             {portal.news.slice(0, 25).map(move => (
               <li key={move.playerId} className="flex flex-wrap items-baseline gap-x-2 px-3 py-2" style={border}>

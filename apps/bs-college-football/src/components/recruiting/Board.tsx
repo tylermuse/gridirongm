@@ -13,7 +13,7 @@ import { useLeagueStore, type LeagueView } from '@/lib/store/leagueStore';
 const ordinal = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][n % 10 > 3 || (n % 100 > 10 && n % 100 < 14) ? 0 : n % 10]}`;
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 const deltaColor = (n: number) => (n > 0 ? 'var(--positive, #15803d)' : n < 0 ? 'var(--negative, #b91c1c)' : 'var(--text-sec)');
-const btn = 'rounded-lg border px-2.5 py-1.5 text-xs font-semibold hover:bg-[var(--surface-2)] disabled:opacity-40 disabled:hover:bg-transparent';
+const btn = 'rounded-lg border border-transparent bg-[var(--surface-2)] px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-[var(--border)] disabled:opacity-40';
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 function Delta({ event }: { event: BoardEvent }) {
@@ -99,7 +99,7 @@ export function Board({ index }: { index: LeagueView }) {
       </div>
 
       <div>
-        <h2 className="mb-1 text-sm font-bold">Committed to you ({view.commits.length})</h2>
+        <h2 className="mb-1 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">Committed to you ({view.commits.length})</h2>
         <p className="mb-2 text-xs text-[var(--text-sec)]">
           {view.commits.length ? 'A commitment is a promise, not a signature. Another program that has offered can still turn him before signing day, so keep in touch with the ones marked at risk.'
             : 'Nobody yet. A prospect can only commit to a program that has offered him.'}
@@ -109,7 +109,7 @@ export function Board({ index }: { index: LeagueView }) {
 
       {view.elsewhere.length > 0 && (
         <div>
-          <h2 className="mb-1 text-sm font-bold">Committed elsewhere ({view.elsewhere.length})</h2>
+          <h2 className="mb-1 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">Committed elsewhere ({view.elsewhere.length})</h2>
           <p className="mb-2 text-xs text-[var(--text-sec)]">Still listening to you. If you have offered and pass the school he chose, he flips.</p>
           <div className={card} style={border}>{view.elsewhere.map(row => rowOf(row))}</div>
         </div>
@@ -121,7 +121,7 @@ export function Board({ index }: { index: LeagueView }) {
 function Log({ title, empty, events, names }: { title: string; empty: string; events: BoardEvent[]; names: Map<string, string> }) {
   return (
     <div className={`${card} p-3`} style={border}>
-      <h2 className="mb-2 text-sm font-bold">{title}</h2>
+      <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">{title}</h2>
       {events.length ? (
         <ul className="max-h-64 space-y-1 overflow-y-auto text-sm">
           {[...events].reverse().map((e, k) => <li key={k}><b>{names.get(e.recruitId) ?? 'A prospect'}</b>: <Delta event={e} /></li>)}
@@ -180,7 +180,7 @@ function Row({ row, open, onToggle, school, act, busy, seed, points, done, homeG
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
-              <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--text-sec)]">Scouting</h3>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">Scouting</h3>
               {scout.overall ? (
                 <>
                   <p>Overall {scout.overall[0] === scout.overall[1] ? scout.overall[0] : `${scout.overall[0]} to ${scout.overall[1]}`}, potential {scout.potential![0]} to {scout.potential![1]}</p>
@@ -190,13 +190,13 @@ function Row({ row, open, onToggle, school, act, busy, seed, points, done, homeG
               <p className="text-[var(--text-sec)]">{r.height}, {r.weight} lb{mine.n ? ` · your NIL offer $${mine.n.toLocaleString()}K` : ''}</p>
             </div>
             <div>
-              <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--text-sec)]">His schools</h3>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">His schools</h3>
               <ol className="list-decimal pl-5">
                 {[...r.considering].sort((a, b) => b.i - a.i || a.p.localeCompare(b.p)).slice(0, 6).map(s => <li key={s.p} className={s === mine ? 'font-bold' : ''}>{school(s.p)}{s.o ? '' : ' (no offer)'}</li>)}
               </ol>
             </div>
             <div>
-              <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--text-sec)]">What has happened</h3>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">What has happened</h3>
               {history.length ? <ul>{[...history].reverse().map((e, k) => <li key={k}><span className="text-[var(--text-sec)]">Week {e.week}:</span> <Delta event={e} /></li>)}</ul> : <p className="text-[var(--text-sec)]">Nothing yet.</p>}
             </div>
           </div>

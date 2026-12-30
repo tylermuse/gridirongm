@@ -7,7 +7,7 @@ import { SPLIT_STEP, nilAction, nilView, type NilAction } from '@/lib/league/nil
 import { classLabel, type NilSplit } from '@/lib/league/types';
 import { useLeague, useLeagueStore } from '@/lib/store/leagueStore';
 
-const btn = 'rounded-lg border px-2.5 py-1.5 text-xs font-semibold hover:bg-[var(--surface-2)] disabled:opacity-40 disabled:hover:bg-transparent';
+const btn = 'rounded-lg border border-transparent bg-[var(--surface-2)] px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-[var(--border)] disabled:opacity-40';
 const money = (k: number) => (k >= 1000 ? `$${(k / 1000).toFixed(k % 1000 ? 1 : 0)}M` : `$${k.toLocaleString()}K`);
 const POTS: { key: keyof NilSplit; label: string; what: string }[] = [
   { key: 'retain', label: 'Keeping players', what: 'Pays your better players when they ask each winter.' },
@@ -39,7 +39,7 @@ export default function NilPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="mb-1 text-2xl font-extrabold tracking-tight">NIL money</h1>
+        <h1 className="mb-1 text-2xl font-black font-display tracking-tight leading-tight">NIL money</h1>
         <p className="text-sm text-[var(--text-sec)]">
           {index.user.school} has <b className="text-[var(--text)]">{money(view.total)}</b> a year, set by the program&apos;s prestige. You split it three ways.
           Nothing carries over to next year, and no deal lasts longer than a season.
@@ -48,7 +48,7 @@ export default function NilPage() {
       {message && <p role="alert" className="rounded-lg border px-3 py-2 text-sm" style={{ borderColor: 'var(--negative, #b91c1c)', color: 'var(--negative, #b91c1c)' }}>{message}</p>}
 
       <section>
-        <h2 className="mb-1 text-sm font-bold">This year&apos;s split</h2>
+        <h2 className="mb-1 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">This year&apos;s split</h2>
         <p className="mb-2 text-xs text-[var(--text-sec)]">
           {view.splitOpen ? 'You can change the split until week 1. Each press moves 5% from the next pot down the list (the last takes from the first).' : 'The split is set for the year. You can change it before week 1 of next season.'}
         </p>
@@ -76,7 +76,7 @@ export default function NilPage() {
 
       {view.retentionOpen ? (
         <section>
-          <h2 className="mb-1 text-sm font-bold">Players asking for money <span className="font-normal text-[var(--text-sec)]">{view.asks.length}</span></h2>
+          <h2 className="mb-1 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">Players asking for money <span className="font-normal text-[var(--text-sec)]">{view.asks.length}</span></h2>
           <p className="mb-2 text-sm">
             <b>{money(Math.max(0, left))}</b> left of {money(view.pots.retain)}.{' '}
             {unpaid.length ? `${unpaid.length} not paid. A player you turn down is more likely to enter the portal when it opens.` : 'Everyone who asked is paid.'}
@@ -99,7 +99,7 @@ export default function NilPage() {
         </section>
       ) : (
         <section>
-          <h2 className="mb-1 text-sm font-bold">Being paid this season <span className="font-normal text-[var(--text-sec)]">{view.paid.length}</span></h2>
+          <h2 className="mb-1 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">Being paid this season <span className="font-normal text-[var(--text-sec)]">{view.paid.length}</span></h2>
           <p className="mb-2 text-xs text-[var(--text-sec)]">Players ask again each winter, after departures and before the portal opens. That is when you decide who to pay.</p>
           {view.paid.length ? (
             <ul className={`${card} divide-y text-sm`} style={border}>

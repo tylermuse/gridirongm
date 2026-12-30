@@ -43,3 +43,19 @@ html, body {
   color: var(--text);
   font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
+
+/* Condensed display face for page titles, as in BS Football. */
+.font-display { font-family: var(--font-display), sans-serif; font-weight: 800; text-transform: uppercase; letter-spacing: -0.01em; }
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* Sticky first column for wide tables on phones. */
+.sticky-col th:first-child,
+.sticky-col td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background-color: var(--surface);
+}
+.sticky-col tr:hover td:first-child { background-color: var(--surface-2); }

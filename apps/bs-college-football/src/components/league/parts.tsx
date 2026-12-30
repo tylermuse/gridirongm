@@ -1,9 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { POSITIONS } from '@bs/sport-football/types';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { POSITIONS, type Position } from '@bs/sport-football/types';
 import { recordText, type LeagueView } from '@/lib/store/leagueStore';
-import { classLabel, type CollegePlayer, type Game, type Program } from '@/lib/league/types';
+import { ratingScale, type RatingScale } from '@/lib/league/standing';
+import { CLASS_YEARS, classLabel, DRESSED_QUOTA, type CollegePlayer, type Game, type Program } from '@/lib/league/types';
 
 export const card = 'rounded-xl border bg-[var(--surface)]';
 export const border = { borderColor: 'var(--border)' };
@@ -81,71 +83,193 @@ export function ScheduleList({ index, programId }: { index: LeagueView; programI
   );
 }
 
-/** A program's 85 players by position, in depth-chart order. */
-export function RosterTables({ index, program }: { index: LeagueView; program: Program }) {
+/** How many at each position start: the first names on the depth chart. */
+export const STARTERS: Record<Position, number> = { QB: 1, RB: 1, WR: 3, TE: 1, OL: 5, DL: 4, LB: 3, CB: 2, S: 2, K: 1, P: 1 };
+export const DEPTH_LABELS = ['Starter', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
+export const depthLabel = (i: number) => DEPTH_LABELS[i] ?? `${i + 1}th`;
+const POSITION_NAMES: Record<Position, string> = {
+  QB: 'Quarterbacks', RB: 'Running Backs', WR: 'Wide Receivers', TE: 'Tight Ends', OL: 'Offensive Line', DL: 'Defensive Line',
+  LB: 'Linebackers', CB: 'Cornerbacks', S: 'Safeties', K: 'Kickers', P: 'Punters',
+};
+
+/**
+ * BS Football's rating colours, placed on the college scale (ratings run lower
+ * here): green for the country's best 1%, blue for the best 10%, amber for the
+ * top half, red below it.
+ */
+export function ovrTone(scale: RatingScale, overall: number): { text: string; bg: string } {
+  if (overall >= scale.top1) return { text: 'text-green-600', bg: 'bg-green-100' };
+  if (overall >= scale.top10) return { text: 'text-blue-600', bg: 'bg-blue-100' };
+  if (overall >= scale.median) return { text: 'text-amber-600', bg: 'bg-amber-50' };
+  return { text: 'text-red-600', bg: 'bg-red-50' };
+}
+
+const pill = (on: boolean) =>
+  `shrink-0 whitespace-nowrap rounded px-2.5 py-1.5 text-xs font-medium transition-colors sm:py-1 ${on ? 'bg-blue-600 text-white' : 'text-[var(--text-sec)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]'}`;
+
+/** The title and the Roster / Depth Chart tabs above your team's pages, as in BS Football. */
+export function TeamHeader({ program, tab, meta }: { program: Program; tab: 'roster' | 'depth'; meta?: ReactNode }) {
   return (
-    <div className="space-y-6">
-      {POSITIONS.map(position => {
-        const players = program.depthChart[position].map(id => index.players.get(id)).filter((p): p is CollegePlayer => !!p);
-        return (
-          <section key={position}>
-            <h3 className="mb-2 text-sm font-bold">{position} <span className="text-xs font-normal text-[var(--text-sec)]">{players.length}</span></h3>
-            <div className={`${card} overflow-x-auto`} style={border}>
-              <table className="w-full min-w-[32rem] text-sm">
-                <thead>
-                  <tr className="text-left text-xs text-[var(--text-sec)]">
-                    <th className="px-3 py-2 font-semibold">Player</th>
-                    <th className="px-3 py-2 font-semibold">Pos</th>
-                    <th className="px-3 py-2 font-semibold">Class</th>
-                    <th className="px-3 py-2 font-semibold">Ht / Wt</th>
-                    <th className="px-3 py-2 font-semibold">From</th>
-                    <th className="px-3 py-2 text-right font-semibold">Stars</th>
-                    <th className="px-3 py-2 text-right font-semibold">OVR</th>
-                    <th className="px-3 py-2 text-right font-semibold">POT</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {players.map(p => (
-                    <tr key={p.id} className="border-t" style={border}>
-                      <td className="px-3 py-2 font-semibold">
-                        <Link href={`/league/player/${p.id}`} className="hover:underline">{p.firstName} {p.lastName}</Link>
-                        <InjuryTag player={p} />
-                      </td>
-                      <td className="px-3 py-2 text-[var(--text-sec)]">{p.subPosition ?? p.position}</td>
-                      <td className="px-3 py-2">{classLabel(p.classYear)}</td>
-                      <td className="px-3 py-2 text-[var(--text-sec)]">{p.height} / {p.weight}</td>
-                      <td className="px-3 py-2 text-[var(--text-sec)]">{p.homeState}</td>
-                      <td className="px-3 py-2 text-right">{p.stars}</td>
-                      <td className="px-3 py-2 text-right font-bold">{p.ratings.overall}</td>
-                      <td className="px-3 py-2 text-right text-[var(--text-sec)]">{p.potential}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        );
-      })}
+    <div className="mb-3 sm:mb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-black font-display tracking-tight leading-tight">{program.school} {program.nickname} {tab === 'roster' ? 'Roster' : 'Depth Chart'}</h1>
+        <div className="flex w-full gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1 sm:w-auto">
+          <Link href="/league/roster" aria-current={tab === 'roster' ? 'page' : undefined} className={`flex-1 text-center sm:flex-none ${pill(tab === 'roster')} px-3`}>Roster</Link>
+          <Link href="/league/depth" aria-current={tab === 'depth' ? 'page' : undefined} className={`flex-1 text-center sm:flex-none ${pill(tab === 'depth')} px-3`}>Depth Chart</Link>
+        </div>
+      </div>
+      {meta && <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[var(--text-sec)]">{meta}</div>}
     </div>
   );
 }
 
-/** "Away 21, Home 35" with badges, linking to the box score when the game has been played. */
-export function GameRow({ index, game }: { index: LeagueView; game: Game }) {
+/** How many players the program has at each position, over how many of them dress. */
+export function RosterComposition({ program }: { program: Program }) {
+  return (
+    <div className="mb-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+      <div className="mb-3 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">Roster Composition</div>
+      <div className="grid grid-cols-6 gap-2 gap-y-3 sm:grid-cols-11">
+        {POSITIONS.map(pos => {
+          const count = program.depthChart[pos].length, dresses = DRESSED_QUOTA[pos];
+          return (
+            <div key={pos} className="text-center">
+              <div className={`text-sm font-black ${count < dresses ? 'text-red-600' : count === dresses ? 'text-amber-600' : 'text-green-600'}`}>{count}</div>
+              <div className="text-[10px] text-[var(--text-sec)]">{pos}</div>
+              <div className="text-[10px] text-[var(--text-sec)]">{dresses} dress</div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+type SortKey = 'pos' | 'name' | 'class' | 'ovr' | 'pot' | 'stars';
+
+/** A program's players in one table, as BS Football's roster: position filter, sortable columns, depth-chart order by default. */
+export function RosterTables({ index, program }: { index: LeagueView; program: Program }) {
+  const scale = useMemo(() => ratingScale(index.league.players), [index.league.players]);
+  const [filter, setFilter] = useState<Position | 'ALL'>('ALL');
+  const [sortKey, setSortKey] = useState<SortKey>('pos');
+  const [asc, setAsc] = useState(true);
+
+  const rows = useMemo(() => {
+    const list = POSITIONS.filter(pos => filter === 'ALL' || pos === filter).flatMap(pos =>
+      program.depthChart[pos].map(id => index.players.get(id)).filter((p): p is CollegePlayer => !!p).map((player, depth) => ({ player, pos, depth })));
+    if (sortKey === 'pos') return asc ? list : [...list].reverse();
+    const value = (p: CollegePlayer): number | string =>
+      sortKey === 'name' ? `${p.lastName} ${p.firstName}` : sortKey === 'class' ? CLASS_YEARS.indexOf(p.classYear) : sortKey === 'ovr' ? p.ratings.overall : sortKey === 'pot' ? p.potential : p.stars;
+    return [...list].sort((a, b) => {
+      const x = value(a.player), y = value(b.player);
+      const d = typeof x === 'string' ? x.localeCompare(y as string) : x - (y as number);
+      return asc ? d : -d;
+    });
+  }, [index.players, program.depthChart, filter, sortKey, asc]);
+
+  const sortBy = (key: SortKey) => {
+    if (key === sortKey) setAsc(v => !v);
+    else { setSortKey(key); setAsc(key === 'pos' || key === 'name'); }
+  };
+  const th = 'py-2 px-2 text-xs font-bold uppercase tracking-wider';
+  const sortTh = (k: SortKey, className: string, children: ReactNode) => (
+    <th key={k} aria-sort={sortKey === k ? (asc ? 'ascending' : 'descending') : undefined} className={`${th} ${className} ${sortKey === k ? 'text-blue-600' : 'text-[var(--text-sec)]'}`}>
+      <button onClick={() => sortBy(k)} className="uppercase tracking-wider transition-colors hover:text-[var(--text)]">
+        {children}{sortKey === k ? (asc ? ' ↑' : ' ↓') : ''}
+      </button>
+    </th>
+  );
+
+  return (
+    <>
+      <div className="no-scrollbar mb-3 flex flex-nowrap gap-1 overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1 sm:mb-4 sm:w-fit sm:flex-wrap" role="group" aria-label="Position">
+        <button onClick={() => setFilter('ALL')} aria-pressed={filter === 'ALL'} className={pill(filter === 'ALL')}>ALL</button>
+        {POSITIONS.map(pos => <button key={pos} onClick={() => setFilter(pos)} aria-pressed={filter === pos} className={pill(filter === pos)}>{pos}</button>)}
+      </div>
+
+      <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+        <table className="sticky-col w-full min-w-[700px] text-sm">
+          <thead>
+            <tr className="border-b border-[var(--border)]">
+              {sortTh('name', 'w-56 pl-3 text-left', 'Name')}
+              {sortTh('pos', 'w-12 text-center', 'Pos')}
+              {sortTh('class', 'w-14 text-center', 'Class')}
+              {sortTh('ovr', 'w-12 text-center', 'Ovr')}
+              {sortTh('pot', 'w-12 text-center', 'Pot')}
+              {sortTh('stars', 'w-20 text-center', 'Stars')}
+              <th className={`${th} w-28 text-left text-[var(--text-sec)]`}>Ht / Wt</th>
+              <th className={`${th} text-left text-[var(--text-sec)]`}>From</th>
+              <th className={`${th} w-28 pr-3 text-center text-[var(--text-sec)]`}>Role</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ player: p, pos, depth }, i) => {
+              const tone = ovrTone(scale, p.ratings.overall);
+              const starter = depth < STARTERS[pos], dresses = depth < DRESSED_QUOTA[pos];
+              const newGroup = sortKey === 'pos' && filter === 'ALL' && (i === 0 || rows[i - 1].pos !== pos);
+              return (
+                <Fragment key={p.id}>
+                  {newGroup && (
+                    <tr>
+                      <td colSpan={9} className="bg-[var(--surface-2)]/50 px-3 pb-1 pt-3">
+                        <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--text-sec)]">{POSITION_NAMES[pos]}</span>
+                      </td>
+                    </tr>
+                  )}
+                  <tr className={`border-t border-[var(--border)] transition-colors duration-150 hover:bg-[var(--surface-2)] ${dresses ? '' : 'opacity-70'}`}>
+                    <td className="py-2 pl-3 pr-2">
+                      <Link href={`/league/player/${p.id}`} className="font-semibold transition-colors hover:text-blue-600">{p.firstName} {p.lastName}</Link>
+                      <InjuryTag player={p} />
+                    </td>
+                    <td className="px-2 py-2 text-center"><span className="text-xs font-bold">{p.subPosition ?? p.position}</span></td>
+                    <td className="px-2 py-2 text-center tabular-nums">{classLabel(p.classYear)}</td>
+                    <td className="px-2 py-2 text-center"><span className={`rounded px-1.5 py-0.5 text-sm font-black ${tone.text} ${tone.bg}`}>{p.ratings.overall}</span></td>
+                    <td className={`px-2 py-2 text-center text-xs font-bold ${ovrTone(scale, p.potential).text}`}>{p.potential}</td>
+                    <td className="px-2 py-2 text-center text-xs text-amber-500" aria-label={`${p.stars} stars`}>{'★'.repeat(p.stars)}</td>
+                    <td className="px-2 py-2 text-xs tabular-nums text-[var(--text-sec)]">{p.height} / {p.weight}</td>
+                    <td className="px-2 py-2 text-xs text-[var(--text-sec)]">{p.homeState}</td>
+                    <td className="py-2 pl-2 pr-3 text-center">
+                      <span className={`text-[10px] font-bold uppercase tracking-wide ${starter ? 'text-green-600' : 'text-[var(--text-sec)]'}`}>
+                        {dresses ? depthLabel(depth) : 'Not dressed'}
+                      </span>
+                    </td>
+                  </tr>
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+/**
+ * One game as BS Football's bracket card: the two teams over a hairline, the
+ * winner in bold and the loser dimmed. Links to the box score once it has been
+ * played. `seeds` adds each team's playoff seed.
+ */
+export function GameRow({ index, game, seeds }: { index: LeagueView; game: Game; seeds?: string[] }) {
   const home = index.programs.get(game.homeId)!, away = index.programs.get(game.awayId)!;
+  const me = index.user.id;
   const side = (p: Program, score: number, won: boolean) => (
-    <span className={`flex min-w-0 items-center gap-2 ${game.played && !won ? 'text-[var(--text-sec)]' : ''}`}>
-      <Badge program={p} size={24} /><span className="truncate font-semibold">{p.school}</span>
-      {game.played && <span className="ml-auto font-bold tabular-nums">{score}</span>}
+    <span className={`flex items-center gap-2 py-1.5 ${game.played && won ? 'font-semibold' : ''} ${game.played && !won ? 'opacity-40' : ''}`}>
+      {seeds && <span className="w-5 shrink-0 text-right text-[10px] text-[var(--text-sec)]">{seeds.indexOf(p.id) + 1 || ''}</span>}
+      <Badge program={p} size={20} />
+      <span className={`min-w-0 flex-1 truncate text-xs ${p.id === me ? 'text-blue-600' : ''}`}>{p.school}</span>
+      <span className="shrink-0 font-mono text-[9px] text-[var(--text-sec)]">{recordText(index.standings.get(p.id))}</span>
+      {p.id === me && <span className="shrink-0 text-[9px] font-bold text-blue-600">YOU</span>}
+      <span className="w-5 shrink-0 text-right font-mono text-sm font-bold">{game.played ? score : ''}</span>
     </span>
   );
   const body = (
-    <span className="grid gap-1">
+    <>
       {side(away, game.awayScore, game.awayScore > game.homeScore)}
+      <span className="block border-t border-[var(--border)]" />
       {side(home, game.homeScore, game.homeScore > game.awayScore)}
-    </span>
+    </>
   );
+  const cls = `block rounded-lg border bg-[var(--surface)] px-2 py-0.5 ${game.homeId === me || game.awayId === me ? 'border-blue-500/50' : 'border-[var(--border)]'}`;
   return game.played
-    ? <Link href={`/league/game/${game.id}`} className={`${card} block p-3 text-sm hover:bg-[var(--surface-2)]`} style={border}>{body}</Link>
-    : <div className={`${card} p-3 text-sm`} style={border}>{body}</div>;
+    ? <Link href={`/league/game/${game.id}`} className={`${cls} transition-colors hover:border-blue-500`}>{body}</Link>
+    : <div className={cls}>{body}</div>;
 }
