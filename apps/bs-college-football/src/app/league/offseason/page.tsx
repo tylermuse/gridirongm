@@ -15,15 +15,15 @@ export default function OffseasonPage() {
   const { league, user } = index;
   const summary = league.meta.offseason;
   const next = nextOffseasonLabel(league.meta);
-  const steps = ['Departures', 'Player development', 'Signing day', 'New season'];
-  const done = { offseason: 0, departures: 1, development: 2, incoming: 3 }[league.meta.phase as string] ?? (summary ? 4 : 0);
+  const steps = ['Departures', 'Transfer portal', 'Player development', 'Signing day', 'New season'];
+  const done = { offseason: 0, departures: 1, portal: league.meta.portal?.closed ? 2 : 1, development: 3, incoming: 4 }[league.meta.phase as string] ?? (summary ? 5 : 0);
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-extrabold tracking-tight">Offseason</h1>
         <p className="mt-1 text-sm text-[var(--text-sec)]">
-          After the national championship the offseason runs in four steps. Press “Continue” at the top of the page to run the next one.
+          After the national championship the offseason runs in five steps. The transfer portal is ten presses, one for each day. Press “Continue” at the top of the page to run the next one.
         </p>
         <ol className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
           {steps.map((step, i) => (
@@ -45,6 +45,12 @@ export default function OffseasonPage() {
           {summary.prestige && (
             <p className={`${card} px-4 py-3 text-sm`} style={border}>
               {user.school}&rsquo;s prestige after the {summary.season} season: <strong>{summary.prestige.from}</strong> to <strong>{summary.prestige.to}</strong>. It follows results, by at most 3 a year.
+            </p>
+          )}
+          {summary.portal && (
+            <p className={`${card} px-4 py-3 text-sm`} style={border}>
+              Transfer portal: <strong>{summary.portal.left.filter(m => m.to !== m.from).length}</strong> of your players went in and <strong>{summary.portal.joined.length}</strong> transferred in.{' '}
+              <Link href="/league/portal" className="font-semibold underline">Open the portal</Link>
             </p>
           )}
           <section>

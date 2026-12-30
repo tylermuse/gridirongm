@@ -59,10 +59,15 @@ function priorities(rng: Rng, blueChip: boolean): number[] {
 }
 
 /**
- * About one prospect in eight never signs, and they are the weakest ones, so the players who do sign are better than
- * the class as a whole. This lowers the whole class by that much, so the league's freshmen stay where they were.
+ * Two things make the players on the field better than the class they came from. About one prospect in eight never
+ * signs, and they are the weakest ones. And the transfer portal moves good backups to programs where they start. This
+ * lowers the whole class by enough to cancel both, so the league's starters stay where they were.
  */
-const UNSIGNED_OFFSET = -0.9;
+const UNSIGNED_OFFSET = -1.2;
+/** Average program prestige when a league starts. */
+const PRESTIGE_BASELINE = 55.45;
+/** Extra talent for a prospect at the very top of the class: this much for one ten points above a 70 level. (tune) */
+const ELITE_LIFT = 1.2;
 
 /**
  * A recruit's full ratings, rebuilt from the league's seed and his id. Called
@@ -91,8 +96,14 @@ export function generateRecruitClass(
   // One talent level per prospect: every program's level about 23 times over, then a few more at random.
   const levels: number[] = [];
   const perProgram = Math.floor(RECRUITS_PER_PROGRAM);
-  for (const p of programs) for (let i = 0; i < perProgram; i++) levels.push(programTalent(p.prestige));
-  while (levels.length < size) levels.push(programTalent(programs[Math.floor(rng() * programs.length)].prestige));
+  // Prestige follows results and its league average creeps up over the years. High school talent does not get better
+  // because programs did, so every level is taken as if the average were still where the league started.
+  const drift = programs.reduce((n, p) => n + p.prestige, 0) / programs.length - PRESTIGE_BASELINE;
+  // The best prospects get a little extra. The best programs lose the most to the draft and to the portal, and without
+  // this their starters settle more than two points under where the real rosters start them.
+  const level = (prestige: number) => { const base = programTalent(prestige - drift); return base + ELITE_LIFT * Math.max(0, base - 70) / 10; };
+  for (const p of programs) for (let i = 0; i < perProgram; i++) levels.push(level(p.prestige));
+  while (levels.length < size) levels.push(level(programs[Math.floor(rng() * programs.length)].prestige));
 
   // Positions in the proportions a roster is built in.
   const quotaTotal = POSITIONS.reduce((n, pos) => n + ROSTER_QUOTA[pos], 0);

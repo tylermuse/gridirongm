@@ -4,13 +4,15 @@
  * Four steps, each one call to advanceOffseason and each its own phase, so a
  * league reloaded mid-offseason resumes where it was:
  *
- *   offseason ─ departures ─▶ departures ─ development ─▶ development
- *             ─ signing day ─▶ incoming ─ new season ─▶ preseason
+ *   offseason ─ departures ─▶ departures ─ portal opens ─▶ portal (ten days)
+ *             ─ development ─▶ development ─ signing day ─▶ incoming
+ *             ─ new season ─▶ preseason
  *
  * Awards were handed out when the champion was crowned. The incoming class is
  * the recruiting class: signingDay() signs it and turns it into freshmen.
  */
 import { applyPatch, mergePatches } from './patch';
+import { PORTAL_DAYS, openPortal, portalDay } from './portal';
 import { openRecruiting } from './recruiting';
 import { generateRecruitClass } from './recruits';
 import { signingDay } from './signing';
@@ -34,7 +36,8 @@ import {
 export function nextOffseasonLabel(meta: LeagueMeta): string | null {
   switch (meta.phase) {
     case 'offseason': return 'Departures';
-    case 'departures': return 'Player development';
+    case 'departures': return 'Transfer portal opens';
+    case 'portal': return meta.portal && !meta.portal.closed ? `Portal day ${meta.portal.day + 1} of ${PORTAL_DAYS}` : 'Player development';
     case 'development': return 'Signing day';
     case 'incoming': return `Start the ${meta.season + 1} season`;
     default: return null;
@@ -227,7 +230,7 @@ function newSeason(state: LeagueState): LeaguePatch {
   const recruiting = generateRecruitClass(meta.seed, season, programs, state.players, meta.nextId);
   const patch: LeaguePatch = {
     meta: {
-      ...meta, season, week: 0, phase: 'preseason', postseason: undefined, nextId: recruiting.nextId,
+      ...meta, season, week: 0, phase: 'preseason', postseason: undefined, portal: undefined, nextId: recruiting.nextId,
       offseason: meta.offseason ? { ...meta.offseason, prestige: userPrestige } : undefined,
     },
     programs, standings, players: healed, deleteBoxScores, deleteGames, deletePlayers, deletePlayerStats,
@@ -248,7 +251,8 @@ export function advanceOffseason(state: LeagueState): OffseasonStep | null {
   const rng = (tag: string) => rngFor(meta.seed, meta.season, 0, tag);
   switch (meta.phase) {
     case 'offseason': return { label, patch: departures(state, rng('departures')) };
-    case 'departures': return { label, patch: development(state, rng('development')) };
+    case 'departures': return { label, patch: openPortal(state, rng('portal')) };
+    case 'portal': return { label, patch: meta.portal && !meta.portal.closed ? portalDay(state) : development(state, rng('development')) };
     case 'development': return { label, patch: incoming(state, rng('incoming')) };
     default: return { label, patch: newSeason(state) };
   }

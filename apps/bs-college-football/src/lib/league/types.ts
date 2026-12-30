@@ -50,6 +50,10 @@ export interface CollegePlayer {
   real?: boolean;
   /** uuid, minted the first time he is exported in a draft class (section 9). */
   exportId?: string;
+  /** Set while he is in the transfer portal (teamId is null then). */
+  portal?: { from: string; why: PortalMove['why']; /** The day of the window he makes up his mind. */ decides: number; /** Programs that have offered him a place. */ offers: string[] };
+  /** Set once he has transferred in. */
+  transfer?: { from: string; season: number };
   /** Set when he has left college football. He stays in the league's records (teamId null) if he went to the draft or won an award. */
   departed?: { season: number; reason: 'draft' | 'graduated' | 'left'; programId: string; draftGrade?: number };
 }
@@ -162,7 +166,7 @@ export interface PostseasonState {
  * national championship; each offseason step after it is its own phase, so a
  * league reloaded halfway through the offseason picks up at the same step.
  */
-export type LeaguePhase = 'preseason' | 'regular' | 'postseason' | 'offseason' | 'departures' | 'development' | 'incoming';
+export type LeaguePhase = 'preseason' | 'regular' | 'postseason' | 'offseason' | 'departures' | 'portal' | 'development' | 'incoming';
 
 /** One finished season, kept for good. */
 export interface HistoryRow {
@@ -177,6 +181,32 @@ export interface HistoryRow {
 }
 
 /** What the offseason did to the user's program, for the offseason page. Replaced each year. */
+/** One player's trip through the transfer portal. */
+export interface PortalMove {
+  playerId: string;
+  name: string;
+  position: Position;
+  overall: number;
+  from: string;
+  /** Where he ended up: a program, his old one if he came back, null if he left the game. Absent while he is still deciding. */
+  to?: string | null;
+  why: 'playing time' | 'bigger program' | 'unhappy' | 'fresh start';
+  day?: number;
+}
+
+/** The transfer window, league-wide. */
+export interface PortalState {
+  /** Days played, 0 to 10. */
+  day: number;
+  closed: boolean;
+  entered: number;
+  moved: number;
+  returned: number;
+  leftSport: number;
+  /** The biggest moves so far, best player first. */
+  news: PortalMove[];
+}
+
 export interface OffseasonSummary {
   season: number;
   left: { name: string; position: Position; classYear: ClassYear; overall: number; reason: 'draft' | 'graduated' | 'left'; draftGrade?: number }[];
@@ -185,6 +215,8 @@ export interface OffseasonSummary {
   prestige?: { from: number; to: number };
   /** Signing day, once the class has signed. */
   signing?: SigningDay;
+  /** Your program in the transfer portal: who went in, and who came. */
+  portal?: { left: PortalMove[]; joined: string[] };
 }
 
 /** One program's recruiting class. */
@@ -247,6 +279,7 @@ export interface LeagueMeta {
   playoffFormat?: 'auto' | PlayoffFormatId;
   postseason?: PostseasonState;
   offseason?: OffseasonSummary;
+  portal?: PortalState;
   /** Bumped when the stored shape changes, so old saves can be migrated. */
   schemaVersion: number;
 }

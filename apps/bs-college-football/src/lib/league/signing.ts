@@ -22,7 +22,7 @@ import { DRESSED_QUOTA, ROSTER_QUOTA, type ClassRow, type CollegePlayer, type Le
  * A class's score is its signees' values, best first, each counting for less than the one before
  * (a bell curve this wide), so a small class of great players is not buried under a big average one.
  */
-const CLASS_WEIGHT_WIDTH = 9;
+const CLASS_WEIGHT_WIDTH = 7;
 /** Signing-day nerves: how much a prospect's feelings can move on the day. */
 const NERVES = 4;
 /** What being committed is worth to the school that holds him when he signs. */

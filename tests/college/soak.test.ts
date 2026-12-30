@@ -88,8 +88,8 @@ function soak(seed: number) {
 
     const before = state.players.filter(p => p.teamId).length;
     const phases: string[] = [];
-    for (let guard = 0; guard < 6; guard++) { const step = advanceOffseason(state); if (!step) break; phases.push(state.meta.phase); state = applyPatch(state, step.patch); }
-    if (phases.join() !== 'offseason,departures,development,incoming') bad.push(`${tag}: offseason phases ${phases.join()}`);
+    for (let guard = 0; guard < 20; guard++) { const step = advanceOffseason(state); if (!step) break; if (phases[phases.length - 1] !== state.meta.phase) phases.push(state.meta.phase); state = applyPatch(state, step.patch); }
+    if (phases.join() !== 'offseason,departures,portal,development,incoming') bad.push(`${tag}: offseason phases ${phases.join()}`);
     if (state.meta.season !== season + 1 || state.meta.phase !== 'preseason' || state.meta.week !== 0) bad.push(`${tag}: did not roll over`);
     if (state.history.length !== n + 1 || state.history[n].championId !== champion) bad.push(`${tag}: history`);
     if (state.boxScores.length) bad.push(`${tag}: ${state.boxScores.length} box scores kept`);

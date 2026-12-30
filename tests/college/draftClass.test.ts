@@ -116,7 +116,7 @@ describe('draft class', () => {
   });
 
   it('is still there after the new season starts', () => {
-    const next = play(before, 6);
+    const next = play(before, 20);
     expect(next.meta.season).toBe(2027);
     expect(draftClassOf(next, 2026)).toHaveLength(314);
   });
