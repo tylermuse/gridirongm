@@ -1,5 +1,6 @@
 'use client';
 
+import { classLabel } from '@/lib/league/types';
 import { useParams } from 'next/navigation';
 import { ProgramLink, border, card } from '@/components/league/parts';
 import { useLeague } from '@/lib/store/leagueStore';
@@ -34,7 +35,7 @@ export default function PlayerPage() {
       <div>
         <h1 className="text-2xl font-extrabold">{player.firstName} {player.lastName}</h1>
         <p className="text-sm text-[var(--text-sec)]">
-          {player.subPosition ?? player.position} · {player.classYear} · {player.height}, {player.weight} lb · from {player.homeState}
+          {player.subPosition ?? player.position} · {classLabel(player.classYear)} · {player.height}, {player.weight} lb · from {player.homeState}
           {program && <> · <ProgramLink program={program} /></>}
         </p>
         <p className="mt-1 text-sm text-[var(--text-sec)]">

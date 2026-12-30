@@ -14,6 +14,7 @@ import { useMemo } from 'react';
 import { create } from 'zustand';
 import { saveChanges } from '../league/db';
 import { applyPatch } from '../league/patch';
+import { advanceOffseason } from '../league/offseason';
 import { advancePostseason } from '../league/postseason';
 import { loadCurrentLeague } from '../league/session';
 import { simWeek } from '../league/simWeek';
@@ -72,7 +73,7 @@ interface LeagueStore {
   simming: boolean;
   /** Play one week, or every remaining week of the regular season. Each week is saved before the next starts. */
   sim: (toEnd?: boolean) => Promise<void>;
-  /** Play the next stage of the postseason. */
+  /** Play the next stage of the postseason, or run the next step of the offseason. */
   advance: () => Promise<void>;
   /** Forget the open league (after it is deleted or another is opened). */
   reset: () => void;
@@ -134,7 +135,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     if (get().simming || !league) return;
     set({ simming: true });
     try {
-      const step = advancePostseason(league);
+      const step = advancePostseason(league) ?? advanceOffseason(league);
       if (step) await get().commit(step.patch);
     } catch {
       // commit has already put the message on screen.

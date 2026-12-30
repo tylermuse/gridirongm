@@ -35,8 +35,15 @@ WHAT EXISTS TODAY
 - "Playoff" shows the field, each round's games, the conference championships and the bowl games.
 - "Awards" are handed out after the national championship: "Player of the Year" and four finalists, the best player at each position group, the best player in each conference, and the "All-America first team" and "All-America second team".
 - Postseason games do not change the records shown in "Standings".
+- After the national championship the offseason runs in four steps, one each time you press "Continue": "Departures", "Player development", "Incoming class", then the new season starts. The "Offseason" page shows what each step did to your team: who left and why, how each player's OVR changed, and your incoming freshmen. You can close the game mid-offseason and pick up at the same step.
+- Players get five seasons. Class years are FR, SO, JR, SR and "5th". There are no redshirts. Every fifth-year player leaves. Juniors and older with a high draft grade may leave for the pro draft; the better the grade, the likelier. About half the seniors who are not drafted come back for a fifth year. A few players leave the sport each year.
+- Players improve each offseason, most in their first years. Some jump a lot, some stall, and growth slows near a player's potential (POT).
+- Recruiting is not built yet. Each program is given generated freshmen to fill its 85 spots. Better programs get better freshmen.
+- A program's prestige moves toward its results by at most 3 a year.
+- When a new season starts, every depth chart is re-sorted with the best players first, yours included, and injuries are healed. Check your "Depth chart" before week 1.
+- Full box scores are kept for the current season only.
 - Players get hurt in games. An injured player shows his injury and how many weeks he is out next to his name on "Roster", sits out until then, and comes back on his own.
-- The sidebar pages are "Dashboard", "Roster", "Depth chart", "Schedule", "Standings", "Top 25", "Playoff" and "Awards".
+- The sidebar pages are "Dashboard", "Roster", "Depth chart", "Schedule", "Standings", "Top 25", "Playoff", "Awards" and "Offseason".
 - "Dashboard" shows your last game with a "Box score" link, your conference's standings, your injured players, and the scores from the week just played.
 - "Depth chart": pick a position, then use the up and down arrows on a player's row to move him one place. "Auto-sort" with the position's name puts that position's best healthy players first, and "Auto-sort every position" does it for the whole team. Players marked "Dresses" play in games and the first names in a list start; the rest are marked "Does not dress". Changes are saved as you make them.
 - "Schedule" lists your 12 games and two open weeks. Click a result to open its box score.
@@ -49,7 +56,7 @@ WHAT EXISTS TODAY
 - "Feedback & questions" is in the league menu, and the "Feedback" button at the bottom right opens the same thing.
 
 NOT IN THE GAME YET
-- Watching or coaching a game, a second season (the offseason is not built), real bowl or trophy names, dragging players on the depth chart, moving a player to another position, recruiting, the transfer portal, NIL, coaching staff, the playoff, awards, cloud saves, and exporting a draft class to BS Football. None of these exist yet.
+- Watching or coaching a game, real bowl or trophy names, a history page for past seasons, exporting players to BS Football, dragging players on the depth chart, moving a player to another position, recruiting, the transfer portal, NIL, coaching staff and cloud saves. None of these exist yet.
 - There is no Premium upgrade inside this game yet.
 - There are no school logos, mascot images or player photos.
 - There are no redshirts. Class years are estimates and can be off by a year for some real players.

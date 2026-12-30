@@ -7,8 +7,12 @@
  */
 import type { PersonalityTrait, PlayerRatings, PlayerStats, Position, ScoringPlay, SubPosition } from '@bs/sport-football/types';
 
-export type ClassYear = 'FR' | 'SO' | 'JR' | 'SR';
-export const CLASS_YEARS: readonly ClassYear[] = ['FR', 'SO', 'JR', 'SR'];
+/** GR is a fifth-year player: since June 2026 everyone gets five seasons in five years, and there are no redshirts. */
+export type ClassYear = 'FR' | 'SO' | 'JR' | 'SR' | 'GR';
+export const CLASS_YEARS: readonly ClassYear[] = ['FR', 'SO', 'JR', 'SR', 'GR'];
+export const ELIGIBILITY_SEASONS = 5;
+/** How a class year is shown on screen. */
+export const classLabel = (c: ClassYear) => (c === 'GR' ? '5th' : c);
 
 /** Satisfies SimPlayer from @bs/sport-football, so the game engines take it as is. */
 export interface CollegePlayer {
@@ -44,6 +48,8 @@ export interface CollegePlayer {
   real?: boolean;
   /** uuid, minted the first time he is exported in a draft class (section 9). */
   exportId?: string;
+  /** Set when he has left college football. He stays in the league's records (teamId null) if he went to the draft or won an award. */
+  departed?: { season: number; reason: 'draft' | 'graduated' | 'left'; programId: string; draftGrade?: number };
 }
 
 /** A program inside a league. Identity strings are copied from the programs data file so a league survives a later rename there. */
@@ -149,7 +155,33 @@ export interface PostseasonState {
   awards?: AwardRow[];
 }
 
-export type LeaguePhase = 'preseason' | 'regular' | 'postseason' | 'offseason';
+/**
+ * Where the league is in its year. 'offseason' is the moment after the
+ * national championship; each offseason step after it is its own phase, so a
+ * league reloaded halfway through the offseason picks up at the same step.
+ */
+export type LeaguePhase = 'preseason' | 'regular' | 'postseason' | 'offseason' | 'departures' | 'development' | 'incoming';
+
+/** One finished season, kept for good. */
+export interface HistoryRow {
+  season: number;
+  championId: string;
+  /** The final ranking's top 25, program ids. */
+  top25: string[];
+  /** Awards with the winner's name, since he may no longer be in the league. */
+  awards: (AwardRow & { name: string })[];
+  /** Every program's regular-season record: [wins, losses]. */
+  records: Record<string, [number, number]>;
+}
+
+/** What the offseason did to the user's program, for the offseason page. Replaced each year. */
+export interface OffseasonSummary {
+  season: number;
+  left: { name: string; position: Position; classYear: ClassYear; overall: number; reason: 'draft' | 'graduated' | 'left'; draftGrade?: number }[];
+  developed: { playerId: string; from: number; to: number }[];
+  arrived: string[];
+  prestige?: { from: number; to: number };
+}
 
 export interface LeagueMeta {
   id: string;
@@ -172,6 +204,7 @@ export interface LeagueMeta {
   /** Which playoff this league uses. 'auto' (or absent) follows real life: 12 teams in 2026, 24 from 2027. */
   playoffFormat?: 'auto' | PlayoffFormatId;
   postseason?: PostseasonState;
+  offseason?: OffseasonSummary;
   /** Bumped when the stored shape changes, so old saves can be migrated. */
   schemaVersion: number;
 }
@@ -185,6 +218,7 @@ export interface LeagueState {
   playerSeasonStats: PlayerSeasonStats[];
   games: Game[];
   boxScores: BoxScore[];
+  history: HistoryRow[];
 }
 
 /**
@@ -202,8 +236,14 @@ export interface LeaguePatch {
   playerSeasonStats?: PlayerSeasonStats[];
   games?: Game[];
   boxScores?: BoxScore[];
-  /** Ids of players to remove for good (graduated, cut). Their stat rows stay. */
+  history?: HistoryRow[];
+  /** Ids of players to remove for good (graduated, cut). */
   deletePlayers?: string[];
+  /** Stat rows to remove, by player and season. */
+  deletePlayerStats?: { playerId: string; season: number }[];
+  /** Ids of games and box scores to remove (old seasons). */
+  deleteGames?: string[];
+  deleteBoxScores?: string[];
 }
 
 /**

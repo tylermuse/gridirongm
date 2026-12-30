@@ -1,0 +1,250 @@
+/**
+ * The offseason (docs/college/NEXT-BUILD.md step 10a, rules in section 5.1).
+ *
+ * Four steps, each one call to advanceOffseason and each its own phase, so a
+ * league reloaded mid-offseason resumes where it was:
+ *
+ *   offseason ─ departures ─▶ departures ─ development ─▶ development
+ *             ─ incoming class ─▶ incoming ─ new season ─▶ preseason
+ *
+ * Awards were handed out when the champion was crowned. Until recruiting
+ * exists, the incoming class is placeholderClass(): generated freshmen who
+ * fill each program's position quotas at its talent level. Recruiting replaces
+ * that one function.
+ */
+import { POSITION_WEIGHTS, recalculateOvr } from '@bs/sport-football/players/ratings';
+import { POSITIONS, backfillTeamSubPositions, type PlayerRatings, type Position } from '@bs/sport-football/types';
+import { awardScore } from './awards';
+import { depthChartOf, generateFreshman } from './createLeague';
+import { createIdMinter } from './ids';
+import { gaussian, rngFor, type Rng } from './random';
+import { buildSchedule } from './schedule';
+import {
+  DEVELOPMENT_GAIN, DEVELOPMENT_JUMP, DEVELOPMENT_STALL_CHANCE, DRAFT_GRADE_SPECIALIST_CAP, DRAFT_GRADE_WEIGHTS, DRAFT_SLOTS,
+  FIFTH_YEAR_RETURN, GAME_HISTORY_SEASONS, LEAVE_SPORT_CHANCE, PRESTIGE_MAX_STEP, declareChance,
+} from './tuning';
+import {
+  CLASS_YEARS, ROSTER_QUOTA,
+  type ClassYear, type CollegePlayer, type HistoryRow, type LeagueMeta, type LeaguePatch, type LeagueState, type OffseasonSummary,
+  type PlayerSeasonStats, type Program, type Standing,
+} from './types';
+
+/** What the next call will do, for the button. Null outside the offseason. */
+export function nextOffseasonLabel(meta: LeagueMeta): string | null {
+  switch (meta.phase) {
+    case 'offseason': return 'Departures';
+    case 'departures': return 'Player development';
+    case 'development': return 'Incoming class';
+    case 'incoming': return `Start the ${meta.season + 1} season`;
+    default: return null;
+  }
+}
+
+/** 0 to 100: how a pro team would rate him today. OVR mostly, then upside, then what he did this season. */
+export function draftGrades(state: LeagueState): Map<string, number> {
+  const season = state.meta.season;
+  const stats = new Map<string, PlayerSeasonStats>();
+  for (const row of state.playerSeasonStats) if (row.season === season) stats.set(row.playerId, row);
+  const winPct = new Map<string, number>();
+  for (const s of state.standings) if (s.season === season) winPct.set(s.programId, s.wins + s.losses ? s.wins / (s.wins + s.losses) : 0);
+  const eligible = state.players.filter(p => p.teamId && (p.classYear === 'JR' || p.classYear === 'SR' || p.classYear === 'GR'));
+  const scores = new Map(eligible.map(p => [p.id, awardScore(p, stats.get(p.id), winPct.get(p.teamId!) ?? 0)]));
+  const best = new Map<Position, number>();
+  for (const p of eligible) best.set(p.position, Math.max(best.get(p.position) ?? 0, scores.get(p.id)!));
+  const grades = new Map<string, number>();
+  for (const p of eligible) {
+    const production = best.get(p.position) ? (scores.get(p.id)! / best.get(p.position)!) * 100 : 0;
+    let grade = DRAFT_GRADE_WEIGHTS.overall * p.ratings.overall + DRAFT_GRADE_WEIGHTS.potential * p.potential + DRAFT_GRADE_WEIGHTS.production * production;
+    if (p.position === 'K' || p.position === 'P') grade = Math.min(grade, DRAFT_GRADE_SPECIALIST_CAP);
+    grades.set(p.id, Math.round(grade * 10) / 10);
+  }
+  return grades;
+}
+
+function departures(state: LeagueState, rng: Rng): LeaguePatch {
+  const { meta } = state;
+  const season = meta.season;
+  const programsById = new Map(state.programs.map(p => [p.id, p]));
+  const grades = draftGrades(state);
+  const draftRank = new Map([...grades].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([id], i) => [id, i + 1]));
+
+  const leaving = new Map<string, 'draft' | 'graduated' | 'left'>();
+  for (const p of state.players) {
+    if (!p.teamId) continue;
+    const rank = draftRank.get(p.id) ?? Infinity;
+    const draftable = rank <= DRAFT_SLOTS;
+    if (p.classYear === 'GR') leaving.set(p.id, draftable ? 'draft' : 'graduated');
+    else if (draftable && rng() < declareChance(rank)) leaving.set(p.id, 'draft');
+    else if (p.classYear === 'SR' && rng() >= FIFTH_YEAR_RETURN) leaving.set(p.id, 'graduated');
+    else if (rng() < LEAVE_SPORT_CHANCE) leaving.set(p.id, 'left');
+  }
+
+  const kept: CollegePlayer[] = [];
+  const deletePlayers: string[] = [];
+  const left: OffseasonSummary['left'] = [];
+  for (const p of state.players) {
+    const reason = leaving.get(p.id);
+    if (!reason) continue;
+    const draftGrade = grades.get(p.id);
+    if (p.teamId === meta.userProgramId) {
+      left.push({ name: `${p.firstName} ${p.lastName}`, position: p.position, classYear: p.classYear, overall: p.ratings.overall, reason, ...(reason === 'draft' ? { draftGrade } : {}) });
+    }
+    // Draft entrants and award winners stay in the league's records; everyone else is removed with his stats.
+    if (reason === 'draft' || p.awards?.length) {
+      kept.push({ ...p, teamId: null, injury: null, departed: { season, reason, programId: p.teamId!, ...(draftGrade !== undefined ? { draftGrade } : {}) } });
+    } else {
+      deletePlayers.push(p.id);
+    }
+  }
+  const gone = new Set(deletePlayers);
+  const deletePlayerStats = state.playerSeasonStats.filter(s => gone.has(s.playerId)).map(s => ({ playerId: s.playerId, season: s.season }));
+  const programs = state.programs.map(program => {
+    const depthChart = { ...program.depthChart };
+    for (const position of POSITIONS) depthChart[position] = (depthChart[position] ?? []).filter(id => !leaving.has(id));
+    return { ...program, depthChart };
+  });
+
+  const ps = meta.postseason;
+  const nameOf = new Map(state.players.map(p => [p.id, `${p.firstName} ${p.lastName}`]));
+  const history: HistoryRow = {
+    season, championId: ps?.championId ?? '', top25: (ps?.ranking ?? []).slice(0, 25),
+    awards: (ps?.awards ?? []).map(a => ({ ...a, name: nameOf.get(a.playerId) ?? '' })),
+    records: Object.fromEntries(state.standings.filter(s => s.season === season).map(s => [s.programId, [s.wins, s.losses] as [number, number]])),
+  };
+  left.sort((a, b) => b.overall - a.overall);
+  void programsById;
+  return {
+    meta: { ...meta, phase: 'departures', offseason: { season, left, developed: [], arrived: [] } },
+    programs, players: kept, deletePlayers, deletePlayerStats, history: [history],
+  };
+}
+
+const RATING_KEYS = ['speed', 'strength', 'agility', 'awareness', 'stamina', 'throwing', 'catching', 'carrying', 'blocking', 'tackling', 'coverage', 'passRush', 'kicking'] as const;
+
+/** How many OVR points a player gains on moving up to `next`. Wide on purpose: some jump, some stall. */
+export function developmentGain(rng: Rng, next: ClassYear, overall: number, potential: number): number {
+  const mean = DEVELOPMENT_GAIN[next] ?? 0;
+  const jumpChance = next === 'GR' ? DEVELOPMENT_JUMP.chance / 3 : DEVELOPMENT_JUMP.chance;
+  const jumpMean = (DEVELOPMENT_JUMP.least + DEVELOPMENT_JUMP.most) / 2;
+  // The ordinary case is centred so that jumps and stalls leave the class average where the table says.
+  const usual = (mean - jumpChance * jumpMean - DEVELOPMENT_STALL_CHANCE * -0.5) / (1 - jumpChance - DEVELOPMENT_STALL_CHANCE);
+  const roll = rng();
+  let gain: number;
+  if (roll < jumpChance) gain = DEVELOPMENT_JUMP.least + Math.floor(rng() * (DEVELOPMENT_JUMP.most - DEVELOPMENT_JUMP.least + 1));
+  else if (roll < jumpChance + DEVELOPMENT_STALL_CHANCE) gain = rng() < 0.5 ? 0 : -1;
+  else gain = Math.round(gaussian(rng, usual, 1.8));
+  // Growth slows as he nears his potential.
+  const room = potential - overall;
+  if (gain > room) gain = Math.round(Math.max(0, room) + (gain - Math.max(0, room)) * 0.3);
+  return gain;
+}
+
+function development(state: LeagueState, rng: Rng): LeaguePatch {
+  const { meta } = state;
+  const developed: OffseasonSummary['developed'] = [];
+  const players: CollegePlayer[] = [];
+  for (const p of state.players) {
+    if (!p.teamId) continue;
+    const next = CLASS_YEARS[Math.min(CLASS_YEARS.length - 1, CLASS_YEARS.indexOf(p.classYear) + 1)];
+    const gain = developmentGain(rng, next, p.ratings.overall, p.potential);
+    const ratings = { ...p.ratings } as unknown as Record<string, number>;
+    const weights = POSITION_WEIGHTS[p.position] as Record<string, number>;
+    for (const key of RATING_KEYS) if ((weights[key] ?? 0) > 0 || key === 'stamina') ratings[key] = Math.max(20, Math.min(99, ratings[key] + gain));
+    ratings.overall = recalculateOvr(ratings as unknown as PlayerRatings, p.position);
+    const grown: CollegePlayer = {
+      ...p, classYear: next, seasonsPlayed: p.seasonsPlayed + 1, age: p.age + 1,
+      ratings: ratings as unknown as PlayerRatings, potential: Math.max(p.potential, ratings.overall),
+    };
+    players.push(grown);
+    if (p.teamId === meta.userProgramId) developed.push({ playerId: p.id, from: p.ratings.overall, to: grown.ratings.overall });
+  }
+  developed.sort((a, b) => (b.to - b.from) - (a.to - a.from));
+  return { meta: { ...meta, phase: 'development', offseason: { ...meta.offseason!, developed } }, players };
+}
+
+/**
+ * The incoming class until recruiting exists: each program gets generated
+ * freshmen to fill its position quotas, at the level its prestige earns.
+ */
+export function placeholderClass(state: LeagueState, rng: Rng, nextId: number): { players: CollegePlayer[]; nextId: number } {
+  const ids = createIdMinter(nextId);
+  const roster = new Map<string, CollegePlayer[]>(state.programs.map(p => [p.id, []]));
+  for (const p of state.players) if (p.teamId) roster.get(p.teamId)?.push(p);
+  const players: CollegePlayer[] = [];
+  for (const program of state.programs) {
+    const mine = roster.get(program.id)!;
+    const taken = new Set(mine.map(p => `${p.firstName} ${p.lastName}`));
+    const arrivals: CollegePlayer[] = [];
+    for (const position of POSITIONS) {
+      const have = mine.filter(p => p.position === position).length;
+      for (let i = have; i < ROSTER_QUOTA[position]; i++) arrivals.push(generateFreshman(rng, ids, program, position, taken));
+    }
+    // Sub-positions are split within the whole roster, so label the newcomers alongside the players already there.
+    const whole = [...mine.map(p => ({ ...p })), ...arrivals];
+    backfillTeamSubPositions(whole);
+    players.push(...whole.slice(mine.length));
+  }
+  return { players, nextId: ids.counter };
+}
+
+function incoming(state: LeagueState, rng: Rng): LeaguePatch {
+  const { meta } = state;
+  const { players, nextId } = placeholderClass(state, rng, meta.nextId);
+  const arrived = players.filter(p => p.teamId === meta.userProgramId).sort((a, b) => b.ratings.overall - a.ratings.overall).map(p => p.id);
+  return { meta: { ...meta, phase: 'incoming', nextId, offseason: { ...meta.offseason!, arrived } }, players };
+}
+
+function newSeason(state: LeagueState): LeaguePatch {
+  const { meta } = state;
+  const season = meta.season + 1;
+  const roster = new Map<string, CollegePlayer[]>(state.programs.map(p => [p.id, []]));
+  const healed: CollegePlayer[] = [];
+  for (const p of state.players) {
+    if (!p.teamId) continue;
+    const player = p.injury ? { ...p, injury: null } : p;
+    if (p.injury) healed.push(player);
+    roster.get(p.teamId)?.push(player);
+  }
+  // Prestige follows results, slowly.
+  const ranking = meta.postseason?.ranking ?? [];
+  const place = new Map(ranking.map((id, i) => [id, i]));
+  let userPrestige: OffseasonSummary['prestige'];
+  const programs: Program[] = state.programs.map(program => {
+    let prestige = program.prestige;
+    if (place.has(program.id) && ranking.length > 1) {
+      const earned = 95 - 70 * (place.get(program.id)! / (ranking.length - 1));
+      prestige = Math.round(prestige + Math.max(-PRESTIGE_MAX_STEP, Math.min(PRESTIGE_MAX_STEP, (earned - prestige) * 0.25)));
+    }
+    if (program.id === meta.userProgramId) userPrestige = { from: program.prestige, to: prestige };
+    // Depth charts: best first at every position, newcomers included.
+    return { ...program, prestige, depthChart: depthChartOf(roster.get(program.id)!) };
+  });
+  const standings: Standing[] = programs.map(p => ({ programId: p.id, season, wins: 0, losses: 0, conferenceWins: 0, conferenceLosses: 0, pointsFor: 0, pointsAgainst: 0 }));
+  // Trim: full box scores are for the current season only, compact game lines for a few seasons back.
+  const deleteBoxScores = state.boxScores.map(b => b.id);
+  const deleteGames = state.games.filter(g => g.season < season - GAME_HISTORY_SEASONS).map(g => g.id);
+  return {
+    meta: {
+      ...meta, season, week: 0, phase: 'preseason', postseason: undefined,
+      offseason: meta.offseason ? { ...meta.offseason, prestige: userPrestige } : undefined,
+    },
+    programs, standings, players: healed, deleteBoxScores, deleteGames,
+    games: buildSchedule(programs, season, rngFor(meta.seed, season, 0, 'schedule')),
+  };
+}
+
+export interface OffseasonStep { patch: LeaguePatch; label: string }
+
+/** Runs the next step of the offseason. Null outside it. */
+export function advanceOffseason(state: LeagueState): OffseasonStep | null {
+  const { meta } = state;
+  const label = nextOffseasonLabel(meta);
+  if (!label) return null;
+  const rng = (tag: string) => rngFor(meta.seed, meta.season, 0, tag);
+  switch (meta.phase) {
+    case 'offseason': return { label, patch: departures(state, rng('departures')) };
+    case 'departures': return { label, patch: development(state, rng('development')) };
+    case 'development': return { label, patch: incoming(state, rng('incoming')) };
+    default: return { label, patch: newSeason(state) };
+  }
+}

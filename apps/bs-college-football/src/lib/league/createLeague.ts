@@ -63,7 +63,7 @@ export function programTalent(prestige: number): number {
   return 52.5 + 28.8 * Math.pow(q, 0.875);
 }
 /** A freshman is well short of his program's level and a senior is past it. */
-const CLASS_ADJ: Record<ClassYear, number> = { FR: -7, SO: -3, JR: 0, SR: 3 };
+export const CLASS_ADJ: Record<ClassYear, number> = { FR: -7, SO: -3, JR: 0, SR: 3, GR: 4 };
 /** Rating points per recruiting star above or below the program's own average. */
 const STAR_WEIGHT = 2.5;
 const CLASS_SHARE: [ClassYear, number][] = [['FR', 0.30], ['SO', 0.26], ['JR', 0.23], ['SR', 0.21]];
@@ -157,7 +157,7 @@ function buildRoster(rng: Rng, ids: IdMinter, program: ProgramIdentity, rows: Ro
   return roster;
 }
 
-function depthChartOf(roster: CollegePlayer[]): Record<Position, string[]> {
+export function depthChartOf(roster: CollegePlayer[]): Record<Position, string[]> {
   const chart = {} as Record<Position, string[]>;
   for (const position of POSITIONS) {
     chart[position] = roster.filter(p => p.position === position).sort((a, b) => b.ratings.overall - a.ratings.overall).map(p => p.id);
@@ -202,6 +202,7 @@ export function createLeague(options: CreateLeagueOptions): LeagueState {
     // Its own stream, so the schedule does not depend on how many numbers the rosters drew.
     games: buildSchedule(programs, season, rngFor(options.seed, season, 0, 'schedule')),
     boxScores: [],
+    history: [],
   };
 }
 
@@ -214,4 +215,12 @@ export function starterOvr(program: Program, playersById: Map<string, CollegePla
     if (p) { sum += p.ratings.overall; n++; }
   }
   return n ? sum / n : 0;
+}
+
+/** One generated freshman for a program at a position: the placeholder for a recruiting class until recruiting exists. */
+export function generateFreshman(rng: Rng, ids: IdMinter, program: Program, position: Position, taken: Set<string>): CollegePlayer {
+  const draft = { ...generatedDraft(rng, program as unknown as ProgramIdentity, position, taken, false), classYear: 'FR' as ClassYear };
+  // Stars relative to what a program of this standing usually signs.
+  const usual = 2.0 + 1.6 * ((program.prestige - 25) / 70);
+  return toPlayer(rng, ids, program as unknown as ProgramIdentity, draft, usual, false);
 }
