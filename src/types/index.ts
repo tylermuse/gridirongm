@@ -7,16 +7,6 @@ import type {
   DefensiveScheme, GameResult, OffensiveScheme, PersonalityTrait, PlayerRatings, PlayerStats, Position, QBTier, SubPosition,
 } from '@bs/sport-football/types';
 
-/** NFL Passer Rating (scale 0-158.3). Pass attempts must be > 0. */
-export function calcPasserRating(comp: number, att: number, yds: number, td: number, int: number): number {
-  if (att === 0) return 0;
-  const a = Math.min(2.375, Math.max(0, ((comp / att) - 0.3) * 5));
-  const b = Math.min(2.375, Math.max(0, ((yds / att) - 3) * 0.25));
-  const c = Math.min(2.375, Math.max(0, (td / att) * 20));
-  const d = Math.min(2.375, Math.max(0, 2.375 - ((int / att) * 25)));
-  return Math.round(((a + b + c + d) / 6) * 1000) / 10;
-}
-
 // Roster position caps aligned to real NFL 53-man construction:
 //   OL typically 9-10, DL 8-10, LB 6-8, WR 5-6. Undersized DL/OL/LB caps
 //   were starving the draft AI — imported rosters entered the draft
