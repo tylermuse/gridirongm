@@ -350,7 +350,7 @@ export function GuestBackupPrompt() {
 
 function Banner({ children }: { children: React.ReactNode }) {
   return (
-    <div className="border-b border-blue-200 bg-blue-50 dark:border-blue-400/40 dark:bg-blue-950/40 px-4 py-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4" role="status">
+    <div className="border-b border-blue-200 bg-blue-50 dark:border-blue-400/40 dark:bg-blue-950 px-4 py-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4" role="status">
       {children}
     </div>
   );
