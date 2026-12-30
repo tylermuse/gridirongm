@@ -10,7 +10,8 @@
     "./types": "./src/types/index.ts",
     "./sim/*": "./src/sim/*.ts",
     "./players/*": "./src/players/*.ts",
-    "./components/LiveSim3D": "./src/components/LiveSim3D.tsx",
+    "./components/*": "./src/components/*.tsx",
+    "./field/*": "./src/field/*.ts",
     "./sim3d/portraits/portraitPool": "./src/sim3d/portraits/portraitPool.ts",
     "./sim3d/portraits/portraitSkin.json": "./src/sim3d/portraits/portraitSkin.json",
     "./sim3d/*": "./src/sim3d/*.ts"

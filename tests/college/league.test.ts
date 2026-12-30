@@ -8,7 +8,11 @@ import { PROGRAMS } from '@/../apps/bs-college-football/src/lib/data/programs';
 import { createLeague, starterOvr, type RosterFile } from '@/../apps/bs-college-football/src/lib/league/createLeague';
 import { deleteLeague, listLeagues, loadLeague, saveChanges, saveLeague } from '@/../apps/bs-college-football/src/lib/league/db';
 import { decodeLeague, encodeLeague, fromSnapshotJson, toSnapshotJson } from '@/../apps/bs-college-football/src/lib/league/snapshot';
-import { ROSTER_QUOTA, type CollegePlayer, type LeagueState, type Program } from '@/../apps/bs-college-football/src/lib/league/types';
+import { applyPatch, mergePatches } from '@/../apps/bs-college-football/src/lib/league/patch';
+import { migrateLeague } from '@/../apps/bs-college-football/src/lib/league/migrate';
+import { rngFor } from '@/../apps/bs-college-football/src/lib/league/random';
+import { buildIndex } from '@/../apps/bs-college-football/src/lib/store/leagueStore';
+import { ROSTER_QUOTA, SCHEMA_VERSION, type CollegePlayer, type LeagueState, type Program } from '@/../apps/bs-college-football/src/lib/league/types';
 import { simulateGame } from '@bs/sport-football/sim/simulate';
 import { COLLEGE_RULES } from '@bs/sport-football/sim/ruleSet';
 import { POSITIONS, type SimPlayer, type SimTeam } from '@bs/sport-football/types';
@@ -157,13 +161,117 @@ describe('local database', () => {
     const second: LeagueState = {
       meta: { ...generated.meta, id: 'second', updatedAt: 5_000 },
       programs: generated.programs.filter(p => keep.has(p.id)), standings: generated.standings.filter(s => keep.has(s.programId)),
-      players: generated.players.filter(p => keep.has(p.teamId!)), playerSeasonStats: [],
+      players: generated.players.filter(p => keep.has(p.teamId!)), playerSeasonStats: [], games: [], boxScores: [], history: [], recruits: [], boards: [],
     };
     await saveLeague(second);
     expect((await listLeagues()).map(l => l.id)).toEqual(['second', real.meta.id]);
     await deleteLeague('second');
     expect(await loadLeague('second')).toBeNull();
     expect((await loadLeague(real.meta.id))!.players).toHaveLength(real.players.length);
+  });
+});
+
+describe('patches', () => {
+  it('apply the same way in memory and on disk, and deleted players stay deleted after a reload', async () => {
+    // Two programs are enough, and the test database is slow at overwriting a whole league.
+    const keep = new Set(['bois', 'ala']);
+    const small: LeagueState = {
+      meta: { ...real.meta, id: 'small' },
+      programs: real.programs.filter(p => keep.has(p.id)), standings: real.standings.filter(s => keep.has(s.programId)),
+      players: real.players.filter(p => keep.has(p.teamId!)), playerSeasonStats: [], games: [], boxScores: [], history: [], recruits: [], boards: [],
+    };
+    await saveLeague(small);
+    const [gone, changed] = squad(small, 'bois');
+    const patch = {
+      meta: { ...small.meta, week: 3, updatedAt: 9_000 },
+      players: [{ ...changed, mood: 12 }],
+      deletePlayers: [gone.id],
+      standings: [{ ...small.standings[0], wins: 2 }],
+      playerSeasonStats: [{ playerId: changed.id, season: small.meta.season, teamId: 'bois', gamesPlayed: 1 }],
+    };
+    const inMemory = applyPatch(small, patch);
+    await saveChanges('small', patch);
+    const onDisk = (await loadLeague('small'))!;
+    for (const league of [inMemory, onDisk]) {
+      expect(league.players).toHaveLength(169);
+      expect(league.players.some(p => p.id === gone.id)).toBe(false);
+      expect(league.players.find(p => p.id === changed.id)!.mood).toBe(12);
+      expect(league.meta.week).toBe(3);
+      expect(league.standings.filter(s => s.wins === 2)).toHaveLength(1);
+      expect(league.playerSeasonStats).toHaveLength(1);
+    }
+    const sort = (l: LeagueState) => JSON.stringify([...l.players].sort((a, b) => a.id.localeCompare(b.id)));
+    expect(sort(onDisk)).toBe(sort(inMemory));
+    // The league the patch was applied to is not modified.
+    expect(small.players.some(p => p.id === gone.id)).toBe(true);
+    expect(small.meta.week).toBe(0);
+  });
+
+  it('merge, the later one winning on the same row', () => {
+    const p = real.players[0];
+    const merged = mergePatches({ players: [{ ...p, mood: 1 }], deletePlayers: ['a'] }, { players: [{ ...p, mood: 2 }], deletePlayers: ['b'] });
+    expect(merged.players).toHaveLength(1);
+    expect(merged.players![0].mood).toBe(2);
+    expect(merged.deletePlayers).toEqual(['a', 'b']);
+    expect(merged.meta).toBeUndefined();
+  });
+});
+
+describe('a league saved by version 1 of the game', () => {
+  const v1 = (): LeagueState => ({
+    ...real,
+    meta: { ...real.meta, id: 'old', schemaVersion: 1 },
+    players: squad(real, 'bois').map(p => ({ ...p, redshirted: false }) as CollegePlayer),
+    programs: real.programs, standings: [], playerSeasonStats: [], games: [], boxScores: [], history: [], recruits: [], boards: [],
+  });
+
+  it('is brought up to date: no redshirt field, current schema version', () => {
+    const migrated = migrateLeague(v1())!;
+    expect(migrated.state.meta.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(migrated.state.players.some(p => 'redshirted' in p)).toBe(false);
+    expect(migrated.state.players).toHaveLength(85);
+    // It also gets the schedule it never had, the same one each time.
+    expect(migrated.state.games).toHaveLength(828);
+    expect(JSON.stringify(migrateLeague(v1())!.patch.games)).toBe(JSON.stringify(migrated.patch.games));
+    expect(migrateLeague(migrated.state)).toBeNull();
+    expect(migrateLeague(real)).toBeNull();
+  });
+
+  it('opens from the browser database and is written back migrated', async () => {
+    const old = v1();
+    await saveChanges(old.meta.id, old);
+    const first = (await loadLeague('old'))!;
+    expect(first.meta.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(first.players.some(p => 'redshirted' in p)).toBe(false);
+    const again = (await loadLeague('old'))!;
+    expect(again.games.map(g => g.id).sort()).toEqual(first.games.map(g => g.id).sort());
+    expect(again.games).toHaveLength(828);
+    expect(again.meta.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(again.players).toHaveLength(85);
+  });
+
+  it('opens from a snapshot', () => {
+    const state = fromSnapshotJson(toSnapshotJson(v1()));
+    expect(state.meta.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(state.players.some(p => 'redshirted' in p)).toBe(false);
+  });
+});
+
+describe('store index and random streams', () => {
+  it('indexes every player and each program\'s roster', () => {
+    const index = buildIndex(real);
+    expect(index.playersById.size).toBe(real.players.length);
+    expect(index.programsById.size).toBe(138);
+    for (const p of real.programs) expect(index.rosterByProgram.get(p.id)).toHaveLength(85);
+    for (const p of real.programs) expect(index.gamesByProgram.get(p.id)).toHaveLength(12);
+    expect([...index.gamesByWeek.values()].reduce((n, g) => n + g.length, 0)).toBe(828);
+  });
+
+  it('rngFor gives the same stream for the same action and a different one otherwise', () => {
+    const draw = (...a: Parameters<typeof rngFor>) => { const r = rngFor(...a); return [r(), r(), r()].join(); };
+    expect(draw(7, 2026, 5, 'sim')).toBe(draw(7, 2026, 5, 'sim'));
+    const others = [draw(8, 2026, 5, 'sim'), draw(7, 2027, 5, 'sim'), draw(7, 2026, 6, 'sim'), draw(7, 2026, 5, 'injuries')];
+    expect(new Set([draw(7, 2026, 5, 'sim'), ...others]).size).toBe(5);
   });
 });
 
