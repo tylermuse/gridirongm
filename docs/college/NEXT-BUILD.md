@@ -49,7 +49,7 @@ Read this before writing anything. Each item breaks something the spec assumes.
 | Question | Default |
 |---|---|
 | Bowl, trophy and award names | Generic: "Player of the Year", "Quarterfinal", "Bowl game". No real bowl or trophy names |
-| Coaches | Generated names |
+| Coaches | Real head coaches at every program, and real coordinators and position coaches where known (Tyler, 2026-12-30), from `lib/data/coaches.json`, built by `scripts/college/build-college-coaches.mjs`. Ratings, later hires and anyone not in the file are generated |
 | Product name, domain | "BS College Football", no domain |
 | Premium | One subscription across all games, read-only here; no new paid gates |
 | Playoff format | 12 teams in the 2026 season, 24 from 2027, as in real life. A league setting can force either |
