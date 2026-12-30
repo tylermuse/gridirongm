@@ -80,11 +80,117 @@ function resolveCeiling(position?: Position, subPosition?: SubPosition): number 
   return position ? POSITION_SALARY_CEILING[position] : undefined;
 }
 
+/**
+ * Pay by rank (12/30). The salary curves price a rating, and ratings do not hold still: generated draft classes
+ * arrive stronger than a real one and young players gain 3-5 OVR a year, so over six seasons the 32nd-best receiver
+ * goes from a 64 to a 76 and the 160th-best lineman from a 51 to a 67. Priced as ratings, every one of them is a
+ * star and league payroll outruns the cap.
+ *
+ * So the league records the rating at a few ranks per position when it starts (`base`) and again each season
+ * (`now`), and a player is priced at the rating his rank had at the start: the 32nd-best receiver asks for
+ * 32nd-best-receiver money whatever the number next to his name has drifted to. With no scale set (a league
+ * being created, a test), ratings are priced as they are.
+ */
+export interface MarketScale {
+  /** Season `now` was measured in. */
+  season: number;
+  teamCount: number;
+  /** Rating at each of MARKET_REFERENCE_RANKS when the league started, best first. */
+  base: Partial<Record<Position, number[]>>;
+  /** The same ranks this season. */
+  now: Partial<Record<Position, number[]>>;
+}
+
+/** Ranks measured per position in a 32-team league (scaled to the league's size), all within about 1.5x the
+ *  starters at the position so a deep practice squad or a thin roster doesn't move them. K and P are not scaled. */
+export const MARKET_REFERENCE_RANKS: Partial<Record<Position, number[]>> = {
+  QB: [3, 10, 20, 32, 48],
+  RB: [3, 10, 20, 32, 64],
+  WR: [5, 16, 32, 64, 96, 128],
+  TE: [3, 10, 20, 32, 64],
+  OL: [5, 32, 64, 112, 160, 208],
+  DL: [5, 16, 32, 64, 128, 176],
+  LB: [5, 16, 32, 64, 96, 128],
+  CB: [5, 16, 32, 64, 96, 112],
+  S: [5, 16, 32, 64, 88],
+};
+
+/** Rating at each reference rank, per position, among the players given (pass the active rosters). */
+export function ratingsAtReferenceRanks(
+  players: readonly { position: Position; ratings: { overall: number } }[],
+  teamCount: number,
+): Partial<Record<Position, number[]>> {
+  const byPos = new Map<Position, number[]>();
+  for (const p of players) {
+    const list = byPos.get(p.position);
+    if (list) list.push(p.ratings.overall); else byPos.set(p.position, [p.ratings.overall]);
+  }
+  const out: Partial<Record<Position, number[]>> = {};
+  for (const [pos, ranks] of Object.entries(MARKET_REFERENCE_RANKS) as [Position, number[]][]) {
+    const sorted = (byPos.get(pos) ?? []).sort((a, b) => b - a);
+    const points: number[] = [];
+    for (const rank of ranks) {
+      const i = Math.max(1, Math.round((rank * teamCount) / 32)) - 1;
+      if (i >= sorted.length) break;
+      points.push(sorted[i]);
+    }
+    if (points.length >= 2) out[pos] = points;
+  }
+  return out;
+}
+
+let marketScale: MarketScale | null = null;
+/**
+ * Cap growth of the league in play (current cap / the $300M the curves were drawn for). The default for every
+ * salary estimate that is not handed a cap: before 12/30 those callers (AI free-agent signings, hold-out and
+ * trade-request "underpaid" checks, the franchise tag) priced players against the $300M cap for the life of the
+ * league while the cap grew 7% a year. Rating drift hid it; with pay by rank, AI payrolls sank to half the cap.
+ */
+let leagueCapInflation = 1;
+
+/** Set by the store whenever the league's salary cap changes. */
+export function setLeagueCap(cap: number | null | undefined): void {
+  leagueCapInflation = cap && cap > 0 ? cap / DEFAULT_LEAGUE_SETTINGS.salaryCap : 1;
+}
+const currentCapInflation = () => leagueCapInflation;
+
+/** Set by the store whenever the league's scale changes (new league, load, season rollover). */
+export function setMarketScale(scale: MarketScale | null | undefined): void {
+  marketScale = scale ?? null;
+}
+
+/**
+ * The rating a player is priced at: his own, moved by however far the ratings at his rank have drifted since the
+ * league started. Between two measured ranks the move is interpolated; above the best and below the last it is
+ * the move at that end.
+ */
+export function marketRating(overall: number, position?: Position): number {
+  const now = position && marketScale?.now[position];
+  const base = position && marketScale?.base[position];
+  if (!now || !base) return overall;
+  const n = Math.min(now.length, base.length);
+  if (n < 2) return overall;
+  if (overall >= now[0]) return overall - (now[0] - base[0]);
+  if (overall <= now[n - 1]) return overall - (now[n - 1] - base[n - 1]);
+  for (let i = 0; i < n - 1; i++) {
+    if (overall <= now[i] && overall >= now[i + 1]) {
+      if (now[i] === now[i + 1]) return base[i];
+      const t = (overall - now[i + 1]) / (now[i] - now[i + 1]);
+      return base[i + 1] + t * (base[i] - base[i + 1]);
+    }
+  }
+  return overall;
+}
+
 /** Upper bound on what any player can reasonably command given their OVR,
  *  independent of the league's cap space. Prevents the exploit where a team
  *  with tons of cap space signs a 30 OVR scrub to $500M/yr (BmoreOriole
  *  Discord report). Returns the max AAV in $M (pre cap-inflation). */
-export function maxReasonableAAV(overall: number, position?: Position, capInflation = 1.0, subPosition?: SubPosition): number {
+export function maxReasonableAAV(overall: number, position?: Position, capInflation = currentCapInflation(), subPosition?: SubPosition): number {
+  return tierCeiling(marketRating(overall, position), position, capInflation, subPosition);
+}
+
+function tierCeiling(overall: number, position?: Position, capInflation = 1.0, subPosition?: SubPosition): number {
   const ovr = Math.max(30, Math.min(99, overall));
   let cap: number;
   if (ovr < 40) cap = 2;        // camp body — never more than 2× minimum
@@ -201,17 +307,19 @@ export function capInflationFactor(currentCap: number): number {
 
 /**
  * Estimate a player's market salary.
- * @param capInflation  Ratio of current salary cap to the base cap (e.g. 420/300 = 1.4).
- *                      Pass `currentCap / 300` to scale salaries with cap growth.
- *                      Defaults to 1.0 (no scaling — backwards compatible).
+ * @param capInflation  Ratio of a salary cap to the base cap (e.g. 420/300 = 1.4). Defaults to the cap of the
+ *                      league in play (setLeagueCap), or 1.0 when there is none.
  * @param subPosition   Optional — enables EDGE vs DT, OT vs OG vs C ceilings.
  */
-export function estimateSalary(overall: number, position?: Position, age?: number, potential?: number, capInflation = 1.0, subPosition?: SubPosition): number {
+export function estimateSalary(overall: number, position?: Position, age?: number, potential?: number, capInflation = currentCapInflation(), subPosition?: SubPosition): number {
   // The curve below adds an upside premium on (potential - overall), which is unbounded for raw prospects: a
   // 30 OVR / 46 POT QB priced at $20M on the 1.20 QB coefficient (Tyler 12/28 free-agency screenshot). Whatever
   // the upside, nobody pays more than the OVR tier allows.
-  const curve = curveSalary(overall, position, age, potential, capInflation, subPosition);
-  const tierCap = Math.round(maxReasonableAAV(overall, position, capInflation, subPosition) * 10) / 10;
+  // Priced at the rating his rank had when the league started (marketRating); his upside moves with him.
+  const rated = marketRating(overall, position);
+  const ceilingRated = potential === undefined ? undefined : potential - (overall - rated);
+  const curve = curveSalary(rated, position, age, ceilingRated, capInflation, subPosition);
+  const tierCap = Math.round(tierCeiling(rated, position, capInflation, subPosition) * 10) / 10;
   return Math.max(LEAGUE_MINIMUM_SALARY, Math.min(curve, tierCap));
 }
 

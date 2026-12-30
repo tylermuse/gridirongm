@@ -1,11 +1,11 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getLastSyncedAt, isCloudSyncAllowed, setCloudSyncEnabled } from '@bs/core/supabase/cloud-saves';
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
 import {
-  compareCopies, flushLeaguePushes, pullLeagueIndex, pushLeague, removeCloudLeague, restoreLeague,
+  compareCopies, flushLeaguePushes, pullLeagueIndex, pushLeague, pushUnsyncedLeagues, removeCloudLeague, restoreLeague,
   type CloudLeagueEntry, type CopyStatus,
 } from '@/lib/league/cloud';
 import { listLeagues, loadLeague } from '@/lib/league/db';
@@ -59,6 +59,15 @@ export function CloudLeagues() {
       document.removeEventListener('visibilitychange', onHide);
     };
   }, [refresh]);
+
+  // Once per sign-in on this page: put leagues the account is missing or behind on up there, so a league
+  // made before signing in (or never played since) is not left on this device alone.
+  const syncedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!user || syncedFor.current === user.id) return;
+    syncedFor.current = user.id;
+    void pushUnsyncedLeagues().then(uploaded => { if (uploaded) void refresh(); });
+  }, [user, refresh]);
 
   if (loading) return null;
   if (!user) {

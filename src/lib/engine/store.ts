@@ -41,7 +41,7 @@ import { expectationMoodDelta, isSittingOut, rollSitOuts } from './sitOuts';
 import { projectDevelopment } from './devOutlook';
 import { generateWeeklyRecap } from './recap';
 import { checkAchievements } from './achievements';
-import { estimateSalary, LEAGUE_MINIMUM_SALARY, capInflationFactor, maxReasonableAAV, accoladePremium, accoladeFloor, askCeiling } from './salary';
+import { estimateSalary, LEAGUE_MINIMUM_SALARY, capInflationFactor, maxReasonableAAV, accoladePremium, accoladeFloor, askCeiling, ratingsAtReferenceRanks, setMarketScale, setLeagueCap, type MarketScale } from './salary';
 import { generateCoachingStaff, generateCoach, generatePositionCoaches, backfillCoachHistory, coachingBonus, progressCoaches, processCoachingCarousel, positionCoachDevMultiplier, rollOwnerPersonality, coachDeadCapOnFire, promoteCoach } from './coaching';
 import { computeLeagueQBTiers, getQBTierModifier } from './qbTierPyramid';
 import { generateSeasonObjectives, evaluateObjectives } from './objectives';
@@ -2224,6 +2224,7 @@ export function computeExtensionAskingSalary(player: Player, userTeam: Team, ci:
 }
 
 const EMPTY_LEAGUE_STATE: LeagueState = {
+  marketScale: null,
   photoBackfillVersion: 0,
   season: 2026,
   week: 1,
@@ -12441,6 +12442,59 @@ export async function flushToStorage(): Promise<boolean> {
   // False when the browser refused the write: what is on disk is still the
   // previous save, so a caller about to reload the page would lose progress.
   return getWriteFailure(AUTOSAVE_KEY) === null;
+}
+
+// ---------------------------------------------------------------------------
+// Market scale (pay by rank): see MarketScale in salary.ts
+// ---------------------------------------------------------------------------
+
+/**
+ * The scale the league should be on right now, or the one it has if that is still right.
+ *  - none yet (a new league, or a save from before 12/30): measure the active rosters and use that as both the
+ *    start and the present. An old save is anchored to where it is today rather than where it began.
+ *  - a new season has started: keep the start, re-measure the present.
+ * Only measured in preseason and the regular season, when rosters are full. Through the playoffs and the
+ * offseason the season's scale stands, so an ask does not move as rosters empty into free agency.
+ */
+export function nextMarketScale(state: Pick<LeagueState, 'marketScale' | 'season' | 'phase' | 'teams' | 'players'>): MarketScale | null {
+  const current = state.marketScale ?? null;
+  if (state.teams.length === 0) return current;
+  // A scale from another league (a different size, or seasons away) is not this league's.
+  const foreign = current && (current.teamCount !== state.teams.length || current.season > state.season || current.season < state.season - 1);
+  const usable = current && !foreign ? current : null;
+  if (usable && usable.season === state.season) return usable;
+  if (state.phase !== 'preseason' && state.phase !== 'regular') return usable;
+  const byId = new Map(state.players.map(p => [p.id, p]));
+  // `roster ?? []`: a damaged save can hold a team with no roster list, and this runs on every store change.
+  const active = state.teams.flatMap(t => (t.roster ?? []).map(id => byId.get(id)).filter((p): p is Player => !!p && !p.retired));
+  const now = ratingsAtReferenceRanks(active, state.teams.length);
+  if (Object.keys(now).length === 0) return usable;
+  return { season: state.season, teamCount: state.teams.length, base: usable?.base ?? now, now };
+}
+
+// Keep the league's scale current and hand it to the salary model. Runs on every store change, so the checks
+// that decide nothing has changed (same season, same scale object) come first and are cheap.
+{
+  let applied: MarketScale | null | undefined;
+  let appliedCap: number | undefined;
+  const syncMarketScale = (state: LeagueState) => {
+    const cap = state.teams[0]?.salaryCap;
+    if (cap !== appliedCap) {
+      appliedCap = cap;
+      setLeagueCap(cap);
+    }
+    const next = nextMarketScale(state);
+    if (next !== (state.marketScale ?? null)) {
+      useGameStore.setState({ marketScale: next });
+      return; // the setState above re-enters with the new scale in place
+    }
+    if (next !== applied) {
+      applied = next;
+      setMarketScale(next);
+    }
+  };
+  useGameStore.subscribe(syncMarketScale);
+  syncMarketScale(useGameStore.getState());
 }
 
 // Autosave failures: wake the UI, and report the first one of this page load

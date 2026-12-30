@@ -29,7 +29,7 @@ vi.mock('@bs/core/supabase/cloud-saves', async importOriginal => {
 import { MAX_CLOUD_PAYLOAD_CHARS } from '@bs/core/supabase/cloud-saves';
 import rosterJson from '@/../apps/bs-college-football/src/lib/data/roster.json';
 import {
-  compareCopies, flushLeaguePushes, leagueSlot, pullLeague, pullLeagueIndex, pushLeague, removeCloudLeague, restoreLeague, scheduleLeaguePush,
+  compareCopies, flushLeaguePushes, leagueSlot, pullLeague, pullLeagueIndex, pushLeague, pushUnsyncedLeagues, leaguesToUpload, removeCloudLeague, restoreLeague, scheduleLeaguePush,
 } from '@/../apps/bs-college-football/src/lib/league/cloud';
 import { createLeague, type RosterFile } from '@/../apps/bs-college-football/src/lib/league/createLeague';
 import { loadLeague, saveLeague } from '@/../apps/bs-college-football/src/lib/league/db';
@@ -118,6 +118,47 @@ describe('cloud saves', () => {
     expect((await pullLeagueIndex()).map(e => e.id)).toEqual(['b']);
     expect(await loadLeague('a')).not.toBeNull();
   }, 60_000);
+});
+
+describe('leagues the account is missing', () => {
+  it('picks the ones the account lacks or is behind on, and never one the account has newer', () => {
+    const device = [{ id: 'new', updatedAt: 5 }, { id: 'ahead', updatedAt: 9 }, { id: 'same', updatedAt: 4 }, { id: 'behind', updatedAt: 2 }];
+    const onAccount = [{ id: 'ahead', updatedAt: 3 }, { id: 'same', updatedAt: 4 }, { id: 'behind', updatedAt: 8 }, { id: 'elsewhere', updatedAt: 1 }];
+    expect(leaguesToUpload(device, onAccount)).toEqual(['new', 'ahead']);
+    expect(leaguesToUpload([], onAccount)).toEqual([]);
+    expect(leaguesToUpload(device, [])).toEqual(['new', 'ahead', 'same', 'behind']);
+  });
+
+  it('on sign-in, uploads leagues made on this device and leaves a newer account copy alone', async () => {
+    // Made before signing in: on the device only.
+    await saveLeague(small('fresh', 5_000));
+    // Played more recently on another device: the account copy must survive.
+    await saveLeague(small('older-here', 1_000, 2));
+    await pushLeague(small('older-here', 9_000, 7));
+    // Already in step.
+    await saveLeague(small('in-step', 3_000));
+    await pushLeague(small('in-step', 3_000));
+    expect(await pullLeague('fresh')).toBeNull();
+
+    // Leagues that earlier tests left in this device's database go up too, so only a floor is checked.
+    expect(await pushUnsyncedLeagues()).toBeGreaterThanOrEqual(1);
+    expect((await pullLeague('fresh'))?.meta.updatedAt).toBe(5_000);
+    expect((await pullLeague('older-here'))?.meta.week).toBe(7);
+    const index = await pullLeagueIndex();
+    expect(index.map(e => e.id)).toEqual(expect.arrayContaining(['fresh', 'in-step', 'older-here']));
+    expect(index.find(e => e.id === 'older-here')?.updatedAt).toBe(9_000);
+    // A second run has nothing left to do.
+    expect(await pushUnsyncedLeagues()).toBe(0);
+  }, 120_000);
+
+  it('does nothing signed out or with sync off, and never throws', async () => {
+    await saveLeague(small('quiet', 5_000));
+    account.signedIn = false;
+    expect(await pushUnsyncedLeagues()).toBe(0);
+    account.signedIn = true; account.allowed = false;
+    expect(await pushUnsyncedLeagues()).toBe(0);
+    expect(table.size).toBe(0);
+  }, 120_000);
 });
 
 describe('size after ten seasons', () => {

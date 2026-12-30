@@ -16,7 +16,7 @@
  *   the player saying so.
  */
 import { deleteCloudSave, isCloudSyncAllowed, pullCloudSave, pushCloudSave, type CloudSaveSlot } from '@bs/core/supabase/cloud-saves';
-import { deleteLeague, saveLeague } from './db';
+import { deleteLeague, listLeagues, loadLeague, saveLeague } from './db';
 import { decodeLeague, encodeLeague } from './snapshot';
 import type { LeagueMeta, LeagueState } from './types';
 
@@ -71,6 +71,35 @@ export async function pushLeague(state: LeagueState): Promise<{ ok: boolean; rea
     return await updateIndex(entries => [{ id, name, season, week, phase, userProgramId, updatedAt }, ...entries.filter(e => e.id !== id)]);
   } catch (err) {
     return { ok: false, reason: err instanceof Error ? err.message : 'unknown' };
+  }
+}
+
+/**
+ * Leagues on this device that the account does not have, or has an older copy of. A league the
+ * account has a newer copy of is left alone: that one is the player's call (see compareCopies).
+ */
+export function leaguesToUpload(device: Pick<LeagueMeta, 'id' | 'updatedAt'>[], account: Pick<CloudLeagueEntry, 'id' | 'updatedAt'>[]): string[] {
+  const onAccount = new Map(account.map(entry => [entry.id, entry.updatedAt]));
+  return device.filter(meta => { const theirs = onAccount.get(meta.id); return theirs === undefined || meta.updatedAt > theirs; }).map(meta => meta.id);
+}
+
+/**
+ * Upload every league the account is missing or behind on. Run once when a signed-in player opens the
+ * home page, so leagues made before signing in, or never played since, are not left on one device.
+ * Never throws; returns how many were uploaded.
+ */
+export async function pushUnsyncedLeagues(): Promise<number> {
+  try {
+    if (!isCloudSyncAllowed()) return 0;
+    const ids = leaguesToUpload(await listLeagues(), await pullLeagueIndex());
+    let uploaded = 0;
+    for (const id of ids) {
+      const league = await loadLeague(id);
+      if (league && (await pushLeague(league)).ok) uploaded++;
+    }
+    return uploaded;
+  } catch {
+    return 0;
   }
 }
 
