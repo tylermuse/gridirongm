@@ -1,100 +1,91 @@
 'use client';
 
+import { useMemo } from 'react';
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
-import { POSITIONS } from '@bs/sport-football/types';
-import { loadCurrentLeague } from '@/lib/league/session';
-import type { CollegePlayer, LeagueState } from '@/lib/league/types';
+import { Badge, GameRow, InjuryTag, ProgramLink, border, card } from '@/components/league/parts';
+import { headlines } from '@/lib/league/news';
+import { useLeague } from '@/lib/store/leagueStore';
+import { NewsCard } from '@/components/league/NewsCard';
 
-/**
- * The open league: your program and its roster. Schedules, games and
- * everything else arrive in later items; this page exists so a created league
- * is something you can see.
- */
-export default function LeaguePage() {
-  // undefined = still loading, null = no league in this browser.
-  const [league, setLeague] = useState<LeagueState | null | undefined>(undefined);
+/** The league's front page: what is next, the buttons that move the season on, and the last week's scores. */
+export default function LeagueHomePage() {
+  const index = useLeague();
+  const top = useMemo(() => (index ? headlines(index.league, 3) : []), [index]);
+  if (!index) return null;
 
-  useEffect(() => {
-    let active = true;
-    loadCurrentLeague()
-      .then(l => { if (active) setLeague(l); })
-      .catch(err => { console.error('[league] load failed', err); if (active) setLeague(null); });
-    return () => { active = false; };
-  }, []);
+  const { league, user } = index;
+  const mine = index.gamesByProgram.get(user.id) ?? [];
+  const last = [...mine].reverse().find(g => g.played);
+  const lastWeek = index.gamesByWeek.get(league.meta.week) ?? [];
+  const hurt = [...index.players.values()].filter(p => p.teamId === user.id && p.injury && p.injury.weeksLeft > 0);
+  const conference = [...index.programs.values()].filter(p => p.conference === user.conference)
+    .map(p => ({ p, s: index.standings.get(p.id) }))
+    .sort((a, b) => (b.s?.conferenceWins ?? 0) - (a.s?.conferenceWins ?? 0) || (b.s?.wins ?? 0) - (a.s?.wins ?? 0) || a.p.school.localeCompare(b.p.school));
 
-  const program = league?.programs.find(p => p.id === league.meta.userProgramId);
-  const roster = useMemo(() => {
-    if (!league || !program) return [];
-    const byId = new Map(league.players.map(p => [p.id, p]));
-    return POSITIONS.map(position => ({
-      position,
-      players: program.depthChart[position].map(id => byId.get(id)).filter((p): p is CollegePlayer => !!p),
-    }));
-  }, [league, program]);
-
-  if (league === undefined) {
-    return <main className="mx-auto max-w-5xl px-4 py-10 text-sm text-[var(--text-sec)]">Loading your league…</main>;
-  }
-  if (!league || !program) {
-    return (
-      <main className="mx-auto max-w-5xl px-4 py-10">
-        <h1 className="text-2xl font-extrabold">No league here yet</h1>
-        <p className="mt-2 text-[var(--text-sec)]">Leagues are saved in the browser they were started in.</p>
-        <Link href="/" className="mt-4 inline-block font-semibold hover:underline" style={{ color: 'var(--accent)' }}>Pick a program</Link>
-      </main>
-    );
-  }
-
-  const realCount = league.players.filter(p => p.teamId === program.id && p.real).length;
   return (
-    <main className="mx-auto max-w-5xl px-4 pb-28 pt-8">
-      <p className="text-xs font-bold uppercase tracking-wide text-[var(--text-sec)]">{league.meta.season} season · Preseason</p>
-      <h1 className="mt-1 text-3xl font-extrabold tracking-tight">{program.school} {program.nickname}</h1>
-      <p className="mt-1 text-sm text-[var(--text-sec)]">
-        {program.conference} · {roster.reduce((n, g) => n + g.players.length, 0)} players · {realCount} from the real roster
-      </p>
-      <p className="mt-4 rounded-lg px-3 py-2 text-sm" style={{ background: 'var(--surface-2)' }}>
-        Games are not built yet. This is your roster as the league begins, best player first at each position.
-      </p>
+    <div className="space-y-6">
+      {last && (
+        <section>
+          <h2 className="mb-2 text-sm font-bold">Your last game <span className="font-normal text-[var(--text-sec)]">Week {last.week}</span></h2>
+          <div className="max-w-sm"><GameRow index={index} game={last} /></div>
+          <Link href={`/league/game/${last.id}`} className="mt-2 inline-block text-sm font-semibold hover:underline" style={{ color: 'var(--accent)' }}>Box score</Link>
+        </section>
+      )}
 
-      <div className="mt-6 space-y-6">
-        {roster.map(group => (
-          <section key={group.position}>
-            <h2 className="mb-2 text-sm font-bold">{group.position} <span className="text-xs font-normal text-[var(--text-sec)]">{group.players.length}</span></h2>
-            <div className="overflow-x-auto rounded-xl border bg-[var(--surface)]" style={{ borderColor: 'var(--border)' }}>
-              <table className="w-full min-w-[32rem] text-sm">
-                <thead>
-                  <tr className="text-left text-xs text-[var(--text-sec)]">
-                    <th className="px-3 py-2 font-semibold">Player</th>
-                    <th className="px-3 py-2 font-semibold">Pos</th>
-                    <th className="px-3 py-2 font-semibold">Class</th>
-                    <th className="px-3 py-2 font-semibold">Ht / Wt</th>
-                    <th className="px-3 py-2 font-semibold">From</th>
-                    <th className="px-3 py-2 text-right font-semibold">Stars</th>
-                    <th className="px-3 py-2 text-right font-semibold">OVR</th>
-                    <th className="px-3 py-2 text-right font-semibold">POT</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {group.players.map(p => (
-                    <tr key={p.id} className="border-t" style={{ borderColor: 'var(--border)' }}>
-                      <td className="px-3 py-2 font-semibold">{p.firstName} {p.lastName}</td>
-                      <td className="px-3 py-2 text-[var(--text-sec)]">{p.subPosition ?? p.position}</td>
-                      <td className="px-3 py-2">{p.classYear}</td>
-                      <td className="px-3 py-2 text-[var(--text-sec)]">{p.height} / {p.weight}</td>
-                      <td className="px-3 py-2 text-[var(--text-sec)]">{p.homeState}</td>
-                      <td className="px-3 py-2 text-right">{p.stars}</td>
-                      <td className="px-3 py-2 text-right font-bold">{p.ratings.overall}</td>
-                      <td className="px-3 py-2 text-right text-[var(--text-sec)]">{p.potential}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        ))}
-      </div>
-    </main>
+      {top.length > 0 && (
+        <section>
+          <h2 className="mb-2 text-sm font-bold">Headlines</h2>
+          <ul className={`${card} divide-y`} style={border}>{top.map(item => <NewsCard key={item.id} item={item} />)}</ul>
+          <Link href="/league/news" className="mt-2 inline-block text-sm font-semibold hover:underline" style={{ color: 'var(--accent)' }}>All the news</Link>
+        </section>
+      )}
+
+      <section className="grid gap-6 lg:grid-cols-2">
+        <div>
+          <h2 className="mb-2 text-sm font-bold">{user.conference}</h2>
+          <ol className={`${card} divide-y text-sm`} style={border}>
+            {conference.map(({ p, s }, i) => (
+              <li key={p.id} className="flex items-center gap-2 px-3 py-2" style={{ ...border, background: p.id === user.id ? 'var(--accent-glow)' : undefined }}>
+                <span className="w-5 text-xs text-[var(--text-sec)]">{i + 1}</span>
+                <Badge program={p} size={22} />
+                <ProgramLink program={p} className="min-w-0 flex-1 truncate font-semibold" />
+                <span className="tabular-nums text-[var(--text-sec)]">{s?.conferenceWins ?? 0}-{s?.conferenceLosses ?? 0}</span>
+                <span className="w-10 text-right font-semibold tabular-nums">{s?.wins ?? 0}-{s?.losses ?? 0}</span>
+              </li>
+            ))}
+          </ol>
+          <Link href="/league/standings" className="mt-2 inline-block text-sm font-semibold hover:underline" style={{ color: 'var(--accent)' }}>All standings</Link>
+        </div>
+        <div>
+          <h2 className="mb-2 text-sm font-bold">Injuries <span className="font-normal text-[var(--text-sec)]">{hurt.length}</span></h2>
+          {hurt.length ? (
+            <ul className={`${card} divide-y text-sm`} style={border}>
+              {hurt.map(p => (
+                <li key={p.id} className="px-3 py-2" style={border}>
+                  <Link href={`/league/player/${p.id}`} className="font-semibold hover:underline">{p.firstName} {p.lastName}</Link>
+                  <span className="ml-2 text-xs text-[var(--text-sec)]">{p.subPosition ?? p.position}</span>
+                  <InjuryTag player={p} />
+                </li>
+              ))}
+            </ul>
+          ) : <p className={`${card} px-3 py-4 text-sm text-[var(--text-sec)]`} style={border}>Everyone is healthy.</p>}
+        </div>
+      </section>
+
+      {lastWeek.length > 0 && (
+        <section>
+          <h2 className="mb-2 text-sm font-bold">Week {league.meta.week} scores <span className="font-normal text-[var(--text-sec)]">{lastWeek.length} games</span></h2>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {lastWeek.map(g => <GameRow key={g.id} index={index} game={g} />)}
+          </div>
+        </section>
+      )}
+
+      {league.meta.week === 0 && (
+        <p className={`${card} px-4 py-4 text-sm text-[var(--text-sec)]`} style={border}>
+          The season has not started. Set your depth chart, look over the schedule, then press “Sim week” above.
+        </p>
+      )}
+    </div>
   );
 }

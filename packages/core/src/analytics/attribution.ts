@@ -18,12 +18,20 @@
  * attribution can't break signup, login or checkout.
  *
  * No React / Next imports — the checkout routes import this on the server.
- * Table + report view: supabase/migrations/20261028_user_attribution.sql.
+ * Table + report view: supabase/migrations/20261028_user_attribution.sql
+ * (app list widened by 20261230_user_attribution_college.sql).
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-export type AttributionApp = 'bs-football' | 'bs-hoops';
+/**
+ * The sites an account can sign up on. Each value must also be allowed by the
+ * `app` check on `user_attribution`: 'bs-college' needs
+ * supabase/migrations/20261230_user_attribution_college.sql. Until that is
+ * applied a college signup's row is refused, which is logged and retried on
+ * the next page load like any other failed save.
+ */
+export type AttributionApp = 'bs-football' | 'bs-hoops' | 'bs-college';
 
 const STORAGE_KEY = 'bs_attrib';
 /** User ID whose row this device already wrote, so later loads skip the request. */

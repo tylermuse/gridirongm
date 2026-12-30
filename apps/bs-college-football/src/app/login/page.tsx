@@ -32,7 +32,7 @@ function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const next = safeNextPath(searchParams.get('next'));
-  const [mode, setMode] = useState<'in' | 'up'>('in');
+  const [mode, setMode] = useState<'in' | 'up'>(searchParams.get('mode') === 'up' ? 'up' : 'in');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
@@ -67,7 +67,7 @@ function LoginContent() {
   return (
     <main className="max-w-sm mx-auto p-3 sm:p-5 md:p-8">
       <Link href="/" className="text-sm font-semibold opacity-70 hover:opacity-100">← Home</Link>
-      <h1 className="text-3xl font-extrabold mt-2 mb-1" style={{ color: 'var(--accent)' }}>Sign in</h1>
+      <h1 className="text-3xl font-extrabold mt-2 mb-1" style={{ color: 'var(--accent)' }}>{mode === 'up' ? 'Sign up free' : 'Sign in'}</h1>
       <p className="text-sm text-[var(--text-sec)] mb-5">Optional. Use the same account as BS Football and BS Hoops; the game works without one.</p>
 
       {unconfigured ? (
