@@ -33,6 +33,8 @@ export interface CollegePlayer {
   homeState: string;
   /** Recruiting rank as a prospect. Never changes. */
   stars: 2 | 3 | 4 | 5;
+  /** His national rank as a recruit, for players who came through recruiting. */
+  recruitRank?: number;
   injury: { type: string; weeksLeft: number } | null;
   /** 0-100. Drives portal entry later. */
   mood: number;
@@ -181,6 +183,46 @@ export interface OffseasonSummary {
   developed: { playerId: string; from: number; to: number }[];
   arrived: string[];
   prestige?: { from: number; to: number };
+  /** Signing day, once the class has signed. */
+  signing?: SigningDay;
+}
+
+/** One program's recruiting class. */
+export interface ClassRow {
+  programId: string;
+  /** 1 is the best class in the country. */
+  rank: number;
+  score: number;
+  size: number;
+  /** Signees with 5, 4, 3 and 2 stars. */
+  stars: [number, number, number, number];
+}
+
+/** One announcement on signing day. */
+export interface SigningNote {
+  name: string;
+  position: Position;
+  stars: number;
+  rank: number;
+  /** Where he signed. */
+  to: string;
+  /** The program he had been committed to, when he flipped. */
+  from?: string;
+  /** The runner-up, for a prospect who decided on the day. */
+  over?: string;
+  /** Whether the coach was recruiting him. */
+  yours?: boolean;
+}
+
+export interface SigningDay {
+  season: number;
+  classes: ClassRow[];
+  /** The day's news, biggest name last. */
+  notes: SigningNote[];
+  /** Prospects who signed, and walk-ons added to fill out rosters. */
+  signed: number;
+  walkOns: number;
+  flips: number;
 }
 
 export interface LeagueMeta {
@@ -247,6 +289,8 @@ export interface Recruit {
   considering: Suitor[];
   /** A commitment is soft until signing day. */
   committedTo: string | null;
+  /** The program he was committed to before he flipped. */
+  flippedFrom?: string;
   /** Hidden. The first week he is ready to commit. */
   decides: number;
 }

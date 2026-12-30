@@ -59,6 +59,12 @@ function priorities(rng: Rng, blueChip: boolean): number[] {
 }
 
 /**
+ * About one prospect in eight never signs, and they are the weakest ones, so the players who do sign are better than
+ * the class as a whole. This lowers the whole class by that much, so the league's freshmen stay where they were.
+ */
+const UNSIGNED_OFFSET = -0.9;
+
+/**
  * A recruit's full ratings, rebuilt from the league's seed and his id. Called
  * when the class is generated (to learn his overall) and again when he signs,
  * and gives the same ratings both times.
@@ -106,7 +112,7 @@ export function generateRecruitClass(
     }
     taken.add(`${firstName} ${lastName}`);
     const id = ids.next();
-    const talent = Math.round((level + CLASS_ADJ.FR + gaussian(rng, 0, TALENT_SPREAD)) * 10) / 10;
+    const talent = Math.round((level + CLASS_ADJ.FR + UNSIGNED_OFFSET + gaussian(rng, 0, TALENT_SPREAD)) * 10) / 10;
     const overall = recruitRatings(seed, season, { id, position, talent }).overall;
     // The shared generators draw from Math.random; lend them this class's rng.
     const rolled = withRandom(rng, () => ({ potential: rollPotential(overall, 18), height: generateHeight(position), weight: generateWeight(position) }));

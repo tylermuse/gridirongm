@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { border, card } from '@/components/league/parts';
 import {
   BOARD_MAX, COST, NIL_MARKET, PRIORITY_LABEL, VISITS_PER_GAME, WEEKLY_POINTS,
@@ -45,6 +46,11 @@ export function Board({ index }: { index: LeagueView }) {
   };
 
   const { board, rows } = view;
+  const rowOf = (row: BoardRow) => (
+    <Row key={row.recruit.id} row={row} open={openId === row.recruit.id} onToggle={() => setOpenId(openId === row.recruit.id ? null : row.recruit.id)}
+      school={school} act={act} busy={busy} seed={league.meta.seed} points={board.points} done={board.done[row.recruit.id] ?? ''} homeGame={view.homeGame}
+      history={board.log.filter(e => e.recruitId === row.recruit.id).slice(-6)} />
+  );
   const thisWeek = board.log.filter(e => e.week === week);
   const lastWeek = board.log.filter(e => e.week === week - 1);
   const needs = rows.filter(r => r.flags.some(f => f !== 'Not worked this week')).length;
@@ -53,7 +59,12 @@ export function Board({ index }: { index: LeagueView }) {
     return (
       <div className={`${card} p-4 text-sm`} style={border}>
         <p className="font-semibold">Recruiting is closed until next season.</p>
-        <p className="mt-1 text-[var(--text-sec)]">You have {view.commits.length} {view.commits.length === 1 ? 'commitment' : 'commitments'} in this class. Signing day is not in the game yet, so for now your incoming freshmen are still generated in the offseason.</p>
+        <p className="mt-1 text-[var(--text-sec)]">
+          {league.recruits.length
+            ? `You have ${view.commits.length} ${view.commits.length === 1 ? 'commitment' : 'commitments'}. They sign, or flip, on signing day in the offseason.`
+            : 'This class has signed. The next one arrives when the new season starts.'}
+          {' '}<Link href="/league/signing-day" className="font-semibold underline">Signing day</Link>
+        </p>
       </div>
     );
   }
@@ -80,26 +91,29 @@ export function Board({ index }: { index: LeagueView }) {
         {view.homeGame ? ` You are at home this week: up to ${VISITS_PER_GAME} prospects can visit.` : ' No home game this week, so no visits.'}
       </p>
 
-      <div className={card} style={border}>
-        {rows.map(row => <Row key={row.recruit.id} row={row} open={openId === row.recruit.id} onToggle={() => setOpenId(openId === row.recruit.id ? null : row.recruit.id)}
-          school={school} act={act} busy={busy} seed={league.meta.seed} points={board.points} done={board.done[row.recruit.id] ?? ''} homeGame={view.homeGame}
-          history={board.log.filter(e => e.recruitId === row.recruit.id).slice(-6)} />)}
-      </div>
+      <div className={card} style={border}>{rows.map(row => rowOf(row))}</div>
 
       <div className="grid gap-4 md:grid-cols-2">
         <Log title="This week" empty="Nothing yet. Your moves this week show here with what each one did." events={thisWeek} names={names} />
         <Log title="Last week" empty="Nothing happened with your board last week." events={lastWeek} names={names} />
       </div>
 
-      <div className={`${card} p-3`} style={border}>
-        <h2 className="mb-2 text-sm font-bold">Committed to you ({view.commits.length})</h2>
-        {view.commits.length ? (
-          <ul className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-            {view.commits.map(r => <li key={r.id}><b>{r.firstName} {r.lastName}</b> <span className="text-[var(--text-sec)]">{r.position} · {'★'.repeat(r.stars)} · #{r.rank} · {r.homeState}</span></li>)}
-          </ul>
-        ) : <p className="text-sm text-[var(--text-sec)]">Nobody yet. A prospect can only commit to a program that has offered him.</p>}
-        <p className="mt-2 text-xs text-[var(--text-sec)]">Commitments are not signatures. Signing day is not in the game yet.</p>
+      <div>
+        <h2 className="mb-1 text-sm font-bold">Committed to you ({view.commits.length})</h2>
+        <p className="mb-2 text-xs text-[var(--text-sec)]">
+          {view.commits.length ? 'A commitment is a promise, not a signature. Another program that has offered can still turn him before signing day, so keep in touch with the ones marked at risk.'
+            : 'Nobody yet. A prospect can only commit to a program that has offered him.'}
+        </p>
+        {view.commits.length > 0 && <div className={card} style={border}>{view.commits.map(row => rowOf(row))}</div>}
       </div>
+
+      {view.elsewhere.length > 0 && (
+        <div>
+          <h2 className="mb-1 text-sm font-bold">Committed elsewhere ({view.elsewhere.length})</h2>
+          <p className="mb-2 text-xs text-[var(--text-sec)]">Still listening to you. If you have offered and pass the school he chose, he flips.</p>
+          <div className={card} style={border}>{view.elsewhere.map(row => rowOf(row))}</div>
+        </div>
+      )}
     </div>
   );
 }
@@ -126,7 +140,9 @@ function Row({ row, open, onToggle, school, act, busy, seed, points, done, homeG
   const [nil, setNil] = useState(String(Math.max(NIL_MARKET[r.stars], (mine.n ?? 0) + 1)));
   const scout = scoutingView(seed, r, row.scoutLevel);
   const can = (cost: number) => !busy && points >= cost;
-  const standing = row.place === 1 ? (row.of === 1 ? 'Only you are on him' : `You lead ${row.of} programs`) : `${ordinal(row.place)} of ${row.of}, behind ${school(row.leaderId)}`;
+  const standing = row.group === 'mine' ? (row.leaderId === r.committedTo ? 'Committed to you' : `Committed to you · ${school(row.leaderId)} is next`)
+    : row.group === 'elsewhere' ? `Committed to ${school(row.leaderId)} · you are ${ordinal(row.place)} of ${row.of}`
+      : row.place === 1 ? (row.of === 1 ? 'Only you are on him' : `You lead ${row.of} programs`) : `${ordinal(row.place)} of ${row.of}, behind ${school(row.leaderId)}`;
   return (
     <div className="border-t first:border-t-0" style={border}>
       <button onClick={onToggle} aria-expanded={open} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-left text-sm hover:bg-[var(--surface-2)]">
@@ -146,7 +162,7 @@ function Row({ row, open, onToggle, school, act, busy, seed, points, done, homeG
           <div className="flex flex-wrap gap-2">
             <button className={btn} style={border} disabled={!can(COST.contact) || done.includes('c')} onClick={() => act({ type: 'contact', recruitId: r.id })}>Contact ({COST.contact})</button>
             <button className={btn} style={border} disabled={!can(COST.offer) || !!mine.o} onClick={() => act({ type: 'offer', recruitId: r.id })}>{mine.o ? 'Offered' : `Offer (${COST.offer})`}</button>
-            <button className={btn} style={border} disabled={!can(COST.visit) || !homeGame || !!mine.v || row.visitSet} onClick={() => act({ type: 'visit', recruitId: r.id })}>{mine.v ? 'Visited' : row.visitSet ? 'Visit set' : `Visit (${COST.visit})`}</button>
+            <button className={btn} style={border} disabled={!can(COST.visit) || !homeGame || !!mine.v || row.visitSet || row.group === 'mine'} onClick={() => act({ type: 'visit', recruitId: r.id })}>{mine.v ? 'Visited' : row.visitSet ? 'Visit set' : `Visit (${COST.visit})`}</button>
             <button className={btn} style={border} disabled={!can(COST.scout) || row.scoutLevel >= 3} onClick={() => act({ type: 'scout', recruitId: r.id })}>{row.scoutLevel >= 3 ? 'Fully scouted' : `Scout (${COST.scout})`}</button>
             <span className="flex items-center gap-1">
               <select aria-label="What to pitch" value={priority} onChange={e => setPriority(e.target.value as RecruitPriority)} className="rounded-lg border bg-[var(--surface)] px-1.5 py-1.5 text-xs" style={border}>
@@ -160,7 +176,7 @@ function Row({ row, open, onToggle, school, act, busy, seed, points, done, homeG
               <span className="text-xs text-[var(--text-sec)]">K</span>
               <button className={btn} style={border} disabled={!can(COST.nil) || !nil} onClick={() => act({ type: 'nil', recruitId: r.id, amount: Number(nil) })}>NIL offer ({COST.nil})</button>
             </span>
-            <button className={`${btn} ml-auto`} style={border} disabled={busy} onClick={() => act({ type: 'remove', recruitId: r.id })}>Take off board</button>
+            {row.group !== 'mine' && <button className={`${btn} ml-auto`} style={border} disabled={busy} onClick={() => act({ type: 'remove', recruitId: r.id })}>Take off board</button>}
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <div>

@@ -51,8 +51,13 @@ function soak(seed: number) {
     checkLeague(state, `${tag} preseason`, bad);
     for (const program of state.programs) {
       const size = state.players.filter(p => p.teamId === program.id).length;
-      if (size !== 85) bad.push(`${tag}: ${program.id} starts with ${size}`);
-      for (const pos of POSITIONS) if (program.depthChart[pos].length !== ROSTER_QUOTA[pos]) bad.push(`${tag}: ${program.id} ${pos} ${program.depthChart[pos].length}`);
+      // A recruited class does not land exactly on every quota: a program keeps its commitments and lives with being a
+      // little long at one position and short at another, but never too short to dress a team.
+      if (size > 85 || size < 83) bad.push(`${tag}: ${program.id} starts with ${size}`);
+      for (const pos of POSITIONS) {
+        const n = program.depthChart[pos].length;
+        if (n < Math.max(DRESSED_QUOTA[pos], ROSTER_QUOTA[pos] - 2) || n > ROSTER_QUOTA[pos] + 3) bad.push(`${tag}: ${program.id} ${pos} ${n}`);
+      }
     }
     const byId = new Map(state.players.map(p => [p.id, p]));
     const ovr = state.programs.map(p => starterOvr(p, byId)).sort((a, b) => b - a);

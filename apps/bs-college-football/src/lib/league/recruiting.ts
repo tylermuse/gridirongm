@@ -17,6 +17,7 @@
  */
 import { POSITIONS, type Position } from '@bs/sport-football/types';
 import { gaussian, rngFor, type Rng } from './random';
+import { FIFTH_YEAR_RETURN, LEAVE_SPORT_CHANCE } from './tuning';
 import {
   PRIORITY_KEYS, ROSTER_QUOTA,
   type BoardEvent, type LeaguePatch, type LeagueState, type Recruit, type RecruitPriority, type RecruitingBoard, type Suitor,
@@ -85,6 +86,8 @@ export function programProfiles(state: LeagueState): Map<string, Profile> {
   const standing = new Map(state.standings.filter(s => s.season === meta.season).map(s => [s.programId, s]));
   const out = new Map<string, Profile>();
   const returning = new Map<string, number[][]>();
+  // How many players a program can expect back at each position: seniors mostly leave, a few others do too.
+  const expected = new Map<string, number[]>();
   byPrestige.forEach((p, i) => {
     const score = clamp(((p.prestige - 25) / 70) * 100, 0, 100);
     const s = standing.get(p.id);
@@ -94,10 +97,15 @@ export function programProfiles(state: LeagueState): Map<string, Profile> {
       pt: [], pipe: POSITIONS.map(() => 20 + 0.5 * score), need: [], room: 0, taken: 0, nilLeft: nilBudget(p.prestige), board: 0, offers: 0,
     });
     returning.set(p.id, POSITIONS.map(() => []));
+    expected.set(p.id, POSITIONS.map(() => 0));
   });
   for (const pl of state.players) {
     const idx = POS_INDEX.get(pl.position)!;
-    if (pl.teamId) { if (pl.classYear !== 'SR' && pl.classYear !== 'GR') returning.get(pl.teamId)?.[idx].push(pl.ratings.overall); }
+    if (pl.teamId) {
+      if (pl.classYear !== 'SR' && pl.classYear !== 'GR') returning.get(pl.teamId)?.[idx].push(pl.ratings.overall);
+      const back = expected.get(pl.teamId);
+      if (back && pl.classYear !== 'GR') back[idx] += (1 - LEAVE_SPORT_CHANCE) * (pl.classYear === 'SR' ? FIFTH_YEAR_RETURN : 1);
+    }
     else if (pl.departed?.reason === 'draft') { const pf = out.get(pl.departed.programId); if (pf) pf.pipe[idx] = Math.min(100, pf.pipe[idx] + 20); }
   }
   for (const pf of out.values()) {
@@ -105,12 +113,12 @@ export function programProfiles(state: LeagueState): Map<string, Profile> {
     let total = 0;
     POSITIONS.forEach((pos, idx) => {
       const ovr = back[idx].sort((a, b) => b - a);
-      total += ovr.length;
+      total += expected.get(pf.id)![idx];
       // Early playing time: is the last returning starter at his position beatable?
       pf.pt[idx] = ovr.length < STARTERS[pos] ? 100 : clamp(100 - (ovr[STARTERS[pos] - 1] - 50) * 2.2, 15, 95);
-      pf.need[idx] = ROSTER_QUOTA[pos] - ovr.length;
+      pf.need[idx] = Math.round(ROSTER_QUOTA[pos] - expected.get(pf.id)![idx]);
     });
-    pf.room = clamp(meta.rosterLimit - total + 3, 0, 28);
+    pf.room = clamp(Math.round(meta.rosterLimit - total), 0, 30);
   }
   // Commitments and offers already out.
   for (const r of state.recruits) {
@@ -147,7 +155,8 @@ export function fit(pf: Profile, r: Recruit, nil = 0): number {
   const s = priorityScores(pf, r, nil);
   let total = 0;
   for (let k = 0; k < 6; k++) total += r.priorities[k] * s[k];
-  return total / 100;
+  // Whatever else he wants, every prospect notices a winner.
+  return (1 - STANDING_SHARE) * (total / 100) + STANDING_SHARE * pf.prestige;
 }
 
 // ── What each action is worth, in points of interest. The user's actions and the CPU's go through these. ──
@@ -158,7 +167,13 @@ const pitchGain = (weight: number, score: number) => 1 + 11 * Math.min(1.4, weig
 const visitGain = (fitScore: number, won: boolean) => (6 + (won ? 5 : -3)) * (0.6 + fitScore / 160);
 const nilGain = (weight: number, scoreChange: number) => (weight / 100) * scoreChange * 0.6;
 const WEEKLY_PULL = 0.05;
+/** The part of a program's fit that is its standing alone, on top of how much a prospect says he cares about it. */
+const STANDING_SHARE = 0.35;
 const NEGLECT = 1.2;
+/** A program keeps after a prospect committed elsewhere while it is within this much of his interest in that school. */
+const FLIP_RANGE = 10;
+/** He flips when another program that has offered passes the one he is committed to by this much. */
+const FLIP_MARGIN = 4;
 const bump = (s: Suitor, by: number) => { s.i = round1(clamp(s.i + by, 0, 100)); };
 /** As far as effort can take a program with a prospect: how well it suits him sets the ceiling, and a visit lifts it a little. */
 export const ceiling = (fitScore: number, visited: boolean) => 32 + 0.8 * fitScore + (visited ? 6 : 0);
@@ -170,7 +185,7 @@ const gain = (s: Suitor, by: number, fitScore: number) => bump(s, by * clamp((ce
  * best program can go after anyone, a mid-table one is a long shot for the top
  * third of a class. Never zero, so a program can still land one above its level.
  */
-const reach = (pf: Profile, q: number) => 0.06 + 0.94 / (1 + Math.exp(-(q - (0.8 * pf.pct - 0.15)) / 0.05));
+export const reach = (pf: Profile, q: number) => 0.06 + 0.94 / (1 + Math.exp(-(q - (0.8 * pf.pct - 0.15)) / 0.05));
 /** A program does not chase prospects far below its level: the best program looks at the top fifth of a class, the weakest at all of it. */
 const inRange = (pf: Profile, r: Recruit, classSize: number) => { const q = (r.rank - 1) / classSize; return q <= 0.8 * pf.pct + 0.2 && reach(pf, q) >= 0.12; };
 /** A program fills its class over the season, not in the first month: the share of its class it will take by a given week. */
@@ -246,11 +261,18 @@ function workBoard(
 ): Spend {
   const mine: { r: Recruit; s: Suitor; want: number; fitScore: number }[] = [];
   for (const r of pool) {
-    if (r.committedTo) continue;
+    if (r.committedTo === pf.id) continue;
     const s = r.considering.find(x => x.p === pf.id);
     if (!s) continue;
+    // A prospect committed elsewhere is still worth a call while the program has offered and is close behind.
+    let chase = 1;
+    if (r.committedTo) {
+      const holder = r.considering.find(x => x.p === r.committedTo);
+      if (!s.o || !holder || s.i < holder.i - FLIP_RANGE) continue;
+      chase = 0.6;
+    }
     const fitScore = fit(pf, r, s.n ?? 0);
-    mine.push({ r, s, fitScore, want: desire(pf, r, pool.length, s.i, fitScore) * (0.4 + s.i / 100) });
+    mine.push({ r, s, fitScore, want: desire(pf, r, pool.length, s.i, fitScore) * (0.4 + s.i / 100) * chase });
   }
   mine.sort((a, b) => b.want - a.want || a.r.rank - b.r.rank);
   const visits = opts.visits ? [...opts.visits] : [];
@@ -299,7 +321,7 @@ function workBoard(
 }
 
 const copy = (r: Recruit): Recruit => ({ ...r, considering: r.considering.map(s => ({ ...s })) });
-const same = (a: Recruit, b: Recruit) => a.committedTo === b.committedTo && a.considering.length === b.considering.length
+const same = (a: Recruit, b: Recruit) => a.committedTo === b.committedTo && a.flippedFrom === b.flippedFrom && a.considering.length === b.considering.length
   && a.considering.every((s, k) => { const t = b.considering[k]; return s.p === t.p && s.i === t.i && s.o === t.o && s.v === t.v && s.n === t.n; });
 const changedRows = (before: Recruit[], after: Recruit[]) => after.filter((r, k) => !same(r, before[k]));
 
@@ -357,7 +379,23 @@ export function recruitingWeek(state: LeagueState, week: number, games: Map<stri
   // Then every prospect takes stock.
   const keep = week >= 10 ? 5 : week >= 6 ? 8 : SUITOR_MAX;
   for (const r of pool) {
-    if (r.committedTo) continue;
+    if (r.committedTo) {
+      // A commitment is soft. The school he chose keeps its place; the others fade unless they keep calling.
+      const holder = r.considering.find(s => s.p === r.committedTo);
+      for (const s of r.considering) if (s !== holder && !touched.has(key(r.id, s.p))) bump(s, -NEGLECT);
+      const idx = POS_INDEX.get(r.position)!;
+      const rival = r.considering.filter(s => { const pf = profiles.get(s.p); return s !== holder && s.o && pf && pf.room > 0 && pf.taken < pace(pf, week) && pf.need[idx] > -1.5; })
+        .sort((a, b) => b.i - a.i || a.p.localeCompare(b.p))[0];
+      if (holder && rival && rival.i >= holder.i + FLIP_MARGIN) {
+        const from = profiles.get(holder.p), to = profiles.get(rival.p)!;
+        if (from) { from.room++; from.taken--; from.need[idx]++; }
+        takeCommit(to, idx);
+        r.flippedFrom = holder.p; r.committedTo = rival.p;
+        if (holder.p === meta.userProgramId) events.push({ week, recruitId: r.id, text: `Flipped to ${to.school}`, delta: 0 });
+        else if (rival.p === meta.userProgramId) events.push({ week, recruitId: r.id, text: `Flipped to you from ${from?.school ?? 'another school'}`, delta: 0 });
+      }
+      continue;
+    }
     for (const s of r.considering) {
       const pf = profiles.get(s.p);
       if (!pf) continue;
@@ -384,13 +422,13 @@ export function recruitingWeek(state: LeagueState, week: number, games: Map<stri
     for (const s of r.considering) { const pf = profiles.get(s.p); if (pf) { pf.board--; if (s.o) pf.offers--; } }
     if (startInterest.has(r.id)) events.push({ week, recruitId: r.id, text: lead.p === meta.userProgramId ? 'Committed to you' : `Committed to ${profiles.get(lead.p)!.school}`, delta: 0 });
     // The also-rans stay on his list in case he reopens things, but only the closest few.
-    r.considering = r.considering.slice(0, 4);
+    r.considering = [lead, ...r.considering.filter(s => s !== lead).slice(0, 3)];
   }
 
   // What the week did to the coach's standing with each prospect still in play, and why.
   for (const [id, was] of startInterest) {
     const r = byId.get(id)!, s = r.considering.find(x => x.p === meta.userProgramId);
-    if (!s || r.committedTo) continue;
+    if (!s) continue;
     const delta = round1(s.i - was);
     if (Math.abs(delta) < 0.5) continue;
     const quiet = !touched.has(key(id, meta.userProgramId));
@@ -451,7 +489,7 @@ export function recruitAction(state: LeagueState, action: RecruitAction): { patc
     next.visits = next.visits.filter(id => id !== r.id);
     return done();
   }
-  if (r.committedTo) return { error: r.committedTo === meta.userProgramId ? 'He is already committed to you.' : 'He has committed elsewhere.' };
+  if (r.committedTo && r.committedTo !== meta.userProgramId && !s.o && action.type !== 'offer' && action.type !== 'scout') return { error: 'He has committed elsewhere. Offer him first if you want to turn him.' };
   const cost = COST[action.type];
   if (next.points < cost) return { error: `That costs ${cost} points and you have ${next.points} left this week.` };
   const used = next.done[r.id] ?? '';
@@ -475,6 +513,7 @@ export function recruitAction(state: LeagueState, action: RecruitAction): { patc
       s.o = 1; gain(s, OFFER_GAIN, fitNow); next.done[r.id] = used + 'o'; note('Offer', s.i - at);
       break;
     case 'visit': {
+      if (r.committedTo === meta.userProgramId) return { error: 'He is committed to you. Visits are for prospects you are still chasing.' };
       if (s.v) return { error: 'He has already visited.' };
       if (next.visits.includes(r.id)) return { error: 'His visit is already set.' };
       if (!homeGameThisWeek(state)) return { error: 'Visits need a home game this week.' };
@@ -551,12 +590,17 @@ export interface BoardRow {
   last: BoardEvent | null;
   /** Why he is worth a look this week, most pressing first. */
   flags: string[];
+  /** 'board' for a prospect still deciding, 'mine' for one committed to the coach, 'elsewhere' for one committed to another program. */
+  group: 'board' | 'mine' | 'elsewhere';
 }
 
 export interface BoardView {
   board: RecruitingBoard;
   rows: BoardRow[];
-  commits: Recruit[];
+  /** Committed to the coach, best first. */
+  commits: BoardRow[];
+  /** Committed elsewhere but still listening to the coach. */
+  elsewhere: BoardRow[];
   nilLeft: number;
   /** Commitments the program can still take. */
   room: number;
@@ -572,25 +616,34 @@ export function boardView(state: LeagueState): BoardView {
   const homeGame = !!homeGameThisWeek(state);
   const latest = new Map<string, BoardEvent>();
   for (const e of board.log) latest.set(e.recruitId, e);
-  const rows: BoardRow[] = [];
-  const commits: Recruit[] = [];
+  const rows: BoardRow[] = [], commits: BoardRow[] = [], elsewhere: BoardRow[] = [];
   for (const r of state.recruits) {
-    if (r.committedTo === me) { commits.push(r); continue; }
-    if (r.committedTo) continue;
     const mine = r.considering.find(s => s.p === me);
     if (!mine) continue;
     const order = [...r.considering].sort((a, b) => b.i - a.i || a.p.localeCompare(b.p));
     const place = order.indexOf(mine) + 1;
     const last = latest.get(r.id) ?? null;
     const flags: string[] = [];
-    if (place === 1 && mine.o) flags.push('You lead');
-    // An offer matters most where the coach is already in the race.
-    if (!mine.o && place <= 3) flags.push('No offer yet');
-    if (last && last.delta < 0) flags.push('Slipping');
-    if (homeGame && !mine.v && mine.i >= 35 && !board.visits.includes(r.id)) flags.push('Can visit');
-    if (!(board.done[r.id] ?? '').length && !board.visits.includes(r.id)) flags.push('Not worked this week');
-    rows.push({ recruit: r, mine, place, of: order.length, leaderId: order[0].p, scoutLevel: board.scouted[r.id] ?? 0, visitSet: board.visits.includes(r.id), last, flags });
+    const base = { recruit: r, mine, place, of: order.length, scoutLevel: board.scouted[r.id] ?? 0, visitSet: board.visits.includes(r.id), last, flags };
+    if (r.committedTo === me) {
+      // The closest program that could still turn him.
+      const rival = order.find(s => s !== mine && s.o);
+      if (rival && rival.i >= mine.i - FLIP_RANGE) flags.push('At risk');
+      commits.push({ ...base, leaderId: rival?.p ?? me, group: 'mine' });
+    } else if (r.committedTo) {
+      elsewhere.push({ ...base, leaderId: r.committedTo, group: 'elsewhere' });
+    } else {
+      if (place === 1 && mine.o) flags.push('You lead');
+      // An offer matters most where the coach is already in the race.
+      if (!mine.o && place <= 3) flags.push('No offer yet');
+      if (last && last.delta < 0) flags.push('Slipping');
+      if (homeGame && !mine.v && mine.i >= 35 && !board.visits.includes(r.id)) flags.push('Can visit');
+      if (!(board.done[r.id] ?? '').length && !board.visits.includes(r.id)) flags.push('Not worked this week');
+      rows.push({ ...base, leaderId: order[0].p, group: 'board' });
+    }
   }
   rows.sort((a, b) => b.mine.i - a.mine.i || a.recruit.rank - b.recruit.rank);
-  return { board, rows, commits, nilLeft: pf.nilLeft, room: pf.room, homeGame, open: recruitingIsOpen(state) };
+  commits.sort((a, b) => a.recruit.rank - b.recruit.rank);
+  elsewhere.sort((a, b) => b.mine.i - a.mine.i);
+  return { board, rows, commits, elsewhere, nilLeft: pf.nilLeft, room: pf.room, homeGame, open: recruitingIsOpen(state) };
 }

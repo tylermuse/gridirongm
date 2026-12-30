@@ -5,21 +5,19 @@
  * league reloaded mid-offseason resumes where it was:
  *
  *   offseason ─ departures ─▶ departures ─ development ─▶ development
- *             ─ incoming class ─▶ incoming ─ new season ─▶ preseason
+ *             ─ signing day ─▶ incoming ─ new season ─▶ preseason
  *
- * Awards were handed out when the champion was crowned. Until recruiting
- * exists, the incoming class is placeholderClass(): generated freshmen who
- * fill each program's position quotas at its talent level. Recruiting replaces
- * that one function.
+ * Awards were handed out when the champion was crowned. The incoming class is
+ * the recruiting class: signingDay() signs it and turns it into freshmen.
  */
 import { applyPatch, mergePatches } from './patch';
 import { openRecruiting } from './recruiting';
 import { generateRecruitClass } from './recruits';
+import { signingDay } from './signing';
 import { POSITION_WEIGHTS, recalculateOvr } from '@bs/sport-football/players/ratings';
-import { POSITIONS, backfillTeamSubPositions, type PlayerRatings, type Position } from '@bs/sport-football/types';
+import { POSITIONS, type PlayerRatings, type Position } from '@bs/sport-football/types';
 import { awardScore } from './awards';
-import { depthChartOf, generateFreshman } from './createLeague';
-import { createIdMinter } from './ids';
+import { depthChartOf } from './createLeague';
 import { gaussian, rngFor, type Rng } from './random';
 import { buildSchedule } from './schedule';
 import {
@@ -27,7 +25,7 @@ import {
   FIFTH_YEAR_RETURN, GAME_HISTORY_SEASONS, LEAVE_SPORT_CHANCE, PRESTIGE_MAX_STEP, declareChance,
 } from './tuning';
 import {
-  CLASS_YEARS, ROSTER_QUOTA,
+  CLASS_YEARS,
   type ClassYear, type CollegePlayer, type HistoryRow, type LeagueMeta, type LeaguePatch, type LeagueState, type OffseasonSummary,
   type PlayerSeasonStats, type Program, type Standing,
 } from './types';
@@ -37,7 +35,7 @@ export function nextOffseasonLabel(meta: LeagueMeta): string | null {
   switch (meta.phase) {
     case 'offseason': return 'Departures';
     case 'departures': return 'Player development';
-    case 'development': return 'Incoming class';
+    case 'development': return 'Signing day';
     case 'incoming': return `Start the ${meta.season + 1} season`;
     default: return null;
   }
@@ -184,36 +182,12 @@ function development(state: LeagueState, rng: Rng): LeaguePatch {
   return { meta: { ...meta, phase: 'development', offseason: { ...meta.offseason!, developed } }, players };
 }
 
-/**
- * The incoming class until recruiting exists: each program gets generated
- * freshmen to fill its position quotas, at the level its prestige earns.
- */
-export function placeholderClass(state: LeagueState, rng: Rng, nextId: number): { players: CollegePlayer[]; nextId: number } {
-  const ids = createIdMinter(nextId);
-  const roster = new Map<string, CollegePlayer[]>(state.programs.map(p => [p.id, []]));
-  for (const p of state.players) if (p.teamId) roster.get(p.teamId)?.push(p);
-  const players: CollegePlayer[] = [];
-  for (const program of state.programs) {
-    const mine = roster.get(program.id)!;
-    const taken = new Set(mine.map(p => `${p.firstName} ${p.lastName}`));
-    const arrivals: CollegePlayer[] = [];
-    for (const position of POSITIONS) {
-      const have = mine.filter(p => p.position === position).length;
-      for (let i = have; i < ROSTER_QUOTA[position]; i++) arrivals.push(generateFreshman(rng, ids, program, position, taken));
-    }
-    // Sub-positions are split within the whole roster, so label the newcomers alongside the players already there.
-    const whole = [...mine.map(p => ({ ...p })), ...arrivals];
-    backfillTeamSubPositions(whole);
-    players.push(...whole.slice(mine.length));
-  }
-  return { players, nextId: ids.counter };
-}
-
+/** Signing day: the recruiting class signs and becomes next season's freshmen. */
 function incoming(state: LeagueState, rng: Rng): LeaguePatch {
   const { meta } = state;
-  const { players, nextId } = placeholderClass(state, rng, meta.nextId);
+  const { players, deleteRecruits, summary, nextId } = signingDay(state, rng);
   const arrived = players.filter(p => p.teamId === meta.userProgramId).sort((a, b) => b.ratings.overall - a.ratings.overall).map(p => p.id);
-  return { meta: { ...meta, phase: 'incoming', nextId, offseason: { ...meta.offseason!, arrived } }, players };
+  return { meta: { ...meta, phase: 'incoming', nextId, offseason: { ...meta.offseason!, arrived, signing: summary } }, players, deleteRecruits };
 }
 
 function newSeason(state: LeagueState): LeaguePatch {

@@ -15,7 +15,7 @@ export default function OffseasonPage() {
   const { league, user } = index;
   const summary = league.meta.offseason;
   const next = nextOffseasonLabel(league.meta);
-  const steps = ['Departures', 'Player development', 'Incoming class', 'New season'];
+  const steps = ['Departures', 'Player development', 'Signing day', 'New season'];
   const done = { offseason: 0, departures: 1, development: 2, incoming: 3 }[league.meta.phase as string] ?? (summary ? 4 : 0);
 
   return (
@@ -88,6 +88,12 @@ export default function OffseasonPage() {
           {summary.arrived.length > 0 && (
             <section>
               <h2 className="mb-2 text-sm font-bold">Incoming freshmen <span className="font-normal text-[var(--text-sec)]">{summary.arrived.length}</span></h2>
+              {summary.signing && (
+                <p className="mb-2 text-sm">
+                  Your class ranks <b>{summary.signing.classes.find(c => c.programId === index.user.id)?.rank}</b> of {summary.signing.classes.length}.{' '}
+                  <Link href="/league/signing-day" className="font-semibold underline">Watch signing day</Link>
+                </p>
+              )}
               <ul className={`${card} divide-y text-sm`} style={border}>
                 {summary.arrived.map(id => index.players.get(id)).filter((p): p is CollegePlayer => !!p).map(p => (
                   <li key={p.id} className="flex items-baseline gap-2 px-3 py-2" style={border}>

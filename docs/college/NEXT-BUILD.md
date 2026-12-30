@@ -146,6 +146,7 @@ This is where the game will be judged. Read spec section 8.2 first. Starting num
 
 **16. Signing day.** Commits stay soft until signing day. Flips, late decisions, class rankings, and a signing-day page worth watching. Replaces `placeholderClass()`. **→ Gate C.**
 - Test over 20 auto-played seasons and several seeds: a top-10 program signs a top-15 class in at least 70% of years; at least two programs that start outside the top 60 reach the Top 25; at least five different champions.
+- Built (step 16 PR). Measured on seeds 2026, 77 and 4242: top-10 programs signed a top-15 class in 73%, 71% and 75% of years; 11, 12 and 14 programs from outside the top 60 reached the Top 25; 6, 12 and 11 different champions. Class score weights a class's best signees most (a bell curve 9 signees wide), which is what made the first target reachable. Not met: the spec's five-star target. 12 to 17% of five-stars reach 80 overall within three seasons, against "a bit more than half" becoming stars.
 
 **17. Transfer portal.** Ten in-game days after the season. Entry comes from playing time against expectations, mood, and coaching changes. Ratings are visible. Enforce 85 at the end.
 
