@@ -5,9 +5,10 @@
  */
 import { STORAGE_PREFIX } from '../config';
 import { cancelLeaguePush, scheduleLeaguePush } from './cloud';
-import type { CoachesFile } from './coaches';
+import { fillHeadCoach, type CoachesFile } from './coaches';
 import { createLeague, type RosterFile } from './createLeague';
-import { deleteLeague, loadLeague, saveLeague } from './db';
+import { deleteLeague, loadLeague, saveChanges, saveLeague } from './db';
+import { applyPatch } from './patch';
 import type { LeagueState } from './types';
 
 export const CURRENT_LEAGUE_KEY = `${STORAGE_PREFIX}league`;
@@ -42,7 +43,19 @@ export async function startLeague(userProgramId: string): Promise<LeagueState> {
 export async function loadCurrentLeague(): Promise<LeagueState | null> {
   let id: string | null = null;
   try { id = localStorage.getItem(CURRENT_LEAGUE_KEY); } catch { /* storage can be blocked */ }
-  return id ? loadLeague(id) : null;
+  const league = id ? await loadLeague(id) : null;
+  if (!league) return null;
+  // A league from when the player was his own head coach: his program gets its head coach, saved once.
+  const program = league.programs.find(p => p.id === league.meta.userProgramId);
+  if (!program?.staff || program.staff.HC) return league;
+  try {
+    const patch = fillHeadCoach(league, await loadCoaches());
+    if (!patch) return league;
+    await saveChanges(league.meta.id, patch);
+    return applyPatch(league, patch);
+  } catch {
+    return league;
+  }
 }
 
 /** Make another of this browser's leagues the open one. */

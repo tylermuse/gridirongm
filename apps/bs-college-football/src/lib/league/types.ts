@@ -73,7 +73,7 @@ export interface Program {
   /** One list of player ids per position, best first. The sim is handed the dressed two-deep cut from this (decision 13). */
   depthChart: Record<Position, string[]>;
   baseFormation: '3-4' | '4-3' | 'Nickel';
-  /** The coaching staff. The player's own program has no head coach: that is him. Absent in leagues made before coaches existed. */
+  /** The coaching staff. Leagues from when the player was his own head coach have none at his program; `staffOf` fills it. Absent in leagues made before coaches existed. */
   staff?: Partial<Record<StaffRole, Coach>>;
 }
 
