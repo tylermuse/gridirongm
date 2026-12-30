@@ -214,7 +214,8 @@ export function LiveGame({ setup, seed }: { setup: LiveSetup; seed: number }) {
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0 space-y-3">
-          <div className="relative">
+          {/* In 3D the box takes BS Football's shape (the 2D field is much flatter than a camera view). */}
+          <div className={`relative ${show3d && events.length > 0 ? `${needsCall ? 'aspect-video' : 'aspect-square'} sm:aspect-[4/3] md:aspect-video` : ''}`}>
             <AnimatedField
               event={current} prevEvent={previous}
               homeColor={home.primaryColor} awayColor={away.primaryColor} homeAbbr={home.abbreviation} awayAbbr={away.abbreviation}
