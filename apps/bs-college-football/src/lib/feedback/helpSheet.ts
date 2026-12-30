@@ -86,7 +86,7 @@ WHAT EXISTS TODAY
 - Draft classes are kept for the last few seasons; older ones are removed, except award winners.
 - Career stats on the page count only seasons played in this league. A real player's earlier seasons are not included.
 - Players get hurt in games. An injured player shows his injury and how many weeks he is out next to his name on "Roster", sits out until then, and comes back on his own.
-- The sidebar pages are "Dashboard", "Roster" (its "Depth Chart" tab is the depth chart), "Schedule", "Standings", "Top 25", "Playoff", "Awards", "Offseason" and "Draft Class".
+- The sidebar pages are "Dashboard", "Roster" (with a "Depth Chart" tab), "Schedule", "Standings", "Top 25", "Playoff", "Awards", "Offseason", "Draft Class" and "Settings" (a "Dark Mode" switch).
 - "Dashboard" shows your next game, "Injury Report", conference standings, "NIL Money", "Team Stats", leaders, "Recent News" and the week's scores.
 - "Depth Chart" (a tab at the top of "Roster"): each position is a row of player tiles, best first. Drag a tile, or use its up and down arrows, to move a player. "Auto-sort" beside a position puts that position's best healthy players first, and "Auto-sort every position" does it for the whole team. "Starting Lineup" at the top shows who starts. The top of each row dresses for games; players on a dashed tile do not dress. Changes are saved as you make them.
 - "Schedule" lists your 12 games and two open weeks. Click a result to open its box score.

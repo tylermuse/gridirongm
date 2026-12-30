@@ -53,7 +53,7 @@ export default function StandingsPage() {
                   {rows.map(({ p, s }, i) => {
                     const diff = s.pointsFor - s.pointsAgainst;
                     return (
-                      <tr key={p.id} className={`border-t border-[var(--border)] transition-colors hover:bg-[var(--surface-2)] ${p.id === index.user.id ? 'bg-blue-50 font-semibold' : ''}`}>
+                      <tr key={p.id} className={`border-t border-[var(--border)] transition-colors hover:bg-[var(--surface-2)] ${p.id === index.user.id ? 'border-l-4 border-l-blue-600 bg-blue-50 font-semibold text-blue-600' : ''}`}>
                         <td className="py-1.5 pr-2">
                           <span className="flex items-center gap-2">
                             <span className="w-4 text-[10px] text-[var(--text-sec)]">{i + 1}</span>

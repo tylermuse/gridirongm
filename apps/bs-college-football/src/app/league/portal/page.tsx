@@ -68,7 +68,7 @@ export default function PortalPage() {
 
       {portal && (
         <section className={`${card} p-4`} style={border}>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-2">
             <div className="min-w-0 flex-1">
               <h2 className="text-lg font-extrabold">{portal.closed ? 'The window has closed' : portal.day === 0 ? 'The portal is open' : `Day ${portal.day} of ${PORTAL_DAYS}`}</h2>
               <p className="text-sm">
@@ -77,7 +77,7 @@ export default function PortalPage() {
               </p>
             </div>
             {view?.open && (
-              <button className="rounded-lg border px-3 py-2 text-sm font-semibold hover:bg-[var(--surface-2)] disabled:opacity-40" style={border} disabled={simming || busy} onClick={() => void finish()}>
+              <button className="w-full rounded-lg border px-3 py-2 text-sm font-semibold hover:bg-[var(--surface-2)] disabled:opacity-40 sm:w-auto" style={border} disabled={simming || busy} onClick={() => void finish()}>
                 {simming ? 'Working…' : 'Sim to the end of the window'}
               </button>
             )}
@@ -145,7 +145,7 @@ export default function PortalPage() {
               <thead>
                 <tr className="border-b border-[var(--border)] text-left text-xs uppercase tracking-wider text-[var(--text-sec)]">
                   <th className="px-3 py-2 font-bold">Player</th>
-                  <th className="px-3 py-2 text-right font-bold">OVR / POT</th>
+                  <th className="whitespace-nowrap px-3 py-2 text-right font-bold">OVR / POT</th>
                   <th className="px-3 py-2 font-bold">Leaving</th>
                   <th className="px-3 py-2 text-right font-bold">Cost</th>
                   <th className="px-3 py-2 text-right font-bold">Likes you</th>
@@ -164,7 +164,7 @@ export default function PortalPage() {
                         <Link href={`/league/player/${p.id}`} className="font-semibold hover:underline">{p.firstName} {p.lastName}</Link>
                         <div className="text-xs text-[var(--text-sec)]">{p.subPosition ?? p.position} · {classLabel(p.classYear)} · {p.homeState}</div>
                       </td>
-                      <td className="px-3 py-2 text-right tabular-nums"><strong>{p.ratings.overall}</strong> <span className="text-xs text-[var(--text-sec)]">/ {p.potential}</span></td>
+                      <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums"><strong>{p.ratings.overall}</strong> <span className="text-xs text-[var(--text-sec)]">/ {p.potential}</span></td>
                       <td className="px-3 py-2">{from ? <ProgramLink program={from} /> : p.portal!.from}<div className="text-xs text-[var(--text-sec)]">{WHY[p.portal!.why]}</div></td>
                       <td className="px-3 py-2 text-right tabular-nums" style={{ color: !own && row.price > view.money ? 'var(--negative, #b91c1c)' : undefined }}>{row.price ? `$${row.price.toLocaleString()}K` : 'Free'}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{own ? '' : row.appeal}</td>

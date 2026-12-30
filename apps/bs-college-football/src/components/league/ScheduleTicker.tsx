@@ -42,7 +42,7 @@ export function ScheduleTicker({ onMenuToggle, menuOpen }: { onMenuToggle: () =>
           const userHome = game.homeId === me;
           const us = userHome ? game.homeScore : game.awayScore, them = userHome ? game.awayScore : game.homeScore;
           const won = us > them;
-          const tone = !game.played ? 'bg-[var(--surface)]' : won ? 'bg-green-100' : 'bg-red-100';
+          const tone = !game.played ? 'bg-[var(--surface)]' : won ? 'bg-green-100 ticker-win' : 'bg-red-100 ticker-loss';
           const row = (program: Program, score: number, mine: boolean, winner: boolean) => (
             <span className={`flex w-full items-center justify-between gap-1 ${game.played && !winner ? 'opacity-50' : ''}`}>
               <span className="flex items-center gap-1">

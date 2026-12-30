@@ -31,9 +31,9 @@ export const viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={barlowCondensed.variable}>
+    <html lang="en" className={barlowCondensed.variable} suppressHydrationWarning>
       <head>
-        {/* Dark mode is opt-in. Runs before paint so a dark-mode player never sees a light flash. */}
+        {/* Dark mode is opt-in (Settings). Runs before paint so a dark-mode player never sees a light flash; it changes <html>, hence suppressHydrationWarning. */}
         <script
           dangerouslySetInnerHTML={{
             __html: `(function(){try{if(localStorage.getItem('${STORAGE_PREFIX}theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();`,
