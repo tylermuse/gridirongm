@@ -26,7 +26,7 @@ export default function LeagueHomePage() {
     <div className="space-y-6">
       {last && (
         <section>
-          <h2 className="mb-2 text-sm font-bold">Your last game <span className="font-normal text-[var(--text-sec)]">Week {last.week}</span></h2>
+          <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">Your last game <span className="font-normal text-[var(--text-sec)]">Week {last.week}</span></h2>
           <div className="max-w-sm"><GameRow index={index} game={last} /></div>
           <Link href={`/league/game/${last.id}`} className="mt-2 inline-block text-sm font-semibold hover:underline" style={{ color: 'var(--accent)' }}>Box score</Link>
         </section>
@@ -34,7 +34,7 @@ export default function LeagueHomePage() {
 
       {top.length > 0 && (
         <section>
-          <h2 className="mb-2 text-sm font-bold">Headlines</h2>
+          <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">Headlines</h2>
           <ul className={`${card} divide-y`} style={border}>{top.map(item => <NewsCard key={item.id} item={item} />)}</ul>
           <Link href="/league/news" className="mt-2 inline-block text-sm font-semibold hover:underline" style={{ color: 'var(--accent)' }}>All the news</Link>
         </section>
@@ -42,7 +42,7 @@ export default function LeagueHomePage() {
 
       <section className="grid gap-6 lg:grid-cols-2">
         <div>
-          <h2 className="mb-2 text-sm font-bold">{user.conference}</h2>
+          <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">{user.conference}</h2>
           <ol className={`${card} divide-y text-sm`} style={border}>
             {conference.map(({ p, s }, i) => (
               <li key={p.id} className="flex items-center gap-2 px-3 py-2" style={{ ...border, background: p.id === user.id ? 'var(--accent-glow)' : undefined }}>
@@ -57,7 +57,7 @@ export default function LeagueHomePage() {
           <Link href="/league/standings" className="mt-2 inline-block text-sm font-semibold hover:underline" style={{ color: 'var(--accent)' }}>All standings</Link>
         </div>
         <div>
-          <h2 className="mb-2 text-sm font-bold">Injuries <span className="font-normal text-[var(--text-sec)]">{hurt.length}</span></h2>
+          <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">Injuries <span className="font-normal text-[var(--text-sec)]">{hurt.length}</span></h2>
           {hurt.length ? (
             <ul className={`${card} divide-y text-sm`} style={border}>
               {hurt.map(p => (
@@ -74,7 +74,7 @@ export default function LeagueHomePage() {
 
       {lastWeek.length > 0 && (
         <section>
-          <h2 className="mb-2 text-sm font-bold">Week {league.meta.week} scores <span className="font-normal text-[var(--text-sec)]">{lastWeek.length} games</span></h2>
+          <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">Week {league.meta.week} scores <span className="font-normal text-[var(--text-sec)]">{lastWeek.length} games</span></h2>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {lastWeek.map(g => <GameRow key={g.id} index={index} game={g} />)}
           </div>

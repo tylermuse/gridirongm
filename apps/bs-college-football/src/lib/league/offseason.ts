@@ -12,21 +12,21 @@
  * the recruiting class: signingDay() signs it and turns it into freshmen.
  */
 import { applyPatch, mergePatches } from './patch';
+import { shiftRatings } from './talent';
 import { coachOf, coachingBonus, runCarousel, staffOf, takeJob, teachingScore } from './coaches';
 import { defaultRetention } from './nil';
 import { PORTAL_DAYS, openPortal, portalDay } from './portal';
 import { openRecruiting } from './recruiting';
 import { generateRecruitClass } from './recruits';
 import { signingDay } from './signing';
-import { POSITION_WEIGHTS, recalculateOvr } from '@bs/sport-football/players/ratings';
-import { POSITIONS, type PlayerRatings, type Position } from '@bs/sport-football/types';
+import { POSITIONS, type Position } from '@bs/sport-football/types';
 import { awardScore } from './awards';
 import { depthChartOf } from './createLeague';
 import { gaussian, rngFor, type Rng } from './random';
 import { buildSchedule } from './schedule';
 import {
   DEVELOPMENT_GAIN, DEVELOPMENT_JUMP, DEVELOPMENT_STALL_CHANCE, DRAFT_EXPORT_SIZE, DRAFT_GRADE_SPECIALIST_CAP, DRAFT_GRADE_WEIGHTS, DRAFT_SLOTS,
-  GAME_HISTORY_SEASONS, fifthYearReturn, LEAVE_SPORT_CHANCE, PRESTIGE_MAX_STEP, declareChance,
+  GAME_HISTORY_SEASONS, fifthYearReturn, LEAVE_SPORT_CHANCE, PRESTIGE_MAX_STEP, declareChance, squeezeGain,
 } from './tuning';
 import {
   CLASS_YEARS,
@@ -42,6 +42,42 @@ export function nextOffseasonLabel(meta: LeagueMeta): string | null {
     case 'portal': return meta.portal && !meta.portal.closed ? `Portal day ${meta.portal.day + 1} of ${PORTAL_DAYS}` : 'Player development';
     case 'development': return 'Signing day';
     case 'incoming': return `Start the ${meta.season + 1} season`;
+    default: return null;
+  }
+}
+
+/**
+ * One line on what the offseason step that just ran did to the user's program, for the bar at the top of
+ * every page: without it, pressing "Continue" away from the Offseason page looks like nothing happened.
+ */
+export function lastOffseasonResult(state: LeagueState): { text: string; href: string; link: string } | null {
+  const { meta } = state;
+  const summary = meta.offseason;
+  if (!summary) return null;
+  const offseasonPage = { href: '/league/offseason', link: 'See what changed' };
+  switch (meta.phase) {
+    case 'departures': {
+      const drafted = summary.left.filter(p => p.reason === 'draft').length;
+      return { text: `Departures done: ${summary.left.length} of your players left${drafted ? `, ${drafted} for the pro draft` : ''}.`, ...offseasonPage };
+    }
+    case 'portal': {
+      if (!meta.portal) return null;
+      const out = summary.portal?.left.filter(m => m.to !== m.from).length ?? 0, joined = summary.portal?.joined.length ?? 0;
+      const day = meta.portal.closed ? 'The portal has closed' : meta.portal.day === 0 ? 'The transfer portal is open' : `Portal day ${meta.portal.day} of ${PORTAL_DAYS} done`;
+      const moved = meta.portal.day === 0 && !meta.portal.closed ? `${out} of your players ${out === 1 ? 'has' : 'have'} gone in.` : `${out} of your players ${out === 1 ? 'has' : 'have'} left and ${joined} ${joined === 1 ? 'has' : 'have'} transferred in.`;
+      return { text: `${day}: ${moved}`, href: '/league/portal', link: 'Open the portal' };
+    }
+    case 'development': {
+      const up = summary.developed.filter(d => d.to > d.from);
+      const best = up[0];
+      const who = best ? state.players.find(p => p.id === best.playerId) : undefined;
+      const top = best && who ? ` The biggest jump was ${who.firstName} ${who.lastName}, ${best.from} to ${best.to} OVR.` : '';
+      return { text: `Player development done: ${up.length} of your ${summary.developed.length} players improved, and everyone moved up a class.${top}`, ...offseasonPage };
+    }
+    case 'incoming': {
+      const rank = summary.signing?.classes.find(c => c.programId === meta.userProgramId)?.rank;
+      return { text: `Signing day done: ${summary.arrived.length} new players joined your roster${rank ? `, the No. ${rank} class in the country` : ''}.`, href: '/league/signing-day', link: 'See your class' };
+    }
     default: return null;
   }
 }
@@ -149,8 +185,6 @@ function departures(state: LeagueState, rng: Rng): LeaguePatch {
   };
 }
 
-const RATING_KEYS = ['speed', 'strength', 'agility', 'awareness', 'stamina', 'throwing', 'catching', 'carrying', 'blocking', 'tackling', 'coverage', 'passRush', 'kicking'] as const;
-
 /** How many OVR points a player gains on moving up to `next`. Wide on purpose: some jump, some stall. */
 export function developmentGain(rng: Rng, next: ClassYear, overall: number, potential: number): number {
   const mean = DEVELOPMENT_GAIN[next] ?? 0;
@@ -180,14 +214,12 @@ function development(state: LeagueState, rng: Rng): LeaguePatch {
     if (!p.teamId) continue;
     const next = CLASS_YEARS[Math.min(CLASS_YEARS.length - 1, CLASS_YEARS.indexOf(p.classYear) + 1)];
     const staff = staffs.get(p.teamId);
-    const gain = developmentGain(rng, next, p.ratings.overall, p.potential) + (staff ? coachingBonus(coachRng, teachingScore(staff, p.position)) : 0);
-    const ratings = { ...p.ratings } as unknown as Record<string, number>;
-    const weights = POSITION_WEIGHTS[p.position] as Record<string, number>;
-    for (const key of RATING_KEYS) if ((weights[key] ?? 0) > 0 || key === 'stamina') ratings[key] = Math.max(20, Math.min(99, ratings[key] + gain));
-    ratings.overall = recalculateOvr(ratings as unknown as PlayerRatings, p.position);
+    const earned = developmentGain(rng, next, p.ratings.overall, p.potential) + (staff ? coachingBonus(coachRng, teachingScore(staff, p.position)) : 0);
+    // Growth slows sharply at the top of the scale (tuning.ts).
+    const ratings = shiftRatings(p.ratings, p.position, squeezeGain(p.ratings.overall, earned));
     const grown: CollegePlayer = {
       ...p, classYear: next, seasonsPlayed: p.seasonsPlayed + 1, age: p.age + 1,
-      ratings: ratings as unknown as PlayerRatings, potential: Math.max(p.potential, ratings.overall),
+      ratings, potential: Math.max(p.potential, ratings.overall),
     };
     players.push(grown);
     if (p.teamId === meta.userProgramId) developed.push({ playerId: p.id, from: p.ratings.overall, to: grown.ratings.overall });

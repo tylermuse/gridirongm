@@ -55,8 +55,8 @@ function PlayerTables({ index, program, box }: { index: LeagueView; program: Pro
             <div key={table.title} className={`${card} overflow-x-auto`} style={border}>
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-left text-xs text-[var(--text-sec)]">
-                    <th className="px-3 py-2 font-semibold">{table.title}</th>
+                  <tr className="border-b border-[var(--border)] text-left text-xs uppercase tracking-wider text-[var(--text-sec)]">
+                    <th className="px-3 py-2 font-bold">{table.title}</th>
                     {table.columns.map(([label]) => <th key={label} className="px-3 py-2 text-right font-semibold">{label}</th>)}
                   </tr>
                 </thead>
@@ -116,7 +116,7 @@ export default function GamePage() {
       {box ? (
         <>
           <section>
-            <h2 className="mb-2 text-sm font-bold">Scoring summary</h2>
+            <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">Scoring summary</h2>
             <ul className={`${card} divide-y text-sm`} style={border}>
               {box.scoringPlays.filter(s => s.points > 0).map((s, i) => (
                 <li key={i} className="flex items-center gap-3 px-3 py-2" style={border}>

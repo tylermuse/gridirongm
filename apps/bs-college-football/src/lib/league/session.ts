@@ -5,6 +5,7 @@
  */
 import { STORAGE_PREFIX } from '../config';
 import { cancelLeaguePush } from './cloud';
+import type { CoachesFile } from './coaches';
 import { createLeague, type RosterFile } from './createLeague';
 import { deleteLeague, loadLeague, saveLeague } from './db';
 import type { LeagueState } from './types';
@@ -19,9 +20,16 @@ async function loadRoster(): Promise<RosterFile> {
   return file.default as unknown as RosterFile;
 }
 
+/** The real coaching staffs, fetched with the rosters. */
+async function loadCoaches(): Promise<CoachesFile> {
+  const file = await import('../data/coaches.json');
+  return file.default as unknown as CoachesFile;
+}
+
 export async function startLeague(userProgramId: string): Promise<LeagueState> {
   const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-  const league = createLeague({ seed, userProgramId, roster: await loadRoster(), now: Date.now() });
+  const [roster, coaches] = await Promise.all([loadRoster(), loadCoaches()]);
+  const league = createLeague({ seed, userProgramId, roster, coaches, now: Date.now() });
   await saveLeague(league);
   localStorage.setItem(CURRENT_LEAGUE_KEY, league.meta.id);
   window.dispatchEvent(new Event(CHANGE_EVENT));

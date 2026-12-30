@@ -12,11 +12,11 @@ function Live({ index }: { index: LeagueView }) {
   if (!setup) {
     return (
       <div className="space-y-2 text-sm">
-        <h1 className="text-xl font-extrabold">No game to play live</h1>
+        <h1 className="text-2xl font-black font-display tracking-tight leading-tight">No game to play live</h1>
         <p className="text-[var(--text-sec)]">
           Your next regular-season game can be played live. This week is open, or the regular season is over: postseason games are simulated.
         </p>
-        <Link href="/league" className="font-semibold hover:underline" style={{ color: 'var(--accent)' }}>Back to the dashboard</Link>
+        <Link href="/league" className="font-semibold text-blue-600 hover:underline">Back to the dashboard</Link>
       </div>
     );
   }

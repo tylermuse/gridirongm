@@ -18,7 +18,7 @@ export default function ProgramPage() {
       <div className="flex items-center gap-4">
         <Badge program={program} size={56} />
         <div>
-          <h1 className="text-2xl font-extrabold">{program.school} {program.nickname}</h1>
+          <h1 className="text-2xl font-black font-display tracking-tight leading-tight">{program.school} {program.nickname}</h1>
           <p className="text-sm text-[var(--text-sec)]">
             {recordText(s)}{s ? ` (${s.conferenceWins}-${s.conferenceLosses} in conference)` : ''} · {program.conference} · {program.state} · Prestige {program.prestige}
           </p>
@@ -28,11 +28,11 @@ export default function ProgramPage() {
         </div>
       </div>
       <section>
-        <h2 className="mb-2 text-sm font-bold">Schedule</h2>
+        <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">Schedule</h2>
         <ScheduleList index={index} programId={program.id} />
       </section>
       <section>
-        <h2 className="mb-3 text-sm font-bold">Roster</h2>
+        <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">Roster</h2>
         <RosterTables index={index} program={program} />
       </section>
     </div>

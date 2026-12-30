@@ -8,10 +8,10 @@ import { KIND_LABEL, type NewsItem } from '@/lib/league/news';
 export function NewsCard({ item }: { item: NewsItem }) {
   return (
     <li className="px-4 py-3" style={border}>
-      <p className="text-[11px] font-bold uppercase tracking-wide" style={{ color: 'var(--accent)' }}>{KIND_LABEL[item.kind]}</p>
-      <p className="mt-0.5 font-bold leading-snug">{item.headline}</p>
-      {item.body && <p className="mt-1 text-sm text-[var(--text-sec)]">{item.body}</p>}
-      <p className="mt-1 flex flex-wrap gap-x-4 text-xs font-semibold" style={{ color: 'var(--accent)' }}>
+      <p className="text-[10px] font-bold uppercase tracking-widest text-blue-600">{KIND_LABEL[item.kind]}</p>
+      <p className="mt-0.5 text-sm font-bold leading-snug">{item.headline}</p>
+      {item.body && <p className="mt-1 text-xs leading-relaxed text-[var(--text-sec)]">{item.body}</p>}
+      <p className="mt-1 flex flex-wrap gap-x-4 text-xs font-semibold text-blue-600">
         {item.gameId && <Link href={`/league/game/${item.gameId}`} className="hover:underline">Box score</Link>}
         {item.playerId && <Link href={`/league/player/${item.playerId}`} className="hover:underline">Player</Link>}
         {item.programId && <Link href={`/league/program/${item.programId}`} className="hover:underline">Program</Link>}

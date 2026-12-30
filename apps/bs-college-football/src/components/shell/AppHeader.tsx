@@ -8,8 +8,8 @@ import { APP_NAME } from '@/lib/config';
 /** Top bar: the game's name and the account area. Navigation arrives with the league. */
 export function AppHeader() {
   const { user, loading, tier, signOut } = useSubscription();
-  // Inside a league on a phone, the sign-up button is at the top of the menu drawer instead.
-  const inLeague = usePathname().startsWith('/league');
+  // Inside a league the sidebar carries the name and the account, as in BS Football.
+  if (usePathname().startsWith('/league')) return null;
   return (
     <header className="sticky top-0 z-20 border-b bg-[var(--surface)]" style={{ borderColor: 'var(--border)' }}>
       <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4">
@@ -24,7 +24,7 @@ export function AppHeader() {
               <button onClick={() => void signOut()} className="font-semibold hover:underline">Sign out</button>
             </>
           ) : (
-            <Link href="/login?mode=up" className={`rounded-lg px-3 py-1.5 font-semibold text-white ${inLeague ? 'hidden md:inline-block' : ''}`} style={{ background: 'var(--accent)' }}>
+            <Link href="/login?mode=up" className="rounded-lg px-3 py-1.5 font-semibold text-white" style={{ background: 'var(--accent)' }}>
               Sign Up Free
             </Link>
           )}

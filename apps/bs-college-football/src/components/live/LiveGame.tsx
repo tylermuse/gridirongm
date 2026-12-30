@@ -21,8 +21,10 @@ type Speed = 'slow' | 'normal' | 'fast';
 const ANIMATION_MS: Record<Speed, number> = { slow: 8000, normal: 3500, fast: 800 };
 const GAP_MS: Record<Speed, number> = { slow: 1200, normal: 600, fast: 150 };
 const SPEED_LABEL: Record<Speed, string> = { slow: 'Slow', normal: 'Normal', fast: 'Fast' };
-const button = 'rounded-lg border px-3 py-2 text-sm font-semibold hover:bg-[var(--surface-2)] disabled:opacity-50';
-const line = { borderColor: 'var(--border)' };
+// Buttons as on BS Football's live game: 44px tall on phones, compact on wide screens.
+const btn = 'inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-md px-3 text-xs font-semibold transition-all disabled:opacity-40 sm:h-8 sm:min-h-0';
+const btnOff = `${btn} bg-[var(--surface-2)] text-[var(--text-sec)] hover:text-[var(--text)]`;
+const btnPlain = `${btn} bg-[var(--surface-2)] text-[var(--text)] hover:bg-[var(--border)]`;
 const clockSecs = (timeStr: string) => { const [m, s] = timeStr.split(':'); return (parseInt(m, 10) || 0) * 60 + (parseInt(s ?? '0', 10) || 0); };
 
 /**
@@ -183,35 +185,37 @@ export function LiveGame({ setup, seed }: { setup: LiveSetup; seed: number }) {
   );
 
   return (
-    <div className="space-y-4">
-      <p className="text-xs font-bold uppercase tracking-wide text-[var(--text-sec)]">
+    <div className="mx-auto max-w-6xl space-y-3">
+      <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--text-sec)]">
         Week {setup.week} · {game.conference ? 'Conference game' : 'Non-conference game'} · {game.neutral ? 'Neutral site' : `At ${home.school}`}
       </p>
-      <Scoreboard home={home} away={away} at={board} final={finished && settled} />
+      <Scoreboard home={home} away={away} at={board} final={finished && settled} live={playing}
+        lastPlay={[...shown].reverse().find(e => e.description && e.type !== 'quarter_end' && e.type !== 'halftime')?.description ?? null} />
 
       {finished && settled && (
-        <section className="rounded-xl border bg-[var(--surface)] p-4 text-sm" style={line}>
-          <p className="text-lg font-extrabold">{won ? `${userProgram.school} win` : `${userProgram.school} lose`}, {at?.awayScore}-{at?.homeScore}</p>
+        <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-sm">
+          <p className="text-xl font-black font-display tracking-tight">{won ? `${userProgram.school} win` : `${userProgram.school} lose`}, {at?.awayScore}-{at?.homeScore}</p>
           {saved === 'saving' && <p className="mt-1 text-[var(--text-sec)]">Saving the result and playing the rest of the week…</p>}
           {saved === 'yes' && (
             <p className="mt-1 text-[var(--text-sec)]">
               Saved. The rest of week {setup.week} has been played.{' '}
-              <Link href={`/league/game/${game.id}`} className="font-semibold hover:underline" style={{ color: 'var(--accent)' }}>Open the box score</Link>
+              <Link href={`/league/game/${game.id}`} className="font-semibold text-blue-600 hover:underline">Open the box score</Link>
               {' · '}
-              <Link href="/league" className="font-semibold hover:underline" style={{ color: 'var(--accent)' }}>Back to the dashboard</Link>
+              <Link href="/league" className="font-semibold text-blue-600 hover:underline">Back to the dashboard</Link>
             </p>
           )}
           {saved === 'failed' && (
-            <p className="mt-1" style={{ color: 'var(--red)' }}>
+            <p className="mt-1 text-red-600">
               The result could not be saved. <button onClick={save} className="font-semibold underline">Try again</button>
             </p>
           )}
         </section>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0 space-y-3">
-          <div className="relative">
+          {/* In 3D the box takes BS Football's shape (the 2D field is much flatter than a camera view); on a phone it is shorter while the play call is up, so the call fits under it. */}
+          <div className={`relative ${show3d && events.length > 0 ? `${callMenu ? 'aspect-video' : 'aspect-square'} sm:aspect-[4/3] md:aspect-video` : ''}`}>
             <AnimatedField
               event={current} prevEvent={previous}
               homeColor={home.primaryColor} awayColor={away.primaryColor} homeAbbr={home.abbreviation} awayAbbr={away.abbreviation}
@@ -230,30 +234,46 @@ export function LiveGame({ setup, seed }: { setup: LiveSetup; seed: number }) {
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {!finished && events.length === 0 && (
-              <button onClick={start} className="rounded-lg px-4 py-2 text-sm font-semibold text-white" style={{ background: 'var(--accent)' }}>Kick off</button>
-            )}
-            {!finished && events.length > 0 && !needsCall && (
-              <button onClick={() => setPlaying(p => !p)} className={button} style={line}>{playing ? 'Pause' : 'Resume'}</button>
-            )}
-            {!finished && (
-              <label className="flex items-center gap-1 text-sm">
-                <span className="text-[var(--text-sec)]">Speed</span>
-                <select value={speed} onChange={e => setSpeed(e.target.value as Speed)} className="rounded-lg border bg-[var(--surface)] px-2 py-2 text-sm" style={line}>
-                  {(Object.keys(SPEED_LABEL) as Speed[]).map(s => <option key={s} value={s}>{SPEED_LABEL[s]}</option>)}
-                </select>
-              </label>
-            )}
-            {!finished && (
-              <button onClick={() => setCalling(!session.calling())} disabled={!session.calling() && !session.canCoach()} className={button} style={line}
-                aria-pressed={session.calling()}>
-                Live Coach: {session.calling() ? 'on' : 'off'}
-              </button>
-            )}
-            <button onClick={() => setSim3dOn(!sim3dOn)} disabled={blocked || skipped} className={button} style={line} aria-pressed={show3d}>3D: {show3d ? 'on' : 'off'}</button>
-            <button onClick={() => setBoxOpen(true)} disabled={!events.length} className={button} style={line}>Box score</button>
-            {!finished && events.length > 0 && <button onClick={skipToEnd} className={button} style={line}>Skip to end</button>}
+          <div className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2 py-2 sm:px-4 sm:py-2.5">
+            {/* Row 1: play, skip and speed. */}
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              {!finished && events.length === 0 && (
+                <button onClick={start} className={`${btn} bg-blue-600 px-4 font-bold text-white hover:bg-blue-700`}>🏈 Kick off</button>
+              )}
+              {!finished && events.length > 0 && !needsCall && (
+                <button onClick={() => setPlaying(p => !p)} className={`${btn} bg-[var(--text)] font-bold text-[var(--surface)] hover:opacity-90 sm:min-w-[5.5rem]`}>
+                  <span aria-hidden="true" className="mr-1">{playing ? '⏸' : '▶'}</span>{playing ? 'Pause' : 'Resume'}
+                </button>
+              )}
+              {finished && <span className={`${btn} bg-[var(--text)] font-bold text-[var(--surface)] opacity-40`}>● Complete</span>}
+              {!finished && events.length > 0 && (
+                <button onClick={skipToEnd} title="Sim the rest of the game and go straight to the final score" className={btnPlain}><span aria-hidden="true" className="mr-1">⏭</span>Skip to end</button>
+              )}
+              {!finished && (
+                <div className="ml-auto flex items-center gap-1.5">
+                  <span className="hidden text-[10px] font-semibold uppercase text-[var(--text-sec)] sm:inline">Speed</span>
+                  <div className="inline-flex items-center rounded-lg bg-[var(--surface-2)] p-0.5" role="group" aria-label="Speed">
+                    {(Object.keys(SPEED_LABEL) as Speed[]).map(s => (
+                      <button key={s} onClick={() => setSpeed(s)} aria-pressed={speed === s}
+                        className={`h-7 rounded-md px-2 text-xs font-semibold transition-all sm:px-2.5 ${speed === s ? 'bg-blue-600 text-white shadow-sm' : 'text-[var(--text-sec)] hover:text-[var(--text)]'}`}>
+                        {SPEED_LABEL[s]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+            {/* Row 2: the game's switches. */}
+            <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-2">
+              <button onClick={() => setSim3dOn(!sim3dOn)} disabled={blocked || skipped} aria-pressed={show3d}
+                className={`flex-auto sm:flex-none ${show3d ? `${btn} bg-blue-600 text-white hover:bg-blue-700` : btnOff}`}>🎥 3D Sim {show3d ? 'ON' : 'OFF'}</button>
+              {!finished && (
+                <button onClick={() => setCalling(!session.calling())} disabled={!session.calling() && !session.canCoach()} aria-pressed={session.calling()}
+                  title="Call every snap of your offense"
+                  className={`flex-auto sm:flex-none ${session.calling() ? `${btn} bg-green-600 text-white hover:bg-green-700` : btnOff}`}>🎯 Live Coach {session.calling() ? 'ON' : 'OFF'}</button>
+              )}
+              <button onClick={() => setBoxOpen(true)} disabled={!events.length} className={`flex-auto sm:flex-none ${btnPlain}`}>📊 Box score</button>
+            </div>
           </div>
           {!finished && !session.calling() && !session.canCoach() && (
             <p className="text-xs text-[var(--text-sec)]">Live Coach can&apos;t be switched on once a watched game reaches overtime.</p>
@@ -271,7 +291,7 @@ export function LiveGame({ setup, seed }: { setup: LiveSetup; seed: number }) {
         <aside className="hidden lg:block">
           <div className="sticky top-4 space-y-3">
             {callMenu || (
-              <p className="rounded-xl border bg-[var(--surface)] p-4 text-sm text-[var(--text-sec)]" style={line}>
+              <p className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-sm text-[var(--text-sec)]">
                 {finished ? 'The game is over.' : needsCall ? 'Your call comes up when this play is over.' : session.calling() && !session.coaching() ? 'Live Coach takes over at the next snap.'
                   : session.calling() ? 'The other team has the ball. Your next call comes when you get it back.'
                   : 'Turn on Live Coach to call your offense\u2019s plays. You can switch it on at any point before overtime.'}

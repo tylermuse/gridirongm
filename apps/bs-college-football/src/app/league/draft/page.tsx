@@ -100,7 +100,7 @@ export default function DraftClassPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-extrabold tracking-tight">Draft class</h1>
+        <h1 className="text-2xl font-black font-display tracking-tight leading-tight">Draft class</h1>
         <p className="mt-1 text-sm text-[var(--text-sec)]">
           The players who left for the pros, best draft grade first. The first {DRAFT_SLOTS} are projected to be drafted; the rest are undrafted free agents.
         </p>
@@ -130,14 +130,14 @@ export default function DraftClassPage() {
           </div>
 
           <section>
-            <h2 className="mb-2 text-sm font-bold">Your players <span className="font-normal text-[var(--text-sec)]">{mine.length}</span></h2>
+            <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">Your players <span className="font-normal text-[var(--text-sec)]">{mine.length}</span></h2>
             {mine.length
               ? <ul className={`${card} divide-y text-sm`} style={border}>{mine.map(row)}</ul>
               : <p className="text-sm text-[var(--text-sec)]">None of your players made this class.</p>}
           </section>
 
           <section>
-            <h2 className="mb-2 text-sm font-bold">The whole class</h2>
+            <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">The whole class</h2>
             <ul className={`${card} divide-y text-sm`} style={border}>{shown.map(row)}</ul>
             {!showAll && players.length > shown.length && (
               <button onClick={() => setShowAll(true)} className="mt-3 rounded-lg border px-4 py-2.5 text-sm font-semibold hover:bg-[var(--surface-2)]" style={border}>

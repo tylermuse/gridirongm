@@ -1,10 +1,18 @@
 import type { Metadata } from 'next';
+import { Barlow_Condensed } from 'next/font/google';
 import Script from 'next/script';
 import { Providers } from '@/components/providers/Providers';
 import { AppHeader } from '@/components/shell/AppHeader';
 import { FeedbackWidget } from '@/components/shell/FeedbackWidget';
 import { APP_DESCRIPTION, APP_NAME, APP_TAGLINE, SITE_URL, STORAGE_PREFIX } from '@/lib/config';
 import './globals.css';
+
+/** The condensed face BS Football uses for page titles. */
+const barlowCondensed = Barlow_Condensed({
+  subsets: ['latin'],
+  weight: ['700', '800'],
+  variable: '--font-display',
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -23,7 +31,7 @@ export const viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={barlowCondensed.variable}>
       <head>
         {/* Dark mode is opt-in. Runs before paint so a dark-mode player never sees a light flash. */}
         <script

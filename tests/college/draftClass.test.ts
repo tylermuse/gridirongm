@@ -42,7 +42,8 @@ describe('draft class', () => {
     expect([...grades].sort((a, b) => b - a)).toEqual(grades);
     expect(players.every(p => p.teamId === null && p.departed!.reason !== 'left')).toBe(true);
     // Nobody better stayed behind in the leavers who were dropped: the class is cut by grade.
-    expect(grades[0]).toBeGreaterThan(grades[grades.length - 1] + 10);
+    // (The gap was over 10 before the top of the rating scale was squeezed; the best grades are now closer together.)
+    expect(grades[0]).toBeGreaterThan(grades[grades.length - 1] + 7);
     expect(projectedRound(1)).toBe('Round 1');
     expect(projectedRound(DRAFT_SLOTS)).toBe('Round 7');
     expect(projectedRound(DRAFT_SLOTS + 1)).toBe('Undrafted');
