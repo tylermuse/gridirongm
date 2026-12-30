@@ -4,10 +4,11 @@
  */
 import 'fake-indexeddb/auto';
 import { describe, it, expect, beforeAll } from 'vitest';
+import coachesJson from '@/../apps/bs-college-football/src/lib/data/coaches.json';
 import rosterJson from '@/../apps/bs-college-football/src/lib/data/roster.json';
 import {
-  FIRE_AFTER, HIRES_PER_WINTER, STAFF_ROLES, candidatesFor, coachOf, coachingBonus, expectedWins, hireAssistant, newHeadCoach,
-  overUnder, runCarousel, staffOf, staffView, takeJob, teachingScore, weeklyPoints,
+  FIRE_AFTER, HIRES_PER_WINTER, STAFF_ROLES, WELL_UNDER, candidatesFor, generateStaff, coachOf, coachingBonus, expectedWins, hireAssistant, newHeadCoach,
+  overUnder, runCarousel, staffOf, staffView, takeJob, teachingScore, weeklyPoints, type CoachesFile,
 } from '@/../apps/bs-college-football/src/lib/league/coaches';
 import { createLeague, type RosterFile } from '@/../apps/bs-college-football/src/lib/league/createLeague';
 import { loadLeague, saveChanges, saveLeague } from '@/../apps/bs-college-football/src/lib/league/db';
@@ -22,6 +23,7 @@ import { simWeek } from '@/../apps/bs-college-football/src/lib/league/simWeek';
 import type { LeaguePatch, LeagueState, Program } from '@/../apps/bs-college-football/src/lib/league/types';
 
 const roster = rosterJson as unknown as RosterFile;
+const coaches = coachesJson as unknown as CoachesFile;
 const ME = 'bois';
 const step = (s: LeagueState) => applyPatch(s, advanceOffseason(s)!.patch);
 const ok = (r: { patch: LeaguePatch } | { error: string }) => { if ('error' in r) throw new Error(r.error); return r.patch; };
@@ -95,6 +97,71 @@ describe('staffs', () => {
     expect(loaded.meta.carousel).toEqual(winter.meta.carousel);
     expect(loaded.programs.find(p => p.id === 'osu')!.staff).toEqual(winter.programs.find(p => p.id === 'osu')!.staff);
   }, 240_000);
+});
+
+describe('real coaches', () => {
+  let real: LeagueState;
+  beforeAll(() => { real = createLeague({ seed: 2026, userProgramId: ME, roster, coaches, now: 1_000 }); });
+
+  it('the file has a head coach for every program, for the roster\'s season', () => {
+    expect(coaches.season).toBe(roster.season);
+    for (const p of fresh.programs) {
+      const hc = coaches.programs[p.id]?.HC;
+      expect(hc?.name, p.school).toBeTruthy();
+      expect(hc!.since).toBeLessThanOrEqual(coaches.season);
+      expect(hc!.since).toBeGreaterThan(1980);
+      if (hc!.age !== undefined) { expect(hc!.age).toBeGreaterThanOrEqual(28); expect(hc!.age).toBeLessThanOrEqual(85); }
+    }
+  });
+
+  it('a league made with the file has every real head coach, with his tenure and record, and his known assistants', () => {
+    let named = 0;
+    for (const p of real.programs) {
+      const staff = staffOf(real, p), file = coaches.programs[p.id];
+      expect(Object.keys(staff).sort()).toEqual(STAFF_ROLES.filter(r => r !== 'HC' || p.id !== ME).sort());
+      if (p.id !== ME) {
+        expect(staff.HC).toMatchObject({ name: file.HC!.name, since: file.HC!.since, wins: file.HC!.wins, losses: file.HC!.losses });
+        if (file.HC!.age) expect(staff.HC!.age).toBe(file.HC!.age);
+        expect(staff.HC!.under).toBeLessThan(FIRE_AFTER);
+      }
+      for (const role of STAFF_ROLES) if (role !== 'HC' && file[role]) { expect(staff[role]!.name).toBe(file[role]); named++; }
+    }
+    expect(named).toBeGreaterThan(300);
+    // The player is the head coach of his own program; its real assistants are still there.
+    expect(staffOf(real, me(real)).HC).toBeUndefined();
+  });
+
+  it('real names change nothing else: ratings are the generated ones, and so is everyone the file does not name', () => {
+    for (const p of real.programs) {
+      const a = staffOf(fresh, fresh.programs.find(q => q.id === p.id)!), b = staffOf(real, p);
+      for (const role of STAFF_ROLES) {
+        if (!b[role]) continue;
+        expect([b[role]!.dev, b[role]!.rec]).toEqual([a[role]!.dev, a[role]!.rec]);
+        if (role !== 'HC' && !coaches.programs[p.id][role]) expect(b[role]).toEqual(a[role]);
+      }
+    }
+    expect(real.players.map(p => p.id + p.ratings.overall)).toEqual(fresh.players.map(p => p.id + p.ratings.overall));
+  });
+
+  it('a head coach\'s seat follows his last seasons at the school', () => {
+    const program = { id: 'x', prestige: 55 };
+    const seat = (recent: [number, number][]) => generateStaff(1, program, 2026, true, { HC: { name: 'A B', since: 2020, wins: 0, losses: 0, recent } })!.HC!.under;
+    expect(overUnder(55, 3, 9)).toBeLessThanOrEqual(-WELL_UNDER);
+    expect(seat([[6, 6], [7, 5]])).toBe(0);
+    expect(seat([[8, 4], [3, 9]])).toBe(1);
+    expect(seat([[3, 9], [3, 9]])).toBe(2);
+    expect(seat([[2, 10], [3, 9], [3, 9]])).toBe(2);
+    expect(seat([[3, 9], [3, 9], [8, 4]])).toBe(0);
+    // No age in the file: old enough for his tenure.
+    expect(generateStaff(1, program, 2026, true, { HC: { name: 'A B', since: 1999, wins: 0, losses: 0 } })!.HC!.age).toBeGreaterThanOrEqual(61);
+  });
+
+  it('a season and a winter run with real coaches, and the carousel news names them', () => {
+    const after = step(season(real));
+    for (const p of after.programs) expect(!!staffOf(after, p).HC).toBe(p.id !== ME);
+    const names = new Set(Object.values(coaches.programs).map(s => s.HC!.name));
+    expect(after.meta.carousel!.moves.some(m => names.has(m.out))).toBe(true);
+  }, 300_000);
 });
 
 describe('what coaches do', () => {

@@ -9,7 +9,12 @@
  * keeping the best-rated players; a position the real roster is short at is
  * filled with generated walk-ons. Players cut are dropped.
  *
- * With no roster file every player is generated. That path is what tests and
+ * With a coaches file (lib/data/coaches.json) every program starts with its
+ * real head coach, and his real assistants where they are known. Their ratings
+ * are generated; see generateStaff.
+ *
+ * With no roster file every player is generated, and with no coaches file
+ * every coach. That path is what tests and
  * a fictional league use, and it must keep working without any data file.
  *
  * Pure and synchronous: the same seed, program and roster give the same league.
@@ -18,7 +23,7 @@ import { backfillTeamSubPositions, POSITIONS, type PlayerRatings, type Position 
 import { generateDisciplineRating, generateHeight, generateRatings, generateWeight } from '@bs/sport-football/players/ratings';
 import { rollPersonality, rollPotential } from '@bs/sport-football/players/playerCore';
 import { FIRST_NAMES, LAST_NAMES } from '@bs/sport-football/players/names';
-import { generateStaff } from './coaches';
+import { generateStaff, type CoachesFile } from './coaches';
 import { PROGRAMS, type ProgramIdentity } from '../data/programs';
 import { CLASS_ADJ, programTalent, squeezeRatings } from './talent';
 import { squeezeTop } from './tuning';
@@ -49,6 +54,8 @@ export interface CreateLeagueOptions {
   name?: string;
   /** Real rosters. Omit or pass null to generate every player. */
   roster?: RosterFile | null;
+  /** Real coaching staffs. Omit or pass null to generate every coach. */
+  coaches?: CoachesFile | null;
   /** Season year for a generated league. A roster file brings its own. */
   season?: number;
   /** Creation time in ms. Injected so creation stays pure. */
@@ -181,7 +188,7 @@ export function createLeague(options: CreateLeagueOptions): LeagueState {
       id: identity.id, school: identity.school, nickname: identity.nickname, abbreviation: identity.abbreviation,
       primaryColor: identity.primaryColor, secondaryColor: identity.secondaryColor, conference: identity.conference,
       state: identity.state, prestige: identity.prestige, depthChart: depthChartOf(squad), baseFormation: '4-3',
-      staff: generateStaff(options.seed, identity, season, identity.id !== user.id),
+      staff: generateStaff(options.seed, identity, season, identity.id !== user.id, options.coaches?.programs[identity.id]),
     });
     standings.push({ programId: identity.id, season, wins: 0, losses: 0, conferenceWins: 0, conferenceLosses: 0, pointsFor: 0, pointsAgainst: 0 });
   }
