@@ -12,6 +12,7 @@ import { applyPatch } from '@/../apps/bs-college-football/src/lib/league/patch';
 import { advancePostseason } from '@/../apps/bs-college-football/src/lib/league/postseason';
 import { dressedRoster, simWeek } from '@/../apps/bs-college-football/src/lib/league/simWeek';
 import { encodeLeague, toSnapshotJson } from '@/../apps/bs-college-football/src/lib/league/snapshot';
+import { TOP_KNEE } from '@/../apps/bs-college-football/src/lib/league/tuning';
 import { DRESSED_QUOTA, ROSTER_QUOTA, type LeagueState } from '@/../apps/bs-college-football/src/lib/league/types';
 import { POSITIONS } from '@bs/sport-football/types';
 
@@ -64,6 +65,11 @@ function soak(seed: number) {
     const league = mean(ovr), top10 = mean(ovr.slice(0, 10)), bottom10 = mean(ovr.slice(-10));
     if (league < 62.5 || league > 65.5) bad.push(`${tag}: league starting-22 OVR ${league.toFixed(1)}`);
     if (top10 < 71 || top10 > 76) bad.push(`${tag}: top-ten starting-22 OVR ${top10.toFixed(1)}`);
+    // The top of the scale: the best player in the country is 78 to 80, give or take one, and few are above 76.
+    const top = state.players.filter(p => p.teamId).map(p => p.ratings.overall).sort((a, b) => b - a);
+    const over = top.filter(o => o > TOP_KNEE).length;
+    if (top[0] < 77 || top[0] > 81) bad.push(`${tag}: best player is ${top[0]}`);
+    if (over > 120) bad.push(`${tag}: ${over} players above ${TOP_KNEE}`);
     const classes = ['FR', 'SO', 'JR', 'SR', 'GR'].map(c => state.players.filter(p => p.teamId && p.classYear === c).length);
 
     for (;;) {
@@ -95,7 +101,7 @@ function soak(seed: number) {
     if (state.boxScores.length) bad.push(`${tag}: ${state.boxScores.length} box scores kept`);
     if (state.games.some(g => g.season < state.meta.season - 3)) bad.push(`${tag}: old games kept`);
     const stayed = state.players.filter(p => p.teamId && p.seasonsPlayed > 0).length;
-    rows.push(`${season}: league ${league.toFixed(1)} top10 ${top10.toFixed(1)} bottom10 ${bottom10.toFixed(1)} | ${ppg.toFixed(1)} ppg | classes ${classes.join('/')} | left ${before - stayed} | best ${best[0].wins}-${best[0].losses} worst ${best[137].wins}-${best[137].losses} | champion ${champion}`);
+    rows.push(`${season}: league ${league.toFixed(1)} top10 ${top10.toFixed(1)} bottom10 ${bottom10.toFixed(1)} | ${ppg.toFixed(1)} ppg | classes ${classes.join('/')} | best player ${top[0]}, ${over} above ${TOP_KNEE}, 60th best ${top[59]} | left ${before - stayed} | best ${best[0].wins}-${best[0].losses} worst ${best[137].wins}-${best[137].losses} | champion ${champion}`);
   }
   checkLeague(state, `seed ${seed} end`, bad);
   return { bad, rows, champions, state, weekMs: weekMs / weeks };
