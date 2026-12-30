@@ -207,6 +207,15 @@ describe('saveAttribution', () => {
     }));
   }
 
+  it('tags a signup on the college game with its own app id', async () => {
+    seed(created - MIN);
+    const { client, upsert } = fakeClient();
+    await saveAttribution(client, newUser(created), 'bs-college');
+    expect(upsert).toHaveBeenCalledTimes(1);
+    expect(upsert.mock.calls[0][0]).toMatchObject({ user_id: 'user-1', app: 'bs-college' });
+    expect(toStripeMetadata({ app: 'bs-college' })).toEqual({ signup_app: 'bs-college' });
+  });
+
   it('writes one insert-only row for a new signup, then stops', async () => {
     seed(created - MIN);
     const { client, upsert } = fakeClient();
