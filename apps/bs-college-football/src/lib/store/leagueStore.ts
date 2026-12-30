@@ -10,11 +10,15 @@
  * The index is rebuilt whenever the league changes. Pages read players and
  * programs through it and never scan all 11,730 players while rendering.
  */
+import { scheduleLeaguePush } from '../league/cloud';
+import { useMemo } from 'react';
 import { create } from 'zustand';
 import { saveChanges } from '../league/db';
 import { applyPatch } from '../league/patch';
+import { advanceOffseason } from '../league/offseason';
+import { advancePostseason } from '../league/postseason';
 import { loadCurrentLeague } from '../league/session';
-import { simWeek } from '../league/simWeek';
+import { simWeek, type PlayedLive } from '../league/simWeek';
 import type { CollegePlayer, Game, LeaguePatch, LeagueState, PlayerSeasonStats, Program, Standing } from '../league/types';
 
 export interface LeagueIndex {
@@ -70,6 +74,10 @@ interface LeagueStore {
   simming: boolean;
   /** Play one week, or every remaining week of the regular season. Each week is saved before the next starts. */
   sim: (toEnd?: boolean) => Promise<void>;
+  /** Record a game the player played live, and play the rest of that week. Rejects if the save fails. */
+  playLive: (outcome: PlayedLive) => Promise<void>;
+  /** Play the next stage of the postseason, or run the next step of the offseason. */
+  advance: () => Promise<void>;
   /** Forget the open league (after it is deleted or another is opened). */
   reset: () => void;
 }
@@ -105,6 +113,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     }
     const next = applyPatch(league, stamped);
     set({ league: next, index: buildIndex(next), error: null });
+    scheduleLeaguePush(next);
   },
 
   sim: async (toEnd = false) => {
@@ -125,5 +134,63 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     }
   },
 
+  playLive: async (outcome) => {
+    const league = get().league;
+    if (get().simming || !league) return;
+    set({ simming: true });
+    try {
+      const next = league.games.find(g => g.id === outcome.gameId);
+      // The week moved on under the live game (simmed from another tab): recording it now would replay a played game.
+      if (!next || next.played || next.season !== league.meta.season || next.week !== league.meta.week + 1) throw new Error('That game has already been played.');
+      const result = simWeek(league, undefined, outcome);
+      if (result) await get().commit(result.patch);
+    } finally {
+      set({ simming: false });
+    }
+  },
+
+  advance: async () => {
+    const league = get().league;
+    if (get().simming || !league) return;
+    set({ simming: true });
+    try {
+      const step = advancePostseason(league) ?? advanceOffseason(league);
+      if (step) await get().commit(step.patch);
+    } catch {
+      // commit has already put the message on screen.
+    } finally {
+      set({ simming: false });
+    }
+  },
+
   reset: () => set({ league: null, index: null, status: 'idle', error: null }),
 }));
+
+/** What the season pages read: the open league and its lookups under short names. Null until a league is loaded. */
+export interface LeagueView {
+  league: LeagueState;
+  user: Program;
+  programs: Map<string, Program>;
+  players: Map<string, CollegePlayer>;
+  standings: Map<string, Standing>;
+  stats: Map<string, PlayerSeasonStats>;
+  /** This season's games in week order. */
+  games: Game[];
+  gamesByProgram: Map<string, Game[]>;
+  gamesByWeek: Map<number, Game[]>;
+}
+
+export function useLeague(): LeagueView | null {
+  const league = useLeagueStore(s => s.league);
+  const index = useLeagueStore(s => s.index);
+  return useMemo(() => {
+    const user = league && index?.programsById.get(league.meta.userProgramId);
+    if (!league || !index || !user) return null;
+    return {
+      league, user, programs: index.programsById, players: index.playersById, standings: index.standingByProgram,
+      stats: index.statsByPlayer, games: [...index.gamesByWeek.values()].flat(), gamesByProgram: index.gamesByProgram, gamesByWeek: index.gamesByWeek,
+    };
+  }, [league, index]);
+}
+
+export const recordText = (s: Standing | undefined) => (s ? `${s.wins}-${s.losses}` : '0-0');

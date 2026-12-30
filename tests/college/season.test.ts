@@ -176,3 +176,30 @@ describe('saving a week', () => {
     expect(scores(simWeek(loaded)!)).toBe(scores(weeks[1]));
   }, 60_000);
 });
+
+describe('depth chart changes', () => {
+  it('move a player, auto-sort, and refuse a bad order', async () => {
+    const { autoSortDepthChart, moveInDepthChart, setDepthOrder } = await import('@/../apps/bs-college-football/src/lib/league/depthChart');
+    const program = league.programs.find(p => p.id === 'bois')!;
+    const [qb1, qb2] = program.depthChart.QB;
+
+    const moved = applyPatch(league, moveInDepthChart(league, 'bois', 'QB', qb2, -1));
+    const after = moved.programs.find(p => p.id === 'bois')!;
+    expect(after.depthChart.QB.slice(0, 2)).toEqual([qb2, qb1]);
+    expect(after.depthChart.RB).toEqual(program.depthChart.RB);
+    expect(moved.programs.filter(p => p !== league.programs.find(x => x.id === p.id))).toHaveLength(1);
+    // The new starter is the one the sim dresses first.
+    expect(dressedRoster(after, new Map(moved.players.map(p => [p.id, p]))).depthChart.QB[0]).toBe(qb2);
+
+    expect(moveInDepthChart(league, 'bois', 'QB', qb1, -1)).toEqual({});
+    expect(() => setDepthOrder(league, 'bois', 'QB', [qb1, qb1, ...program.depthChart.QB.slice(2)])).toThrow(/same players/);
+    expect(() => setDepthOrder(league, 'bois', 'QB', program.depthChart.QB.slice(1))).toThrow(/same players/);
+
+    // Auto-sort: best first, but an injured player drops behind the healthy ones.
+    const hurt = { ...moved, players: moved.players.map(p => (p.id === qb1 ? { ...p, injury: { type: 'Foot', weeksLeft: 4 } } : p)) };
+    const sorted = applyPatch(hurt, autoSortDepthChart(hurt, 'bois')).programs.find(p => p.id === 'bois')!;
+    expect(sorted.depthChart.QB[sorted.depthChart.QB.length - 1]).toBe(qb1);
+    expect([...sorted.depthChart.QB].sort()).toEqual([...program.depthChart.QB].sort());
+    expect(sorted.depthChart.WR).toEqual(program.depthChart.WR);
+  });
+});
