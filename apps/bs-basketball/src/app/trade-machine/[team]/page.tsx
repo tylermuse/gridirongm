@@ -6,6 +6,7 @@ import { Breadcrumbs, ContentFrame, JsonLd, breadcrumbJsonLd } from '@/component
 import { getTradeMachineData } from '@/lib/tradeMachine/server';
 import { money, type TMTeam } from '@/lib/tradeMachine/types';
 import { TradeMachine } from '../TradeMachine';
+import { SHARE_IMAGE } from '@/lib/content/shareImage';
 
 export const dynamicParams = false;
 
@@ -29,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = `${full} Trade Machine ${data.seasonLabel} — Trade Assets & Cap`;
   const description = `Build a ${full} trade with real ${data.seasonLabel} contracts and picks. ${t.name} trade assets led by ${top}, a ${money(t.payroll)} payroll (${t.capTier.toLowerCase()}), salary matching and AI verdicts.`;
   const url = `${SITE}/trade-machine/${t.slug}`;
-  return { title: { absolute: `${title} | BS Hoops` }, description, alternates: { canonical: url }, openGraph: { title, description, url } };
+  return { title: { absolute: `${title} | BS Hoops` }, description, alternates: { canonical: url }, openGraph: { title, description, url, images: [SHARE_IMAGE] } };
 }
 
 export default async function TeamTradeMachinePage({ params }: Props) {
@@ -100,7 +101,7 @@ export default async function TeamTradeMachinePage({ params }: Props) {
 
       <section className="mt-10 flex flex-wrap gap-2">
         <Link href={`/rosters/2026/${t.slug}`} className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-sm font-semibold hover:border-[var(--accent)]">{full} roster & payroll</Link>
-        <Link href="/predictions" className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-sm font-semibold hover:border-[var(--accent)]">Playoff odds</Link>
+        <Link href={`/predictions/${t.slug}`} className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-sm font-semibold hover:border-[var(--accent)]">{t.name} playoff odds</Link>
         <Link href="/trade-machine" className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-sm font-semibold hover:border-[var(--accent)]">All teams</Link>
       </section>
     </ContentFrame>
