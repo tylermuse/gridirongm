@@ -322,6 +322,7 @@ A tester put it plainly: recruiting and NIL have to be far more dynamic than BS 
   - The top programs sign top-10 classes most years, and a well-run mid-tier program can reach the top 25 within three or four seasons.
   - A user at a bottom-tier program can win its conference in three to five seasons of good play, and cannot in one.
   - Five-star prospects become stars a bit more than half the time; three-stars produce a steady trickle of stars.
+    - Measured (Dec 30, 20 seasons on seeds 2026, 77 and 4242): 70%, 66% and 67% of five-stars, 17 to 20% of four-stars, and 6 to 10 three-stars a class. A star here is a player who is, in some season, among the best 1% of everyone on a roster (about 117 players; that bar is 73 to 75 OVR). A fixed number does not work: 80 OVR is the best 0.1% in this league, and five-stars arrive at 69 on average and leave at about 75, most of them after three seasons. `tests/college/signingTargets.test.ts` checks it.
   - A recruiting week takes two to four minutes when the player wants it to, and has an auto-recruit option when he doesn't.
 
 ### 8.3 Transfer portal
