@@ -160,8 +160,10 @@ This is where the game will be judged. Read spec section 8.2 first. Starting num
 ### Stage 4: launch
 
 **21. News and shows.** Weekly headlines and recaps from templates first. The audio show only after that works, with the same Premium limits.
+- Built (step 21 PR): the templated headlines and recaps only, as a view worked out from the save (`lib/league/news.ts`), with nothing stored. The audio show is not built.
 
 **22. Public pages.** Home page with an animated hero, program pages for search, blog, sitemap, sign-up tracking. Tracking needs `'bs-college'` added to `AttributionApp` in `packages/core/src/analytics/attribution.ts`, which feeds Stripe data. **→ Gate D.**
+- Built (step 22 PR): the hero, `/programs` and 138 program pages, a two-post blog and the sitemap. Not built, because each is behind Gate D: sign-up tracking (`AttributionApp`), opening the site to search (`robots.ts` and the layout's `noindex` both still shut it), and a public domain.
 
 **23. Balance with Discord testers.** Then open to everyone.
 
