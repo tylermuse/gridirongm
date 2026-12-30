@@ -10,6 +10,7 @@
  * The index is rebuilt whenever the league changes. Pages read players and
  * programs through it and never scan all 11,730 players while rendering.
  */
+import { useMemo } from 'react';
 import { create } from 'zustand';
 import { saveChanges } from '../league/db';
 import { applyPatch } from '../league/patch';
@@ -127,3 +128,32 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
 
   reset: () => set({ league: null, index: null, status: 'idle', error: null }),
 }));
+
+/** What the season pages read: the open league and its lookups under short names. Null until a league is loaded. */
+export interface LeagueView {
+  league: LeagueState;
+  user: Program;
+  programs: Map<string, Program>;
+  players: Map<string, CollegePlayer>;
+  standings: Map<string, Standing>;
+  stats: Map<string, PlayerSeasonStats>;
+  /** This season's games in week order. */
+  games: Game[];
+  gamesByProgram: Map<string, Game[]>;
+  gamesByWeek: Map<number, Game[]>;
+}
+
+export function useLeague(): LeagueView | null {
+  const league = useLeagueStore(s => s.league);
+  const index = useLeagueStore(s => s.index);
+  return useMemo(() => {
+    const user = league && index?.programsById.get(league.meta.userProgramId);
+    if (!league || !index || !user) return null;
+    return {
+      league, user, programs: index.programsById, players: index.playersById, standings: index.standingByProgram,
+      stats: index.statsByPlayer, games: [...index.gamesByWeek.values()].flat(), gamesByProgram: index.gamesByProgram, gamesByWeek: index.gamesByWeek,
+    };
+  }, [league, index]);
+}
+
+export const recordText = (s: Standing | undefined) => (s ? `${s.wins}-${s.losses}` : '0-0');

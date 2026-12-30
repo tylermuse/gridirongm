@@ -30,13 +30,20 @@ WHAT EXISTS TODAY
 - At the top of every league page is the season bar: the week, your record, your next opponent ("Open week" when you have none) and your last result. "Sim week" plays every game of the next week, yours included. "Sim to end of season" plays every remaining week. Each week is saved as it finishes.
 - The regular season is 12 games in 14 weeks, so every team has two open weeks. After week 14 the bar says "Regular season complete".
 - Players get hurt in games. An injured player shows his injury and how many weeks he is out next to his name on "Roster", sits out until then, and comes back on his own.
+- The sidebar pages are "Dashboard", "Roster", "Depth chart", "Schedule" and "Standings".
+- "Dashboard" shows your last game with a "Box score" link, your conference's standings, your injured players, and the scores from the week just played.
+- "Depth chart": pick a position, then use the up and down arrows on a player's row to move him one place. "Auto-sort" with the position's name puts that position's best healthy players first, and "Auto-sort every position" does it for the whole team. Players marked "Dresses" play in games and the first names in a list start; the rest are marked "Does not dress". Changes are saved as you make them.
+- "Schedule" lists your 12 games and two open weeks. Click a result to open its box score.
+- "Standings" shows every conference, ordered by conference record, then overall record, then point difference. Your conference is first.
+- Click any school's name to open its page with its record, schedule and roster. Click any player's name to open his page with his ratings and this season's stats.
+- A box score shows the final score, each team's passing yards, rushing yards and leaders. Your own games also have a "Scoring summary" and each player's passing, rushing, receiving and defensive numbers. Other teams' games keep only the score, team totals and leaders.
 - "Roster" shows your players by position, best player first, with each player's class, height and weight, home state, recruiting "Stars", "OVR" (overall rating) and "POT" (potential).
 - A league is saved in the browser it was started in. Clearing the browser's site data deletes it, and it does not appear on another device.
 - "Sign Up Free" opens the sign-up page. An account is optional. You can use "Continue with Google", "Discord", or an email and password. Accounts are shared with BS Football and BS Hoops.
 - "Feedback & questions" is in the league menu, and the "Feedback" button at the bottom right opens the same thing.
 
 NOT IN THE GAME YET
-- Watching or coaching a game, a schedule page, standings, box scores, depth chart changes, the postseason, a second season, recruiting, the transfer portal, NIL, coaching staff, the playoff, awards, cloud saves, and exporting a draft class to BS Football. None of these exist yet.
+- Watching or coaching a game, rankings, the postseason, a second season, dragging players on the depth chart, moving a player to another position, recruiting, the transfer portal, NIL, coaching staff, the playoff, awards, cloud saves, and exporting a draft class to BS Football. None of these exist yet.
 - There is no Premium upgrade inside this game yet.
 - There are no school logos, mascot images or player photos.
 - There are no redshirts. Class years are estimates and can be off by a year for some real players.

@@ -10,7 +10,11 @@ import { useLeagueStore } from '@/lib/store/leagueStore';
 
 /** Pages in the league. Each step of the build adds its own here. */
 const NAV: { href: string; label: string }[] = [
+  { href: '/league', label: 'Dashboard' },
   { href: '/league/roster', label: 'Roster' },
+  { href: '/league/depth', label: 'Depth chart' },
+  { href: '/league/schedule', label: 'Schedule' },
+  { href: '/league/standings', label: 'Standings' },
 ];
 
 function readableOn(hex: string): string {
