@@ -8,7 +8,8 @@ import { useLeague, type LeagueView } from '@/lib/store/leagueStore';
 
 /** The game is fixed when the page opens: recording it moves the league on a week, and the page must not follow. */
 function Live({ index }: { index: LeagueView }) {
-  const [setup] = useState(() => liveGameSetup(index.league));
+  const [opening] = useState(() => ({ league: index.league, setup: liveGameSetup(index.league) }));
+  const { league, setup } = opening;
   if (!setup) {
     return (
       <div className="space-y-2 text-sm">
@@ -20,7 +21,7 @@ function Live({ index }: { index: LeagueView }) {
       </div>
     );
   }
-  return <LiveGame setup={setup} seed={index.league.meta.seed} />;
+  return <LiveGame setup={setup} seed={league.meta.seed} league={league} />;
 }
 
 export default function LivePage() {
