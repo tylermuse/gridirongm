@@ -5,8 +5,8 @@ import Link from 'next/link';
 import { trackFeature } from '@bs/core/analytics/feature';
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
 import { AVATAR_SRC, HOSTS, LISTEN_SRC, SHOW_CLIPS, TWO_SHOT_SRC, shotsFor, type EpisodeMessage, type ShowBlock, type ShowCredits, type ShowPayload } from '@/lib/show/episode';
-import { Badge } from '@/components/league/parts';
-import { buildShow, episodeLabel, type EpisodeInput, type Host, type TopicGraphic } from '@/lib/show/notes';
+import { Badge, readableOn } from '@/components/league/parts';
+import { buildShow, episodeLabel, type EpisodeInput, type Host, type LineScore, type ShowBoard, type TopicGraphic } from '@/lib/show/notes';
 import type { LeagueState } from '@/lib/league/types';
 
 /**
@@ -75,6 +75,67 @@ function CountUp({ value, delay }: { value: string; delay: number }) {
   return <>{m[1]}{(Number(m[2]) * p).toFixed(m[2].split('.')[1]?.length ?? 0)}{m[3]}</>;
 }
 
+const PANEL = 'overflow-hidden rounded-[0.7em] bg-white text-slate-900 shadow-[0_10px_30px_rgba(0,0,0,0.45)]';
+const PANEL_TITLE = 'bg-slate-900 px-[1em] py-[0.55em] text-[0.85em] font-black uppercase tracking-[0.14em] text-amber-400';
+/** A program's color chip with its short name, as the scores bar draws one. */
+function Chip({ abbr, color }: { abbr: string; color: string }) {
+  return <span className="flex h-[2em] w-[3em] shrink-0 items-center justify-center rounded-[0.3em] text-[0.7em] font-extrabold" style={{ background: color, color: readableOn(color) }}>{abbr}</span>;
+}
+
+/** A ranking: the Top 25, a conference's standings or the signing classes, the viewer's program marked. */
+function RankBoard({ board }: { board: ShowBoard }) {
+  return (
+    <div className={PANEL}>
+      <div className={PANEL_TITLE}>{board.title}</div>
+      <ol>
+        {/* A phone's stage has room for four rows: the fourth goes, unless it is the viewer's. */}
+        {board.rows.map((r, i) => (
+          <li key={r.rank} className={`ts-rise flex items-center ${board.rows.length > 4 && i === (board.rows[3].mine ? 4 : 3) ? '@max-md:hidden' : ''} gap-[0.7em] border-t border-slate-200 px-[0.9em] py-[0.45em] ${r.mine ? 'bg-amber-100' : ''}`} style={{ animationDelay: `${0.45 + i * 0.12}s` }}>
+            <span className="w-[1.6em] shrink-0 text-right text-[1.25em] font-black tabular-nums text-slate-400">{r.rank}</span>
+            <Chip abbr={r.abbr} color={r.color} />
+            <span className="min-w-0 flex-1 truncate text-[1.15em] font-bold">{r.school}</span>
+            {r.stars ? (
+              <span className="flex shrink-0 items-center gap-[0.6em] text-[0.95em] font-extrabold tabular-nums">
+                {/* How many five-stars (gold) and four-stars (silver), then the size of the class. */}
+                <span className="whitespace-nowrap rounded-[0.3em] bg-amber-400 px-[0.45em] py-[0.1em] text-slate-900"><span aria-hidden="true">5★ ×</span>{r.stars[0]}<span className="sr-only"> five-star</span></span>
+                <span className="whitespace-nowrap rounded-[0.3em] bg-slate-200 px-[0.45em] py-[0.1em] text-slate-700"><span aria-hidden="true">4★ ×</span>{r.stars[1]}<span className="sr-only"> four-star</span></span>
+                <span className="whitespace-nowrap text-slate-500">{r.size} signed</span>
+              </span>
+            ) : r.value ? <span className="shrink-0 text-[1.15em] font-extrabold tabular-nums text-slate-700">{r.value}</span> : null}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/** The viewer's game, quarter by quarter. */
+function LineBoard({ line }: { line: LineScore }) {
+  return (
+    <div className={PANEL}>
+      <div className={PANEL_TITLE}>Scoring by quarter</div>
+      <table className="w-full tabular-nums">
+        <thead>
+          <tr className="text-[0.8em] font-bold uppercase tracking-[0.1em] text-slate-500">
+            <th className="px-[1em] py-[0.4em] text-left font-bold">Team</th>
+            {line.periods.map(q => <th key={q} className="px-[0.4em] py-[0.4em] font-bold">{q}</th>)}
+            <th className="px-[1em] py-[0.4em] font-bold">Final</th>
+          </tr>
+        </thead>
+        <tbody>
+          {line.teams.map((t, i) => (
+            <tr key={t.abbr} className={`ts-rise border-t border-slate-200 ${t.mine ? 'bg-amber-100' : ''}`} style={{ animationDelay: `${0.45 + i * 0.15}s` }}>
+              <td className="px-[1em] py-[0.6em]"><span className="flex items-center gap-[0.6em]"><Chip abbr={t.abbr} color={t.color} /><span className="truncate text-[1.15em] font-bold">{t.school}</span></span></td>
+              {t.byPeriod.map((n, k) => <td key={k} className="px-[0.4em] text-center text-[1.2em] font-semibold text-slate-600">{n}</td>)}
+              <td className="px-[1em] text-center text-[1.7em] font-black">{t.total}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function TeamSpotlight({ league }: { league: LeagueState }) {
   const { user, loading, tier, isAdmin, isFoundingMember } = useSubscription();
   const premium = tier === 'premium' || isAdmin || isFoundingMember;
@@ -93,10 +154,12 @@ export function TeamSpotlight({ league }: { league: LeagueState }) {
   const [frac, setFrac] = useState(0);
   const [full, setFull] = useState(false);
   const shellRef = useRef<HTMLDivElement>(null);
+  /** Where in the next block to start (0 to 1), set by a jump from the progress bar. */
+  const seekStart = useRef<number | null>(null);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
-  const loopRef = useRef<HTMLVideoElement>(null);
+  const loops = useRef<Partial<Record<Host, HTMLVideoElement | null>>>({});
   const rootRef = useRef<HTMLDivElement>(null);
   const urls = useRef<string[]>([]);
   const abort = useRef<AbortController | null>(null);
@@ -194,6 +257,10 @@ export function TeamSpotlight({ league }: { league: LeagueState }) {
     const a = audioRef.current;
     if (!a) return;
     a.src = urls.current[at.index];
+    // A jump from the progress bar lands part-way into the block.
+    const from = seekStart.current;
+    seekStart.current = null;
+    if (from) a.addEventListener('loadedmetadata', () => { if (Number.isFinite(a.duration)) a.currentTime = from * a.duration; }, { once: true });
     void a.play().catch(() => setPaused(true));
   }, [at]);
   // Waiting on a block that has now arrived (or will never).
@@ -207,12 +274,15 @@ export function TeamSpotlight({ league }: { league: LeagueState }) {
   const current = block?.lines[line];
   const shot = shots[line] ?? 'card';
 
-  // The listening shot plays only while it is on screen.
+  // The host who is listening is always moving behind the graphic; only his shot plays.
+  const listener: Host | null = at.kind === 'block' && current ? (current.speaker === 'marcus' ? 'tony' : 'marcus') : null;
   useEffect(() => {
-    const v = loopRef.current;
-    if (!v) return;
-    if (shot !== 'card' && !paused) void v.play().catch(() => {}); else v.pause();
-  }, [shot, paused]);
+    for (const h of ['marcus', 'tony'] as Host[]) {
+      const v = loops.current[h];
+      if (!v) continue;
+      if (h === listener && !paused) void v.play().catch(() => {}); else v.pause();
+    }
+  }, [listener, paused]);
 
   const onClipTime = () => {
     const v = videoRef.current;
@@ -257,13 +327,20 @@ export function TeamSpotlight({ league }: { league: LeagueState }) {
     document.addEventListener('webkitfullscreenchange', onChange);
     return () => { document.removeEventListener('fullscreenchange', onChange); document.removeEventListener('webkitfullscreenchange', onChange); };
   }, []);
-  // Space pauses, F is full screen, Escape leaves it. Re-bound each render so the keys act on the current segment.
+  // Space pauses, the arrows skip ten seconds, F is full screen, Escape leaves it. Re-bound each render so the keys act on the current segment.
   useEffect(() => {
     if (at.kind === 'idle') return;
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
-      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(el.tagName))) return;
-      if (e.key === ' ') { e.preventDefault(); toggle(); }
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      const onControl = !!el && /^(BUTTON|A)$/.test(el.tagName);
+      if (e.key === ' ') { if (onControl) return; e.preventDefault(); toggle(); }
+      else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && at.kind === 'block') {
+        const a = audioRef.current;
+        if (!a || !Number.isFinite(a.duration)) return;
+        e.preventDefault();
+        a.currentTime = Math.min(Math.max(0, a.currentTime + (e.key === 'ArrowRight' ? 10 : -10)), Math.max(0, a.duration - 0.2));
+      }
       else if (e.key === 'f' || e.key === 'F') toggleFull();
       else if (e.key === 'Escape' && full) setFull(false);
     };
@@ -284,11 +361,37 @@ export function TeamSpotlight({ league }: { league: LeagueState }) {
   const topic = block && block.topic >= 0 ? shown.topics[block.topic] : undefined;
   const graphic = block && block.topic >= 0 ? graphics[block.topic] : undefined;
   // Where the show is: the welcome, the opening line, each topic, the sign-off.
+  /** A table for this topic: it takes the right of the stage. */
+  const side = !!(graphic?.line || graphic?.board);
+  // A cutaway to the listening host never covers a table: those topics keep their graphic up.
+  const cut = at.kind === 'block' && shot !== 'card' && !side;
   const segments = shown.topics.length + 3;
   const pos = at.kind === 'clip' ? (at.clip === 'intro' ? 0 : segments - 1) : at.kind === 'block' || at.kind === 'wait' ? Math.min(segments - 2, at.index + 1) : at.kind === 'end' ? segments : 0;
   const segFrac = at.kind === 'clip' && at.clip !== 'intro' ? (at.clip === 'marcusOut' ? frac / 2 : 0.5 + frac / 2) : at.kind === 'wait' ? 0 : frac;
   const canToggle = at.kind === 'clip' || at.kind === 'block';
   const accent = program?.primaryColor ?? '#f59e0b';
+  /** Jump to a part of the show (a segment of the bar) and how far into it, 0 to 1. Parts not made yet cannot be jumped to. */
+  const ready = (seg: number) => seg === 0 || (seg === segments - 1 ? complete : blocks.some(b => b.index === seg - 1));
+  const seek = (seg: number, f: number) => {
+    const v = videoRef.current, a = audioRef.current;
+    if (!v || !a || !ready(seg)) return;
+    setPaused(false);
+    if (seg === 0 || seg === segments - 1) {
+      const clip: Clip = seg === 0 ? 'intro' : f < 0.5 ? 'marcusOut' : 'tonyOut';
+      const g = seg === 0 ? f : f < 0.5 ? f * 2 : (f - 0.5) * 2;
+      const sp = SHOW_CLIPS[clip].speech;
+      a.pause();
+      playClip(clip);
+      v.currentTime = sp.start + g * (sp.end - sp.start);
+      setFrac(g);
+      return;
+    }
+    v.pause();
+    seekStart.current = f;
+    setLine(0); setFrac(f);
+    setAt({ kind: 'block', index: seg - 1 });
+  };
+  const partName = (seg: number) => (seg === 0 ? 'The welcome' : seg === 1 ? 'The opening' : seg === segments - 1 ? 'The sign-off' : shown.topics[seg - 2]?.headline ?? 'Topic');
   const fit = full ? { maxWidth: 'calc((100dvh - 6.5rem) * 16 / 9)' } : undefined;
   const speaker: Host | null = at.kind === 'clip' ? SHOW_CLIPS[at.clip].speaker : current?.speaker ?? null;
   const caption = at.kind === 'clip' ? SHOW_CLIPS[at.clip].text : current?.text ?? '';
@@ -304,39 +407,53 @@ export function TeamSpotlight({ league }: { league: LeagueState }) {
         <div onClick={canToggle ? toggle : undefined} style={fit}
           className={`relative aspect-video w-full overflow-hidden bg-slate-950 text-white [container-type:inline-size] ${canToggle ? 'cursor-pointer' : ''} ${paused ? 'ts-paused' : ''}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={TWO_SHOT_SRC} alt="" className="ts-zoom absolute inset-0 h-full w-full object-cover opacity-30" />
-          <div className="absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-950/75 to-slate-950/10" />
+          <img src={TWO_SHOT_SRC} alt="" className="ts-zoom absolute inset-0 h-full w-full object-cover opacity-40" />
+          {/* The other host, listening: dimmed behind the graphic, or the whole picture for a cutaway. */}
+          {(['marcus', 'tony'] as Host[]).map(h => (
+            <video key={h} ref={el => { loops.current[h] = el; }} src={LISTEN_SRC[h]} muted loop playsInline preload={open ? 'auto' : 'none'}
+              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${listener !== h ? 'opacity-0' : cut ? 'opacity-100' : 'opacity-45'}`} />
+          ))}
+          <div className={`absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-950/75 to-slate-950/10 transition-opacity duration-500 ${cut ? 'opacity-0' : ''}`} />
           {/* The graphic: what the hosts are talking about. Sized from the stage, so it scales with it. */}
-          <div key={at.kind === 'block' ? `b${at.index}` : at.kind} className="absolute inset-0 flex flex-col justify-center px-[6%] pb-10 pt-1" style={{ fontSize: 'clamp(7px, 1.5cqw, 30px)' }}>
-            <div className="ts-rise text-[1em] font-black uppercase tracking-[0.2em] text-amber-400">Team Spotlight · {label}</div>
-            <div className="ts-wipe mt-[0.6em] h-[0.3em] w-[6em] rounded-full" style={{ background: accent }} />
+          <div key={at.kind === 'block' ? `b${at.index}` : at.kind} className={`absolute inset-0 flex flex-col justify-center px-[6%] pb-10 pt-1 transition-opacity duration-300 ${cut ? 'opacity-0' : ''}`} style={{ fontSize: 'clamp(7px, 1.5cqw, 30px)' }}>
+            <div className={`ts-rise text-[1em] font-black uppercase tracking-[0.2em] text-amber-400 ${side ? '@max-md:hidden' : ''}`}>Team Spotlight · {label}</div>
+            <div className={`ts-wipe mt-[0.6em] h-[0.3em] w-[6em] rounded-full ${side ? '@max-md:hidden' : ''}`} style={{ background: accent }} />
             {at.kind === 'wait' || (at.kind === 'end' && error) ? (
               <div className="ts-rise mt-[0.6em] text-[2.2em] font-bold leading-tight">{error ?? 'Marcus and Tony are getting to the next topic…'}</div>
             ) : at.kind === 'end' ? (
               <div className="ts-rise mt-[0.6em] text-[2.6em] font-bold">That&apos;s the show.</div>
             ) : topic ? (
-              <>
-                <div className="ts-rise mt-[0.35em] text-[2.6em] font-black leading-[1.1]" style={{ animationDelay: '0.1s' }}><span aria-hidden="true">{topic.icon}</span> {topic.headline}</div>
-                <div className="ts-rise mt-[0.3em] text-[1em] text-slate-300" style={{ animationDelay: '0.2s' }}>Topic {block!.topic + 1} of {shown.topics.length}</div>
-                {graphic?.stats?.length ? (
-                  <div className="mt-[1em] grid max-w-[56em] grid-cols-4 gap-[0.9em]">
-                    {graphic.stats.slice(0, 4).map((st, i) => (
-                      <div key={i} className="ts-rise min-w-0 rounded-[0.6em] bg-white px-[0.9em] pb-[0.7em] pt-[0.6em] text-left shadow-[0_6px_18px_rgba(0,0,0,0.35)]" style={{ animationDelay: `${0.35 + i * 0.1}s`, borderTop: `0.3em solid ${i === 0 ? accent : '#cbd5e1'}` }}>
-                        <div className="truncate text-[0.75em] font-bold uppercase tracking-[0.1em] text-slate-500">{st.label}</div>
-                        <div className="text-[2.3em] font-extrabold leading-[1.05] tabular-nums text-slate-900"><CountUp value={st.value} delay={450 + i * 100} /></div>
-                        {st.note && <div className="mt-[0.2em] truncate text-[0.8em] font-bold text-slate-500">{st.note}</div>}
-                      </div>
-                    ))}
+              <div className="mt-[0.4em] flex min-h-0 items-start gap-[2.5em]">
+                <div className={`min-w-0 flex-1 ${side ? '@max-md:hidden' : ''} ${side && !graphic?.stats?.length ? '@md:max-w-[26em]' : ''}`}>
+                  <div className={`ts-rise font-black leading-[1.1] ${side ? 'text-[2.2em]' : 'text-[2.6em]'}`} style={{ animationDelay: '0.1s' }}><span aria-hidden="true">{topic.icon}</span> {topic.headline}</div>
+                  <div className="ts-rise mt-[0.3em] text-[1em] text-slate-300" style={{ animationDelay: '0.2s' }}>Topic {block!.topic + 1} of {shown.topics.length}</div>
+                  {graphic?.stats?.length ? (
+                    <div className={`mt-[1em] grid gap-[0.9em] ${side ? 'max-w-[26em] grid-cols-2' : 'max-w-[56em] grid-cols-4'}`}>
+                      {graphic.stats.slice(0, 4).map((st, i) => (
+                        <div key={i} className="ts-rise min-w-0 rounded-[0.6em] bg-white px-[0.9em] pb-[0.7em] pt-[0.6em] text-left shadow-[0_6px_18px_rgba(0,0,0,0.35)]" style={{ animationDelay: `${0.35 + i * 0.1}s`, borderTop: `0.3em solid ${i === 0 ? accent : '#cbd5e1'}` }}>
+                          <div className="truncate text-[0.75em] font-bold uppercase tracking-[0.1em] text-slate-500">{st.label}</div>
+                          <div className="text-[2.3em] font-extrabold leading-[1.05] tabular-nums text-slate-900"><CountUp value={st.value} delay={450 + i * 100} /></div>
+                          {st.note && <div className="mt-[0.2em] truncate text-[0.8em] font-bold text-slate-500">{st.note}</div>}
+                        </div>
+                      ))}
+                    </div>
+                  ) : graphic?.points?.length ? (
+                    <ul className="mt-[1em] max-w-[40em] space-y-[0.5em]">
+                      {/* The stories come up one by one as the hosts get through the topic. */}
+                      {graphic.points.slice(0, side ? 3 : 4).map((pt, i) => i <= line && (
+                        <li key={i} className={`ts-rise rounded-[0.4em] bg-white/10 px-[0.8em] py-[0.45em] font-semibold backdrop-blur-sm ${side ? 'line-clamp-2 text-[1.05em]' : 'truncate text-[1.25em]'}`} style={{ borderLeft: `0.3em solid ${accent}` }}>{pt}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+                {side && (
+                  <div className="ts-rise min-w-0 flex-1 @md:max-w-[30em] @md:flex-none @md:basis-[30em]" style={{ animationDelay: '0.25s' }}>
+                    {/* On a phone the table has the stage to itself, under a one-line headline. */}
+                    <div className="mb-[0.5em] truncate text-[1.5em] font-black @md:hidden"><span aria-hidden="true">{topic.icon}</span> {topic.headline}</div>
+                    {graphic?.line ? <LineBoard line={graphic.line} /> : graphic?.board ? <RankBoard board={graphic.board} /> : null}
                   </div>
-                ) : graphic?.points?.length ? (
-                  <ul className="mt-[1em] max-w-[40em] space-y-[0.5em]">
-                    {/* The stories come up one by one as the hosts get through the topic. */}
-                    {graphic.points.slice(0, 4).map((pt, i) => i <= line && (
-                      <li key={i} className="ts-rise truncate rounded-[0.4em] bg-white/10 px-[0.8em] py-[0.45em] text-[1.25em] font-semibold backdrop-blur-sm" style={{ borderLeft: `0.3em solid ${accent}` }}>{pt}</li>
-                    ))}
-                  </ul>
-                ) : null}
-              </>
+                )}
+              </div>
             ) : (
               <>
                 <div className="ts-rise mt-[0.3em] text-[4.2em] font-black leading-[1.05]" style={{ animationDelay: '0.1s' }}>{shown.school}</div>
@@ -344,9 +461,6 @@ export function TeamSpotlight({ league }: { league: LeagueState }) {
               </>
             )}
           </div>
-          {/* The other host, listening. */}
-          <video ref={loopRef} key={shot === 'card' ? 'none' : shot} src={shot === 'card' ? undefined : LISTEN_SRC[shot]} muted loop playsInline preload="none"
-            className={`absolute inset-0 h-full w-full object-cover ${at.kind === 'block' && shot !== 'card' ? '' : 'hidden'}`} />
           {/* The recorded welcome and sign-offs. */}
           <video ref={videoRef} src={SHOW_CLIPS.intro.src} playsInline preload="metadata" onTimeUpdate={onClipTime} onEnded={onClipEnd}
             className={`absolute inset-0 h-full w-full object-cover ${at.kind === 'clip' ? '' : 'hidden'}`} />
@@ -362,9 +476,16 @@ export function TeamSpotlight({ league }: { league: LeagueState }) {
             <button type="button" onClick={toggle} disabled={!canToggle} aria-label={paused ? 'Play' : 'Pause'} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full hover:bg-white/20 disabled:opacity-40">
               <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-white">{paused ? <path d="M8 5v14l11-7z" /> : <path d="M6 5h4v14H6zM14 5h4v14h-4z" />}</svg>
             </button>
-            <div className="flex min-w-0 flex-1 items-center gap-1" role="progressbar" aria-label="Episode progress" aria-valuemin={0} aria-valuemax={segments} aria-valuenow={Math.min(segments, pos)}>
+            {/* One piece of the bar per part of the show. A click jumps to that point; parts still being made are dimmed. */}
+            <div className="flex min-w-0 flex-1 items-center gap-1" role="group" aria-label="Episode progress">
               {Array.from({ length: segments }, (_, i) => (
-                <div key={i} className="h-1 flex-1 overflow-hidden rounded-full bg-white/25"><div className="h-full rounded-full bg-amber-400" style={{ width: i < pos ? '100%' : i === pos ? `${segFrac * 100}%` : '0%' }} /></div>
+                <button key={i} type="button" disabled={!ready(i)} title={partName(i)} aria-label={`Skip to: ${partName(i)}`}
+                  onClick={e => { const r = e.currentTarget.getBoundingClientRect(); seek(i, r.width > 0 && e.clientX > 0 ? Math.min(0.97, Math.max(0, (e.clientX - r.left) / r.width)) : 0); }}
+                  className="group/seg flex h-7 min-w-0 flex-1 items-center disabled:cursor-default disabled:opacity-50">
+                  <span className="block h-1 w-full overflow-hidden rounded-full bg-white/25 transition-[height] group-enabled/seg:group-hover/seg:h-2">
+                    <span className="block h-full rounded-full bg-amber-400" style={{ width: i < pos ? '100%' : i === pos ? `${segFrac * 100}%` : '0%' }} />
+                  </span>
+                </button>
               ))}
             </div>
             <button type="button" onClick={toggleFull} aria-label={full ? 'Exit full screen' : 'Full screen'} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full hover:bg-white/20">

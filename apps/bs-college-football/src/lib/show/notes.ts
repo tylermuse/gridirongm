@@ -33,7 +33,29 @@ export interface ShowStat { label: string; value: string; note?: string }
  * Drawn by the player only. It is never sent to the writer and is no part of
  * the episode's identity, so changing it does not make a new episode.
  */
-export interface TopicGraphic { stats?: ShowStat[]; points?: string[] }
+export interface TopicGraphic { stats?: ShowStat[]; points?: string[]; board?: ShowBoard; line?: LineScore }
+/** A row of a ranking on screen: a program, its place and what it is ranked on. */
+export interface BoardRow {
+  rank: number; abbr: string; school: string; color: string;
+  /** A record, "6-2". */
+  value?: string;
+  /** A signing class: its five-, four- and three-star signees, and how many signed in all. */
+  stars?: [number, number, number];
+  size?: number;
+  /** The viewer's own program. */
+  mine?: boolean;
+}
+export interface ShowBoard { title: string; rows: BoardRow[] }
+/** The viewer's game, quarter by quarter. */
+export interface LineScore { periods: string[]; teams: { abbr: string; school: string; color: string; byPeriod: number[]; total: number; mine?: boolean }[] }
+/** Rows a ranking shows: the top of it, with the viewer's program always among them. */
+export const BOARD_ROWS = 5;
+function boardRows(rows: BoardRow[]): BoardRow[] {
+  const top = rows.slice(0, BOARD_ROWS);
+  const mine = rows.find(r => r.mine);
+  if (mine && !top.includes(mine)) top[top.length - 1] = mine;
+  return top;
+}
 type Drafted = ShowTopic & { graphic: TopicGraphic };
 
 export type ShowPhase = 'preseason' | 'regular' | 'titles' | 'playoff' | 'offseason';
@@ -112,7 +134,27 @@ function gameTopic(state: LeagueState, item: NewsItem, game: Game): Drafted {
     { label: 'Passing yards', value: String(mine.passYards), note: `${school(them)} ${theirs.passYards}` },
     { label: 'Rushing yards', value: String(mine.rushYards), note: `${school(them)} ${theirs.rushYards}` },
   );
-  return { headline: `${school(me)} ${us > opp ? 'beats' : 'falls to'} ${school(them)}, ${Math.max(us, opp)}-${Math.min(us, opp)}`, icon: '🏈', deep: true, notes, graphic: { stats } };
+  return { headline: `${school(me)} ${us > opp ? 'beats' : 'falls to'} ${school(them)}, ${Math.max(us, opp)}-${Math.min(us, opp)}`, icon: '🏈', deep: true, notes, graphic: { stats, line: lineScore(state, game, box?.scoringPlays ?? []) } };
+}
+
+/** The game by quarter, from its scoring plays; nothing when they do not add up to the final score. */
+function lineScore(state: LeagueState, game: Game, plays: { quarter: number; score: [number, number] }[]): LineScore | undefined {
+  if (!plays.length) return undefined;
+  const last = Math.max(4, ...plays.map(p => p.quarter));
+  // Running score is [away, home].
+  const by = [Array<number>(last).fill(0), Array<number>(last).fill(0)];
+  let prev: [number, number] = [0, 0];
+  for (const p of plays) {
+    const q = Math.min(last, Math.max(1, p.quarter)) - 1;
+    by[0][q] += p.score[0] - prev[0]; by[1][q] += p.score[1] - prev[1];
+    prev = p.score;
+  }
+  if (prev[0] !== game.awayScore || prev[1] !== game.homeScore || by.some(t => t.some(n => n < 0))) return undefined;
+  const team = (id: string, i: number, total: number) => {
+    const p = state.programs.find(x => x.id === id);
+    return { abbr: p?.abbreviation ?? id, school: p?.school ?? id, color: p?.primaryColor ?? '#475569', byPeriod: by[i], total, ...(id === state.meta.userProgramId ? { mine: true } : {}) };
+  };
+  return { periods: Array.from({ length: last }, (_, i) => (i < 4 ? String(i + 1) : last === 5 ? 'OT' : `OT${i - 3}`)), teams: [team(game.awayId, 0, game.awayScore), team(game.homeId, 1, game.homeScore)] };
 }
 
 /** Where the program stands: record, ranking, the conference race and what comes next. */
@@ -146,7 +188,11 @@ function standingTopic(state: LeagueState, rank: number, week: number): Drafted 
     { label: 'Points a game', value: (mine.pointsFor / games).toFixed(1), note: 'Scored' },
     { label: 'Points a game', value: (mine.pointsAgainst / games).toFixed(1), note: 'Allowed' },
   ];
-  return { headline: `Where ${me.school} stands`, icon: '📊', notes, graphic: { stats } };
+  const board: ShowBoard = {
+    title: `${me.conference} standings`,
+    rows: boardRows(table.map((r, i) => ({ rank: i + 1, abbr: r.p.abbreviation, school: r.p.school, color: r.p.primaryColor, value: `${r.s?.conferenceWins ?? 0}-${r.s?.conferenceLosses ?? 0}`, ...(r.p.id === me.id ? { mine: true } : {}) }))),
+  };
+  return { headline: `Where ${me.school} stands`, icon: '📊', notes, graphic: { stats, ...(table.length > 2 ? { board } : {}) } };
 }
 
 /** What this week's episode is about, or null when there is nothing to talk about yet. */
@@ -181,11 +227,39 @@ export function buildShow(state: LeagueState): { episode: EpisodeInput; graphics
   const game = own && state.games.find(g => g.id === own.gameId);
   if (own && game) { topics.push(gameTopic(state, own, game)); used.add(own.id); }
 
+  // What goes on screen beside a group of stories: the ranking the hosts are reading from.
+  const prog = new Map(state.programs.map(p => [p.id, p]));
+  const row = (id: string, at: number, extra: Partial<BoardRow>): BoardRow[] => {
+    const p = prog.get(id);
+    return p ? [{ rank: at, abbr: p.abbreviation, school: p.school, color: p.primaryColor, ...extra, ...(id === me.id ? { mine: true } : {}) }] : [];
+  };
+  const screenFor = (kinds: NewsKind[]): TopicGraphic => {
+    if (kinds.includes('signing')) {
+      const classes = [...(meta.offseason?.signing?.classes ?? [])].sort((a, b) => a.rank - b.rank);
+      return classes.length ? { board: { title: 'Recruiting class rankings', rows: boardRows(classes.flatMap(c => row(c.programId, c.rank, { stars: [c.stars[0], c.stars[1], c.stars[2]], size: c.size }))) } } : {};
+    }
+    if (kinds.includes('portal')) {
+      const portal = meta.portal;
+      return portal ? { stats: [
+        { label: 'Entered the portal', value: String(portal.entered) },
+        { label: 'New schools', value: String(portal.moved) },
+        { label: 'Went back', value: String(portal.returned) },
+        { label: 'Left the sport', value: String(portal.leftSport) },
+      ] } : {};
+    }
+    if (kinds.includes('coach') || kinds.includes('recruiting')) return {};
+    const rows = ranking.flatMap((id, i) => {
+      const st = state.standings.find(x => x.programId === id && x.season === meta.season);
+      return row(id, i + 1, st && st.wins + st.losses > 0 ? { value: `${st.wins}-${st.losses}` } : {});
+    });
+    return rows.length ? { board: { title: phase === 'preseason' ? 'Preseason Top 25' : 'Top 25', rows: boardRows(rows) } } : {};
+  };
+
   const stories: Drafted[] = [];
   if (phase !== 'offseason' && phase !== 'preseason') { const t = standingTopic(state, rank, week); if (t) stories.push(t); }
   for (const g of GROUPS) {
     const items = page.items.filter(i => !used.has(i.id) && g.kinds.includes(i.kind)).slice(0, g.max);
-    if (items.length) stories.push({ headline: g.headline, icon: g.icon, notes: items.map(story), graphic: points(items.slice(0, MAX_TOPIC_NOTES)) });
+    if (items.length) stories.push({ headline: g.headline, icon: g.icon, notes: items.map(story), graphic: { ...points(items.slice(0, MAX_TOPIC_NOTES)), ...screenFor(g.kinds) } });
   }
   // What is left of the coach's own news (who left the program in the winter).
   const rest = page.items.filter(i => i.kind === 'yours' && !used.has(i.id));
