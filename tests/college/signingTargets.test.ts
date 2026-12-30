@@ -38,7 +38,7 @@ describe.each(SEEDS)('recruiting design targets, seed %i', seedValue => {
       for (;;) { const r = simWeek(s); if (!r) break; s = applyPatch(s, r.patch); }
       for (let i = 0; i < 12; i++) { const r = advancePostseason(s); if (!r) break; s = applyPatch(s, r.patch); }
       champions.push(s.meta.postseason?.championId ?? '?');
-      for (let i = 0; i < 8 && s.meta.phase !== 'preseason'; i++) {
+      for (let i = 0; i < 24 && s.meta.phase !== 'preseason'; i++) {
         const r = advanceOffseason(s); if (!r) break;
         s = applyPatch(s, r.patch);
         if (s.meta.phase === 'incoming') {

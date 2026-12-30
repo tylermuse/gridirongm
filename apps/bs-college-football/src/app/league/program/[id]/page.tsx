@@ -1,5 +1,6 @@
 'use client';
 
+import { staffOf } from '@/lib/league/coaches';
 import { useParams } from 'next/navigation';
 import { Badge, RosterTables, ScheduleList } from '@/components/league/parts';
 import { recordText, useLeague } from '@/lib/store/leagueStore';
@@ -11,6 +12,7 @@ export default function ProgramPage() {
   if (!index) return null;
   if (!program) return <p className="text-sm text-[var(--text-sec)]">That program is not in this league.</p>;
   const s = index.standings.get(program.id);
+  const head = index.league ? staffOf(index.league, program).HC : undefined;
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-4">
@@ -19,6 +21,9 @@ export default function ProgramPage() {
           <h1 className="text-2xl font-extrabold">{program.school} {program.nickname}</h1>
           <p className="text-sm text-[var(--text-sec)]">
             {recordText(s)}{s ? ` (${s.conferenceWins}-${s.conferenceLosses} in conference)` : ''} · {program.conference} · {program.state} · Prestige {program.prestige}
+          </p>
+          <p className="text-sm text-[var(--text-sec)]">
+            Head coach: {program.id === index.user.id ? 'you' : head ? `${head.name}, since ${head.since}${head.wins || head.losses ? ` (${head.wins ?? 0}-${head.losses ?? 0})` : ''}` : 'none'}
           </p>
         </div>
       </div>

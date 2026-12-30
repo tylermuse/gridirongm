@@ -20,7 +20,14 @@ import { SCHEMA_VERSION, type LeagueState, type Recruit } from '@/../apps/bs-col
 const roster = rosterJson as unknown as RosterFile;
 const ME = 'bois';
 let league: LeagueState;
-beforeAll(() => { league = createLeague({ seed: 2026, userProgramId: ME, roster, now: 1_000 }); });
+beforeAll(() => {
+  league = createLeague({ seed: 2026, userProgramId: ME, roster, now: 1_000 });
+  // The staff may fill the board to its limit; these tests add prospects, so make room for a few.
+  for (const row of boardView(league).rows.slice(-4)) {
+    const result = recruitAction(league, { type: 'remove', recruitId: row.recruit.id });
+    if ('patch' in result) league = applyPatch(league, result.patch);
+  }
+});
 
 const act = (state: LeagueState, action: RecruitAction): LeagueState => {
   const result = recruitAction(state, action);
@@ -257,10 +264,12 @@ describe('auto-recruit', () => {
 
   it('a season on auto lands a class near where a CPU program at that level does', () => {
     let s = league;
-    let told = 0;
+    let told = 0, lost = 0, won = 0;
     for (let week = 1; week <= 14; week++) {
       s = applyPatch(s, simWeek(s)!.patch);
       told += userBoard(s).log.filter(e => e.week === week && e.text === 'Committed to you').length;
+      lost += userBoard(s).log.filter(e => e.week === week && e.text.startsWith('Flipped to') && !e.text.startsWith('Flipped to you')).length;
+      won += userBoard(s).log.filter(e => e.week === week && e.text.startsWith('Flipped to you')).length;
     }
     const classes = new Map<string, Recruit[]>();
     for (const r of s.recruits) if (r.committedTo) classes.set(r.committedTo, [...(classes.get(r.committedTo) ?? []), r]);
@@ -277,8 +286,8 @@ describe('auto-recruit', () => {
     // Nobody commits without an offer, or to a program that ran out of room.
     for (const r of s.recruits) if (r.committedTo) expect(r.considering.find(x => x.p === r.committedTo)?.o).toBe(1);
     for (const pf of programProfiles(s).values()) expect(pf.room).toBeGreaterThanOrEqual(0);
-    // The coach is told about every commitment on his board.
-    expect(told).toBe(classes.get(ME)!.length);
+    // The coach is told about every commitment on his board, and about every one he loses or wins by a flip.
+    expect(told - lost + won).toBe(classes.get(ME)!.length);
     expect(userBoard(s).log.length).toBeLessThanOrEqual(300);
   }, 120_000);
 });

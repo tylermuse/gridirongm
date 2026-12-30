@@ -176,7 +176,7 @@ describe('saving', () => {
     const core = (r: Recruit) => ({ ...r, considering: [], committedTo: null, flippedFrom: undefined });
     expect(state.recruits.map(core)).toEqual(cls.map(core));
     const t0 = performance.now();
-    for (let i = 0; i < 6; i++) { const s = advanceOffseason(state); if (!s) break; state = applyPatch(state, s.patch); }
+    for (let i = 0; i < 20; i++) { const s = advanceOffseason(state); if (!s) break; state = applyPatch(state, s.patch); }
     expect(state.meta.season).toBe(league.meta.season + 1);
     const old = new Set(cls.map(r => r.id));
     expect(state.recruits).toHaveLength(cls.length);
