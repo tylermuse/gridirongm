@@ -895,6 +895,9 @@ export const DEFAULT_LEAGUE_SETTINGS: LeagueSettings = {
 export interface LeagueState {
   /** Last PHOTO_BACKFILL_VERSION applied to this save (lib/data/photoBackfill). */
   photoBackfillVersion?: number;
+  /** Ratings at set ranks per position, at league start and this season: what salaries are priced against
+   *  (lib/engine/salary marketRating). Absent on saves from before 12/30 until their next season starts. */
+  marketScale?: import('@/lib/engine/salary').MarketScale | null;
   season: number;
   week: number;
   phase: 'preseason' | 'regular' | 'playoffs' | 'resigning' | 'draft' | 'freeAgency' | 'offseason';
