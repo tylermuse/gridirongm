@@ -1,18 +1,24 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
+import { MobileActionBar, type BarAction } from '@/components/shell/MobileActionBar';
 import { useLeagueStore } from '@/lib/store/leagueStore';
 import { lastOffseasonResult, nextOffseasonLabel } from '@/lib/league/offseason';
 import { nextPostseasonLabel } from '@/lib/league/postseason';
 import { REGULAR_SEASON_WEEKS } from '@/lib/league/types';
 
-/** Where the season stands, the next game, and the buttons that move it on. Shown at the top of every league page. */
-export function SeasonBar() {
+/**
+ * Where the season stands, the next game, and the buttons that move it on. Shown at the top of every league page.
+ * `hideActions` leaves the buttons out: on the live game, "Sim Week" would play the game being watched.
+ */
+export function SeasonBar({ hideActions = false }: { hideActions?: boolean }) {
   const league = useLeagueStore(s => s.league);
   const index = useLeagueStore(s => s.index);
   const sim = useLeagueStore(s => s.sim);
   const advance = useLeagueStore(s => s.advance);
   const simming = useLeagueStore(s => s.simming);
+  const [pressed, setPressed] = useState<string | null>(null);
   if (!league || !index) return null;
 
   const me = league.meta.userProgramId;
@@ -38,54 +44,83 @@ export function SeasonBar() {
   const offseason = nextOffseasonLabel(league.meta);
   const result = offseason ? lastOffseasonResult(league) : null;
   const preseason = league.meta.week === 0 && league.meta.phase === 'preseason';
-  let eyebrow = `Week ${nextWeek} of ${REGULAR_SEASON_WEEKS} · ${record}`;
-  let headline = nextText;
+  const gamesLeft = (index.gamesByProgram.get(me) ?? []).filter(g => !g.played && !g.kind).length;
+
+  // As BS Football's top bar: the phase on the left, a line of detail under it, the buttons on the right.
+  let phase = `Week ${nextWeek} · Regular Season`;
+  let phone = `Wk ${nextWeek}/${REGULAR_SEASON_WEEKS} · ${record}`;
+  let banner = `Week ${nextWeek} of ${REGULAR_SEASON_WEEKS} · Record: ${record} · ${gamesLeft} game${gamesLeft === 1 ? '' : 's'} remaining · Next: ${nextText}`;
   if (offseason) {
-    eyebrow = `${league.meta.season} offseason`;
-    headline = league.meta.phase === 'offseason' && champion ? `${name(champion)} are national champions` : `Next: ${offseason}`;
+    phase = `${league.meta.season} Offseason`;
+    phone = `Offseason · Next: ${offseason}`;
+    banner = league.meta.phase === 'offseason' && champion ? `${name(champion)} are national champions · Next: ${offseason}` : `Next: ${offseason}`;
   } else if (done) {
-    eyebrow = `Postseason · ${record}`;
-    headline = `Next: ${stage ?? 'the postseason'}`;
+    phase = 'Postseason';
+    phone = `Postseason · ${record}`;
+    banner = `Record: ${record} · Next: ${stage ?? 'the postseason'}`;
+  } else if (preseason && league.history.length > 0) {
+    banner += ' · A new season. Check your depth chart before week 1.';
+  } else if (lastText) {
+    banner += ` · ${lastText}`;
   }
 
-  const primary = 'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-lg shadow-blue-600/20 transition-all duration-150 hover:bg-blue-500 active:scale-95 disabled:pointer-events-none disabled:opacity-40';
-  const secondary = 'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[var(--surface-2)] px-3 py-1.5 text-xs font-semibold text-[var(--text)] transition-all duration-150 hover:bg-[var(--border)] active:scale-95 disabled:pointer-events-none disabled:opacity-40';
-  let detail = '';
-  if (offseason && league.meta.phase === 'offseason') detail = `Next: ${offseason}`;
-  else if (preseason && league.history.length > 0) detail = 'A new season. Check your depth chart before week 1.';
-  else if (lastText && !offseason) detail = lastText;
+  const busy = (key: string) => simming && pressed === key;
+  const run = (key: string, action: () => Promise<void>) => { setPressed(key); void action(); };
+  const spinner = <span aria-hidden="true" className="inline-block h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent" />;
+  const button = 'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-150 active:scale-95 disabled:pointer-events-none disabled:opacity-40';
+  const primary = `${button} bg-blue-600 text-white shadow-lg shadow-blue-600/20 hover:bg-blue-500`;
+  const secondary = `${button} bg-[var(--surface-2)] text-[var(--text)] hover:bg-[var(--border)]`;
+  const liveDot = <span aria-hidden="true" className="mr-1.5 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-white align-middle" />;
 
-  // Laid out as BS Football's top bar: where the season stands on the left, the buttons that move it on the right.
+  // Phones: the same buttons, main one last (blue, under the thumb), in the bar at the bottom of the screen.
+  const actions: BarAction[] = [];
+  if (!hideActions) {
+    if (!done && !offseason) {
+      if (next) actions.push({ key: 'live', label: <>{liveDot}Live</>, variant: 'live', href: '/league/live', grow: 0.7 });
+      actions.push(
+        { key: 'season', label: 'Sim Season', variant: 'outline', onClick: () => run('season', () => sim(true)), busy: busy('season'), disabled: simming },
+        { key: 'week', label: `Sim Wk ${nextWeek}`, variant: 'primary', onClick: () => run('week', () => sim()), busy: busy('week'), disabled: simming },
+      );
+    } else if (offseason) {
+      actions.push({ key: 'advance', label: 'Continue', variant: 'primary', onClick: () => run('advance', advance), busy: busy('advance'), disabled: simming });
+    } else if (stage) {
+      actions.push({ key: 'advance', label: 'Play next round', variant: 'primary', onClick: () => run('advance', advance), busy: busy('advance'), disabled: simming });
+    }
+  }
+
   return (
-    <header className="border-b border-[var(--border)] bg-[var(--surface)]">
-      <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3 py-2 md:px-6">
-        <div className="min-w-0 text-sm text-[var(--text-sec)]">
-          <p className="truncate">{eyebrow} · <span className="font-semibold text-[var(--text)]">{headline}</span></p>
-          {detail && <p className="hidden truncate text-xs sm:block">{detail}</p>}
-          {result && (
-            <p className="text-xs text-[var(--text)]" role="status" aria-live="polite">
-              {result.text}{' '}
-              <Link href={result.href} className="font-semibold text-blue-600 hover:underline">{result.link}</Link>
-            </p>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-1 md:gap-2">
-          {!done && !offseason && (
-            <>
-              {next && (
-                <Link href="/league/live" className={`${primary} !bg-red-600 !shadow-none hover:!bg-red-700`}>
-                  <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-white" aria-hidden="true" />
-                  Play live
-                </Link>
+    <>
+      {/* The live game owns a phone's whole screen, so the bar is desktop-only there. */}
+      <header className={`${hideActions ? 'hidden md:block' : ''} border-b border-[var(--border)] bg-[var(--surface)]`}>
+        <div className="flex h-9 items-center justify-between gap-2 px-3 sm:h-14 md:px-6">
+          <div className="flex min-w-0 items-center gap-2 text-sm text-[var(--text-sec)] sm:shrink-0">
+            <span className="truncate text-xs font-semibold sm:hidden">{phone}</span>
+            <span className="hidden sm:inline">{phase}</span>
+          </div>
+          {!hideActions && (
+            <div className="hidden min-w-0 flex-wrap items-center justify-end gap-1 sm:flex md:gap-2">
+              {!done && !offseason && (
+                <>
+                  {next && <Link href="/league/live" className={`${button} bg-red-600 text-white hover:bg-red-700`}>{liveDot}Watch Live</Link>}
+                  <button onClick={() => run('week', () => sim())} disabled={simming} aria-busy={busy('week') || undefined} className={primary}>{busy('week') && spinner}Sim Week {nextWeek}</button>
+                  <button onClick={() => run('season', () => sim(true))} disabled={simming} aria-busy={busy('season') || undefined} className={secondary}>{busy('season') && spinner}Sim Season</button>
+                </>
               )}
-              <button onClick={() => void sim()} disabled={simming} className={primary}>{simming ? 'Simulating…' : 'Sim week'}</button>
-              <button onClick={() => void sim(true)} disabled={simming} className={secondary}>Sim to end of season</button>
-            </>
+              {offseason && <button onClick={() => run('advance', advance)} disabled={simming} aria-busy={busy('advance') || undefined} className={primary}>{busy('advance') && spinner}Continue</button>}
+              {done && !offseason && stage && <button onClick={() => run('advance', advance)} disabled={simming} aria-busy={busy('advance') || undefined} className={primary}>{busy('advance') && spinner}Play next round</button>}
+            </div>
           )}
-          {offseason && <button onClick={() => void advance()} disabled={simming} className={primary}>{simming ? 'Working…' : 'Continue'}</button>}
-          {done && stage && <button onClick={() => void advance()} disabled={simming} className={primary}>{simming ? 'Simulating…' : 'Play next round'}</button>}
         </div>
-      </div>
-    </header>
+        <div className="hidden truncate border-t border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-xs text-[var(--text-sec)] sm:block md:px-6">{banner}</div>
+        {result && (
+          <p className="border-t border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-xs text-[var(--text)] md:px-6" role="status" aria-live="polite">
+            {result.text}{' '}
+            <Link href={result.href} className="font-semibold text-blue-600 hover:underline">{result.link}</Link>
+          </p>
+        )}
+      </header>
+
+      <MobileActionBar actions={actions} />
+    </>
   );
 }

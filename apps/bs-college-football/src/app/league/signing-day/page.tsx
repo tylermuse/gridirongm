@@ -86,7 +86,7 @@ export default function SigningDayPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="mb-1 text-2xl font-black font-display tracking-tight leading-tight">Signing day</h1>
+        <h1 className="mb-1 text-2xl font-black font-display tracking-tight leading-tight">Signing Day</h1>
         <p className="text-sm text-[var(--text-sec)]">
           Commitments are only promises until signing day, in the offseason after the playoff. Then every prospect signs: most where they committed, a few somewhere else.
         </p>

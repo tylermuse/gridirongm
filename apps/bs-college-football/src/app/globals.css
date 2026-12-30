@@ -50,6 +50,9 @@ html, body {
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
+/* The phone action bar clears the home indicator. */
+.action-bar-safe-bottom { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
+
 /* Sticky first column for wide tables on phones. */
 .sticky-col th:first-child,
 .sticky-col td:first-child {

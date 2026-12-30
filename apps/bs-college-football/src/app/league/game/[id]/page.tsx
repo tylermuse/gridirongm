@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import type { PlayerStats } from '@bs/sport-football/types';
-import { Badge, ProgramLink, border, card } from '@/components/league/parts';
+import { Badge, Panel, ProgramLink, border, card } from '@/components/league/parts';
 import { useLeague, type LeagueView } from '@/lib/store/leagueStore';
 import type { BoxScore, GameTeamLine, Program } from '@/lib/league/types';
 
@@ -24,20 +24,20 @@ const TABLES: { title: string; has: (s: Line) => boolean; sort: (s: Line) => num
 
 function TeamTotals({ index, program, line }: { index: LeagueView; program: Program; line: GameTeamLine }) {
   return (
-    <div className={`${card} p-4 text-sm`} style={border}>
-      <h3 className="font-bold">{program.school}</h3>
-      <p className="mt-1 text-[var(--text-sec)]">{line.passYards} passing yards · {line.rushYards} rushing yards · {line.interceptions} interceptions thrown</p>
-      <ul className="mt-2 space-y-1">
+    <div className="text-sm">
+      <h3 className="text-xs font-bold text-[var(--text-sec)]">{program.abbreviation}</h3>
+      <ul className="mt-1.5 space-y-1">
         {line.leaders.map(([id, kind, yards, tds]) => {
           const p = index.players.get(id);
           return (
             <li key={kind}>
-              {p ? <Link href={`/league/player/${id}`} className="font-semibold hover:underline">{p.firstName} {p.lastName}</Link> : 'A former player'}
-              <span className="text-[var(--text-sec)]"> · {yards} {KIND[kind]} yards{tds ? `, ${tds} TD` : ''}</span>
+              {p ? <Link href={`/league/player/${id}`} className="font-semibold hover:text-blue-600">{p.firstName[0]}. {p.lastName}</Link> : 'A former player'}
+              <span className="text-xs text-[var(--text-sec)]"> {p?.position} · {yards} {KIND[kind]} yards{tds ? `, ${tds} TD` : ''}</span>
             </li>
           );
         })}
       </ul>
+      <p className="mt-2 text-xs text-[var(--text-sec)]">{line.passYards} passing yards · {line.rushYards} rushing yards · {line.interceptions} interceptions thrown</p>
     </div>
   );
 }
@@ -89,28 +89,34 @@ export default function GamePage() {
   const home = index.programs.get(game.homeId)!, away = index.programs.get(game.awayId)!;
   const box = index.league.boxScores.find(b => b.id === game.id);
   const side = (p: Program, score: number) => (
-    <div className="flex items-center gap-3">
+    <div className="flex w-28 flex-col items-center gap-1 text-center sm:w-40">
       <Badge program={p} size={44} />
-      <ProgramLink program={p} className="min-w-0 flex-1 truncate text-lg font-bold" />
-      {game.played && <span className="text-3xl font-extrabold tabular-nums">{score}</span>}
+      {game.played && <span className="text-3xl font-black leading-none tabular-nums sm:text-4xl">{score}</span>}
+      <ProgramLink program={p} className="max-w-full truncate text-xs font-bold text-[var(--text-sec)]" />
     </div>
   );
   return (
-    <div className="space-y-6">
-      <section className={`${card} space-y-3 p-5`} style={border}>
-        <p className="text-xs font-bold uppercase tracking-wide text-[var(--text-sec)]">
-          {game.kind ? game.label : `Week ${game.week} · ${game.conference ? 'Conference game' : 'Non-conference game'}`} · {game.played ? 'Final' : 'Not played yet'}
+    <div className="mx-auto max-w-4xl space-y-4">
+      <Panel className="text-center">
+        <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--text-sec)]">{game.played ? 'Final' : 'Not played yet'}</p>
+        <div className="mt-2 flex items-center justify-center gap-4 sm:gap-8">
+          {side(away, game.awayScore)}
+          <span className="text-2xl font-black text-[var(--text-sec)]" aria-hidden="true">{game.played ? '\u2014' : '@'}</span>
+          {side(home, game.homeScore)}
+        </div>
+        <p className="mt-3 text-xs text-[var(--text-sec)]">
+          {game.kind ? game.label : `Week ${game.week} · ${game.conference ? 'Conference game' : 'Non-conference game'}`} · {game.neutral ? 'Neutral site' : `At ${home.school}`}
         </p>
-        {side(away, game.awayScore)}
-        {side(home, game.homeScore)}
-        <p className="text-xs text-[var(--text-sec)]">{game.neutral ? 'Neutral site' : `At ${home.school}`}</p>
-      </section>
+      </Panel>
 
       {game.played && game.home && game.away && (
-        <section className="grid gap-3 sm:grid-cols-2">
-          <TeamTotals index={index} program={away} line={game.away} />
-          <TeamTotals index={index} program={home} line={game.home} />
-        </section>
+        <Panel>
+          <h2 className="mb-3 text-xs font-bold uppercase tracking-widest">Key Performers</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TeamTotals index={index} program={away} line={game.away} />
+            <TeamTotals index={index} program={home} line={game.home} />
+          </div>
+        </Panel>
       )}
 
       {box ? (
@@ -128,7 +134,7 @@ export default function GamePage() {
               ))}
             </ul>
           </section>
-          <section className="grid gap-6 lg:grid-cols-2">
+          <section className="grid gap-6 md:grid-cols-2">
             <PlayerTables index={index} program={away} box={box} />
             <PlayerTables index={index} program={home} box={box} />
           </section>
@@ -136,6 +142,9 @@ export default function GamePage() {
       ) : game.played ? (
         <p className="text-sm text-[var(--text-sec)]">Full box scores are kept for your own games. Other games keep the score, team totals and leaders shown above.</p>
       ) : null}
+      <div className="flex justify-center">
+        <Link href="/league" className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700">Back to Dashboard</Link>
+      </div>
     </div>
   );
 }

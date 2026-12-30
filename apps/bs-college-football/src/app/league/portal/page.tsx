@@ -52,7 +52,7 @@ export default function PortalPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="mb-1 text-2xl font-black font-display tracking-tight leading-tight">Transfer portal</h1>
+        <h1 className="mb-1 text-2xl font-black font-display tracking-tight leading-tight">Transfer Portal</h1>
         <p className="text-sm text-[var(--text-sec)]">
           For ten days after the season, players who want out can change schools. Unlike high school prospects, you can see exactly how good they are.
           Offer the ones you want; each picks the offer he likes best on the day he makes up his mind.
