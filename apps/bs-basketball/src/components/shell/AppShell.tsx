@@ -206,7 +206,8 @@ function LeagueShell({ league, pathname, children }: { league: League; pathname:
       {momentsEnabled() && <MomentQueue />}
       <WhatsNew />
       {/* Marcus & Tony call-in on every in-game screen; replaces the feedback bubble. */}
-      <Booth />
+      {/* Not on the Premium page, where the bubble covered the plan cards. */}
+      {pathname !== '/pricing' && <Booth />}
       <GameSounds />
       <ErrorBanner />
     </div>

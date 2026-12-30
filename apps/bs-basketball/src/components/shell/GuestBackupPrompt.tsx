@@ -104,7 +104,7 @@ function Banner({ children }: { children: ReactNode }) {
   return (
     <div
       role="status"
-      className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 border-b text-sm"
+      className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4 px-4 py-2 border-b text-sm"
       style={{ background: 'color-mix(in srgb, var(--accent) 8%, transparent)', borderColor: 'color-mix(in srgb, var(--accent) 25%, transparent)' }}
     >
       {children}
@@ -139,9 +139,11 @@ export function GuestBackupPrompt({ league }: { league: BasketballLeagueState })
   const shownTracked = useRef(false);
 
   const signedIn = !loading && !!user;
+  // The Premium page has its own ask; don't stack a second one on top of it.
+  const onPricing = pathname === '/pricing';
   // Spectator leagues have no team to lose; leave them alone.
   const moment =
-    !loading && !user && !!userTeam && authConfigured && !dismissed
+    !loading && !user && !!userTeam && authConfigured && !dismissed && !onPricing
       ? guestPromptMoment(guest, { seasonsCompleted })
       : null;
   // Stay out of the way of a box score being read.
@@ -223,7 +225,7 @@ export function GuestBackupPrompt({ league }: { league: BasketballLeagueState })
       {outcome !== null && (
         <button
           onClick={() => setDismissed(true)}
-          className="rounded-lg px-2 py-1.5 text-xs font-semibold text-[var(--text-sec)] hover:text-[var(--text)] transition-colors shrink-0"
+          className="rounded-lg px-2 py-1.5 text-xs font-semibold text-[var(--text-sec)] hover:text-[var(--text)] transition-colors shrink-0 self-start sm:self-auto"
         >
           Got it
         </button>
