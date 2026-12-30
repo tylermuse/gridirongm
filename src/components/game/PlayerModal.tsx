@@ -498,7 +498,7 @@ export function PlayerModal({ playerId, onClose }: PlayerModalProps) {
                     // Same ask the store enforces in extendPlayer (awards, cap growth, extension premium).
                     const askingSalary = userTeam
                       ? computeExtensionAskingSalary(player, userTeam, ci, season).salary
-                      : Math.round(estimateSalary(player.ratings.overall, player.position, player.age, player.potential, ci) * 1.10 * 10) / 10;
+                      : Math.round(estimateSalary(player.ratings.overall, player.position, player.age, player.potential, ci, player.subPosition) * 1.10 * 10) / 10;
                     const neg = initNegotiation(player, askingSalary, 'extension' as 'resigning');
                     setExtensionNeg(neg);
                     setExtOfferSalary(neg.askingSalary);

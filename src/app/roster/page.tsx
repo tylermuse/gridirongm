@@ -1846,7 +1846,7 @@ export default function RosterPage() {
                       const ut = teams.find(t => t.id === userTeamId);
                       setExtendSalary(ut
                         ? computeExtensionAskingSalary(p, ut, capInflationFactor(ut.salaryCap), season).salary
-                        : Math.round(estimateSalary(p.ratings.overall, p.position, p.age, p.potential) * 10) / 10);
+                        : Math.round(estimateSalary(p.ratings.overall, p.position, p.age, p.potential, 1, p.subPosition) * 10) / 10);
                     }
                     setExtendYears(Math.min(5, Math.max(2, p.age >= 30 ? 2 : 4)));
                     setActionMenu(null);
@@ -2220,7 +2220,7 @@ export default function RosterPage() {
         // He won't take less than his extension ask (store.extendPlayer enforces it), so the slider starts there.
         const askingSalary = userTeam
           ? computeExtensionAskingSalary(p, userTeam, capInflationFactor(userTeam.salaryCap), season).salary
-          : Math.round(estimateSalary(p.ratings.overall, p.position, p.age, p.potential) * 10) / 10;
+          : Math.round(estimateSalary(p.ratings.overall, p.position, p.age, p.potential, 1, p.subPosition) * 10) / 10;
         const totalCost = Math.round(extendSalary * extendYears * 10) / 10;
         const canAfford = extendSalary <= capSpace + p.contract.salary;
 
