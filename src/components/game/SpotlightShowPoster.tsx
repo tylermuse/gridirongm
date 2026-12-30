@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { EPISODE_PACK } from '@bs/core/billing';
 import Link from 'next/link';
 import { formatRecord, type Team } from '@/types';
@@ -79,13 +79,25 @@ export function SpotlightShowPoster({
   }
 
   function onClipEnded() {
-    if (clip + 1 < TEASER.length) {
-      setClip(clip + 1);
-      requestAnimationFrame(() => videoRef.current?.play().catch(() => setTeaser('done')));
-    } else {
-      setTeaser('done');
-    }
+    if (clip + 1 < TEASER.length) setClip(clip + 1);
+    else setTeaser('done');
   }
+
+  // Clip 2+ plays on the SAME <video> element the user's tap started. A
+  // `key={src}` remount makes a brand-new element whose play() some browsers
+  // block outside a tap, which froze the teaser before the Premium card.
+  // A watchdog covers a stalled load. (Same fix as BS Hoops.)
+  useEffect(() => {
+    if (clip === 0 || teaser !== 'playing') return;
+    const v = videoRef.current;
+    if (!v) return;
+    v.load();
+    v.play().catch(() => setTeaser('done'));
+    const watchdog = window.setTimeout(() => { if (v.paused || v.readyState < 2) setTeaser('done'); }, 4000);
+    const started = () => window.clearTimeout(watchdog);
+    v.addEventListener('playing', started);
+    return () => { window.clearTimeout(watchdog); v.removeEventListener('playing', started); };
+  }, [clip, teaser]);
 
   const record = formatRecord(team.record);
   const busy = player === 'loading' || (!gated && !exhausted && !ready && access === 'ready');
@@ -98,7 +110,6 @@ export function SpotlightShowPoster({
       ) : (
         <video
           ref={videoRef}
-          key={TEASER[clip]}
           src={TEASER[clip]}
           playsInline
           preload="auto"
