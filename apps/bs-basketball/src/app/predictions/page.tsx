@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { SITE } from '@/lib/content/rosters2026';
 import { getNbaOdds, type NbaOdds, type NbaTeamOdds } from '@/lib/predictions/nbaOdds';
 import { ARTICLE_PROSE, Breadcrumbs, ContentFrame, JsonLd, PlayCta, breadcrumbJsonLd } from '@/components/content/ContentBits';
+import { SHARE_IMAGE } from '@/lib/content/shareImage';
 
 /**
  * /predictions — NBA play-in, playoff and title odds from BS Hoops' season
@@ -31,7 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description,
     keywords: ['nba playoff odds', 'nba play-in odds', 'nba championship odds', 'nba finals odds', 'nba playoff predictions', `nba playoff odds ${odds.season}`, 'nba season simulator'],
     alternates: { canonical: URL },
-    openGraph: { title, description, url: URL },
+    openGraph: { title, description, url: URL, images: [SHARE_IMAGE] },
   };
 }
 
@@ -83,7 +84,7 @@ function ConferenceTable({ conference, teams }: { conference: string; teams: Nba
             {rows.map((t, i) => (
               <tr key={t.abbrev} className={`border-t border-[var(--border)] ${i === 6 || i === 10 ? 'border-t-2 border-t-[var(--text-sec)]/40' : ''}`}>
                 <td className="px-3 py-2.5 sticky left-0 bg-[var(--surface)]" style={{ boxShadow: `inset 4px 0 0 ${t.color}` }}>
-                  <Link href={`/rosters/2026/${t.slug}`} prefetch={false} className="font-bold whitespace-nowrap hover:underline">
+                  <Link href={`/predictions/${t.slug}`} prefetch={false} className="font-bold whitespace-nowrap hover:underline">
                     <span className="sm:hidden">{t.abbrev}</span><span className="hidden sm:inline">{t.city}</span>
                   </Link>
                   <div className="text-xs text-[var(--text-sec)] whitespace-nowrap">{t.record}<span className="hidden sm:inline"> · {t.division}</span></div>
@@ -100,7 +101,7 @@ function ConferenceTable({ conference, teams }: { conference: string; teams: Nba
           </tbody>
         </table>
       </div>
-      <p className="mt-2 text-xs text-[var(--text-sec)]">Sorted by projected wins. Lines mark the top-6 and play-in cutoffs. Tap a team for its full roster.</p>
+      <p className="mt-2 text-xs text-[var(--text-sec)]">Sorted by projected wins. Lines mark the top-6 and play-in cutoffs. Tap a team for its own odds page.</p>
     </section>
   );
 }
@@ -148,7 +149,7 @@ export default async function PredictionsPage() {
           {favorites.map((t, i) => (
             <Link
               key={t.abbrev}
-              href={`/rosters/2026/${t.slug}`}
+              href={`/predictions/${t.slug}`}
               className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 hover:border-[var(--accent)] transition-colors"
               style={{ borderTop: `4px solid ${t.color}` }}
             >
@@ -163,6 +164,24 @@ export default async function PredictionsPage() {
 
       <ConferenceTable conference="East" teams={east} />
       <ConferenceTable conference="West" teams={west} />
+
+      <section className="mt-10">
+        <h2 className="text-2xl font-black mb-3" style={{ fontFamily: 'var(--font-display)' }}>Playoff chances by team</h2>
+        <div className="grid gap-2 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+          {[...odds.teams].sort((a, b) => a.city.localeCompare(b.city) || a.name.localeCompare(b.name)).map(t => (
+            <Link
+              key={t.abbrev}
+              href={`/predictions/${t.slug}`}
+              prefetch={false}
+              className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 hover:border-[var(--accent)] transition-colors"
+            >
+              <span className="block text-xs text-[var(--text-sec)]">{t.city}</span>
+              <span className="block font-bold">{t.name} playoff chances</span>
+              <span className="block text-xs text-[var(--text-sec)] tabular-nums">{pct(t.playoffs)} · {t.record}</span>
+            </Link>
+          ))}
+        </div>
+      </section>
 
       <PlayCta
         title="Think your team deserves better odds?"
@@ -205,7 +224,8 @@ export default async function PredictionsPage() {
         <h3>What&apos;s the difference between playoff odds and play-in odds?</h3>
         <p>
           Play-in odds are the chance a team finishes 7th through 10th in its conference. Playoff odds are the chance it reaches the
-          first round at all: either a top-six finish, or winning its way through the play-in.
+          first round at all: either a top-six finish, or winning its way through the play-in. Our{' '}
+          <Link href="/glossary/play-in-tournament">play-in tournament explainer</Link> covers the format.
         </p>
         <h3>How often are the odds updated?</h3>
         <p>Every Monday morning, with every result through Sunday night.</p>

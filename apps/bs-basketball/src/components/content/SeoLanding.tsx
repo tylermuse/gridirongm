@@ -10,6 +10,7 @@ import {
   PlayCta,
   breadcrumbJsonLd,
 } from '@/components/content/ContentBits';
+import { SHARE_IMAGE } from '@/lib/content/shareImage';
 
 /**
  * Shared renderer for the programmatic SEO landing pages (/vs, /alternatives,
@@ -42,8 +43,8 @@ export function seoMetadata(section: Section, slug: string): Metadata {
     description: page.metaDescription,
     keywords: page.keywords,
     alternates: { canonical: url },
-    openGraph: { title: page.seoTitle, description: page.metaDescription, url, siteName: 'BS Hoops' },
-    twitter: { card: 'summary_large_image', title: page.seoTitle, description: page.metaDescription },
+    openGraph: { title: page.seoTitle, description: page.metaDescription, url, siteName: 'BS Hoops', images: [SHARE_IMAGE] },
+    twitter: { card: 'summary_large_image', title: page.seoTitle, description: page.metaDescription, images: [SHARE_IMAGE] },
   };
 }
 

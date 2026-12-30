@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
+import { SHARE_IMAGE } from '@/lib/content/shareImage';
 import { getNflOdds, type NflOdds, type NflTeamOdds } from '@/lib/predictions/nflOdds';
 import { teamSlug } from '@/lib/mockDraft/engine';
 import { getMockDraftData } from '@/lib/mockDraft/serverData';
@@ -31,7 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description,
     keywords: ['nfl playoff odds', 'nfl playoff chances', 'super bowl odds', `nfl playoff odds week ${odds.week}`, 'nfl playoff predictions', 'nfl season simulator'],
     alternates: { canonical: URL },
-    openGraph: { title, description, url: URL },
+    openGraph: { title, description, url: URL, images: [SHARE_IMAGE] },
   };
 }
 

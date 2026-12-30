@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
+import { SHARE_IMAGE } from '@/lib/content/shareImage';
 import ReferenceChrome from '@/components/reference/ReferenceChrome';
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import { teamSlug } from '@/lib/mockDraft/engine';
@@ -112,8 +113,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     title,
     description,
     alternates: { canonical: url },
-    openGraph: { title, description, url, type: 'profile' },
-    twitter: { card: 'summary', title, description },
+    openGraph: { title, description, url, type: 'profile', images: [SHARE_IMAGE] },
+    twitter: { card: 'summary_large_image', title, description, images: [SHARE_IMAGE] },
     robots: isIndexablePlayer(p) ? undefined : { index: false, follow: true },
   };
 }

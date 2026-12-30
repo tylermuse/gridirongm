@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { CATEGORY_LABELS, formatPostDate, getPublishedPosts } from '@/lib/content/posts';
 import { Breadcrumbs, ContentFrame, JsonLd, breadcrumbJsonLd } from '@/components/content/ContentBits';
+import { SHARE_IMAGE } from '@/lib/content/shareImage';
 
 const SITE = 'https://www.bs-basketball.com';
 
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
   title: 'Basketball GM Strategy Blog',
   description: DESCRIPTION,
   alternates: { canonical: `${SITE}/blog` },
-  openGraph: { title: 'BS Hoops Strategy Blog', description: DESCRIPTION, url: `${SITE}/blog`, type: 'website' },
+  openGraph: { title: 'BS Hoops Strategy Blog', description: DESCRIPTION, url: `${SITE}/blog`, type: 'website', images: [SHARE_IMAGE] },
 };
 
 export default function BlogIndex() {
