@@ -10,6 +10,7 @@
  * The index is rebuilt whenever the league changes. Pages read players and
  * programs through it and never scan all 11,730 players while rendering.
  */
+import { scheduleLeaguePush } from '../league/cloud';
 import { useMemo } from 'react';
 import { create } from 'zustand';
 import { saveChanges } from '../league/db';
@@ -17,7 +18,7 @@ import { applyPatch } from '../league/patch';
 import { advanceOffseason } from '../league/offseason';
 import { advancePostseason } from '../league/postseason';
 import { loadCurrentLeague } from '../league/session';
-import { simWeek } from '../league/simWeek';
+import { simWeek, type PlayedLive } from '../league/simWeek';
 import type { CollegePlayer, Game, LeaguePatch, LeagueState, PlayerSeasonStats, Program, Standing } from '../league/types';
 
 export interface LeagueIndex {
@@ -73,6 +74,8 @@ interface LeagueStore {
   simming: boolean;
   /** Play one week, or every remaining week of the regular season. Each week is saved before the next starts. */
   sim: (toEnd?: boolean) => Promise<void>;
+  /** Record a game the player played live, and play the rest of that week. Rejects if the save fails. */
+  playLive: (outcome: PlayedLive) => Promise<void>;
   /** Play the next stage of the postseason, or run the next step of the offseason. */
   advance: () => Promise<void>;
   /** Forget the open league (after it is deleted or another is opened). */
@@ -110,6 +113,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     }
     const next = applyPatch(league, stamped);
     set({ league: next, index: buildIndex(next), error: null });
+    scheduleLeaguePush(next);
   },
 
   sim: async (toEnd = false) => {
@@ -125,6 +129,21 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
       }
     } catch {
       // commit has already put the message on screen; stop here with the last saved week showing.
+    } finally {
+      set({ simming: false });
+    }
+  },
+
+  playLive: async (outcome) => {
+    const league = get().league;
+    if (get().simming || !league) return;
+    set({ simming: true });
+    try {
+      const next = league.games.find(g => g.id === outcome.gameId);
+      // The week moved on under the live game (simmed from another tab): recording it now would replay a played game.
+      if (!next || next.played || next.season !== league.meta.season || next.week !== league.meta.week + 1) throw new Error('That game has already been played.');
+      const result = simWeek(league, undefined, outcome);
+      if (result) await get().commit(result.patch);
     } finally {
       set({ simming: false });
     }
