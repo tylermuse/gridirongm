@@ -12,6 +12,8 @@ import { dressedRoster } from '@/lib/league/simWeek';
 import type { LeagueState } from '@/lib/league/types';
 import { HighlightReel } from './HighlightReel';
 
+const NO_CLIPS: never[] = [];
+
 /**
  * Team Spotlight on the Dashboard: this week's show with Marcus Cole and Tony
  * Blaze, the hosts of BS Football's and BS Hoops' shows.
@@ -360,14 +362,21 @@ export function TeamSpotlight({ league }: { league: LeagueState }) {
     const byId = new Map(league.players.map(p => [p.id, p]));
     return { home, away, homePlayers: dressedRoster(home, byId).players, awayPlayers: dressedRoster(away, byId).players };
   }, [gameGraphic, league.programs, league.players]);
-  // As many replays as fit in what is left of the topic after its first line.
-  const reel = useMemo(() => {
+  // What the replays follow in this block. When the writer said which score a
+  // line is about, each of those lines gets that score's replay ("cues", one
+  // list per line). An episode written before that (or one whose writer named
+  // none) gets a reel instead: as many replays as fit after the first line.
+  const replays = useMemo(() => {
     const lines = block?.lines ?? [];
     const g = block && block.topic >= 0 ? (playing?.graphics ?? [])[block.topic] : undefined;
-    if (!g?.clips?.length || lines.length < 2) return [];
+    if (!g?.clips?.length || lines.length < 2) return null;
+    const cues = lines.map((l, i) => { const c = i > 0 && l.play ? g.clips!.find(x => x.n === l.play) : undefined; return c ? [c] : null; });
+    if (cues.some(Boolean)) return { cues, reel: null };
     const end = lines[lines.length - 1].start + lines[lines.length - 1].duration;
-    return pickClips(g.clips, Math.max(1, (end - lines[1].start) / CLIP_SECONDS));
+    return { cues: null, reel: pickClips(g.clips, Math.max(1, (end - lines[1].start) / CLIP_SECONDS)) };
   }, [block, playing]);
+  // A replay that outlasts its line runs on into the next one, unless that line has a score of its own.
+  const reelClips = !replays ? NO_CLIPS : replays.reel ?? replays.cues?.[line] ?? (line > 0 ? replays.cues?.[line - 1] : null) ?? NO_CLIPS;
 
   // The picture and the words under it come into view together when the show starts.
   const isOpen = at.kind !== 'idle';
@@ -483,7 +492,7 @@ export function TeamSpotlight({ league }: { league: LeagueState }) {
             )}
           </div>
           {/* The game's scores in 3D. Loaded with the show, so it is ready by the time the hosts reach the game. */}
-          {open && sides && <HighlightReel clips={reel} run={at.kind === 'block' && reel.length > 0 && line >= 1} paused={paused} {...sides} />}
+          {open && sides && <HighlightReel clips={reelClips} run={at.kind === 'block' && reelClips.length > 0 && line >= 1} paused={paused} {...sides} />}
           {/* The recorded welcome and sign-offs. */}
           <video ref={videoRef} src={SHOW_CLIPS.intro.src} playsInline preload="metadata" onTimeUpdate={onClipTime} onEnded={onClipEnd}
             className={`absolute inset-0 h-full w-full object-cover ${at.kind === 'clip' ? '' : 'hidden'}`} />
