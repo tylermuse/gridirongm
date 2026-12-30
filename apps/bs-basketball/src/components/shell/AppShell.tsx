@@ -101,13 +101,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   return <LeagueShell league={league} pathname={pathname}>{children}</LeagueShell>;
 }
 
-/** Routes that only make sense with a league loaded (content/marketing pages excluded). */
+/** Routes that only make sense with a league loaded (content/marketing pages excluded).
+ *  A route listed here is server-rendered as the loading screen, so a public
+ *  page must never be on it: /predictions was, and its static HTML had no
+ *  heading, odds or structured data for crawlers that do not run scripts. */
 const GAME_ROUTE_PREFIXES = [
   '/roster', '/re-sign', '/standings', '/stats', '/players', '/power-rankings', '/gm-rankings',
   '/playoffs', '/news', '/show', '/buzz', '/staff', '/finances', '/draft', '/free-agency',
   '/trade', '/transactions', '/awards', '/award-race', '/recap', '/history', '/settings',
   '/team/', '/player/', '/game/', '/coach/', '/compare', '/expansion', '/league', '/schedule',
-  '/draft-preview', '/draft-recap', '/predictions', '/all-star',
+  '/draft-preview', '/draft-recap', '/all-star',
 ];
 
 function isGameRoute(pathname: string): boolean {

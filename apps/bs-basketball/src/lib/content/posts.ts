@@ -382,6 +382,7 @@ export const blogPosts: BlogPost[] = [
 </tbody>
 </table>
 <p>Use protections when you are trading your own pick and are not sure how good you will be. A top-3 protection costs you only 9% of the pick's value but removes the nightmare scenario of handing a rival the #1 pick. Lottery protection, on the other hand, nearly halves the value; the AI will want a lot more for it.</p>
+<p>New to the terms? <a href="/glossary/pick-protections">NBA pick protections explained</a> covers what "top-10 protected", "lottery protected" and "conveys" mean. To test a protected-pick deal without starting a league, use the free <a href="/trade-machine">NBA trade machine</a>.</p>
 
 <h2>How the AI decides</h2>
 <p>A team accepts when its net value (incoming minus outgoing PTS) is no worse than a tolerance of the larger of 150 PTS or 12% of what it is giving up. That tolerance is then tilted by the team's disposition:</p>

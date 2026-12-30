@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { CAP_TIER_LABEL, SITE, getLeague2026, money, type RosterTeam } from '@/lib/content/rosters2026';
 import { Breadcrumbs, ContentFrame, JsonLd, PlayCta, breadcrumbJsonLd } from '@/components/content/ContentBits';
+import { SHARE_IMAGE } from '@/lib/content/shareImage';
 
 export const dynamic = 'force-static';
 
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
   title: '2026-27 Basketball Rosters, Payrolls & Ratings — All 30 Teams',
   description: DESCRIPTION,
   alternates: { canonical: `${SITE}/rosters/2026` },
-  openGraph: { title: '2026-27 Basketball Rosters — All 30 Teams', description: DESCRIPTION, url: `${SITE}/rosters/2026` },
+  openGraph: { title: '2026-27 Basketball Rosters — All 30 Teams', description: DESCRIPTION, url: `${SITE}/rosters/2026`, images: [SHARE_IMAGE] },
 };
 
 export default function Rosters2026Page() {
