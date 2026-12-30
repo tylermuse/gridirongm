@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { SITE, getLeague2026, money, type RosterPlayer, type RosterTeam } from '@/lib/content/rosters2026';
 import { Breadcrumbs, ContentFrame, JsonLd, PlayCta, breadcrumbJsonLd } from '@/components/content/ContentBits';
+import { SHARE_IMAGE } from '@/lib/content/shareImage';
 
 /**
  * /player-tiers — public tier pyramid of the 2026-27 player pool, built at
@@ -19,7 +20,7 @@ export const metadata: Metadata = {
   description: DESCRIPTION,
   keywords: ['nba player tiers 2026', 'nba tier list', 'best nba players 2026-27', 'nba player rankings', 'basketball gm ratings'],
   alternates: { canonical: `${SITE}/player-tiers` },
-  openGraph: { title: '2026-27 Basketball Player Tiers — The Top 60 Pyramid', description: DESCRIPTION, url: `${SITE}/player-tiers` },
+  openGraph: { title: '2026-27 Basketball Player Tiers — The Top 60 Pyramid', description: DESCRIPTION, url: `${SITE}/player-tiers`, images: [SHARE_IMAGE] },
 };
 
 /** Rank-based tiers, top to bottom. Sizes sum to 60. */

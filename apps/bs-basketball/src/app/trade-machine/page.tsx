@@ -5,6 +5,7 @@ import { Breadcrumbs, ContentFrame, JsonLd, breadcrumbJsonLd } from '@/component
 import { getTradeMachineData } from '@/lib/tradeMachine/server';
 import { money } from '@/lib/tradeMachine/types';
 import { TradeMachine } from './TradeMachine';
+import { SHARE_IMAGE } from '@/lib/content/shareImage';
 
 // Rebuilt with each deploy; the weekly roster refresh ships as a deploy.
 export const dynamic = 'force-static';
@@ -17,7 +18,7 @@ export const metadata: Metadata = {
   title: { absolute: 'NBA Trade Machine 2026-27 — Salary Matching & AI Verdicts | BS Hoops' },
   description: DESCRIPTION,
   alternates: { canonical: URL },
-  openGraph: { title: 'NBA Trade Machine 2026-27', description: DESCRIPTION, url: URL },
+  openGraph: { title: 'NBA Trade Machine 2026-27', description: DESCRIPTION, url: URL, images: [SHARE_IMAGE] },
 };
 
 const FAQ: [string, string][] = [
@@ -77,6 +78,8 @@ export default function TradeMachinePage() {
             ))}
           </dl>
           <Link href="/glossary/nba-salary-cap-aprons" className="inline-block mt-3 text-sm font-semibold text-[var(--accent)] hover:underline">How the aprons work →</Link>
+          <Link href="/glossary/pick-protections" className="block mt-1 text-sm font-semibold text-[var(--accent)] hover:underline">How pick protections work →</Link>
+          <Link href="/best/nba-trade-machines" className="block mt-1 text-sm font-semibold text-[var(--accent)] hover:underline">NBA trade machines compared →</Link>
         </div>
       </section>
 
