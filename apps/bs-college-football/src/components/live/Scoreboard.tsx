@@ -32,7 +32,7 @@ export function Scoreboard({ home, away, at, final, live, lastPlay }: { home: Pr
   const offense = at?.possession === 'home' ? home : away, defense = at?.possession === 'home' ? away : home;
   const showDown = !!at && !final && at.down >= 1 && at.down <= 4;
   const dot = (p: Program, on: boolean) => on && !final && <span aria-label="has the ball" title="Has the ball" className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: ink(p) }} />;
-  const score = (p: Program, n: number) => <span className="text-2xl font-black tabular-nums" style={{ color: ink(p) }}>{n}</span>;
+  const score = (p: Program, n: number) => <span className="team-color-text text-2xl font-black tabular-nums" style={{ color: ink(p) }}>{n}</span>;
   const name = (p: Program) => <span className="hidden min-w-0 truncate text-sm font-bold sm:inline">{p.school}</span>;
   return (
     <div>

@@ -47,6 +47,7 @@ const NAV_SECTIONS: { label: string; items: { href: string; label: string; icon:
     label: 'Other',
     items: [
       { href: '/league/offseason', label: 'Offseason', icon: '🗓️' },
+      { href: '/league/settings', label: 'Settings', icon: '⚙️' },
     ],
   },
 ];
