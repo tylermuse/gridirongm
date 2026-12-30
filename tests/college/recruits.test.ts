@@ -83,7 +83,7 @@ describe('a recruiting class', () => {
     }
     // No two prospects in a hundred want exactly the same things.
     expect(new Set(cls.slice(0, 100).map(r => r.priorities.join())).size).toBeGreaterThan(95);
-    expect(cls.every(r => r.considering.length === 0 && r.committedTo === null)).toBe(true);
+    expect(cls.every(r => r.committedTo === null)).toBe(true);
   });
 
   it("rebuilds a recruit's full ratings from the seed and his id", () => {
@@ -172,9 +172,11 @@ describe('saving', () => {
     let state = league;
     for (;;) { const r = simWeek(state); if (!r) break; state = applyPatch(state, r.patch); }
     for (let i = 0; i < 10; i++) { const s = advancePostseason(state); if (!s) break; state = applyPatch(state, s.patch); }
-    expect(state.recruits).toEqual(cls);                    // untouched all season
+    // Recruiting changes who is after a prospect, never the prospect himself.
+    const core = (r: Recruit) => ({ ...r, considering: [], committedTo: null, flippedFrom: undefined });
+    expect(state.recruits.map(core)).toEqual(cls.map(core));
     const t0 = performance.now();
-    for (let i = 0; i < 6; i++) { const s = advanceOffseason(state); if (!s) break; state = applyPatch(state, s.patch); }
+    for (let i = 0; i < 20; i++) { const s = advanceOffseason(state); if (!s) break; state = applyPatch(state, s.patch); }
     expect(state.meta.season).toBe(league.meta.season + 1);
     const old = new Set(cls.map(r => r.id));
     expect(state.recruits).toHaveLength(cls.length);

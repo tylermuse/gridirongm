@@ -14,19 +14,22 @@
  *
  * Pure and synchronous: the same seed, program and roster give the same league.
  */
-import { backfillTeamSubPositions, POSITIONS, type Position } from '@bs/sport-football/types';
+import { backfillTeamSubPositions, POSITIONS, type PlayerRatings, type Position } from '@bs/sport-football/types';
 import { generateDisciplineRating, generateHeight, generateRatings, generateWeight } from '@bs/sport-football/players/ratings';
 import { rollPersonality, rollPotential } from '@bs/sport-football/players/playerCore';
 import { FIRST_NAMES, LAST_NAMES } from '@bs/sport-football/players/names';
+import { generateStaff } from './coaches';
 import { PROGRAMS, type ProgramIdentity } from '../data/programs';
 import { CLASS_ADJ, programTalent } from './talent';
+import { applyPatch } from './patch';
+import { openRecruiting } from './recruiting';
 import { generateRecruitClass } from './recruits';
 import { createIdMinter, type IdMinter } from './ids';
 import { createRng, gaussian, pick, rngFor, withRandom, type Rng } from './random';
 import { buildSchedule } from './schedule';
 import {
   CLASS_YEARS, DEFAULT_ROSTER_LIMIT, ROSTER_QUOTA, SCHEMA_VERSION,
-  type ClassYear, type CollegePlayer, type LeagueState, type Program, type Standing,
+  type ClassYear, type CollegePlayer, type LeagueState, type Program, type Recruit, type Standing,
 } from './types';
 
 /** One real player: [firstName, lastName, position, classYear, heightIn, weight, homeState, stars, jerseyNumber]. */
@@ -175,13 +178,14 @@ export function createLeague(options: CreateLeagueOptions): LeagueState {
       id: identity.id, school: identity.school, nickname: identity.nickname, abbreviation: identity.abbreviation,
       primaryColor: identity.primaryColor, secondaryColor: identity.secondaryColor, conference: identity.conference,
       state: identity.state, prestige: identity.prestige, depthChart: depthChartOf(squad), baseFormation: '4-3',
+      staff: generateStaff(options.seed, identity, season, identity.id !== user.id),
     });
     standings.push({ programId: identity.id, season, wins: 0, losses: 0, conferenceWins: 0, conferenceLosses: 0, pointsFor: 0, pointsAgainst: 0 });
   }
 
   const recruiting = generateRecruitClass(options.seed, season, programs, players, ids.counter);
 
-  return {
+  const league: LeagueState = {
     meta: {
       id: leagueId, name: options.name ?? `${user.school} ${season}`, season, week: 0, phase: 'preseason',
       userProgramId: user.id, seed: options.seed, nextId: recruiting.nextId,
@@ -194,7 +198,10 @@ export function createLeague(options: CreateLeagueOptions): LeagueState {
     boxScores: [],
     history: [],
     recruits: recruiting.recruits,
+    boards: [],
   };
+  // Every program opens its recruiting board.
+  return applyPatch(league, openRecruiting(league));
 }
 
 /** Mean OVR of a program's starting 22 (QB, RB, 3 WR, TE, 5 OL, 4 DL, 3 LB, 2 CB, 2 S), by its depth chart. */
@@ -209,9 +216,23 @@ export function starterOvr(program: Program, playersById: Map<string, CollegePla
 }
 
 /** One generated freshman for a program at a position: the placeholder for a recruiting class until recruiting exists. */
-export function generateFreshman(rng: Rng, ids: IdMinter, program: Program, position: Position, taken: Set<string>): CollegePlayer {
-  const draft = { ...generatedDraft(rng, program as unknown as ProgramIdentity, position, taken, false), classYear: 'FR' as ClassYear };
+export function generateFreshman(rng: Rng, ids: IdMinter, program: Program, position: Position, taken: Set<string>, walkOn = false): CollegePlayer {
+  const draft = { ...generatedDraft(rng, program as unknown as ProgramIdentity, position, taken, walkOn), classYear: 'FR' as ClassYear };
   // Stars relative to what a program of this standing usually signs.
   const usual = 2.0 + 1.6 * ((program.prestige - 25) / 70);
-  return toPlayer(rng, ids, program as unknown as ProgramIdentity, draft, usual, false);
+  return toPlayer(rng, ids, program as unknown as ProgramIdentity, draft, usual, walkOn);
+}
+
+/** A signed recruit becomes a freshman, with the same id and the ratings his talent always implied. */
+export function freshmanFromRecruit(rng: Rng, programId: string, recruit: Recruit, ratings: PlayerRatings): CollegePlayer {
+  return withRandom(rng, () => {
+    const personality = rollPersonality();
+    return {
+      id: recruit.id, firstName: recruit.firstName, lastName: recruit.lastName, position: recruit.position,
+      age: 18, ratings, potential: recruit.potential, teamId: programId, classYear: 'FR' as ClassYear, seasonsPlayed: 0,
+      homeState: recruit.homeState, stars: recruit.stars, recruitRank: recruit.rank, injury: null,
+      mood: 60 + Math.floor(Math.random() * 30), personality, discipline: generateDisciplineRating(personality),
+      height: recruit.height, weight: recruit.weight, real: false,
+    };
+  });
 }

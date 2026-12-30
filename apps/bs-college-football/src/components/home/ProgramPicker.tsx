@@ -45,13 +45,21 @@ function readPick(): string | null {
   try { return localStorage.getItem(PICK_KEY); } catch { return null; /* storage can be blocked */ }
 }
 
+const subscribeToNothing = () => () => {};
+function readLinkedPick(): string | null {
+  const id = new URLSearchParams(window.location.search).get('program');
+  return id && programById(id) ? id : null;
+}
+
 export function ProgramPicker() {
   const [query, setQuery] = useState('');
   const [changing, setChanging] = useState(false);
   // If storage is blocked the pick still holds for this visit.
   const [sessionPick, setSessionPick] = useState<string | null>(null);
   const storedPick = useSyncExternalStore(subscribeToPick, readPick, () => null);
-  const pickedId = sessionPick ?? storedPick;
+  // A program page links here with ?program=id: that school is picked for this visit.
+  const linkedPick = useSyncExternalStore(subscribeToNothing, readLinkedPick, () => null);
+  const pickedId = sessionPick ?? linkedPick ?? storedPick;
   const router = useRouter();
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
