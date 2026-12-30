@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { LiveExhibition } from './LiveExhibition';
+import { SHARE_IMAGE } from '@/lib/content/shareImage';
 
 const BASE_URL = 'https://bs-football.com';
 
@@ -13,6 +14,7 @@ export const metadata: Metadata = {
     title: 'Watch your Football GM league in live 3D',
     description: 'Upload your Football GM export, pick two teams, and watch them play every snap in 3D. Free, in your browser.',
     url: `${BASE_URL}/live`,
+    images: [SHARE_IMAGE],
   },
 };
 
