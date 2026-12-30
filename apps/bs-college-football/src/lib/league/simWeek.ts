@@ -112,6 +112,8 @@ export function playGames(
   dice: Rng, injuryDice: Rng,
   /** A game the player already played live (lib/league/liveGame.ts): recorded as played, not simulated. */
   live?: PlayedLive,
+  /** Told each game's result as it is played (the live game page reads the week's other scores from this). */
+  onResult?: (game: Game, result: Pick<PlayedLive, 'homeScore' | 'awayScore' | 'scoringPlays'>) => void,
 ): PlayedGames {
   const { meta } = state;
   const programsById = new Map(state.programs.map(p => [p.id, p]));
@@ -134,6 +136,7 @@ export function playGames(
       { id: game.id, week: game.week, season: meta.season, homeTeamId: game.homeId, awayTeamId: game.awayId, homeScore: 0, awayScore: 0, played: false, playerStats: {} },
       home.players, away.players, 0, 0, 0, false, false, undefined, home.depthChart, away.depthChart, game.neutral ? NEUTRAL_RULES : COLLEGE_RULES,
     ));
+    onResult?.(game, result);
     for (const [playerId, line] of Object.entries(result.playerStats)) {
       const player = playersById.get(playerId);
       if (!player?.teamId) continue;
