@@ -11,6 +11,7 @@ import {
   deriveScoringPlaysFromEvents, livePlayerStatsAtEvent, simulatePlayByPlay, type PlayEvent,
 } from '@bs/sport-football/sim/playByPlay';
 import { createLiveCoachEngine, type LiveCoachEngine, type LiveEngineState } from '@bs/sport-football/sim/liveCoachEngine';
+import type { DefensiveLook } from '@bs/sport-football/sim/defensiveLooks';
 import type { PlayCallType } from '@bs/sport-football/sim/playCall';
 import { COLLEGE_RULES, type RuleSet } from '@bs/sport-football/sim/ruleSet';
 import type { PlayerStats, ScoringPlay, SimTeam } from '@bs/sport-football/types';
@@ -92,9 +93,26 @@ function mergeStats(base: Record<string, Partial<PlayerStats>>, extra: Record<st
 
 export interface LiveSession {
   /** The next play to show, or null when there is none to show yet (the game is over, or a call is needed first). */
-  next(call?: PlayCallType): PlayEvent | null;
+  next(call?: PlayCallType, look?: DefensiveLook): PlayEvent | null;
   /** Live Coach is on and the next snap is the player's to call. */
   needsCall(): boolean;
+  /** Call Defense is on and the other team is about to snap the ball: the player picks a look first. */
+  needsDefenseCall(): boolean;
+  /** The player has defensive play-calling switched on (it only asks while play-calling itself is on). */
+  callingDefense(): boolean;
+  setCallingDefense(on: boolean): void;
+  /**
+   * Charge the player's team a timeout between plays, while the Live Coach engine is running. `elapsedSecs` is how
+   * much of the wait before the snap has already run off the clock. Returns the timeout's plays, already handed out
+   * (none if it could not be called).
+   */
+  timeout(elapsedSecs?: number): PlayEvent[];
+  /** Every play up to the start of the next quarter, or to the end of the game, with nobody calling. All handed out. */
+  simQuarter(): PlayEvent[];
+  /** The play that will be handed out next, when it is already made (the watched sim's next play, or a Live Coach play waiting). */
+  peek(): PlayEvent | null;
+  /** How many plays the game has, as far as that is known: the watched sim's whole game, or the plays made so far once Live Coach has it. */
+  length(): number;
   /** The Live Coach engine's state, once it is running. */
   coachState(): LiveEngineState | null;
   /** Live Coach can be switched on now (not once a watched game has reached overtime or ended). */
@@ -128,6 +146,7 @@ export function createLiveSession(setup: LiveSetup, dice: Rng): LiveSession {
   /** How many watched plays stand; everything after is the Live Coach engine's. */
   let pivot = 0;
   let calling = false;
+  let callingDefense = false;
   /** Live Coach plays made but not yet handed out. */
   const buffer: PlayEvent[] = [];
   const coached: PlayEvent[] = [];
@@ -135,20 +154,30 @@ export function createLiveSession(setup: LiveSetup, dice: Rng): LiveSession {
   const engineOver = () => !!engine && engine.isFinished();
   const finished = () => (engine ? engineOver() && buffer.length === 0 : cursor >= pre.events.length);
 
-
   function needsCall(): boolean {
     if (!engine || !calling || buffer.length > 0 || engine.isFinished()) return false;
     const s = engine.getState();
     return !!(s.awaitingKickoffChoice || s.awaitingXpChoice || s.awaitingTwoPointCall) || (s.possession === userSide && !s.cpuTwoPointTry);
   }
 
+  function needsDefenseCall(): boolean {
+    if (!engine || !calling || !callingDefense || buffer.length > 0 || engine.isFinished()) return false;
+    const s = engine.getState();
+    return s.possession !== userSide && !!s.offSet && !s.awaitingXpChoice && !s.awaitingKickoffChoice && !s.awaitingTwoPointCall;
+  }
+
+  /** The engine shows the other team's set only while the player is calling the defense. */
+  function syncDefense() {
+    if (engine) withRandom(dice, () => engine!.setCallDefense(calling && callingDefense));
+  }
+
   /** Run the engine until it has made a play, wants a call, or the game ends. */
-  function produce(call?: PlayCallType) {
+  function produce(call?: PlayCallType, look?: DefensiveLook) {
     if (!engine) return;
     let first = true;
     for (let guard = 0; guard < 50 && buffer.length === 0 && !engine.isFinished(); guard++) {
-      if (!first && needsCall()) return;
-      const made = withRandom(dice, () => engine!.runOnePlay(first ? call : undefined));
+      if (!first && (needsCall() || needsDefenseCall())) return;
+      const made = withRandom(dice, () => engine!.runOnePlay(first ? call : undefined, first ? look : undefined));
       first = false;
       buffer.push(...made); coached.push(...made);
     }
@@ -166,7 +195,7 @@ export function createLiveSession(setup: LiveSetup, dice: Rng): LiveSession {
       twoMinWarningQ4Fired: seed.quarter > 4 || (seed.quarter === 4 && secs <= 120),
       overtime: false, awaitingXpChoice: false, awaitingKickoffChoice: false,
       homeTimeouts: seed.homeTimeouts ?? 3, awayTimeouts: seed.awayTimeouts ?? 3,
-    }, userSide, false, { defensiveLooks: true }, rules);
+    }, userSide, false, { defensiveLooks: true, callDefense: calling && callingDefense }, rules);
   }
 
   /** A snap of regulation is still to come in the watched sim, for the engine to take over at. */
@@ -178,7 +207,7 @@ export function createLiveSession(setup: LiveSetup, dice: Rng): LiveSession {
   const canCoach = () => !!engine || pre.events.slice(cursor).some(e => SNAPS.has(e.type) && e.quarter <= 4);
 
   return {
-    next(call) {
+    next(call, look) {
       if (!engine) {
         const shown = pre.events[cursor];
         if (!shown) return null;
@@ -187,14 +216,54 @@ export function createLiveSession(setup: LiveSetup, dice: Rng): LiveSession {
         return shown;
       }
       if (buffer.length === 0) {
-        if (needsCall() && !call) return null;
-        produce(call);
+        if ((needsCall() && !call) || (needsDefenseCall() && !look)) return null;
+        produce(call, look);
       }
       const ev = buffer.shift() ?? null;
       if (ev) last = ev;
       return ev;
     },
     needsCall,
+    needsDefenseCall,
+    callingDefense: () => callingDefense,
+    setCallingDefense(on) {
+      callingDefense = on;
+      syncDefense();
+    },
+    timeout(elapsedSecs = 0) {
+      if (!engine || engine.isFinished() || buffer.length > 0) return [];
+      const made = withRandom(dice, () => engine!.callTimeoutFor(userSide, elapsedSecs));
+      coached.push(...made);
+      if (made.length) last = made[made.length - 1];
+      return made;
+    },
+    simQuarter() {
+      const out: PlayEvent[] = [];
+      if (!engine) {
+        // The watched sim: through the first play of the next quarter (or the last play of the game).
+        const quarter = last?.quarter ?? 1;
+        let end = cursor;
+        while (end < pre.events.length && pre.events[end].quarter <= quarter) end++;
+        end = Math.min(pre.events.length, end + 1);
+        out.push(...pre.events.slice(cursor, end));
+        cursor = end;
+        if (out.length) last = out[out.length - 1];
+        handOff();
+        return out;
+      }
+      // The Live Coach engine: it calls every snap itself until the quarter turns over or the game ends.
+      out.push(...buffer.splice(0));
+      const quarter = engine.getState().quarter;
+      for (let guard = 0; guard < 500 && !engine.isFinished(); guard++) {
+        const made = withRandom(dice, () => engine!.runOnePlay());
+        coached.push(...made); out.push(...made);
+        if (engine.getState().quarter > quarter) break;
+      }
+      if (out.length) last = out[out.length - 1];
+      return out;
+    },
+    peek: () => (engine ? buffer[0] ?? null : pre.events[cursor] ?? null),
+    length: () => (engine ? pivot + coached.length : pre.events.length),
     coachState: () => (engine ? engine.getState() : null),
     canCoach,
     coaching: () => !!engine,
@@ -203,11 +272,13 @@ export function createLiveSession(setup: LiveSetup, dice: Rng): LiveSession {
       if (on && !canCoach()) return;
       calling = on;
       handOff();
+      syncDefense();
     },
     finished,
     drain() {
       const out: PlayEvent[] = [];
       calling = false;
+      syncDefense();
       if (!engine) { out.push(...pre.events.slice(cursor)); cursor = pre.events.length; }
       else {
         out.push(...buffer.splice(0));

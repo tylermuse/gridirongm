@@ -15,7 +15,6 @@ import { createLiveCoachEngine, type LiveCoachEngine } from '@/lib/engine/liveCo
 import { atDepthPositions, lineupDepthChart } from '@/lib/engine/lineup';
 import { gameDayRoster } from '@/lib/engine/gameDay';
 import { qbOutNotice } from '@/lib/engine/qbStatus';
-import { playerAvailable } from '@/lib/engine/simulate';
 import { Confetti } from '@/components/ui/Confetti';
 import { AnimatedField } from '@/components/game/AnimatedField';
 import { LiveSim3D, useSim3DMode, readSim3DPref, sim3dTestArm } from '@/components/game/LiveSim3D';
@@ -41,6 +40,14 @@ import { useExhibition, isExhibitionGameId, stashUploadForSeason } from '@/lib/e
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
 import { trackEvent } from '@bs/core/analytics/track';
 import { simQuarterLabel } from '@/components/game/simQuarterLabel';
+import {
+  SPEED_MS, playDwellMs, computeFatigueLineup, isSeparator, QuarterScoreTable, parseDrives,
+  DriveChart, isTurnover, WinProbabilityChart, SimQuarterHint, withPlayIcon, outcomeChipFor, OutcomeChip, type Speed, type TabId,
+} from '@bs/sport-football/components/GameDayParts';
+import {
+  DriveRibbon, GameTabBar, OnTheFieldCard, TurnoverAlert, AllPlaysCard, PlayByPlayCard, StatLeadersCard, LiveFeed,
+  AroundTheLeague, liveScoreQuarter, MatchupRanksCard, PregameShowModal, type LeagueScoreRow, type MatchupRankRow,
+} from '@bs/sport-football/components/GameDayPanels';
 import { trackFeature } from '@bs/core/analytics/feature';
 import { EMPTY_BOOTH_RECORD, judgeFollow, type BoothFollow, type BoothHost, type BoothRecord, type BoothTake } from '@/lib/engine/boothAdvice';
 import type { Player, Position, GameResult, Team, PlayerStats } from '@/types';
@@ -121,558 +128,17 @@ const UPSELL_COPY: Record<UpsellReason, { title: string; body: string }> = {
   },
 };
 
-// ---------------------------------------------------------------------------
-// Speed settings
-// ---------------------------------------------------------------------------
-
-type Speed = '0.5x' | '1x' | '2x' | '5x' | 'max';
-
-const SPEED_MS: Record<Speed, number> = {
-  '0.5x': 15000,
-  '1x': 8000,
-  '2x': 3500,
-  '5x': 800,
-  'max': 0,
-};
-
 /** Calling the defense in Live Coach is opt-in and remembered per browser. */
 const CALL_DEFENSE_KEY = 'bs-live-coach-call-defense';
 function readCallDefensePref(): boolean {
   try { return window.localStorage.getItem(CALL_DEFENSE_KEY) === '1'; } catch { return false; }
 }
 
-/** How long a play the user did not call on offense stays up before the engine moves on: animation, reading time,
- *  and extra dwell for a turnover, score or kick. A broadcast paces this itself. */
-function playDwellMs(speed: Speed, lastEvent: PlayEvent | undefined, broadcastDriving: boolean): number {
-  if (broadcastDriving) return 0;
-  const animMs = SPEED_MS[speed] * 0.35;
-  const pauseMs = speed === '0.5x' ? 6000 : speed === '1x' ? 3500 : speed === '2x' ? 1200 : speed === '5x' ? 1700 : 0;
-  const isBigMoment = !!lastEvent && (
-    lastEvent.type === 'interception' || lastEvent.type === 'fumble' ||
-    lastEvent.type === 'touchdown' || !!lastEvent.isScoring ||
-    lastEvent.type === 'field_goal_good' || lastEvent.type === 'field_goal_miss' ||
-    lastEvent.type === 'punt'
-  );
-  const bigExtra = isBigMoment
-    ? (speed === '0.5x' ? 8000 : speed === '1x' ? 5000 : speed === '2x' ? 3500 : speed === '5x' ? 2000 : 0)
-    : 0;
-  return Math.max(300, animMs + pauseMs + bigExtra);
-}
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-function clamp(val: number, min: number, max: number) {
-  return Math.max(min, Math.min(max, val));
-}
-
-// ---------------------------------------------------------------------------
-// Fatigue-based auto-subs (display-only overlay — closes the gojostyttt
-// live-game bundle). Derives each offensive skill starter's snap/usage load
-// from the cumulative per-play stat bucket already carried on every PlayEvent,
-// converts it to an effective energy (stamina minus usage scaled by position),
-// and — when Auto-subs is ON — rotates in the next depth-chart player once a
-// starter gasses out. Purely presentational: no sim-engine change, no
-// playerStats mutation, no SAVE_VERSION bump.
-// ---------------------------------------------------------------------------
-
-// How fast each skill position drains per unit of usage (carry / target /
-// dropback). RBs take the most punishment, so they gas out first.
-const FATIGUE_RATE: Partial<Record<Position, number>> = {
-  RB: 4.0,
-  WR: 2.4,
-  TE: 2.4,
-  QB: 0.4,
-};
-
-// Skill slots shown on the field, in display order, with how many start.
-const FATIGUE_SLOTS: { pos: Position; starters: number }[] = [
-  { pos: 'QB', starters: 1 },
-  { pos: 'RB', starters: 1 },
-  { pos: 'WR', starters: 2 },
-  { pos: 'TE', starters: 1 },
-];
-
-// Below this effective energy a gassed starter is pulled for the next man up.
-const FATIGUE_SUB_THRESHOLD = 40;
-
-interface FieldSlot {
-  pos: Position;
-  active: Player;
-  resting: Player | null;   // the gassed starter, when a sub is on the field
-  energy: number;           // 0-99 effective energy of the ACTIVE player
-  subbed: boolean;
-}
-
-// Effective energy of a player given their accumulated usage this game.
-function fatigueEnergy(p: Player, load: number): number {
-  const rate = FATIGUE_RATE[p.position] ?? 1.5;
-  return clamp(Math.round((p.ratings?.stamina ?? 70) - load * rate), 0, 99);
-}
-
-// Build the current on-field skill lineup for the possessing offense, applying
-// auto-subs when enabled. `sidePlayers` is expected in depth-chart order.
-function computeFatigueLineup(
-  event: PlayEvent | null,
-  homePlayers: Player[],
-  awayPlayers: Player[],
-  autoSubsOn: boolean,
-): FieldSlot[] {
-  if (!event) return [];
-  const bucket = event.possession === 'home' ? event.homeBucketSnap : event.awayBucketSnap;
-  const sidePlayers = event.possession === 'home' ? homePlayers : awayPlayers;
-  // Usage (a proxy for snaps) per player id, from the cumulative bucket snapshot.
-  const usage: Record<string, number> = {};
-  if (bucket) {
-    for (const [pid, r] of Object.entries(bucket.perRusher)) usage[pid] = (usage[pid] ?? 0) + r.attempts;
-    for (const [pid, rc] of Object.entries(bucket.perReceiver)) usage[pid] = (usage[pid] ?? 0) + rc.targets;
-  }
-  const slots: FieldSlot[] = [];
-  for (const { pos, starters } of FATIGUE_SLOTS) {
-    const depth = sidePlayers.filter(p => p.position === pos);
-    for (let i = 0; i < starters; i++) {
-      const starter = depth[i];
-      if (!starter) continue;
-      const starterEnergy = fatigueEnergy(starter, usage[starter.id] ?? 0);
-      // The QB never rotates on fatigue; only skill runners/receivers do.
-      const backup = pos === 'QB' ? undefined : depth[starters + i];
-      if (autoSubsOn && backup && starterEnergy < FATIGUE_SUB_THRESHOLD) {
-        slots.push({
-          pos,
-          active: backup,
-          resting: starter,
-          energy: fatigueEnergy(backup, usage[backup.id] ?? 0),
-          subbed: true,
-        });
-      } else {
-        slots.push({ pos, active: starter, resting: null, energy: starterEnergy, subbed: false });
-      }
-    }
-  }
-  return slots;
-}
-
-function isSeparator(type: PlayEvent['type']): boolean {
-  return ['quarter_end', 'halftime', 'two_minute_warning', 'overtime', 'final', 'timeout'].includes(type);
-}
-
-function downLabel(down: number, yardsToGo: number): string {
-  if (down < 1 || down > 4) return '';
-  const ordinals = ['1st', '2nd', '3rd', '4th'];
-  return `${ordinals[down - 1]} & ${yardsToGo <= 0 ? 'Goal' : yardsToGo}`;
-}
-
-/** Line of scrimmage as an NFL-style spot, e.g. "SF 35", "50", "KC 12".
- *  fieldPos = yards from the possessing team's own end zone. */
-function ballOnLabel(
-  fieldPos: number | undefined,
-  possession: 'home' | 'away',
-  homeAbbr: string,
-  awayAbbr: string,
-): string {
-  if (fieldPos == null || !Number.isFinite(fieldPos)) return '';
-  const fp = Math.round(fieldPos);
-  if (fp === 50) return '50';
-  const offAbbr = possession === 'home' ? homeAbbr : awayAbbr;
-  const defAbbr = possession === 'home' ? awayAbbr : homeAbbr;
-  return fp < 50 ? `${offAbbr} ${fp}` : `${defAbbr} ${100 - fp}`;
-}
-
-
-
-
-
-// ---------------------------------------------------------------------------
-// Quarter-by-quarter scoring table
-// ---------------------------------------------------------------------------
-
-function QuarterScoreTable({
-  events,
-  homeAbbr, awayAbbr,
-  homeColor, awayColor,
-  homeTotal, awayTotal,
-}: {
-  events: PlayEvent[];
-  homeAbbr: string;
-  awayAbbr: string;
-  homeColor: string;
-  awayColor: string;
-  homeTotal: number;
-  awayTotal: number;
-}) {
-  // Calculate points per quarter
-  const quarters = [1, 2, 3, 4];
-  const homeByQ: number[] = [];
-  const awayByQ: number[] = [];
-
-  for (const q of quarters) {
-    const qEvents = events.filter(e => e.quarter === q);
-    if (qEvents.length === 0) {
-      homeByQ.push(0);
-      awayByQ.push(0);
-    } else {
-      const prevQ = events.filter(e => e.quarter < q);
-      const prevHome = prevQ.length > 0 ? prevQ[prevQ.length - 1].homeScore : 0;
-      const prevAway = prevQ.length > 0 ? prevQ[prevQ.length - 1].awayScore : 0;
-      const endHome = qEvents[qEvents.length - 1].homeScore;
-      const endAway = qEvents[qEvents.length - 1].awayScore;
-      homeByQ.push(endHome - prevHome);
-      awayByQ.push(endAway - prevAway);
-    }
-  }
-
-  // Check for OT
-  const hasOT = events.some(e => e.quarter > 4);
-  if (hasOT) {
-    const otEvents = events.filter(e => e.quarter > 4);
-    const prevHome = events.filter(e => e.quarter <= 4).slice(-1)[0]?.homeScore ?? 0;
-    const prevAway = events.filter(e => e.quarter <= 4).slice(-1)[0]?.awayScore ?? 0;
-    homeByQ.push((otEvents.slice(-1)[0]?.homeScore ?? prevHome) - prevHome);
-    awayByQ.push((otEvents.slice(-1)[0]?.awayScore ?? prevAway) - prevAway);
-  }
-
-  const cols = [...quarters.map(q => `${q}`), ...(hasOT ? ['OT'] : []), 'T'];
-
-  return (
-    <table className="w-full text-xs">
-      <thead>
-        <tr className="text-[var(--text-sec)]">
-          <th className="text-left py-1 w-16" />
-          {cols.map(c => (
-            <th key={c} className="py-1 text-center font-semibold w-8">{c}</th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td className="py-1 font-bold team-color-text" style={{ color: awayColor }}>{awayAbbr}</td>
-          {awayByQ.map((pts, i) => (
-            <td key={i} className="py-1 text-center text-[var(--text)]">{pts}</td>
-          ))}
-          <td className="py-1 text-center font-black text-[var(--text)]">{awayTotal}</td>
-        </tr>
-        <tr>
-          <td className="py-1 font-bold team-color-text" style={{ color: homeColor }}>{homeAbbr}</td>
-          {homeByQ.map((pts, i) => (
-            <td key={i} className="py-1 text-center text-[var(--text)]">{pts}</td>
-          ))}
-          <td className="py-1 text-center font-black text-[var(--text)]">{homeTotal}</td>
-        </tr>
-      </tbody>
-    </table>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Drive parsing + chart
-// ---------------------------------------------------------------------------
-
-type DriveResult = 'td' | 'fg' | 'punt' | 'turnover' | 'downs' | 'end';
-
-interface Drive {
-  possession: 'home' | 'away';
-  startFieldPos: number;
-  endFieldPos: number;
-  plays: number;
-  yards: number;
-  result: DriveResult;
-}
-
-function parseDrives(events: PlayEvent[]): Drive[] {
-  const drives: Drive[] = [];
-  let current: {
-    possession: 'home' | 'away';
-    startFieldPos: number;
-    lastFieldPos: number;
-    playCount: number;
-  } | null = null;
-
-  function finishDrive(result: DriveResult) {
-    if (!current) return;
-    drives.push({
-      possession: current.possession,
-      startFieldPos: current.startFieldPos,
-      endFieldPos: current.lastFieldPos,
-      plays: current.playCount,
-      yards: current.lastFieldPos - current.startFieldPos,
-      result,
-    });
-    current = null;
-  }
-
-  for (const ev of events) {
-    if (isSeparator(ev.type) || ev.type === 'extra_point') continue;
-    if (ev.type === 'kickoff') {
-      if (current) finishDrive('end');
-      continue;
-    }
-    if (!current || current.possession !== ev.possession) {
-      if (current) finishDrive('end');
-      current = {
-        possession: ev.possession,
-        startFieldPos: ev.fieldPos,
-        lastFieldPos: ev.fieldPos,
-        playCount: 0,
-      };
-    }
-    current.lastFieldPos = ev.fieldPos + (ev.yardsGained > 0 ? ev.yardsGained : 0);
-    current.playCount++;
-    if (ev.type === 'touchdown') { current.lastFieldPos = 100; finishDrive('td'); }
-    else if (ev.type === 'field_goal_good') finishDrive('fg');
-    else if (ev.type === 'field_goal_miss') finishDrive('downs');
-    else if (ev.type === 'punt') finishDrive('punt');
-    else if (ev.type === 'interception' || ev.type === 'fumble') finishDrive('turnover');
-  }
-  if (current) finishDrive('end');
-  return drives;
-}
-
-const RESULT_COLORS: Record<DriveResult, string> = {
-  td: '#22c55e', fg: '#eab308', turnover: '#ef4444', punt: '#9ca3af', downs: '#9ca3af', end: '#6b7280',
-};
-const RESULT_LABELS: Record<DriveResult, string> = {
-  td: 'TD', fg: 'FG', turnover: 'TO', punt: 'Punt', downs: 'Downs', end: '—',
-};
-
-function DriveChart({ drives, homeColor, awayColor, homeAbbr, awayAbbr }: {
-  drives: Drive[];
-  homeColor: string;
-  awayColor: string;
-  homeAbbr: string;
-  awayAbbr: string;
-}) {
-  if (drives.length === 0) return (
-    <div className="text-sm text-[var(--text-sec)] text-center py-8 italic">No drives yet</div>
-  );
-
-  return (
-    <div className="space-y-1">
-      {drives.map((drive, idx) => {
-        const teamColor = drive.possession === 'home' ? homeColor : awayColor;
-        const teamAbbr = drive.possession === 'home' ? homeAbbr : awayAbbr;
-        const startPct = clamp(drive.startFieldPos, 0, 100);
-        const endPct = clamp(drive.endFieldPos, 0, 100);
-        const barLeft = Math.min(startPct, endPct);
-        const barWidth = Math.max(Math.abs(endPct - startPct), 2);
-
-        return (
-          <div key={idx} className="flex items-center gap-2">
-            <span className="text-[10px] font-bold w-8 text-right shrink-0 team-color-text" style={{ color: teamColor }}>
-              {teamAbbr}
-            </span>
-            <div className="flex-1 relative h-5 bg-[var(--surface-2)] rounded overflow-hidden">
-              {/* 20-yard markers */}
-              {[20, 40, 50, 60, 80].map(yd => (
-                <div key={yd} className="absolute top-0 bottom-0 w-px bg-[var(--border)] opacity-40"
-                  style={{ left: `${yd}%` }} />
-              ))}
-              {/* Drive bar */}
-              <div className="absolute top-1 bottom-1 rounded transition-all duration-300"
-                style={{ left: `${barLeft}%`, width: `${barWidth}%`, backgroundColor: teamColor + 'cc' }} />
-              {/* Result marker */}
-              <div className="absolute top-0 bottom-0 w-1 rounded"
-                style={{ left: `${clamp(endPct - 0.5, 0, 99.5)}%`, backgroundColor: RESULT_COLORS[drive.result] }} />
-            </div>
-            <span className="text-[10px] font-bold w-10 shrink-0" style={{ color: RESULT_COLORS[drive.result] }}>
-              {RESULT_LABELS[drive.result]}
-              {drive.result === 'td' || drive.result === 'fg' ? '' : ` ${drive.yards > 0 ? '+' : ''}${drive.yards}`}
-            </span>
-          </div>
-        );
-      })}
-      {/* Legend */}
-      <div className="flex gap-3 justify-center pt-2 flex-wrap">
-        {(['td', 'fg', 'turnover', 'punt'] as DriveResult[]).map(r => (
-          <div key={r} className="flex items-center gap-1">
-            <div className="w-2 h-2 rounded-full" style={{ backgroundColor: RESULT_COLORS[r] }} />
-            <span className="text-[9px] text-[var(--text-sec)]">{RESULT_LABELS[r]}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Play-by-play styling
-// ---------------------------------------------------------------------------
-
-function playBg(type: PlayEvent['type']): string {
-  switch (type) {
-    case 'touchdown': return 'bg-green-50 border-l-3 border-green-500';
-    case 'field_goal_good': return 'bg-green-50/60 border-l-3 border-green-400';
-    case 'interception': case 'fumble': return 'bg-red-100 border-l-4 border-red-600';
-    case 'sack': return 'bg-red-50/60 border-l-3 border-red-300';
-    case 'penalty': return 'bg-amber-50 border-l-3 border-amber-400';
-    case 'halftime': case 'quarter_end': case 'two_minute_warning': case 'overtime': case 'final':
-      return 'bg-[var(--surface-2)] border-l-3 border-[var(--border)]';
-    case 'timeout': return 'bg-blue-50 border-l-3 border-blue-400';
-    case 'extra_point': return 'bg-green-50/30';
-    default: return 'hover:bg-[var(--surface-2)]/50';
-  }
-}
-
-function isTurnover(type: PlayEvent['type']): boolean {
-  return type === 'interception' || type === 'fumble';
-}
-
-function playTextColor(type: PlayEvent['type']): string {
-  switch (type) {
-    case 'touchdown': return 'text-green-700 font-bold';
-    case 'field_goal_good': return 'text-green-600 font-semibold';
-    case 'interception': case 'fumble': return 'text-red-700 font-bold';
-    case 'sack': return 'text-red-600';
-    case 'penalty': return 'text-amber-700';
-    case 'halftime': case 'quarter_end': case 'two_minute_warning': case 'overtime': case 'final':
-      return 'text-[var(--text-sec)] italic font-semibold';
-    case 'timeout': return 'text-blue-700 font-semibold';
-    default: return 'text-[var(--text)]';
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Tabs
-// ---------------------------------------------------------------------------
-
-type TabId = 'gamecast' | 'play-by-play' | 'drives' | 'stats';
-
-// ---------------------------------------------------------------------------
-// Win Probability Chart
-// ---------------------------------------------------------------------------
-
-function WinProbabilityChart({
-  events,
-  totalEvents,
-  homeColor,
-  awayColor,
-  homeAbbr,
-  awayAbbr,
-  userIsHome,
-}: {
-  events: PlayEvent[];
-  totalEvents: number;
-  homeColor: string;
-  awayColor: string;
-  homeAbbr: string;
-  awayAbbr: string;
-  userIsHome: boolean;
-}) {
-  if (events.length < 2) return null;
-
-  // Orientation: user's team is always at the TOP of the Y-axis
-  const topColor = userIsHome ? homeColor : awayColor;
-  const botColor = userIsHome ? awayColor : homeColor;
-  const topAbbr = userIsHome ? homeAbbr : awayAbbr;
-  const botAbbr = userIsHome ? awayAbbr : homeAbbr;
-
-  const W = 600;
-  const H = 120;
-  const PAD_X = 0;
-  const PAD_Y = 8;
-  const chartW = W - PAD_X * 2;
-  const chartH = H - PAD_Y * 2;
-
-  // Win probability for the "top" team (user's team) at each event
-  // Higher k = more sensitive to score changes, more visual movement
-  const probPoints: number[] = events.map(ev => {
-    const diff = ev.homeScore - ev.awayScore;
-    // Gentler curve: 13-pt lead in Q3 ≈ 87%, not 100%
-    const quarterWeight = ev.quarter >= 4 ? 2.0 : ev.quarter >= 3 ? 1.3 : ev.quarter >= 2 ? 1.1 : 1;
-    const k = 0.08 * quarterWeight; // 0.08 base: more realistic probabilities
-    const homeProb = 1 / (1 + Math.exp(-k * diff));
-    return userIsHome ? homeProb : 1 - homeProb;
-  });
-
-  const fullLen = Math.max(totalEvents, events.length, 1);
-  const xStep = chartW / Math.max(1, fullLen - 1);
-  const midY = PAD_Y + chartH / 2;
-  const points = probPoints.map((p, i) => ({
-    x: PAD_X + i * xStep,
-    y: PAD_Y + (1 - p) * chartH, // top = user's team winning
-  }));
-
-  const lastPt = points[points.length - 1];
-  const lastProb = probPoints[probPoints.length - 1];
-  const topPct = Math.round(lastProb * 100);
-  const botPct = 100 - topPct;
-  const leadingColor = lastProb >= 0.5 ? topColor : botColor;
-
-  const pathD = points.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`).join(' ');
-  const areaD = `${pathD} L ${lastPt.x.toFixed(1)} ${midY} L ${PAD_X} ${midY} Z`;
-
-  return (
-    <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl px-4 py-3">
-      <div className="flex items-center justify-between mb-1">
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-sec)]">Win Probability</span>
-        <div className="flex items-center gap-3 text-xs font-bold">
-          <span className="team-color-text" style={{ color: topColor }}>{topAbbr} {topPct}%</span>
-          <span className="team-color-text" style={{ color: botColor }}>{botAbbr} {botPct}%</span>
-        </div>
-      </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: 100 }} preserveAspectRatio="none">
-        <line x1={PAD_X} y1={midY} x2={W - PAD_X} y2={midY} stroke="var(--border)" strokeWidth="1" strokeDasharray="4 3" />
-        <defs>
-          <clipPath id="clip-above-mid">
-            <rect x={PAD_X} y={0} width={chartW} height={midY} />
-          </clipPath>
-          <clipPath id="clip-below-mid">
-            <rect x={PAD_X} y={midY} width={chartW} height={chartH} />
-          </clipPath>
-        </defs>
-        <path d={areaD} fill={topColor} opacity={0.15} clipPath="url(#clip-above-mid)" />
-        <path d={areaD} fill={botColor} opacity={0.15} clipPath="url(#clip-below-mid)" />
-        {/* Line segments colored by who's favored at each point */}
-        {points.map((pt, i) => {
-          if (i === 0) return null;
-          const prev = points[i - 1];
-          const segColor = probPoints[i] >= 0.5 ? topColor : botColor;
-          return (
-            <line
-              key={i}
-              x1={prev.x} y1={prev.y}
-              x2={pt.x} y2={pt.y}
-              stroke={segColor} strokeWidth="2" strokeLinejoin="round"
-            />
-          );
-        })}
-        {[0.25, 0.5, 0.75].map((frac, i) => {
-          const x = PAD_X + frac * chartW;
-          return (
-            <g key={i}>
-              <line x1={x} y1={PAD_Y} x2={x} y2={PAD_Y + chartH} stroke="var(--border)" strokeWidth="0.5" opacity={0.5} />
-              <text x={x} y={H - 1} textAnchor="middle" fill="var(--text-sec)" fontSize="8" opacity={0.6}>
-                Q{i + 2}
-              </text>
-            </g>
-          );
-        })}
-        <circle cx={lastPt.x} cy={lastPt.y} r="3" fill={leadingColor} />
-      </svg>
-      <div className="flex justify-between text-[10px] mt-0.5">
-        <div className="flex flex-col">
-          <span style={{ color: topColor }} className="font-bold">{topAbbr}</span>
-          <span style={{ color: botColor }} className="font-bold">{botAbbr}</span>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 // ---------------------------------------------------------------------------
 // Pre-matchup team stat rankings (read-only; reuses standings/stats aggregates)
 // ---------------------------------------------------------------------------
-function ordinalRank(n: number): string {
-  const v = n % 100;
-  if (v >= 11 && v <= 13) return `${n}th`;
-  switch (n % 10) {
-    case 1: return `${n}st`;
-    case 2: return `${n}nd`;
-    case 3: return `${n}rd`;
-    default: return `${n}th`;
-  }
-}
-
 /**
  * Compact pre-game card showing where both teams rank league-wide in four key
  * categories: points/game, passing yards/game, rushing yards/game, and points
@@ -695,42 +161,13 @@ function MatchupRankings({ homeTeam, awayTeam, teams, players }: {
   const metrics = buildMatchupMetrics(players);
   const rankOf = (t: Team, m: (typeof metrics)[number]) => rankForMetric(t, m, teams);
 
-  const rankColor = (rank: number) => {
-    const third = teams.length / 3;
-    if (rank <= third) return 'text-green-600';
-    if (rank > teams.length - third) return 'text-red-500';
-    return 'text-[var(--text)]';
-  };
-
-  return (
-    <div className="bg-[var(--surface)] border border-[var(--border)] rounded-lg p-3">
-      <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-sec)] text-center mb-2">
-        League Ranks
-      </div>
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-3 gap-y-1">
-        <div className="text-xs font-bold text-[var(--text)] text-left truncate">{awayTeam.abbreviation}</div>
-        <div />
-        <div className="text-xs font-bold text-[var(--text)] text-right truncate">{homeTeam.abbreviation}</div>
-        {metrics.map(m => {
-          const ar = rankOf(awayTeam, m);
-          const hr = rankOf(homeTeam, m);
-          return (
-            <Fragment key={m.key}>
-              <div className="flex items-baseline justify-start gap-1.5 text-xs">
-                <span className={`tabular-nums font-bold ${rankColor(ar)}`}>{ordinalRank(ar)}</span>
-                <span className="tabular-nums text-[var(--text-sec)]">{m.fmt(m.value(awayTeam))}</span>
-              </div>
-              <div className="text-[10px] text-[var(--text-sec)] whitespace-nowrap text-center px-1">{m.label}</div>
-              <div className="flex items-baseline justify-end gap-1.5 text-xs">
-                <span className="tabular-nums text-[var(--text-sec)]">{m.fmt(m.value(homeTeam))}</span>
-                <span className={`tabular-nums font-bold ${rankColor(hr)}`}>{ordinalRank(hr)}</span>
-              </div>
-            </Fragment>
-          );
-        })}
-      </div>
-    </div>
-  );
+  const rows: MatchupRankRow[] = metrics.map(m => ({
+    key: m.key,
+    label: m.label,
+    away: { rank: rankOf(awayTeam, m), text: m.fmt(m.value(awayTeam)) },
+    home: { rank: rankOf(homeTeam, m), text: m.fmt(m.value(homeTeam)) },
+  }));
+  return <MatchupRanksCard awayAbbr={awayTeam.abbreviation} homeAbbr={homeTeam.abbreviation} rows={rows} teamCount={teams.length} />;
 }
 
 /** End of a /live exhibition: replay it, pick another matchup, or start a real
@@ -1929,79 +1366,13 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
     }
   }, [speed, isPlaying, isFinished, totalEvents, clearNextPlayTimer, pregameOpen, stopBroadcast]);
 
-  // Add play-type icon to event descriptions that don't already have one
-  // (Live Coach events already have icons; this covers CPU/pre-computed events)
-  function addPlayTypeIcon(evt: PlayEvent): string {
-    const desc = evt.description;
-    // Already has an icon from the Live Coach formatter
-    if (/^[🏃🎯🚀⚡🛡🥾🏹🎭]/.test(desc)) return desc;
-    // Add icon based on event type
-    const ICONS: Partial<Record<string, string>> = {
-      run: '🏃',
-      pass_complete: '🎯',
-      pass_incomplete: '🎯',
-      sack: '💥',
-      interception: '🔄',
-      fumble: '🔄',
-      punt: '🥾',
-      field_goal_good: '🏹',
-      field_goal_miss: '🏹',
-      touchdown: '🏆',
-    };
-    const icon = ICONS[evt.type];
-    return icon ? `${icon} ${desc}` : desc;
-  }
-
   // Post-play outcome chip — fire whenever a new play event is revealed
   useEffect(() => {
-    if (!currentEvent || !currentEvent.type) return;
-    const PLAY_TYPES = new Set(['run', 'pass_complete', 'pass_incomplete', 'sack', 'interception', 'fumble', 'touchdown', 'field_goal_good', 'field_goal_miss', 'punt']);
-    if (!PLAY_TYPES.has(currentEvent.type)) return;
-
-    let text = '';
-    let color = 'bg-gray-700';
-    const yds = currentEvent.yardsGained;
-
-    if (currentEvent.type === 'field_goal_good') {
-      text = '✅ FIELD GOAL GOOD'; color = 'bg-green-600';
-    } else if (currentEvent.type === 'field_goal_miss') {
-      text = '❌ NO GOOD'; color = 'bg-red-600';
-    } else if (currentEvent.type === 'touchdown' || currentEvent.isScoring) {
-      text = '🏆 TOUCHDOWN'; color = 'bg-green-600';
-    } else if (currentEvent.type === 'interception') {
-      text = '🔄 INTERCEPTED'; color = 'bg-orange-600';
-    } else if (currentEvent.type === 'fumble') {
-      text = '🔄 FUMBLE'; color = 'bg-orange-600';
-    } else if (currentEvent.type === 'punt') {
-      text = `🥾 PUNT ${yds > 0 ? `(${yds} yds)` : ''}`; color = 'bg-gray-600';
-    } else if (currentEvent.type === 'pass_incomplete') {
-      text = 'INCOMPLETE'; color = 'bg-gray-600';
-    } else if (yds > 0) {
-      // Check if first down was achieved
-      const isFirstDown = currentEvent.down >= 1 && yds >= currentEvent.yardsToGo;
-      if (isFirstDown) {
-        text = `📍 1ST DOWN (+${yds})`; color = 'bg-yellow-500';
-      } else {
-        text = `+${yds} GAIN`; color = 'bg-blue-600';
-      }
-    } else if (yds < 0) {
-      text = `${yds} LOSS`; color = 'bg-red-600';
-    } else if (yds === 0 && currentEvent.type === 'run') {
-      text = 'NO GAIN'; color = 'bg-gray-600';
-    }
-
-    if (!text) return;
-
-    // Big plays persist longer so the user doesn't miss them — especially
-    // turnovers and scores, which now get extra pause time on the play-advance
-    // loop so the chip is still visible when possession flips.
-    const isTurnover = ['🔄'].some(icon => text.includes(icon));
-    const isBigPlay = ['🏆', '✅', '❌', '🔄'].some(icon => text.includes(icon));
-    const chipDuration = isTurnover ? 7000 : isBigPlay ? 5500 : 1500;
-
+    const chip = outcomeChipFor(currentEvent);
+    if (!chip) return;
     if (outcomeTimerRef.current) clearTimeout(outcomeTimerRef.current);
-    setOutcomeChip({ text, color });
-    outcomeTimerRef.current = setTimeout(() => setOutcomeChip(null), chipDuration);
+    setOutcomeChip({ text: chip.text, color: chip.color });
+    outcomeTimerRef.current = setTimeout(() => setOutcomeChip(null), chip.ms);
   }, [revealedCount]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Auto-start: reveal first play when game starts (held while the Pregame
@@ -2661,12 +2032,12 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
           lastPlayDescription={(() => {
             // Show the most recent non-separator play description.
             // Check currentEvent first, then fall back to the last engine event.
-            if (currentEvent && !isSeparator(currentEvent.type) && currentEvent.id !== simHoldId) return addPlayTypeIcon(currentEvent);
+            if (currentEvent && !isSeparator(currentEvent.type) && currentEvent.id !== simHoldId) return withPlayIcon(currentEvent);
             // When paused for Live Coach, currentEvent might be a separator/old event.
             // Search backwards through revealed events for the most recent play.
             for (let i = revealedCount - 1; i >= 0; i--) {
               const ev = allEvents[i];
-              if (ev && !isSeparator(ev.type) && ev.id !== simHoldId) return addPlayTypeIcon(ev);
+              if (ev && !isSeparator(ev.type) && ev.id !== simHoldId) return withPlayIcon(ev);
             }
             return null;
           })()}
@@ -2743,11 +2114,7 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
 
           {/* Post-play outcome chip */}
           {outcomeChip && !(sim3dOn && !pregameOpen) && (   /* the 3D sim calls the result itself, after the play — the chip would announce it at the snap */
-            <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 animate-bounce-in">
-              <div className={`${outcomeChip.color} text-white font-black text-sm px-4 py-1.5 rounded-full shadow-lg`}>
-                {outcomeChip.text}
-              </div>
-            </div>
+            <OutcomeChip chip={outcomeChip} />
           )}
         </div>
         {/* The 3D player model's CC BY 4.0 credit ("American Football Player"
@@ -2857,26 +2224,7 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
 
         {/* Drive summary ribbon — uses the same live* vars as the scorebug
             so it always matches (including engine state during Live Coach) */}
-        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-lg px-4 py-1.5 text-xs text-[var(--text-sec)] flex items-center justify-between">
-          <span>
-            <span className="font-bold text-[var(--text)]">Drive:</span>{' '}
-            {currentDrive.plays} play{currentDrive.plays !== 1 ? 's' : ''}, {currentDrive.yards >= 0 ? '+' : ''}{currentDrive.yards} yds
-          </span>
-          <span className="tabular-nums">
-            {liveDown >= 1 && liveDown <= 4 && (
-              <span className="font-medium text-[var(--text)]">
-                {['1st', '2nd', '3rd', '4th'][liveDown - 1]} & {liveYtg <= 0 ? 'Goal' : liveYtg}
-              </span>
-            )}
-            {' '}at{' '}
-            {(() => {
-              // Use team abbreviations for the ribbon (not OWN/OPP)
-              const possAbbr = livePoss === 'home' ? homeAbbr : awayAbbr;
-              const oppAbbr2 = livePoss === 'home' ? awayAbbr : homeAbbr;
-              return liveFieldPos <= 50 ? `${possAbbr} ${liveFieldPos}` : `${oppAbbr2} ${100 - liveFieldPos}`;
-            })()}
-          </span>
-        </div>
+        <DriveRibbon plays={currentDrive.plays} yards={currentDrive.yards} down={liveDown} yardsToGo={liveYtg} fieldPos={liveFieldPos} possession={livePoss} homeAbbr={homeAbbr} awayAbbr={awayAbbr} />
 
         {/* Quarter score table — desktop only. Mobile version renders below
             the tabs so the field/controls stay above the fold on small screens. */}
@@ -3195,21 +2543,7 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
         {/* ================================================================
             TABS
         ================================================================ */}
-        <div className="flex gap-0 border-b border-[var(--border)]">
-          {tabs.map(tab => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`px-5 py-2.5 text-sm font-semibold transition-all border-b-2 ${
-                activeTab === tab.id
-                  ? 'border-blue-600 text-blue-600'
-                  : 'border-transparent text-[var(--text-sec)] hover:text-[var(--text)]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        <GameTabBar tabs={tabs} active={activeTab} onChange={setActiveTab} />
 
         {/* ================================================================
             TAB CONTENT
@@ -3223,200 +2557,30 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
               {/* On the Field — skill-position stamina + fatigue auto-subs.
                   Display-only overlay derived from the revealed play stream. */}
               {!isFinished && fatigueLineup.length > 0 && (
-                <div className="bg-[var(--surface)] border border-[var(--border)] rounded-lg overflow-hidden">
-                  <div className="px-4 py-2 border-b border-[var(--border)] bg-[var(--surface-2)] flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[var(--text-sec)] uppercase tracking-wider">
-                      On the Field · {livePoss === 'home' ? homeAbbr : awayAbbr} Offense
-                    </span>
-                    <span className="text-[10px] text-[var(--text-sec)]">
-                      {autoSubsOn ? 'Auto-subs ON' : 'Auto-subs OFF'}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-px bg-[var(--border)]">
-                    {fatigueLineup.map((slot, idx) => {
-                      const barColor = slot.energy >= 66 ? 'bg-green-500' : slot.energy >= 40 ? 'bg-amber-500' : 'bg-red-500';
-                      return (
-                        <div key={`${slot.pos}-${idx}`} className="bg-[var(--surface)] px-3 py-2">
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-sec)]">{slot.pos}</span>
-                            {slot.subbed && (
-                              <span className="text-[9px] font-bold uppercase text-teal-600">🔄 Sub</span>
-                            )}
-                          </div>
-                          <div className="text-xs font-semibold text-[var(--text)] truncate" title={`${slot.active.firstName} ${slot.active.lastName}`}>
-                            {slot.active.firstName?.[0] ?? ''}. {slot.active.lastName}
-                          </div>
-                          <div className="mt-1 h-1.5 w-full rounded-full bg-[var(--surface-2)] overflow-hidden">
-                            <div className={`h-full ${barColor} transition-all`} style={{ width: `${slot.energy}%` }} />
-                          </div>
-                          <div className="mt-0.5 flex items-center justify-between">
-                            <span className="text-[9px] text-[var(--text-sec)] tabular-nums">{slot.energy}%</span>
-                            {slot.resting && (
-                              <span className="text-[9px] text-[var(--text-sec)] truncate" title={`${slot.resting.firstName} ${slot.resting.lastName} resting`}>
-                                {slot.resting.lastName} 💤
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
+                <OnTheFieldCard
+                  // After a change of possession the card names the team now on offense, so it lists that team's players
+                  // (the lineup above is the team that ran the last play).
+                  slots={!currentEvent || currentEvent.possession === livePoss ? fatigueLineup
+                    : computeFatigueLineup({ ...currentEvent, possession: livePoss }, homePlayers, awayPlayers, autoSubsOn)}
+                  offenseAbbr={livePoss === 'home' ? homeAbbr : awayAbbr} autoSubsOn={autoSubsOn}
+                />
               )}
 
               {/* Turnover alert banner */}
               {currentEvent && isTurnover(currentEvent.type) && currentEvent.id !== simHoldId && (
-                <div className="bg-red-600 text-white rounded-lg px-5 py-3 flex items-center gap-3 animate-pulse shadow-lg shadow-red-200">
-                  <span className="text-2xl">🚨</span>
-                  <div className="flex-1">
-                    <div className="text-xs font-bold uppercase tracking-wider opacity-80">
-                      {currentEvent.type === 'interception' ? 'Interception' : 'Fumble'} — Turnover!
-                    </div>
-                    <p className="text-sm font-semibold mt-0.5">{currentEvent.description}</p>
-                  </div>
-                  <span className="text-2xl">🚨</span>
-                </div>
+                <TurnoverAlert event={currentEvent} />
               )}
 
               {/* All plays — scrollable */}
               {displayEvents.length > 0 && (
-                <div className="bg-[var(--surface)] border border-[var(--border)] rounded-lg overflow-hidden">
-                  <div className="px-4 py-2 border-b border-[var(--border)] bg-[var(--surface-2)] flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[var(--text-sec)] uppercase tracking-wider">All Plays</span>
-                    <span className="text-[10px] text-[var(--text-sec)]">{displayEvents.length} plays</span>
-                  </div>
-                  <div className="divide-y divide-[var(--border)] max-h-[320px] overflow-y-auto">
-                    {displayEvents.map(ev => (
-                      <div
-                        key={ev.id}
-                        className={`px-4 py-2 ${playBg(ev.type)} ${isSeparator(ev.type) ? 'text-center' : ''} ${isTurnover(ev.type) ? 'py-3' : ''}`}
-                      >
-                        {isSeparator(ev.type) ? (
-                          <p className={`text-xs ${playTextColor(ev.type)}`}>{ev.description}</p>
-                        ) : isTurnover(ev.type) ? (
-                          /* Big turnover row */
-                          <div className="flex items-center gap-3">
-                            <span className="text-lg">🚨</span>
-                            <span className="text-[10px] text-[var(--text-sec)] font-mono w-14 shrink-0">
-                              Q{ev.quarter} {ev.timeStr}
-                            </span>
-                            <div className="flex-1">
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-red-600 block mb-0.5">
-                                {ev.type === 'interception' ? 'INTERCEPTION' : 'FUMBLE'}
-                              </span>
-                              <p className="text-xs leading-snug text-red-700 font-bold">{ev.description}</p>
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-3">
-                            <span className="text-[10px] text-[var(--text-sec)] font-mono w-14 shrink-0">
-                              Q{ev.quarter} {ev.timeStr}
-                            </span>
-                            <p className={`text-xs leading-snug flex-1 ${playTextColor(ev.type)}`}>
-                              {ev.description}
-                            </p>
-                            {ev.yardsGained !== 0 && ev.type !== 'punt' && !isSeparator(ev.type) && (
-                              <span className={`text-[10px] shrink-0 font-semibold ${ev.yardsGained > 0 ? 'text-green-600' : 'text-red-500'}`}>
-                                {ev.yardsGained > 0 ? `+${ev.yardsGained}` : ev.yardsGained}
-                              </span>
-                            )}
-                            {ev.isScoring && (
-                              <span className="text-[10px] font-mono font-bold shrink-0">
-                                <span className="team-color-text" style={{ color: awayColor }}>{ev.awayScore}</span>
-                                <span className="text-[var(--text-sec)] mx-0.5">-</span>
-                                <span className="team-color-text" style={{ color: homeColor }}>{ev.homeScore}</span>
-                              </span>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                <AllPlaysCard events={displayEvents} homeColor={homeColor} awayColor={awayColor} />
               )}
             </div>
           )}
 
           {/* PLAY-BY-PLAY TAB */}
           {activeTab === 'play-by-play' && (
-            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-lg overflow-hidden">
-              {displayEvents.length === 0 ? (
-                <div className="text-[var(--text-sec)] text-sm italic py-12 text-center">
-                  Waiting for plays...
-                </div>
-              ) : (
-                <div className="divide-y divide-[var(--border)] max-h-[500px] overflow-y-auto">
-                  {displayEvents.map(ev => (
-                    <div
-                      key={ev.id}
-                      className={`px-4 py-2.5 ${playBg(ev.type)} ${isSeparator(ev.type) ? 'text-center bg-[var(--surface-2)]' : ''} ${isTurnover(ev.type) ? 'py-4' : ''}`}
-                    >
-                      {isSeparator(ev.type) ? (
-                        <p className={`text-sm ${playTextColor(ev.type)}`}>{ev.description}</p>
-                      ) : isTurnover(ev.type) ? (
-                        <div className="flex items-start gap-3">
-                          <span className="text-xl mt-0.5">🚨</span>
-                          <div className="w-14 shrink-0">
-                            <div className="text-[10px] text-[var(--text-sec)] font-mono">Q{ev.quarter}</div>
-                            <div className="text-xs text-[var(--text-sec)] font-mono">{ev.timeStr}</div>
-                          </div>
-                          <div className="flex-1">
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-red-600 block mb-1">
-                              {ev.type === 'interception' ? 'INTERCEPTION' : 'FUMBLE'} — TURNOVER
-                            </span>
-                            <p className="text-sm leading-snug text-red-700 font-bold">{ev.description}</p>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="flex items-start gap-3">
-                          <div className="w-14 shrink-0">
-                            <div className="text-[10px] text-[var(--text-sec)] font-mono">Q{ev.quarter}</div>
-                            <div className="text-xs text-[var(--text-sec)] font-mono">{ev.timeStr}</div>
-                          </div>
-                          {ev.down >= 1 && ev.down <= 4 && (
-                            <div className="w-[68px] shrink-0 flex flex-col items-center gap-0.5">
-                              <Badge
-                                variant={ev.down === 4 ? 'red' : ev.down === 3 ? 'amber' : 'default'}
-                                size="sm"
-                              >
-                                {downLabel(ev.down, ev.yardsToGo)}
-                              </Badge>
-                              {ballOnLabel(ev.fieldPos, ev.possession, homeAbbr, awayAbbr) && (
-                                <span
-                                  className="text-[10px] font-mono text-[var(--text-sec)] whitespace-nowrap"
-                                  title="Line of scrimmage"
-                                >
-                                  {ballOnLabel(ev.fieldPos, ev.possession, homeAbbr, awayAbbr)}
-                                </span>
-                              )}
-                            </div>
-                          )}
-                          <div className="flex-1">
-                            <p className={`text-sm leading-snug ${playTextColor(ev.type)}`}>
-                              {ev.description}
-                            </p>
-                            {ev.yardsGained !== 0 && ev.type !== 'punt' && (
-                              <span className={`text-[10px] ${ev.yardsGained > 0 ? 'text-green-600' : 'text-red-500'}`}>
-                                {ev.yardsGained > 0 ? `+${ev.yardsGained}` : ev.yardsGained} yds
-                              </span>
-                            )}
-                          </div>
-                          {ev.isScoring && (
-                            <div className="shrink-0 text-right">
-                              <div className="text-xs font-mono font-bold">
-                                <span className="team-color-text" style={{ color: awayColor }}>{ev.awayScore}</span>
-                                <span className="text-[var(--text-sec)] mx-1">–</span>
-                                <span className="team-color-text" style={{ color: homeColor }}>{ev.homeScore}</span>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            <PlayByPlayCard events={displayEvents} homeAbbr={homeAbbr} awayAbbr={awayAbbr} homeColor={homeColor} awayColor={awayColor} />
           )}
 
           {/* DRIVES TAB */}
@@ -3479,138 +2643,7 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
               : liveEngineRef.current
                 ? mergePlayerStats(preStats, liveEngineRef.current.getPlayerStats())
                 : preStats;
-            if (!stats || Object.keys(stats).length === 0) {
-              return (
-                <div className="text-center py-12 text-[var(--text-sec)]">
-                  <p className="font-semibold">Stats will appear as plays tick in.</p>
-                </div>
-              );
-            }
-
-            // Build stat leaders for each category
-            const buildLeaders = (teamPlayers: Player[], teamAbbr: string, teamColor: string) => {
-              const getS = (id: string) => stats[id] ?? {};
-
-              // Find key players
-              // Show the starting QB's passing line from kickoff (0/0 before the
-              // first attempt) instead of hiding it until a pass resolves. Prefer
-              // the QB the engine is tracking (has a stats entry), else the healthy
-              // starter. (yo46363, 9/20)
-              const qb = teamPlayers.find(p => p.position === 'QB' && getS(p.id).gamesPlayed)
-                ?? teamPlayers.find(p => p.position === 'QB' && playerAvailable(p))
-                ?? teamPlayers.find(p => p.position === 'QB');
-              const rushers = teamPlayers
-                .filter(p => (getS(p.id).rushAttempts ?? 0) > 0)
-                .sort((a, b) => (getS(b.id).rushYards ?? 0) - (getS(a.id).rushYards ?? 0));
-              const receivers = teamPlayers
-                .filter(p => (getS(p.id).receptions ?? 0) > 0)
-                .sort((a, b) => (getS(b.id).receivingYards ?? 0) - (getS(a.id).receivingYards ?? 0));
-              const defenders = teamPlayers
-                .filter(p => (getS(p.id).tackles ?? 0) > 0)
-                .sort((a, b) => (getS(b.id).tackles ?? 0) - (getS(a.id).tackles ?? 0));
-              const kicker = teamPlayers.find(p => p.position === 'K' && (getS(p.id).fieldGoalAttempts ?? 0) > 0);
-
-              return (
-                <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-3 pb-2 border-b border-[var(--border)]">
-                    <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: teamColor }} />
-                    <span className="font-bold text-sm">{teamAbbr}</span>
-                  </div>
-
-                  {/* Passing */}
-                  {qb && (() => {
-                    const s = getS(qb.id);
-                    return (
-                      <div className="mb-3">
-                        <div className="text-[10px] font-bold text-[var(--text-sec)] uppercase mb-1">Passing</div>
-                        <div className="text-sm font-medium">{qb.firstName[0]}. {qb.lastName}</div>
-                        <div className="text-xs text-[var(--text-sec)]">
-                          {s.passCompletions ?? 0}/{s.passAttempts ?? 0}, {s.passYards ?? 0} YDS, {s.passTDs ?? 0} TD, {s.interceptions ?? 0} INT
-                        </div>
-                      </div>
-                    );
-                  })()}
-
-                  {/* Rushing */}
-                  {rushers.length > 0 && (
-                    <div className="mb-3">
-                      <div className="text-[10px] font-bold text-[var(--text-sec)] uppercase mb-1">Rushing</div>
-                      {rushers.slice(0, 2).map(p => {
-                        const s = getS(p.id);
-                        return (
-                          <div key={p.id} className="mb-1">
-                            <div className="text-sm font-medium">{p.firstName[0]}. {p.lastName}</div>
-                            <div className="text-xs text-[var(--text-sec)]">
-                              {s.rushAttempts} CAR, {s.rushYards} YDS, {s.rushTDs} TD
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {/* Receiving */}
-                  {receivers.length > 0 && (
-                    <div className="mb-3">
-                      <div className="text-[10px] font-bold text-[var(--text-sec)] uppercase mb-1">Receiving</div>
-                      {receivers.slice(0, 3).map(p => {
-                        const s = getS(p.id);
-                        return (
-                          <div key={p.id} className="mb-1">
-                            <div className="text-sm font-medium">{p.firstName[0]}. {p.lastName}</div>
-                            <div className="text-xs text-[var(--text-sec)]">
-                              {s.receptions} REC, {s.receivingYards} YDS, {s.receivingTDs} TD
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {/* Defense */}
-                  {defenders.length > 0 && (
-                    <div className="mb-3">
-                      <div className="text-[10px] font-bold text-[var(--text-sec)] uppercase mb-1">Defense</div>
-                      {defenders.slice(0, 3).map(p => {
-                        const s = getS(p.id);
-                        return (
-                          <div key={p.id} className="mb-1">
-                            <div className="text-sm font-medium">{p.firstName[0]}. {p.lastName}</div>
-                            <div className="text-xs text-[var(--text-sec)]">
-                              {s.tackles} TKL{(s.sacks ?? 0) > 0 ? `, ${s.sacks} SCK` : ''}{(s.defensiveINTs ?? 0) > 0 ? `, ${s.defensiveINTs} INT` : ''}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {/* Kicking */}
-                  {kicker && (() => {
-                    const s = getS(kicker.id);
-                    return (
-                      <div className="mb-3">
-                        <div className="text-[10px] font-bold text-[var(--text-sec)] uppercase mb-1">Kicking</div>
-                        <div className="text-sm font-medium">{kicker.firstName[0]}. {kicker.lastName}</div>
-                        <div className="text-xs text-[var(--text-sec)]">
-                          {s.fieldGoalsMade}/{s.fieldGoalAttempts} FG, {s.extraPointsMade}/{s.extraPointAttempts} XP
-                        </div>
-                      </div>
-                    );
-                  })()}
-                </div>
-              );
-            };
-
-            return (
-              <div className="bg-[var(--surface)] border border-[var(--border)] rounded-lg p-4">
-                <div className="flex gap-6">
-                  {buildLeaders(awayPlayers, awayAbbr, awayColor)}
-                  <div className="w-px bg-[var(--border)]" />
-                  {buildLeaders(homePlayers, homeAbbr, homeColor)}
-                </div>
-              </div>
-            );
+            return <StatLeadersCard stats={stats} homePlayers={homePlayers} awayPlayers={awayPlayers} homeAbbr={homeAbbr} awayAbbr={awayAbbr} homeColor={homeColor} awayColor={awayColor} />;
           })()}
         </div>
 
@@ -3752,93 +2785,42 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
               with Live Coach active it occupies the play-call slot (same
               height) and yields it to the menu on the user's snap. */}
           {displayEvents.length > 0 && (
-            <div className={`mb-3 ${liveEngineRef.current ? (liveCoachPaused ? 'lg:hidden' : 'lg:min-h-[22rem]') : ''}`}>
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-sec)] mb-2">Live Feed</h3>
-              <div className={`space-y-1 max-h-64 overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--surface)] ${liveEngineRef.current ? 'lg:max-h-[20rem]' : ''}`}>
-                {displayEvents.slice(0, 15).map(ev => (
-                  !isSeparator(ev.type) ? (
-                    <div key={ev.id} className={`px-2.5 py-1.5 text-[10px] border-b border-[var(--border)] last:border-0 ${ev.isScoring ? 'bg-amber-50' : isTurnover(ev.type) ? 'bg-red-50' : ''}`}>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[var(--text-sec)] font-mono shrink-0">Q{ev.quarter}</span>
-                        <span className="flex-1 min-w-0 leading-snug line-clamp-2">{ev.description}</span>
-                        {ev.yardsGained !== 0 && !isSeparator(ev.type) && ev.type !== 'punt' && (
-                          <span className={`shrink-0 font-bold ${ev.yardsGained > 0 ? 'text-green-600' : 'text-red-500'}`}>
-                            {ev.yardsGained > 0 ? `+${ev.yardsGained}` : ev.yardsGained}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  ) : (
-                    <div key={ev.id} className="px-2.5 py-1 text-[9px] text-center text-[var(--text-sec)] bg-[var(--surface-2)] border-b border-[var(--border)]">
-                      {ev.description}
-                    </div>
-                  )
-                ))}
-              </div>
-            </div>
+            <LiveFeed
+              events={displayEvents}
+              className={liveEngineRef.current ? (liveCoachPaused ? 'lg:hidden' : 'lg:min-h-[22rem]') : ''}
+              listClassName={liveEngineRef.current ? 'lg:max-h-[20rem]' : ''}
+            />
           )}
 
           {/* An exhibition has no league week around it (see exhibition.ts). */}
-          {!isExhibition && (<>
-          <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-sec)] mb-2">Around the League</h3>
-          <div className="space-y-1.5 max-h-[calc(100vh-6rem)] overflow-y-auto">
-            {(() => {
-              // Reveal the other games' scores in step with the user's game clock:
-              // by the user's current quarter (or FINAL once their game ends).
-              const sb = liveScoreboard && liveScoreboard.week === game.week ? liveScoreboard : null;
-              const userQ = isFinished ? 4 : Math.min(Math.max(currentEvent?.quarter ?? 1, 1), 4);
-              const qLabel = isFinished ? 'FINAL' : userQ >= 4 ? '4TH QTR' : userQ === 3 ? '3RD QTR' : userQ === 2 ? '2ND QTR' : '1ST QTR';
-              return schedule
+          {!isExhibition && (() => {
+            // Reveal the other games' scores in step with the user's game clock:
+            // by the user's current quarter (or FINAL once their game ends).
+            const sb = liveScoreboard && liveScoreboard.week === game.week ? liveScoreboard : null;
+            const userQ = liveScoreQuarter(isFinished, currentEvent?.quarter);
+            const userTeam = teams.find(t => t.id === userTeamId);
+            const rows = schedule
               .filter(g => g.week === game.week && g.id !== game.id)
-              .map(g => {
+              .flatMap((g): LeagueScoreRow[] => {
                 const ht = teams.find(t => t.id === g.homeTeamId);
                 const at = teams.find(t => t.id === g.awayTeamId);
-                if (!ht || !at) return null;
-                const isDiv = ht.conference === teams.find(t => t.id === userTeamId)?.conference
-                  && ht.division === teams.find(t => t.id === userTeamId)?.division
-                  || at.conference === teams.find(t => t.id === userTeamId)?.conference
-                  && at.division === teams.find(t => t.id === userTeamId)?.division;
+                if (!ht || !at) return [];
+                const isDiv = ht.conference === userTeam?.conference && ht.division === userTeam?.division
+                  || at.conference === userTeam?.conference && at.division === userTeam?.division;
                 const sp = sb?.splits[g.id];
                 // A stashed game is shown "live" until the real weekly sim marks it played.
                 const showLive = !!sp && !g.played;
-                const awayShown = g.played ? g.awayScore : showLive ? sp!.away[userQ - 1] : null;
-                const homeShown = g.played ? g.homeScore : showLive ? sp!.home[userQ - 1] : null;
-                return (
-                  <div key={g.id} className={`rounded-lg border px-3 py-2 text-xs ${
-                    isDiv ? 'border-blue-300 bg-blue-50/50' : 'border-[var(--border)] bg-[var(--surface)]'
-                  }`}>
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-sm shrink-0" style={{ backgroundColor: at.primaryColor }} />
-                        <span className="font-medium">{at.abbreviation}</span>
-                      </div>
-                      <span className="font-mono font-bold">{awayShown ?? ''}</span>
-                    </div>
-                    <div className="flex items-center justify-between mt-0.5">
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-sm shrink-0" style={{ backgroundColor: ht.primaryColor }} />
-                        <span className="font-medium">{ht.abbreviation}</span>
-                      </div>
-                      <span className="font-mono font-bold">{homeShown ?? ''}</span>
-                    </div>
-                    {g.played ? (
-                      <div className="text-[10px] text-[var(--text-sec)] mt-0.5 text-center">FINAL</div>
-                    ) : showLive ? (
-                      <div className="text-[10px] mt-0.5 text-center flex items-center justify-center gap-1">
-                        {!isFinished && <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />}
-                        <span className={isFinished ? 'text-[var(--text-sec)]' : 'text-red-500 font-bold'}>{qLabel}</span>
-                      </div>
-                    ) : (
-                      <div className="text-[10px] text-[var(--text-sec)] mt-0.5 text-center">
-                        {g.bettingLine ? `${g.bettingLine.spread > 0 ? at.abbreviation : ht.abbreviation} ${Math.abs(g.bettingLine.spread).toFixed(1)}` : '—'}
-                      </div>
-                    )}
-                  </div>
-                );
+                return [{
+                  id: g.id,
+                  away: { abbr: at.abbreviation, color: at.primaryColor, score: (g.played ? g.awayScore : showLive ? sp!.away[userQ - 1] : null) ?? null },
+                  home: { abbr: ht.abbreviation, color: ht.primaryColor, score: (g.played ? g.homeScore : showLive ? sp!.home[userQ - 1] : null) ?? null },
+                  highlight: isDiv,
+                  status: g.played ? 'final' : showLive ? 'live' : 'upcoming',
+                  note: g.bettingLine ? `${g.bettingLine.spread > 0 ? at.abbreviation : ht.abbreviation} ${Math.abs(g.bettingLine.spread).toFixed(1)}` : '—',
+                }];
               });
-            })()}
-          </div>
-          </>)}
+            return <AroundTheLeague games={rows} quarter={userQ} finished={isFinished} />;
+          })()}
         </div>
       </div>
       </div>
@@ -3851,99 +2833,26 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
           away from the thumb. dvh, not vh, so the browser toolbar can't cover
           the footer. */}
       {pregameOpen && pregameShow && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 sm:p-4">
-          <div className="bg-[var(--surface)] border-t sm:border border-[var(--border)] rounded-t-2xl sm:rounded-2xl max-w-4xl w-full max-h-[92dvh] sm:max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
-            <div className="flex items-center justify-between pl-4 pr-2 sm:px-5 py-2.5 sm:py-3 border-b border-[var(--border)] shrink-0">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="text-xl">🎙️</span>
-                <div className="min-w-0">
-                  <h2 className="text-lg font-black leading-tight">Pregame Show</h2>
-                  <div className="text-xs text-[var(--text-sec)] truncate">{pregameShow.headline}</div>
-                </div>
-              </div>
+        <PregameShowModal
+          show={pregameShow}
+          ranks={homeTeam && awayTeam ? <MatchupRankings homeTeam={homeTeam} awayTeam={awayTeam} teams={teams} players={players} /> : undefined}
+          upsell={!isPremium && (
               <button
-                onClick={closePregame}
-                aria-label="Skip pregame show"
-                className="shrink-0 w-11 h-11 sm:w-auto sm:h-auto flex items-center justify-center text-[var(--text-sec)] hover:text-[var(--text)] text-xl leading-none"
+                onClick={() => openUpgradeOffer('pregame_show')}
+                className="w-full text-left flex items-center justify-between gap-3 rounded-lg border border-purple-500/40 bg-purple-500/10 px-3 sm:px-4 py-2.5 hover:bg-purple-500/20 transition-colors"
               >
-                ✕
+                <span className="text-xs sm:text-sm text-[var(--text)]">
+                  ✨ <span className="font-bold">Go Premium</span>
+                  <span className="sm:hidden"> for live audio of every game.</span>
+                  <span className="hidden sm:inline"> for the live audio broadcast — Marcus &amp; Tony on every play of every game.</span>
+                </span>
+                <span className="shrink-0 text-xs font-bold text-purple-500 whitespace-nowrap">Upgrade →</span>
               </button>
-            </div>
-
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-3 sm:space-y-4">
-              <div className="grid gap-2 sm:gap-3 md:grid-cols-2">
-                {homeTeam && awayTeam && (
-                  <MatchupRankings homeTeam={homeTeam} awayTeam={awayTeam} teams={teams} players={players} />
-                )}
-                <div className="grid grid-cols-2 gap-2 content-start">
-                  {(['stats', 'hottake'] as const).map(k => {
-                    const c = COMMENTATORS[k];
-                    const p = pregameShow.picks[k];
-                    return (
-                      <div key={k} className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2">
-                        <div className={`text-[10px] font-bold uppercase tracking-wider ${k === 'stats' ? 'text-blue-500' : 'text-red-500'}`}>
-                          {c.avatar} {c.name.split(' ')[0]}&apos;s Pick
-                        </div>
-                        <div className="text-sm font-black mt-0.5">{p.abbr}</div>
-                        <div className="text-xs text-[var(--text-sec)] tabular-nums">{p.score}</div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {!isPremium && (
-                <button
-                  onClick={() => openUpgradeOffer('pregame_show')}
-                  className="w-full text-left flex items-center justify-between gap-3 rounded-lg border border-purple-500/40 bg-purple-500/10 px-3 sm:px-4 py-2.5 hover:bg-purple-500/20 transition-colors"
-                >
-                  <span className="text-xs sm:text-sm text-[var(--text)]">
-                    ✨ <span className="font-bold">Go Premium</span>
-                    <span className="sm:hidden"> for live audio of every game.</span>
-                    <span className="hidden sm:inline"> for the live audio broadcast — Marcus &amp; Tony on every play of every game.</span>
-                  </span>
-                  <span className="shrink-0 text-xs font-bold text-purple-500 whitespace-nowrap">Upgrade →</span>
-                </button>
-              )}
-
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <div className="text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">In the Booth</div>
-                </div>
-                {pregameShow.exchanges.map((ex, i) => {
-                  const c = ex.speakerId === 'stats' ? COMMENTATORS.stats : COMMENTATORS.hottake;
-                  // A second line from the same speaker reads as one turn: no
-                  // repeated avatar and name, and it sits closer to the first.
-                  const sameSpeaker = i > 0 && pregameShow.exchanges[i - 1].speakerId === ex.speakerId;
-                  return (
-                    <div key={`${pregameShow.source}-${i}`} className={`flex gap-2.5 ${i === 0 ? '' : sameSpeaker ? 'mt-1.5' : 'mt-3'}`}>
-                      <span className={`text-lg shrink-0 leading-none mt-0.5 ${sameSpeaker ? 'invisible' : ''}`} aria-hidden={sameSpeaker || undefined}>{c.avatar}</span>
-                      <div className="min-w-0">
-                        {!sameSpeaker && (
-                          <div className={`text-xs font-bold ${c.id === 'stats' ? 'text-blue-500' : 'text-red-500'}`}>{c.name}</div>
-                        )}
-                        <div className="text-sm leading-snug">{ex.text}</div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="shrink-0 border-t border-[var(--border)] px-4 sm:px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 bg-[var(--surface)]">
-              <label className="flex items-center justify-center sm:justify-start gap-2 py-1 sm:py-0 text-xs text-[var(--text-sec)] cursor-pointer order-2 sm:order-1">
-                <input type="checkbox" checked={pregameAutoOff} onChange={togglePregameAutoOff} />
-                Don&apos;t show automatically
-              </label>
-              <button
-                onClick={closePregame}
-                className="order-1 sm:order-2 sm:ml-auto w-full sm:w-auto sm:px-10 py-3 sm:py-2.5 rounded-lg bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 transition-all"
-              >
-                🏈 Kick Off
-              </button>
-            </div>
-          </div>
-        </div>
+          )}
+          autoOff={pregameAutoOff}
+          onToggleAutoOff={togglePregameAutoOff}
+          onClose={closePregame}
+        />
       )}
 
       {/* Halftime Report modal (feature #9) — first-half leaders + Cole/Blaze
@@ -4084,23 +2993,3 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
   );
 }
 
-/** One-time "moving too slow?" hint pointing at sim-to-end-of-quarter (shown once per device; logs when it is first seen). */
-function SimQuarterHint({ quarter, gameId, onSim, onSimToEnd, onDismiss }: { quarter: number; gameId: string; onSim: () => void; onSimToEnd: () => void; onDismiss: () => void }) {
-  useEffect(() => { trackEvent('sim_quarter_hint_shown', { game_id: gameId, quarter }); }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- once per mount
-  return (
-    <div role="status" className="flex flex-wrap items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 dark:bg-blue-950/40 dark:border-blue-900 px-3 py-2 text-xs">
-      <span className="text-base leading-none" aria-hidden>⏩</span>
-      <span className="flex-1 min-w-[12rem] text-[var(--text)]">
-        <span className="font-semibold">No need to watch every snap.</span>{' '}
-        Sim to the next quarter, or sim to the final whistle. The result counts either way.
-      </span>
-      <button onClick={onSim} className="shrink-0 rounded-md bg-blue-600 px-2.5 py-1.5 font-bold text-white hover:bg-blue-700">
-        {simQuarterLabel(quarter)}
-      </button>
-      <button onClick={onSimToEnd} className="shrink-0 rounded-md border border-blue-300 bg-white px-2.5 py-1.5 font-bold text-blue-700 hover:bg-blue-100">
-        Sim to End
-      </button>
-      <button onClick={onDismiss} aria-label="Dismiss" className="shrink-0 px-1 text-[var(--text-sec)] hover:text-[var(--text)]">✕</button>
-    </div>
-  );
-}
