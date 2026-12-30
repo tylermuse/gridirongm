@@ -71,3 +71,17 @@ html[data-theme="dark"] .team-color-text { filter: brightness(1.6) saturate(0.85
   background-color: var(--surface);
 }
 .sticky-col tr:hover td:first-child { background-color: var(--surface-2); }
+
+/* Team Spotlight: the show's on-screen graphics move in, and hold still while the show is paused. */
+@keyframes ts-rise { from { opacity: 0; transform: translateY(1.2em); } to { opacity: 1; transform: none; } }
+@keyframes ts-zoom { from { transform: scale(1); } to { transform: scale(1.1); } }
+@keyframes ts-wipe { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes ts-meter { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+.ts-rise { animation: ts-rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.ts-zoom { animation: ts-zoom 30s ease-out both; }
+.ts-wipe { transform-origin: left; animation: ts-wipe 0.5s ease-out 0.15s both; }
+.ts-meter { transform-origin: bottom; animation: ts-meter 0.55s ease-in-out infinite; }
+.ts-paused .ts-rise, .ts-paused .ts-zoom, .ts-paused .ts-wipe, .ts-paused .ts-meter { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .ts-rise, .ts-zoom, .ts-wipe, .ts-meter { animation: none; }
+}
