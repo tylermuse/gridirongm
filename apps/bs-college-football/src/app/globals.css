@@ -3,6 +3,9 @@
 @source "../../../../packages/core/src/feedback";
 @source "../../../../packages/sport-football/src/components";
 
+/* `dark:` follows the in-game theme (Settings, "Dark Mode"), not the computer's setting, as in BS Football. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 /* ---------------------------------------------------------------------------
  * BS College Football theme tokens: the same token names and values as BS
  * Football (src/app/globals.css at the repo root), so shared components look
@@ -49,6 +52,12 @@ html, body {
 
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* Score ticker in dark mode, as in BS Football: the light tints sit under light text, so use deeper see-through ones. */
+html[data-theme="dark"] .ticker-win  { background-color: rgb(34 197 94 / 0.18); }
+html[data-theme="dark"] .ticker-loss { background-color: rgb(239 68 68 / 0.22); }
+/* Live scores are drawn in the school's color, and many are near-black; lift them in dark mode, as BS Football does. */
+html[data-theme="dark"] .team-color-text { filter: brightness(1.6) saturate(0.85); }
 
 /* The phone action bar clears the home indicator. */
 .action-bar-safe-bottom { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
