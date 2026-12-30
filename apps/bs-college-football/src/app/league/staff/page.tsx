@@ -16,10 +16,10 @@ const ROLE_TONE: Record<string, string> = {
 /** A rating's colour: 50 is an ordinary coach. */
 const tone = (rating: number) => (rating >= 75 ? 'text-green-600' : rating >= 60 ? 'text-blue-600' : rating >= 45 ? 'text-amber-600' : 'text-red-600');
 const RoleTag = ({ role }: { role: string }) => <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold text-white ${ROLE_TONE[role] ?? 'bg-slate-600'}`}>{role}</span>;
-const WHY: Record<CoachMove['why'], string> = { fired: 'fired', retired: 'retired', left: 'left for another job', you: 'replaced' };
+const WHY: Record<CoachMove['why'], string> = { fired: 'fired', retired: 'retired', left: 'left for another job', you: '' };
 const signed = (n: number) => `${n > 0 ? '+' : ''}${n.toFixed(1)}`;
 
-/** Your job, your assistants, and the winter's coaching changes. */
+/** Your job as general manager, your coaches, and the winter's coaching changes. */
 export default function StaffPage() {
   const index = useLeague();
   const commit = useLeagueStore(s => s.commit);
@@ -47,8 +47,9 @@ export default function StaffPage() {
     </button>
   );
   const fact = (label: string, value: React.ReactNode) => <div><span className="mr-2 text-[var(--text-sec)]">{label}</span><span className="font-medium">{value}</span></div>;
-  const coordinators = view.rows.filter(r => r.role === 'OC' || r.role === 'DC');
-  const assistants = view.rows.filter(r => r.role !== 'OC' && r.role !== 'DC');
+  const top = view.rows.filter(r => r.role === 'HC' || r.role === 'OC' || r.role === 'DC');
+  const isTop = (role: StaffRole | null) => role === 'HC' || role === 'OC' || role === 'DC';
+  const assistants = view.rows.filter(r => !isTop(r.role));
   const candidateList = replacing && view.open && (
     <Panel title={`Candidates: ${view.rows.find(r => r.role === replacing)?.label ?? replacing}`}>
       <ul className="text-sm">
@@ -88,28 +89,30 @@ export default function StaffPage() {
         </div>
       )}
 
-      {/* The head coach is you, then the two coordinators: BS Football's three coach cards. */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <Panel>
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 text-xs text-[var(--text-sec)]"><RoleTag role="HC" /> Head Coach</div>
-              <div className="mt-1 text-lg font-bold leading-tight">You</div>
-            </div>
-            <div className="text-right">
-              <div className={`text-2xl font-black leading-none ${SEAT_COLOR[view.seat]}`}>{SEAT[view.seat]}</div>
-              <div className="mt-0.5 text-[10px] uppercase text-[var(--text-sec)]">Job security</div>
-            </div>
+      {/* Your own job: you are the general manager, not the head coach. */}
+      <Panel>
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0">
+            <div className="text-xs text-[var(--text-sec)]">General Manager</div>
+            <div className="mt-1 text-lg font-bold leading-tight">You</div>
           </div>
-          <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+          <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
             {fact('Record here', `${view.record[0]}-${view.record[1]}`)}
             {fact('Tenure', `${view.seasons} season${view.seasons === 1 ? '' : 's'}`)}
             {fact('Last season', view.last === null ? 'None yet' : signed(view.last))}
             {fact('Bad seasons', `${view.seat} of ${FIRE_AFTER}`)}
           </div>
-          <p className="mt-3 border-t border-[var(--border)] pt-3 text-xs text-[var(--text-sec)]">“Last season” is wins against what the school expected.</p>
-        </Panel>
-        {coordinators.map(({ role, label, coach }) => (
+          <div className="text-right">
+            <div className={`text-2xl font-black leading-none ${SEAT_COLOR[view.seat]}`}>{SEAT[view.seat]}</div>
+            <div className="mt-0.5 text-[10px] uppercase text-[var(--text-sec)]">Job security</div>
+          </div>
+        </div>
+        <p className="mt-3 border-t border-[var(--border)] pt-3 text-xs text-[var(--text-sec)]">“Last season” is wins against what the school expected. It is your job on the line, not the head coach&apos;s: he stays until you replace him.</p>
+      </Panel>
+
+      {/* The head coach and the two coordinators: BS Football's three coach cards. */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        {top.map(({ role, label, coach }) => (
           <Panel key={role}>
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
@@ -126,16 +129,17 @@ export default function StaffPage() {
               {fact('Age', coach.age)}
               {fact('Since', coach.since)}
               {fact('Recruiting', <span className={tone(coach.rec)}>{coach.rec}</span>)}
+              {role === 'HC' && fact('Record here', `${coach.wins ?? 0}-${coach.losses ?? 0}`)}
             </div>
           </Panel>
         ))}
       </div>
-      {replacing && (replacing === 'OC' || replacing === 'DC') && candidateList}
+      {replacing && isTop(replacing) && candidateList}
 
       <Panel title="Position Coaches" action={<span className="text-xs text-[var(--text-sec)]">Teaching averages {view.teaching} (50 is ordinary)</span>}>
         <p className="mb-4 text-sm text-[var(--text-sec)]">
-          Your assistants shape how fast your players improve. Your coordinators&apos; recruiting gives you {view.points} recruiting points a week.{' '}
-          {view.open ? `You can make ${view.hiresLeft} more staff change${view.hiresLeft === 1 ? '' : 's'} this winter (${HIRES_PER_WINTER} a winter).` : 'You can replace assistants in the winter, after departures and before the portal opens.'}
+          Your coaches shape how fast your players improve. Your head coach and coordinators&apos; recruiting gives you {view.points} recruiting points a week.{' '}
+          {view.open ? `You can make ${view.hiresLeft} more staff change${view.hiresLeft === 1 ? '' : 's'} this winter (${HIRES_PER_WINTER} a winter).` : 'You can replace coaches in the winter, after departures and before the portal opens.'}
         </p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {assistants.map(({ role, label, coach }) => (
@@ -153,11 +157,11 @@ export default function StaffPage() {
           ))}
         </div>
       </Panel>
-      {replacing && replacing !== 'OC' && replacing !== 'DC' && candidateList}
+      {replacing && !isTop(replacing) && candidateList}
 
       {view.offers.length > 0 && (
         <Panel title={`Job offers (${view.offers.length})`}>
-          <p className="mb-2 text-xs text-[var(--text-sec)]">These stand until the portal opens. Taking one is for good: you get that school&apos;s roster, staff, recruiting class and NIL money, and {index.user.school} hires someone else.</p>
+          <p className="mb-2 text-xs text-[var(--text-sec)]">These stand until the portal opens. Taking one is for good: you become that school&apos;s GM and get its roster, head coach and staff, recruiting class and NIL money.</p>
           <ul className="text-sm">
             {view.offers.map(({ program, expects }) => (
               <li key={program.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--border)] py-2 first:border-t-0">

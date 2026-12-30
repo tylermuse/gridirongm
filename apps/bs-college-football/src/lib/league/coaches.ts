@@ -5,8 +5,9 @@
  * A league made from the real coaches file (lib/data/coaches.json) starts with
  * the real head coach at every program and his real assistants where they are
  * known; everyone else, and every later hire, has a generated name. Ratings
- * are always generated. The player is the head coach of his own program, so
- * that program has no head coach in its staff.
+ * are always generated. The player is the general manager of his program, not
+ * its head coach: his program has a head coach like every other, and only he
+ * can replace him.
  *
  *  - Teaching: a player's position coach, his coordinator and the head coach
  *    nudge how much he improves each offseason.
@@ -114,9 +115,26 @@ export function generateStaff(seed: number, program: Pick<Program, 'id' | 'prest
 
 const firstSeason = (state: Pick<LeagueState, 'meta' | 'history'>) => state.meta.season - state.history.filter(h => h.season < state.meta.season).length;
 /** A program's staff. Leagues made before coaches existed get theirs worked out the same way every time. */
-export const staffOf = (state: Pick<LeagueState, 'meta' | 'history'>, program: Program): NonNullable<Program['staff']> =>
-  program.staff ?? generateStaff(state.meta.seed, program, firstSeason(state), program.id !== state.meta.userProgramId)!;
-/** The player's own job. He starts as if he had been there three years, so he is not judged as a new hire. */
+export const staffOf = (state: Pick<LeagueState, 'meta' | 'history'>, program: Program): NonNullable<Program['staff']> => {
+  const staff = program.staff ?? generateStaff(state.meta.seed, program, firstSeason(state), true)!;
+  // Leagues from when the player was his own head coach have none at his program: it gets one, the same every time.
+  return staff.HC ? staff : { ...staff, HC: generateStaff(state.meta.seed, program, firstSeason(state), true)!.HC };
+};
+/**
+ * For a league from when the player was his own head coach: the head coach his program should have, to be saved.
+ * The real one if he has never changed schools, with the seasons played since added to his record. Null when there is nothing to do.
+ */
+export function fillHeadCoach(state: LeagueState, file?: CoachesFile | null): LeaguePatch | null {
+  const program = state.programs.find(p => p.id === state.meta.userProgramId);
+  if (!program?.staff || program.staff.HC) return null;
+  const first = firstSeason(state);
+  const real = coachOf(state).jobs.length ? null : file?.programs[program.id];
+  const hc = generateStaff(state.meta.seed, program, first, true, real)!.HC!;
+  let wins = hc.wins ?? 0, losses = hc.losses ?? 0;
+  for (const h of state.history) { const r = h.records[program.id]; if (r && h.season >= Math.max(first, coachOf(state).since)) { wins += r[0]; losses += r[1]; } }
+  return { programs: [{ ...program, staff: { ...program.staff, HC: { ...hc, age: hc.age + Math.max(0, state.meta.season - first), wins, losses, under: 0 } } }] };
+}
+/** The player's own job, as general manager. He starts as if he had been there three years, so he is not judged as a new hire. */
 export const coachOf = (state: Pick<LeagueState, 'meta' | 'history'>): CoachState => state.meta.coach ?? { since: firstSeason(state) - 3, under: 0, offers: [], hires: 0, jobs: [] };
 
 /** 0 to 100: how good a staff is at teaching a position. 50 is ordinary. */
@@ -132,7 +150,7 @@ export function coachingBonus(rng: Rng, score: number): number {
   const roll = rng();
   return edge > 0 && roll < edge ? 1 : edge < 0 && roll < -edge ? -1 : 0;
 }
-/** 0 to 100: how good a staff is on the recruiting trail. The player's own program has no head coach, so his coordinators carry it. */
+/** 0 to 100: how good a staff is on the recruiting trail. Without a head coach, the coordinators carry it. */
 export function recruitingScore(staff: NonNullable<Program['staff']>): number {
   const oc = staff.OC?.rec ?? 50, dc = staff.DC?.rec ?? 50;
   return staff.HC ? 0.5 * staff.HC.rec + 0.25 * oc + 0.25 * dc : 0.5 * oc + 0.5 * dc;
@@ -141,12 +159,12 @@ export function recruitingScore(staff: NonNullable<Program['staff']>): number {
 export const weeklyPoints = (staff: NonNullable<Program['staff']>) => Math.round(clamp(120 + (recruitingScore(staff) - 50) * 0.5, 100, 140) / 5) * 5;
 /** Seasons the head coach has been in the job, as prospects see it. */
 export const tenureOf = (state: Pick<LeagueState, 'meta' | 'history'>, program: Program): number => {
-  const since = program.id === state.meta.userProgramId ? coachOf(state).since : staffOf(state, program).HC?.since ?? state.meta.season;
+  const since = staffOf(state, program).HC?.since ?? state.meta.season;
   return Math.max(0, state.meta.season - since);
 };
 /** True in the offseason for a program whose head coach was hired this winter. */
 export const newHeadCoach = (state: Pick<LeagueState, 'meta' | 'history'>, program: Program): boolean => {
-  const since = program.id === state.meta.userProgramId ? coachOf(state).since : staffOf(state, program).HC?.since ?? 0;
+  const since = staffOf(state, program).HC?.since ?? 0;
   return since > state.meta.season;
 };
 
@@ -177,6 +195,8 @@ export function runCarousel(state: LeagueState, records: Record<string, [number,
         const [w, l] = records[program.id] ?? [0, 0], diff = diffOf(program);
         older.wins = (c.wins ?? 0) + w; older.losses = (c.losses ?? 0) + l;
         older.under = diff <= -WELL_UNDER ? (c.under ?? 0) + 1 : diff >= 0 ? 0 : c.under ?? 0;
+        // The player's head coach stays until the player replaces him. (No random numbers are drawn for him.)
+        if (program.id === me) continue;
         const retire = older.age >= 64 && rng() < (older.age - 62) * 0.06;
         const fired = older.under >= FIRE_AFTER || (older.under === FIRE_AFTER - 1 && season - c.since >= 2 && rng() < 0.3);
         if (fired || retire) { openings.push({ program, out: older, why: fired ? 'fired' : 'retired' }); delete staff.HC; }
@@ -254,37 +274,35 @@ export function runCarousel(state: LeagueState, records: Record<string, [number,
 
 export const jobsAreOpen = (meta: LeagueMeta) => meta.phase === 'departures';
 
-/** Three candidates for one of the coach's assistant jobs. The same three until he hires one. */
+/** Three candidates for one of the player's coaching jobs, head coach included. The same three until he hires one. */
 export function candidatesFor(state: LeagueState, role: StaffRole): Coach[] {
   const { meta } = state;
   const program = state.programs.find(p => p.id === meta.userProgramId)!;
   const rng = rngFor(meta.seed, meta.season, coachOf(state).hires, `candidates:${program.id}:${role}`);
-  return [0, 1, 2].map(() => newCoach(rng, program.prestige, meta.season + 1));
+  return [0, 1, 2].map(() => {
+    const c = newCoach(rng, program.prestige, meta.season + 1, role === 'HC' ? 2 : 0);
+    return role === 'HC' ? { ...c, age: Math.max(c.age, 38), under: 0, wins: 0, losses: 0 } : c;
+  });
 }
 
-/** The player takes another school's job. His old school hires someone; his new one's head coach is out. */
+/** The player takes another school's general manager job. Both schools keep their head coaches. */
 export function takeJob(state: LeagueState, programId: string): { patch: LeaguePatch } | { error: string } {
   const { meta } = state;
   const coach = coachOf(state);
   if (!jobsAreOpen(meta)) return { error: 'Jobs change hands in the winter, after departures and before the portal opens.' };
   if (!coach.offers.includes(programId)) return { error: 'That school has not offered you its job.' };
   const from = state.programs.find(p => p.id === meta.userProgramId)!, to = state.programs.find(p => p.id === programId)!;
-  const rng = rngFor(meta.seed, meta.season, 0, `takeJob:${programId}`);
-  const out = staffOf(state, to).HC;
-  const successor = newCoach(rng, from.prestige, meta.season + 1, 2);
-  const oldStaff = { ...staffOf(state, from), HC: { ...successor, age: Math.max(successor.age, 38), under: 0 } };
-  const newStaff = { ...staffOf(state, to) };
-  delete newStaff.HC;
+  const newStaff = staffOf(state, to);
   let wins = 0, losses = 0;
   for (const h of state.history) if (h.season >= coach.since && h.season <= meta.season) { const r = h.records[from.id]; if (r) { wins += r[0]; losses += r[1]; } }
   const next: CoachState = {
     since: meta.season + 1, under: 0, offers: [], hires: 0,
     jobs: [...coach.jobs, { programId: from.id, from: Math.max(coach.since, firstSeason(state)), to: meta.season, wins, losses, ...(coach.fired ? { fired: true } : {}) }],
   };
+  // `in` names the head coach he will work with: the school's own, or the one it hired this winter.
   const moves: CoachMove[] = [
-    { programId: to.id, out: out?.name ?? '', why: 'you', in: 'You', from: from.id, fromRole: 'HC' },
-    { programId: from.id, out: 'You', why: coach.fired ? 'fired' : 'left', in: successor.name },
-    ...(meta.carousel?.moves ?? []).filter(m => m.programId !== to.id && m.programId !== from.id),
+    { programId: to.id, out: '', why: 'you', in: newStaff.HC?.name ?? '', from: from.id },
+    ...(meta.carousel?.moves ?? []),
   ];
   const board = state.boards?.find(b => b.programId === from.id);
   const moved: LeagueMeta = { ...meta, userProgramId: to.id, coach: next, carousel: { season: meta.season, moves }, nilSplit: undefined };
@@ -295,19 +313,18 @@ export function takeJob(state: LeagueState, programId: string): { patch: LeagueP
   return {
     patch: {
       meta: moved,
-      programs: [{ ...from, staff: oldStaff }, { ...to, staff: newStaff }],
+      programs: [{ ...from, staff: staffOf(state, from) }, { ...to, staff: newStaff }],
       players: [...cleared, ...retained],
       boards: [{ programId: to.id, auto: board?.auto ?? true, points: weeklyPoints(newStaff), scouted: {}, done: {}, visits: [], log: [] }],
     },
   };
 }
 
-/** The coach replaces one of his assistants with a candidate. */
+/** The player replaces one of his coaches, the head coach included, with a candidate. */
 export function hireAssistant(state: LeagueState, role: StaffRole, index: number): { patch: LeaguePatch } | { error: string } {
   const { meta } = state;
   const coach = coachOf(state);
   if (!jobsAreOpen(meta)) return { error: 'You can change your staff in the winter, after departures and before the portal opens.' };
-  if (role === 'HC') return { error: 'You are the head coach.' };
   if (coach.hires >= HIRES_PER_WINTER) return { error: `You can make ${HIRES_PER_WINTER} staff changes a winter.` };
   const hire = candidatesFor(state, role)[index];
   if (!hire) return { error: 'No such candidate.' };
@@ -317,9 +334,10 @@ export function hireAssistant(state: LeagueState, role: StaffRole, index: number
 
 export interface StaffRow { role: StaffRole; label: string; coach: Coach }
 export interface StaffView {
+  /** Every coach, the head coach first. */
   rows: StaffRow[];
   since: number;
-  /** Seasons finished in this job. */
+  /** Seasons the player has finished in his job as general manager. */
   seasons: number;
   record: [number, number];
   expects: number;
@@ -355,6 +373,7 @@ export function staffView(state: LeagueState): StaffView {
     offers: jobsAreOpen(meta) ? coach.offers.map(id => byId.get(id)).filter((p): p is Program => !!p).map(p => ({ program: p, expects: expectedWins(p.prestige) })) : [],
     jobs: coach.jobs, hiresLeft: Math.max(0, HIRES_PER_WINTER - coach.hires), open: jobsAreOpen(meta),
     points: weeklyPoints(staff), teaching: Math.round(rows.filter(r => r.role !== 'HC').reduce((n, r) => n + r.coach.dev, 0) / Math.max(1, rows.filter(r => r.role !== 'HC').length)),
-    moves: meta.carousel?.season === (meta.offseason?.season ?? meta.season) || meta.carousel?.season === meta.season - 1 ? meta.carousel.moves : [],
+    // The player's own move is not a head coaching change.
+    moves: (meta.carousel?.season === (meta.offseason?.season ?? meta.season) || meta.carousel?.season === meta.season - 1 ? meta.carousel.moves : []).filter(m => m.why !== 'you'),
   };
 }
