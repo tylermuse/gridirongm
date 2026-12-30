@@ -1496,7 +1496,10 @@ function computeFARefusals(
   });
 }
 
-function computeResigningEntry(player: Player, team: Team, teamRoster?: Player[], season?: number): ResigningEntry {
+/** Starters a team fields at each position; anyone ranked inside this is not depth when he asks for a new deal. */
+const RESIGN_STARTER_SLOTS: Partial<Record<Position, number>> = { WR: 3, OL: 5, DL: 4, LB: 3, CB: 3, S: 2 };
+
+export function computeResigningEntry(player: Player, team: Team, teamRoster?: Player[], season?: number): ResigningEntry {
   const ci = capInflationFactor(team.salaryCap);
   // Recent awards raise the price (accoladePremium), capped at the position ceiling.
   const accolades = accoladePremium(player.awards, season);
@@ -1504,11 +1507,11 @@ function computeResigningEntry(player: Player, team: Team, teamRoster?: Player[]
   const withAccolades = (m: number) => Math.max(m, floor, Math.min(m * accolades, askCeiling(player.position, ci)));
   // Very unhappy players (mood < 20) refuse to re-sign entirely
   if (player.mood < 20) {
-    const base = withAccolades(estimateSalary(player.ratings.overall, player.position, player.age, player.potential, ci));
+    const base = withAccolades(estimateSalary(player.ratings.overall, player.position, player.age, player.potential, ci, player.subPosition));
     return { playerId: player.id, askingSalary: Math.round(base * 10) / 10, askingYears: 1, refusesToResign: true };
   }
 
-  const base = withAccolades(estimateSalary(player.ratings.overall, player.position, player.age, player.potential, ci));
+  const base = withAccolades(estimateSalary(player.ratings.overall, player.position, player.age, player.potential, ci, player.subPosition));
   const tg = team.record.wins + team.record.losses + team.record.ties;
   const winPct = tg > 0 ? (team.record.wins + team.record.ties * 0.5) / tg : 0.5;
   let mult = 1.0;
@@ -1531,17 +1534,20 @@ function computeResigningEntry(player: Player, team: Team, teamRoster?: Player[]
   //   - lowPotential: potential <= overall (no upside left, ceiling ~= snapshot).
   // Both are multiplicative dampeners applied only to the 3rd+ string + low-OVR
   // band so 1st-string starters and high-POT players are untouched.
+  // depthRank is counted past the position's starters (RESIGN_STARTER_SLOTS): before 12/30 it was the raw
+  // rank at the position, so a team's 3rd corner, 3rd receiver or 3rd-best lineman, all starters, were marked
+  // down 40-60% as "depth".
   if (teamRoster && player.ratings.overall <= 65) {
     const sameSlot = teamRoster
       .filter(p => p.position === player.position && !p.retired)
       .sort((a, b) => b.ratings.overall - a.ratings.overall);
-    const depthRank = sameSlot.findIndex(p => p.id === player.id) + 1;
+    const depthRank = Math.max(1, sameSlot.findIndex(p => p.id === player.id) + 1 - ((RESIGN_STARTER_SLOTS[player.position] ?? 1) - 1));
     const potentialUpside = (player.potential ?? player.ratings.overall) - player.ratings.overall;
     const lowPotential = potentialUpside <= 2;
     if (depthRank >= 3 && lowPotential) {
-      mult *= 0.40; // capped depth: 56 OVR depth/Low POT lands ~$1.5-2M
+      mult *= 0.40; // capped depth
     } else if (depthRank >= 3) {
-      mult *= 0.60; // depth-only (some upside): 56 OVR depth lands ~$3M
+      mult *= 0.60; // depth-only (some upside)
     } else if (lowPotential && depthRank >= 2) {
       mult *= 0.75; // backup with no upside: gentler dampener
     }
@@ -2182,7 +2188,7 @@ function generateAITradeProposals(state: LeagueState): TradeProposal[] {
 export function computeExtensionAskingSalary(player: Player, userTeam: Team, ci: number, season?: number): { salary: number; years: number; premium: number } {
   const ceiling = askCeiling(player.position, ci);
   // Same market value + award premium as the re-signing ask (premium never pushes past the position ceiling).
-  const baseMarket = estimateSalary(player.ratings.overall, player.position, player.age, player.potential, ci);
+  const baseMarket = estimateSalary(player.ratings.overall, player.position, player.age, player.potential, ci, player.subPosition);
   const marketSalary = Math.max(
     baseMarket,
     accoladeFloor(player.awards, player.position, season, ci),

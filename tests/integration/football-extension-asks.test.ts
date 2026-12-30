@@ -39,7 +39,9 @@ describe('extension ask', () => {
   it('pays an MVP rookie QB like a top-of-market QB, not $32M', () => {
     const plain = computeExtensionAskingSalary(qb(), team, 1, 2027).salary;
     const mvp = computeExtensionAskingSalary(qb({ awards: mvpAwards }), team, 1, 2027).salary;
-    expect(mvp).toBeGreaterThan(plain * 1.3);
+    // An 82 OVR, 24-year-old QB already asks near the top of the market (12/30 re-calibration: the 10th-highest-paid
+    // QB makes $52M), so the awards can only add what is left under the ceiling.
+    expect(mvp).toBeGreaterThan(plain);
     expect(mvp).toBeGreaterThanOrEqual(50);
     expect(mvp).toBeLessThanOrEqual(askCeiling('QB') * 1.1);
   });
