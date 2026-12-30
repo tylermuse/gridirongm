@@ -82,6 +82,9 @@ describe('draft class', () => {
     console.log(`class of 2026: top-32 average OVR ${avg(top).toFixed(1)}, last-32 ${avg(tail).toFixed(1)}, #1 ${file.prospects[0].position} ${file.prospects[0].overall} from ${file.prospects[0].college}; `
       + `${file.prospects.filter(p => p.coachedByUser).length} coached by the user; by position ${JSON.stringify(byPosition)}; ${Math.round(JSON.stringify(file).length / 1024)} KB`);
     expect(avg(top)).toBeGreaterThan(avg(tail) + 5);
+    // No position floods the class: linemen are 15 of 85 on a roster.
+    expect(byPosition.OL).toBeLessThan(314 * 0.24);
+    for (const pos of ['QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'CB', 'S']) expect(byPosition[pos] ?? 0).toBeGreaterThanOrEqual(8);
     expect(file.prospects.filter(p => p.coachedByUser).length).toBeGreaterThan(0);
     expect(file.prospects.filter(p => p.coachedByUser).every(p => p.college === 'Ohio State')).toBe(true);
     expect(draftClassFileName(file)).toMatch(/^bs-draft-class-2027(-[a-z0-9-]+)?\.json$/);

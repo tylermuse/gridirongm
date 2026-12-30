@@ -49,12 +49,26 @@ export function draftGrades(state: LeagueState): Map<string, number> {
   for (const s of state.standings) if (s.season === season) winPct.set(s.programId, s.wins + s.losses ? s.wins / (s.wins + s.losses) : 0);
   const eligible = state.players.filter(p => p.teamId && (p.classYear === 'JR' || p.classYear === 'SR' || p.classYear === 'GR'));
   const scores = new Map(eligible.map(p => [p.id, awardScore(p, stats.get(p.id), winPct.get(p.teamId!) ?? 0)]));
-  const best = new Map<Position, number>();
-  for (const p of eligible) best.set(p.position, Math.max(best.get(p.position) ?? 0, scores.get(p.id)!));
+  // Production is his standing among eligible players at his position, 0 to 100. A share of the position's best score
+  // would not do: linemen have no stats, so every lineman scored close to the best and they flooded the class.
+  const byPosition = new Map<Position, CollegePlayer[]>();
+  for (const p of eligible) { if (!byPosition.has(p.position)) byPosition.set(p.position, []); byPosition.get(p.position)!.push(p); }
+  const production = new Map<string, number>();
+  for (const group of byPosition.values()) {
+    group.sort((a, b) => scores.get(a.id)! - scores.get(b.id)! || b.id.localeCompare(a.id));
+    group.forEach((p, i) => production.set(p.id, group.length > 1 ? (i / (group.length - 1)) * 100 : 100));
+  }
+  // Ratings run a point or two higher at some positions than others (linemen and backs high, safeties and linebackers
+  // low). Scouts compare a player with others at his position, so each position's average is levelled to the league's.
+  const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+  const leagueOvr = mean(eligible.map(p => p.ratings.overall)), leaguePot = mean(eligible.map(p => p.potential));
+  const level = new Map<Position, { ovr: number; pot: number }>();
+  for (const [position, group] of byPosition) level.set(position, { ovr: leagueOvr - mean(group.map(p => p.ratings.overall)), pot: leaguePot - mean(group.map(p => p.potential)) });
   const grades = new Map<string, number>();
   for (const p of eligible) {
-    const production = best.get(p.position) ? (scores.get(p.id)! / best.get(p.position)!) * 100 : 0;
-    let grade = DRAFT_GRADE_WEIGHTS.overall * p.ratings.overall + DRAFT_GRADE_WEIGHTS.potential * p.potential + DRAFT_GRADE_WEIGHTS.production * production;
+    const adjust = level.get(p.position)!;
+    let grade = DRAFT_GRADE_WEIGHTS.overall * (p.ratings.overall + adjust.ovr) + DRAFT_GRADE_WEIGHTS.potential * (p.potential + adjust.pot)
+      + DRAFT_GRADE_WEIGHTS.production * production.get(p.id)!;
     if (p.position === 'K' || p.position === 'P') grade = Math.min(grade, DRAFT_GRADE_SPECIALIST_CAP);
     grades.set(p.id, Math.round(grade * 10) / 10);
   }
