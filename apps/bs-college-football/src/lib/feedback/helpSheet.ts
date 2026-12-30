@@ -76,7 +76,7 @@ CLOUD SAVES
 - If a league shows as not saved, check the connection and that you are signed in, then use "Save all leagues to my account now".
 
 NOT IN THE GAME YET
-- Watching or coaching a game, real bowl or trophy names, a history page for past seasons, dragging players on the depth chart, moving a player to another position, recruiting, the transfer portal, NIL and coaching staff. None of these exist yet.
+- Playing a postseason game live, calling the defense, real bowl or trophy names, a history page for past seasons, dragging players on the depth chart, moving a player to another position, recruiting, the transfer portal, NIL and coaching staff. None of these exist yet.
 - There is no Premium upgrade inside this game yet.
 - There are no school logos, mascot images or player photos.
 - There are no redshirts. Class years are estimates and can be off by a year for some real players.
