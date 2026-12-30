@@ -1451,7 +1451,9 @@ function Dashboard() {
           /* Team header */
           <div
             className="order-first sm:order-none flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 rounded-xl px-4 sm:px-5 py-4"
-            style={{ background: `linear-gradient(135deg, var(--team-primary) 0%, ${userTeam.secondaryColor} 100%)` }}
+            // Solid team color: a fade to the second color (often silver or
+            // white) looked washed out behind the logo and text.
+            style={{ background: 'var(--team-primary)' }}
           >
             <div className="flex items-center gap-3 sm:block shrink-0">
               <TeamLogo abbreviation={userTeam.abbreviation} primaryColor={userTeam.primaryColor} secondaryColor={userTeam.secondaryColor} logoUrl={userTeam.logoUrl} size="xl" />

@@ -1,6 +1,11 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
+/* `dark:` follows the in-game theme, not the computer's setting. Tailwind's
+ * default is prefers-color-scheme, which put dark-mode colors (pale lavender on
+ * gray) on the light theme for anyone whose computer is in dark mode. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root {
   --bg: #f0f4f8;
   --surface: #ffffff;
