@@ -6,6 +6,7 @@ import { AdSlot } from '@/components/AdSlot';
 import { useRouter } from 'next/navigation';
 import { useGameStore, flushToStorage, draftHasStarted, replaceableProspectIds } from '@/lib/engine/store';
 import { isDraftOver } from '@/lib/engine/draftStatus';
+import { listDraftClasses, loadDraftClass, type SavedDraftClass } from '@bs/core/supabase/draft-classes';
 import { describeSource, readDraftClassJson, remapByRank, type DraftClassRead } from '@/lib/engine/draftClassFile';
 import { GameShell } from '@/components/game/GameShell';
 import { SpectatorBanner } from '@/components/game/SpectatorBanner';
@@ -798,6 +799,48 @@ function ImportModeToggle({ mode, onChange, year }: { mode: ImportMode; onChange
   );
 }
 
+/**
+ * Draft classes the signed-in player exported from BS College Football, saved to their account by that game.
+ * Renders nothing when signed out, when there are none, or when the list cannot be read, so the screen is
+ * unchanged for everyone else.
+ */
+function SavedCollegeClasses({ onLoad }: { onLoad: (json: string) => void }) {
+  const [classes, setClasses] = useState<SavedDraftClass[]>([]);
+  const [loading, setLoading] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void listDraftClasses().then(list => { if (live) setClasses(list); });
+    return () => { live = false; };
+  }, []);
+  if (classes.length === 0) return null;
+  const load = async (id: string) => {
+    setLoading(id); setFailed(false);
+    const json = await loadDraftClass(id);
+    setLoading(null);
+    if (json) onLoad(json); else setFailed(true);
+  };
+  return (
+    <div>
+      <div className="block text-xs font-bold text-[var(--text-sec)] mb-1">From your BS College Football leagues</div>
+      <div className="flex flex-wrap gap-2">
+        {classes.map(c => (
+          <button
+            key={c.id}
+            type="button"
+            disabled={loading !== null}
+            onClick={() => void load(c.id)}
+            className="px-3 py-1.5 text-xs font-bold rounded-lg border border-[var(--border)] bg-[var(--bg)] hover:border-[var(--accent)] disabled:opacity-50"
+          >
+            {loading === c.id ? 'Loading…' : `${c.leagueName} · ${c.draftYear} class`}
+          </button>
+        ))}
+      </div>
+      {failed && <div className="text-xs text-red-600 mt-1">That class could not be loaded. Try again, or use the file you downloaded.</div>}
+    </div>
+  );
+}
+
 /** Shown once a BS College Football file is loaded: where it came from, and (God Mode only) the switch for the re-map. */
 function CollegeFileNote({ file, remap, onRemap }: { file: DraftClassRead | null; remap: boolean; onRemap: (on: boolean) => void }) {
   const godMode = useGameStore(s => s.leagueSettings?.godMode ?? false);
@@ -950,6 +993,8 @@ function ImportDraftClassModal({
               </div>
 
               <ImportModeToggle mode={mode} onChange={setMode} year={targetYear} />
+
+              <SavedCollegeClasses onLoad={(json) => { setJsonText(json); tryParse(json); }} />
 
               <CollegeFileNote file={file} remap={remap} onRemap={setRemap} />
 
@@ -1111,6 +1156,21 @@ function ImportDraftClassPanel({ season }: { season: number }) {
     reader.readAsText(file);
   }
 
+  /** A class saved to the account by BS College Football: the same JSON a downloaded file holds. */
+  function loadSavedClass(text: string) {
+    setError(null);
+    setResult(null);
+    try {
+      const read = readDraftClassJson(JSON.parse(text));
+      if (!read) { setError('JSON must be an array of prospects.'); return; }
+      setFile(read);
+      if (read.isV1) setMode('replace');
+      setPreview(read.prospects as ImportedProspect[]);
+    } catch (err) {
+      setError(`Failed to parse file: ${err instanceof Error ? err.message : 'unknown error'}`);
+    }
+  }
+
   function handleImport() {
     if (!preview) return;
     const res = importDraftClass(toImport ?? preview, season, mode);
@@ -1180,6 +1240,8 @@ function ImportDraftClassPanel({ season }: { season: number }) {
         />
 
         <ImportModeToggle mode={mode} onChange={setMode} year={classYear} />
+
+        <SavedCollegeClasses onLoad={loadSavedClass} />
 
         <CollegeFileNote file={file} remap={remap} onRemap={setRemap} />
 
