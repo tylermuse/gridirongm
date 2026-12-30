@@ -42,8 +42,13 @@ WHAT EXISTS TODAY
 - A program's prestige moves toward its results by at most 3 a year.
 - When a new season starts, every depth chart is re-sorted with the best players first, yours included, and injuries are healed. Check your "Depth chart" before week 1.
 - Full box scores are kept for the current season only.
+- The "Draft class" page lists the players who left for the pros after a season, best draft grade first: the 314 best of those who declared or ran out of eligibility. The first 224 are projected to be drafted, shown with a projected round from 1 to 7; the rest read "Undrafted". "Your players" at the top are the ones from your program. It is empty until "Departures" has run in the first offseason.
+- Draft grade is mostly OVR, then potential, then that season's production. Kickers and punters grade low on purpose.
+- "Export draft class" downloads one file holding that class, for the next year's draft in BS Football. Exporting the same class again gives the same players with the same ids. BS Football cannot import the file yet.
+- Draft classes are kept for the last few seasons; older ones are removed, except award winners.
+- Career stats on the page count only seasons played in this league. A real player's earlier seasons are not included.
 - Players get hurt in games. An injured player shows his injury and how many weeks he is out next to his name on "Roster", sits out until then, and comes back on his own.
-- The sidebar pages are "Dashboard", "Roster", "Depth chart", "Schedule", "Standings", "Top 25", "Playoff", "Awards" and "Offseason".
+- The sidebar pages are "Dashboard", "Roster", "Depth chart", "Schedule", "Standings", "Top 25", "Playoff", "Awards", "Offseason" and "Draft class".
 - "Dashboard" shows your last game with a "Box score" link, your conference's standings, your injured players, and the scores from the week just played.
 - "Depth chart": pick a position, then use the up and down arrows on a player's row to move him one place. "Auto-sort" with the position's name puts that position's best healthy players first, and "Auto-sort every position" does it for the whole team. Players marked "Dresses" play in games and the first names in a list start; the rest are marked "Does not dress". Changes are saved as you make them.
 - "Schedule" lists your 12 games and two open weeks. Click a result to open its box score.
@@ -65,7 +70,7 @@ CLOUD SAVES
 - If a league shows as not saved, check the connection and that you are signed in, then use "Save all leagues to my account now".
 
 NOT IN THE GAME YET
-- Watching or coaching a game, real bowl or trophy names, a history page for past seasons, exporting players to BS Football, dragging players on the depth chart, moving a player to another position, recruiting, the transfer portal, NIL and coaching staff. None of these exist yet.
+- Watching or coaching a game, real bowl or trophy names, a history page for past seasons, importing a draft class into BS Football, dragging players on the depth chart, moving a player to another position, recruiting, the transfer portal, NIL and coaching staff. None of these exist yet.
 - There is no Premium upgrade inside this game yet.
 - There are no school logos, mascot images or player photos.
 - There are no redshirts. Class years are estimates and can be off by a year for some real players.

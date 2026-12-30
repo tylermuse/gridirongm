@@ -20,7 +20,7 @@ import { createIdMinter } from './ids';
 import { gaussian, rngFor, type Rng } from './random';
 import { buildSchedule } from './schedule';
 import {
-  DEVELOPMENT_GAIN, DEVELOPMENT_JUMP, DEVELOPMENT_STALL_CHANCE, DRAFT_GRADE_SPECIALIST_CAP, DRAFT_GRADE_WEIGHTS, DRAFT_SLOTS,
+  DEVELOPMENT_GAIN, DEVELOPMENT_JUMP, DEVELOPMENT_STALL_CHANCE, DRAFT_EXPORT_SIZE, DRAFT_GRADE_SPECIALIST_CAP, DRAFT_GRADE_WEIGHTS, DRAFT_SLOTS,
   FIFTH_YEAR_RETURN, GAME_HISTORY_SEASONS, LEAVE_SPORT_CHANCE, PRESTIGE_MAX_STEP, declareChance,
 } from './tuning';
 import {
@@ -79,6 +79,11 @@ function departures(state: LeagueState, rng: Rng): LeaguePatch {
     else if (rng() < LEAVE_SPORT_CHANCE) leaving.set(p.id, 'left');
   }
 
+  // The draft class: the best of everyone turning pro, drafted or not. They stay in the save so the class can be exported.
+  const inClass = new Set(
+    state.players.filter(p => grades.has(p.id) && (leaving.get(p.id) === 'draft' || leaving.get(p.id) === 'graduated'))
+      .sort((a, b) => grades.get(b.id)! - grades.get(a.id)! || a.id.localeCompare(b.id)).slice(0, DRAFT_EXPORT_SIZE).map(p => p.id),
+  );
   const kept: CollegePlayer[] = [];
   const deletePlayers: string[] = [];
   const left: OffseasonSummary['left'] = [];
@@ -89,8 +94,8 @@ function departures(state: LeagueState, rng: Rng): LeaguePatch {
     if (p.teamId === meta.userProgramId) {
       left.push({ name: `${p.firstName} ${p.lastName}`, position: p.position, classYear: p.classYear, overall: p.ratings.overall, reason, ...(reason === 'draft' ? { draftGrade } : {}) });
     }
-    // Draft entrants and award winners stay in the league's records; everyone else is removed with his stats.
-    if (reason === 'draft' || p.awards?.length) {
+    // The draft class and award winners stay in the league's records; everyone else is removed with his stats.
+    if (inClass.has(p.id) || p.awards?.length) {
       kept.push({ ...p, teamId: null, injury: null, departed: { season, reason, programId: p.teamId!, ...(draftGrade !== undefined ? { draftGrade } : {}) } });
     } else {
       deletePlayers.push(p.id);
@@ -223,12 +228,16 @@ function newSeason(state: LeagueState): LeaguePatch {
   // Trim: full box scores are for the current season only, compact game lines for a few seasons back.
   const deleteBoxScores = state.boxScores.map(b => b.id);
   const deleteGames = state.games.filter(g => g.season < season - GAME_HISTORY_SEASONS).map(g => g.id);
+  // Old draft classes go too. Award winners stay for the record books.
+  const deletePlayers = state.players.filter(p => p.departed && p.departed.season < season - GAME_HISTORY_SEASONS && !p.awards?.length).map(p => p.id);
+  const goneIds = new Set(deletePlayers);
+  const deletePlayerStats = state.playerSeasonStats.filter(s => goneIds.has(s.playerId)).map(s => ({ playerId: s.playerId, season: s.season }));
   return {
     meta: {
       ...meta, season, week: 0, phase: 'preseason', postseason: undefined,
       offseason: meta.offseason ? { ...meta.offseason, prestige: userPrestige } : undefined,
     },
-    programs, standings, players: healed, deleteBoxScores, deleteGames,
+    programs, standings, players: healed, deleteBoxScores, deleteGames, deletePlayers, deletePlayerStats,
     games: buildSchedule(programs, season, rngFor(meta.seed, season, 0, 'schedule')),
   };
 }
