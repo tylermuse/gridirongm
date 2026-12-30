@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useLeagueStore } from '@/lib/store/leagueStore';
 import { nextOffseasonLabel } from '@/lib/league/offseason';
 import { nextPostseasonLabel } from '@/lib/league/postseason';
@@ -58,6 +59,11 @@ export function SeasonBar() {
         </div>
         {!done && !offseason && (
           <div className="flex flex-wrap gap-2">
+            {next && (
+              <Link href="/league/live" className="rounded-lg border px-4 py-2.5 text-sm font-semibold hover:bg-[var(--surface-2)]" style={{ borderColor: 'var(--border)' }}>
+                Play live
+              </Link>
+            )}
             <button onClick={() => void sim()} disabled={simming}
               className="rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60" style={{ background: 'var(--accent)' }}>
               {simming ? 'Simulating…' : 'Sim week'}

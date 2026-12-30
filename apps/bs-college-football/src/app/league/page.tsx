@@ -1,12 +1,16 @@
 'use client';
 
+import { useMemo } from 'react';
 import Link from 'next/link';
 import { Badge, GameRow, InjuryTag, ProgramLink, border, card } from '@/components/league/parts';
+import { headlines } from '@/lib/league/news';
 import { useLeague } from '@/lib/store/leagueStore';
+import { NewsCard } from '@/components/league/NewsCard';
 
 /** The league's front page: what is next, the buttons that move the season on, and the last week's scores. */
 export default function LeagueHomePage() {
   const index = useLeague();
+  const top = useMemo(() => (index ? headlines(index.league, 3) : []), [index]);
   if (!index) return null;
 
   const { league, user } = index;
@@ -25,6 +29,14 @@ export default function LeagueHomePage() {
           <h2 className="mb-2 text-sm font-bold">Your last game <span className="font-normal text-[var(--text-sec)]">Week {last.week}</span></h2>
           <div className="max-w-sm"><GameRow index={index} game={last} /></div>
           <Link href={`/league/game/${last.id}`} className="mt-2 inline-block text-sm font-semibold hover:underline" style={{ color: 'var(--accent)' }}>Box score</Link>
+        </section>
+      )}
+
+      {top.length > 0 && (
+        <section>
+          <h2 className="mb-2 text-sm font-bold">Headlines</h2>
+          <ul className={`${card} divide-y`} style={border}>{top.map(item => <NewsCard key={item.id} item={item} />)}</ul>
+          <Link href="/league/news" className="mt-2 inline-block text-sm font-semibold hover:underline" style={{ color: 'var(--accent)' }}>All the news</Link>
         </section>
       )}
 

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
+import { saveDraftClass } from '@bs/core/supabase/draft-classes';
 import { border, card } from '@/components/league/parts';
 import { buildDraftClassFile, careerStats, draftClassFileName, draftClassOf, draftClassSeasons, projectedRound, type ExportedCollegeStats } from '@/lib/league/draftClass';
 import { DRAFT_SLOTS } from '@/lib/league/tuning';
@@ -56,7 +57,17 @@ export default function DraftClassPage() {
       a.href = url; a.download = draftClassFileName(built.file);
       document.body.appendChild(a); a.click(); a.remove();
       URL.revokeObjectURL(url);
-      setMessage(`Downloaded ${built.file.prospects.length} players as ${a.download}.`);
+      const downloaded = `Downloaded ${built.file.prospects.length} players as ${a.download}.`;
+      setMessage(downloaded);
+      // Signed in: the class is also saved to the account, where BS Football's import screen lists it.
+      const saved = await saveDraftClass({
+        leagueId: league.meta.id, leagueName: league.meta.name, season, draftYear: built.file.draftYear, json: JSON.stringify(built.file),
+      });
+      setMessage(`${downloaded} ${
+        saved.ok ? 'Also saved to your account: in BS Football it is listed under Import Draft Class.'
+          : saved.reason === 'signed-out' ? 'Sign in to also save it to your account, so BS Football can list it without the file.'
+            : 'It could not be saved to your account this time; the downloaded file works the same way.'
+      }`);
     } catch {
       setMessage('The file could not be made. Try again.');
     } finally {
@@ -113,7 +124,7 @@ export default function DraftClassPage() {
               {busy ? 'Working…' : 'Export draft class'}
             </button>
             <p className="w-full text-xs text-[var(--text-sec)]">
-              Downloads one file with every player here, for the {season + 1} draft in BS Football. Importing it there is not built yet.
+              Downloads one file with every player here. In BS Football, open the Draft page and choose Import Draft Class.
             </p>
             {message && <p className="w-full text-sm">{message}</p>}
           </div>

@@ -1,11 +1,13 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { AdSlot } from '@/components/AdSlot';
 import { useRouter } from 'next/navigation';
 import { useGameStore, flushToStorage, draftHasStarted, replaceableProspectIds } from '@/lib/engine/store';
 import { isDraftOver } from '@/lib/engine/draftStatus';
+import { listDraftClasses, loadDraftClass, type SavedDraftClass } from '@bs/core/supabase/draft-classes';
+import { describeSource, readDraftClassJson, remapByRank, type DraftClassRead } from '@/lib/engine/draftClassFile';
 import { GameShell } from '@/components/game/GameShell';
 import { SpectatorBanner } from '@/components/game/SpectatorBanner';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
@@ -517,6 +519,7 @@ function UnscoutedPanel({
           ) : player.heismanFinalist ? (
             <Badge variant="amber">🏆 Heisman Finalist</Badge>
           ) : null}
+          {player.collegeCareer?.coachedByUser && <Badge variant="green">You coached him</Badge>}
           {player.scoutingLabel && (
             <Badge variant={
               player.scoutingLabel === 'Injury history' || player.scoutingLabel === 'Character concerns'
@@ -796,6 +799,72 @@ function ImportModeToggle({ mode, onChange, year }: { mode: ImportMode; onChange
   );
 }
 
+/**
+ * Draft classes the signed-in player exported from BS College Football, saved to their account by that game.
+ * Renders nothing when signed out, when there are none, or when the list cannot be read, so the screen is
+ * unchanged for everyone else.
+ */
+function SavedCollegeClasses({ onLoad }: { onLoad: (json: string) => void }) {
+  const [classes, setClasses] = useState<SavedDraftClass[]>([]);
+  const [loading, setLoading] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void listDraftClasses().then(list => { if (live) setClasses(list); });
+    return () => { live = false; };
+  }, []);
+  if (classes.length === 0) return null;
+  const load = async (id: string) => {
+    setLoading(id); setFailed(false);
+    const json = await loadDraftClass(id);
+    setLoading(null);
+    if (json) onLoad(json); else setFailed(true);
+  };
+  return (
+    <div>
+      <div className="block text-xs font-bold text-[var(--text-sec)] mb-1">From your BS College Football leagues</div>
+      <div className="flex flex-wrap gap-2">
+        {classes.map(c => (
+          <button
+            key={c.id}
+            type="button"
+            disabled={loading !== null}
+            onClick={() => void load(c.id)}
+            className="px-3 py-1.5 text-xs font-bold rounded-lg border border-[var(--border)] bg-[var(--bg)] hover:border-[var(--accent)] disabled:opacity-50"
+          >
+            {loading === c.id ? 'Loading…' : `${c.leagueName} · ${c.draftYear} class`}
+          </button>
+        ))}
+      </div>
+      {failed && <div className="text-xs text-red-600 mt-1">That class could not be loaded. Try again, or use the file you downloaded.</div>}
+    </div>
+  );
+}
+
+/** Shown once a BS College Football file is loaded: where it came from, and (God Mode only) the switch for the re-map. */
+function CollegeFileNote({ file, remap, onRemap }: { file: DraftClassRead | null; remap: boolean; onRemap: (on: boolean) => void }) {
+  const godMode = useGameStore(s => s.leagueSettings?.godMode ?? false);
+  const source = file ? describeSource(file) : null;
+  if (!source) return null;
+  return (
+    <div className="text-xs text-[var(--text-sec)] bg-[var(--bg)] border border-[var(--border)] rounded-lg px-3 py-2 space-y-1">
+      <div className="font-bold text-[var(--text)]">{source}</div>
+      <div>
+        {remap
+          ? 'Ratings will be matched to this league: each prospect is scaled toward what a generated class has at his rank, keeping his order and the shape of his ratings.'
+          : 'Ratings will be imported exactly as they are in the file.'}
+        {' '}College stats, awards and “You coached him” come with each prospect.
+      </div>
+      {godMode && (
+        <label className="flex items-center gap-2 font-semibold text-[var(--text)]">
+          <input type="checkbox" checked={remap} onChange={e => onRemap(e.target.checked)} />
+          Match ratings to this league (God Mode can turn this off)
+        </label>
+      )}
+    </div>
+  );
+}
+
 function importResultLine(result: ImportResult): string {
   if (result.blocked) return 'The draft has already started, so the class can no longer be replaced. Nothing was changed.';
   if (result.count === 0) return 'No valid prospects in that file. Nothing was changed.';
@@ -816,18 +885,26 @@ function ImportDraftClassModal({
   const [targetYear, setTargetYear] = useState(season);
   const [mode, setMode] = useState<ImportMode>('add');
   const [parsed, setParsed] = useState<ImportedProspect[] | null>(null);
+  const [file, setFile] = useState<DraftClassRead | null>(null);
+  const [remap, setRemap] = useState(true);
   const [parseError, setParseError] = useState<string | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
+
+  // What will actually be imported, so the preview shows the ratings the league will get.
+  const toImport = useMemo(() => (parsed && file?.isV1 && remap ? remapByRank(parsed) : parsed), [parsed, file, remap]);
 
   function tryParse(text: string) {
     setJsonText(text);
     setParsed(null);
+    setFile(null);
     setParseError(null);
     setResult(null);
     if (!text.trim()) return;
     try {
-      const data = JSON.parse(text);
-      if (!Array.isArray(data)) {
+      // A bare array (the format this has always taken) or a BS College Football file.
+      const read = readDraftClassJson(JSON.parse(text));
+      const data = read?.prospects as Partial<ImportedProspect>[] | undefined;
+      if (!read || !data) {
         setParseError('JSON must be an array of prospect objects.');
         return;
       }
@@ -839,7 +916,7 @@ function ImportDraftClassModal({
       const valid: ImportedProspect[] = [];
       let invalidCount = 0;
       for (const item of data) {
-        if (!item.firstName || !item.lastName || !VALID_POSITIONS.has(item.position)) {
+        if (!item?.firstName || !item.lastName || !VALID_POSITIONS.has(item.position as string)) {
           invalidCount++;
           continue;
         }
@@ -853,6 +930,9 @@ function ImportDraftClassModal({
         setParseError(`${invalidCount} invalid entries will be skipped.`);
       }
       setParsed(valid);
+      setFile(read);
+      // A college class is a whole class, so it replaces the generated one unless the player says otherwise.
+      if (read.isV1) setMode('replace');
     } catch {
       setParseError('Invalid JSON. Check syntax and try again.');
     }
@@ -872,7 +952,7 @@ function ImportDraftClassModal({
 
   function handleImport() {
     if (!parsed || parsed.length === 0) return;
-    const res = onImport(parsed, targetYear, mode);
+    const res = onImport(toImport ?? parsed, targetYear, mode);
     setResult(res);
   }
 
@@ -913,6 +993,10 @@ function ImportDraftClassModal({
               </div>
 
               <ImportModeToggle mode={mode} onChange={setMode} year={targetYear} />
+
+              <SavedCollegeClasses onLoad={(json) => { setJsonText(json); tryParse(json); }} />
+
+              <CollegeFileNote file={file} remap={remap} onRemap={setRemap} />
 
               {/* File upload */}
               <div>
@@ -959,7 +1043,7 @@ function ImportDraftClassModal({
                         </tr>
                       </thead>
                       <tbody>
-                        {parsed.slice(0, 50).map((p, i) => (
+                        {(toImport ?? parsed).slice(0, 50).map((p, i) => (
                           <tr key={i} className="border-t border-[var(--border)]">
                             <td className="px-3 py-1 text-[var(--text-sec)]">{i + 1}</td>
                             <td className="px-3 py-1 font-semibold">{p.firstName} {p.lastName}</td>
@@ -1013,6 +1097,8 @@ function ImportDraftClassModal({
 function ImportDraftClassPanel({ season }: { season: number }) {
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState<ImportedProspect[] | null>(null);
+  const [file, setFile] = useState<DraftClassRead | null>(null);
+  const [remap, setRemap] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [mode, setMode] = useState<ImportMode>('add');
@@ -1021,11 +1107,15 @@ function ImportDraftClassPanel({ season }: { season: number }) {
   // The class on the board belongs to the open draft's year, which is next season's once this one is played.
   const classYear = useGameStore(s => s.currentDraftYear ?? s.season);
 
+  // What will actually be imported, so the preview shows the ratings the league will get.
+  const toImport = useMemo(() => (preview && file?.isV1 && remap ? remapByRank(preview) : preview), [preview, file, remap]);
+
   function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
     setError(null);
     setResult(null);
+    setFile(null);
 
     const reader = new FileReader();
     reader.onload = () => {
@@ -1050,9 +1140,12 @@ function ImportDraftClassPanel({ season }: { season: number }) {
           });
         } else {
           // Parse JSON — expect array of prospects
-          const parsed = JSON.parse(text);
-          if (!Array.isArray(parsed)) { setError('JSON must be an array of prospects.'); return; }
-          data = parsed;
+          // A bare array (the format this has always taken) or a BS College Football file.
+          const read = readDraftClassJson(JSON.parse(text));
+          if (!read) { setError('JSON must be an array of prospects.'); return; }
+          data = read.prospects;
+          setFile(read);
+          if (read.isV1) setMode('replace');
         }
 
         setPreview(data as ImportedProspect[]);
@@ -1063,11 +1156,27 @@ function ImportDraftClassPanel({ season }: { season: number }) {
     reader.readAsText(file);
   }
 
+  /** A class saved to the account by BS College Football: the same JSON a downloaded file holds. */
+  function loadSavedClass(text: string) {
+    setError(null);
+    setResult(null);
+    try {
+      const read = readDraftClassJson(JSON.parse(text));
+      if (!read) { setError('JSON must be an array of prospects.'); return; }
+      setFile(read);
+      if (read.isV1) setMode('replace');
+      setPreview(read.prospects as ImportedProspect[]);
+    } catch (err) {
+      setError(`Failed to parse file: ${err instanceof Error ? err.message : 'unknown error'}`);
+    }
+  }
+
   function handleImport() {
     if (!preview) return;
-    const res = importDraftClass(preview, season, mode);
+    const res = importDraftClass(toImport ?? preview, season, mode);
     setResult(res);
     setPreview(null);
+    setFile(null);
     if (fileRef.current) fileRef.current.value = '';
   }
 
@@ -1132,6 +1241,10 @@ function ImportDraftClassPanel({ season }: { season: number }) {
 
         <ImportModeToggle mode={mode} onChange={setMode} year={classYear} />
 
+        <SavedCollegeClasses onLoad={loadSavedClass} />
+
+        <CollegeFileNote file={file} remap={remap} onRemap={setRemap} />
+
         {error && <div className="text-xs text-red-600 bg-red-50 p-2 rounded">{error}</div>}
 
         {preview && (
@@ -1148,7 +1261,7 @@ function ImportDraftClassPanel({ season }: { season: number }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {preview.slice(0, 20).map((p, i) => (
+                  {(toImport ?? preview).slice(0, 20).map((p, i) => (
                     <tr key={i} className="border-t border-[var(--border)]">
                       <td className="py-1 px-2 font-medium">{p.firstName} {p.lastName}</td>
                       <td className="py-1 text-center"><Badge size="sm">{p.position}</Badge></td>

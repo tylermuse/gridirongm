@@ -146,18 +146,24 @@ This is where the game will be judged. Read spec section 8.2 first. Starting num
 
 **16. Signing day.** Commits stay soft until signing day. Flips, late decisions, class rankings, and a signing-day page worth watching. Replaces `placeholderClass()`. **→ Gate C.**
 - Test over 20 auto-played seasons and several seeds: a top-10 program signs a top-15 class in at least 70% of years; at least two programs that start outside the top 60 reach the Top 25; at least five different champions.
+- Built (step 16 PR). Measured on seeds 2026, 77 and 4242: top-10 programs signed a top-15 class in 73%, 71% and 75% of years; 11, 12 and 14 programs from outside the top 60 reached the Top 25; 6, 12 and 11 different champions. Class score weights a class's best signees most (a bell curve, 9 signees wide then, 7 since step 17), which is what made the first target reachable. Not met: the spec's five-star target. 12 to 17% of five-stars reach 80 overall within three seasons, against "a bit more than half" becoming stars.
 
 **17. Transfer portal.** Ten in-game days after the season. Entry comes from playing time against expectations, mood, and coaching changes. Ratings are visible. Enforce 85 at the end.
+- Built (step 17 PR), between departures and development. Entry is from playing time and mood; coaching changes wait for step 19 and NIL for step 18. About 5 to 6% of rostered players enter and about 86% of them find a new school. A program's roster plus its recruiting commitments never passes 85 through the portal. The coach cannot cut a player or talk one out of leaving.
 
 **18. NIL.** One yearly budget split between keeping players, the portal and recruits. No multi-year deals. Section 5.5.
+- Built (step 18 PR). Budget `1,000 + 17,000 × q²`. Default split 40/20/40 (keeping players, portal, recruits); the coach sets it before week 1. Asks are `2 × (OVR − 62)²` in $K from 66 OVR up, and a transfer costs 1.5 times that. CPU programs use the default split and pay best first.
 
 **19. Coaches.** Generated head coach, coordinators and position coaches with effects on development and recruiting. CPU firings and hires. Job offers for the player, who can take over a new program in the same league. The player can be fired after three seasons well under expectations.
+- Built (step 19 PR). Staff lives on each program row (head coach, two coordinators, seven position coaches); the player's program has no head coach. The carousel runs with departures, so the offseason still has five steps. Expectations are wins out of 12 from prestige; a season 2.5 short is a bad one and three in a row gets a head coach fired, the player included. Real-roster leagues treat 35% of listed seniors as already in a fifth year in the first winter (`REAL_SENIORS_ALREADY_FIFTH`), which removed the season-two talent bump.
 
 ### Stage 4: launch
 
 **21. News and shows.** Weekly headlines and recaps from templates first. The audio show only after that works, with the same Premium limits.
+- Built (step 21 PR): the templated headlines and recaps only, as a view worked out from the save (`lib/league/news.ts`), with nothing stored. The audio show is not built.
 
 **22. Public pages.** Home page with an animated hero, program pages for search, blog, sitemap, sign-up tracking. Tracking needs `'bs-college'` added to `AttributionApp` in `packages/core/src/analytics/attribution.ts`, which feeds Stripe data. **→ Gate D.**
+- Built (step 22 PR): the hero, `/programs` and 138 program pages, a two-post blog and the sitemap. Not built, because each is behind Gate D: sign-up tracking (`AttributionApp`), opening the site to search (`robots.ts` and the layout's `noindex` both still shut it), and a public domain.
 
 **23. Balance with Discord testers.** Then open to everyone.
 
