@@ -45,7 +45,7 @@ const POSITION_SALARY_CEILING: Partial<Record<Position, number>> = {
   OL: 30,    // OT top (Slater $28.5M) — SubPosition override trims OG/C down
   TE: 20,    // Kittle $19.1M top — was 22 (slightly generous)
   LB: 23,    // Warner $21M off-ball top; real market has a big cliff
-  S: 22,     // Kerby Joseph $21.5M top
+  S: 25,     // Kyle Hamilton $25.1M top
   RB: 21,    // Barkley $20.6M top
   K: 6,      // K/P handled by their existing explicit caps below
   P: 6,
@@ -104,6 +104,88 @@ export function maxReasonableAAV(overall: number, position?: Position, capInflat
   return cap * capInflation;
 }
 
+/**
+ * Market value by rating, per position: [OVR, $M a year] points, straight lines between them.
+ *
+ * Calibrated 12/30 against the 2026 NFL roster file by rank: the rating of the Nth-best player at a position is
+ * priced at what the Nth-highest-paid player at that position really makes. The curves before this assumed a
+ * starter is a 75; in the roster file the 32nd-best corner is a 65, so a starting corner (Joey Porter Jr., 65 OVR)
+ * asked for $6M when the 32nd-highest-paid corner makes about $12M. Ratings are not comparable across positions
+ * (the 10th-best DT is a 64, the 10th-best EDGE an 84), which is why each position has its own points.
+ *
+ *            rank 5      rank 16     rank 32     rank 64
+ *   WR       83 / $34M   73 / $27M   64 / $17M   56 / $3.5M
+ *   CB       83 / $25M   73 / $19M   65 / $12M   58 / $3.5M
+ *   EDGE     88 / $40M   76 / $27M   72 / $20M   61 / $5.5M
+ *   DT       67 / $23M   59 / $12M   56 / $8M    50 / $3M
+ *   OL       85 / $27M   77 / $22M   68 / $18M   61 / $11M
+ *   TE       71 / $13M   63 / $9M    55 / $5M    49 / $2M
+ *   S        80 / $18M   71 / $13M   63 / $6M    55 / $2M
+ *
+ * The points sit about 6% under those figures between 60 and 85 OVR: priced at the full figure, league payroll
+ * ran about 5% higher after four simulated seasons and pushed most teams over the cap. LB was already
+ * re-calibrated this way and is unchanged. Position ceilings still apply on top.
+ */
+type CurvePoints = readonly (readonly [number, number])[];
+const MIN = LEAGUE_MINIMUM_SALARY;
+const OL_CURVE: CurvePoints = [[40, MIN], [45, 1.1], [50, 1.7], [55, 4.2], [60, 9], [65, 15], [70, 18.5], [75, 20.5], [80, 23.5], [85, 26], [90, 29.5], [99, 30]];
+const MARKET_CURVE: Record<string, CurvePoints> = {
+  WR: [[40, MIN], [50, 1.3], [55, 2.5], [60, 6.5], [65, 15], [70, 20.5], [75, 25.5], [80, 29], [85, 33], [90, 39], [99, 41]],
+  CB: [[40, MIN], [50, 1.3], [55, 2.2], [60, 4.5], [65, 11], [70, 15], [75, 18.5], [80, 21.5], [85, 25.5], [90, 31], [99, 32]],
+  TE: [[40, MIN], [45, 1.1], [50, 2.2], [55, 4.5], [60, 7], [65, 10], [70, 12], [75, 14.5], [80, 16.5], [85, 18.5], [99, 20]],
+  S: [[40, MIN], [50, 1.3], [55, 1.8], [60, 3.5], [65, 6.5], [70, 11], [75, 14], [80, 17], [85, 20.5], [99, 25]],
+  LB: [[40, MIN], [55, 2], [65, 6], [75, 13], [85, 20], [99, 23]],
+  EDGE: [[40, MIN], [50, 1.3], [55, 2.2], [60, 4.5], [65, 11.5], [70, 17], [75, 23], [80, 27.5], [85, 31], [90, 41], [95, 45], [99, 46]],
+  DT: [[40, MIN], [45, 1.2], [50, 3], [55, 6], [60, 12], [65, 17.5], [70, 22], [75, 26.5], [80, 29], [99, 32]],
+  // DL with no sub-position: the whole line ranked together.
+  DL: [[40, MIN], [50, 1.8], [55, 3.8], [60, 8.5], [65, 13.5], [70, 19], [75, 24.5], [80, 27.5], [85, 31], [90, 41], [95, 45], [99, 46]],
+  OL: OL_CURVE,
+  OT: OL_CURVE,
+};
+/** Guards and centers follow the line-wide curve at a discount, under their own ceilings. */
+const INTERIOR_OL_SCALE: Partial<Record<SubPosition, number>> = { OG: 0.9, C: 0.8 };
+const QB_CURVE: CurvePoints = [[40, MIN], [50, 1.8], [55, 3.2], [60, 5], [65, 8], [70, 14], [75, 26.5], [80, 39.5], [85, 51], [90, 56], [99, 60]];
+
+function interpolate(points: CurvePoints, ovr: number): number {
+  if (ovr <= points[0][0]) return points[0][1];
+  for (let i = 1; i < points.length; i++) {
+    const [x1, y1] = points[i];
+    if (ovr <= x1) {
+      const [x0, y0] = points[i - 1];
+      return y0 + ((ovr - x0) / (x1 - x0)) * (y1 - y0);
+    }
+  }
+  return points[points.length - 1][1];
+}
+
+function marketCurveFor(position?: Position, subPosition?: SubPosition): { points: CurvePoints; scale: number; ceiling?: number } | undefined {
+  if (!position) return undefined;
+  const ceiling = resolveCeiling(position, subPosition);
+  if (position === 'DL') return { points: MARKET_CURVE[subPosition === 'EDGE' || subPosition === 'DT' ? subPosition : 'DL'], scale: 1, ceiling };
+  if (position === 'OL') return { points: OL_CURVE, scale: (subPosition && INTERIOR_OL_SCALE[subPosition]) ?? 1, ceiling };
+  const points = MARKET_CURVE[position];
+  return points ? { points, scale: 1, ceiling } : undefined;
+}
+
+/** Younger players with their prime ahead command a premium; declining ones a discount. */
+function ageFactor(age: number): number {
+  if (age <= 25) return 1.15;
+  if (age <= 27) return 1.05;
+  if (age >= 33) return 0.65;
+  if (age >= 31) return 0.80;
+  if (age >= 29) return 0.90;
+  return 1;
+}
+
+/**
+ * What teams add for upside (potential above overall): $0.15M a point, but never more than 35% of what he is
+ * worth today. Uncapped, it was most of a raw depth player's price: a 47 OVR / 65 POT corner got +$2.7M on a
+ * $1M base, which is why the 150th-best player at most positions was asking $2-5M against a real $1.1M.
+ */
+function upsideBonus(salary: number, gap: number): number {
+  return Math.min(Math.max(0, gap) * 0.15, salary * 0.35);
+}
+
 /** Base cap the salary curve was designed for */
 const BASE_CAP = DEFAULT_LEAGUE_SETTINGS.salaryCap; // 300
 
@@ -142,32 +224,10 @@ function curveSalary(overall: number, position?: Position, age?: number, potenti
   const ovr = Math.max(40, Math.min(99, overall));
   let baseSalary: number;
 
-  // QBs have the most top-heavy market in the NFL — steep custom curve.
-  // Backups make $1-5M while franchise QBs make $40-55M.
-  // Real comps: backup ~$1-3M, bridge $8-15M, solid starter $22-32M,
-  // franchise $40-50M (Hurts $51M, Burrow $55M), elite $48-55M.
+  // QBs have the most top-heavy market in the NFL: backups $1-6M, bridge starters $9-15M, and anyone a team
+  // commits to as its starter $40M+ (the 10th-highest-paid QB makes $52M). See QB_CURVE.
   if (position === 'QB') {
-    if (ovr <= 55) {
-      // Camp arm / emergency backup — near league minimum
-      const t = (ovr - 40) / 15;
-      baseSalary = LEAGUE_MINIMUM_SALARY + t * (2.0 - LEAGUE_MINIMUM_SALARY); // $0.75M → $2M
-    } else if (ovr <= 65) {
-      // Solid backup / game manager
-      const t = (ovr - 55) / 10;
-      baseSalary = 2.0 + t * 6.0; // $2M → $8M
-    } else if (ovr <= 75) {
-      // Bridge QB / low-end starter
-      const t = (ovr - 65) / 10;
-      baseSalary = 8.0 + t * 14.0; // $8M → $22M
-    } else if (ovr <= 85) {
-      // Franchise QB
-      const t = (ovr - 75) / 10;
-      baseSalary = 22.0 + t * 18.0; // $22M → $40M
-    } else {
-      // Elite / generational
-      const t = (ovr - 85) / 14;
-      baseSalary = 40.0 + t * 15.0; // $40M → $55M
-    }
+    baseSalary = interpolate(QB_CURVE, ovr);
 
     let salary = baseSalary;
 
@@ -232,277 +292,15 @@ function curveSalary(overall: number, position?: Position, age?: number, potenti
     return Math.round(Math.max(LEAGUE_MINIMUM_SALARY, salary) * 10) / 10;
   }
 
-  // WRs: very top-heavy. Depth $1-3M, WR3s $4-8M, WR2s $12-18M, WR1s $25-38M.
-  if (position === 'WR') {
-    if (ovr <= 55) {
-      const t = (ovr - 40) / 15;
-      baseSalary = LEAGUE_MINIMUM_SALARY + t * (2.0 - LEAGUE_MINIMUM_SALARY);
-    } else if (ovr <= 65) {
-      const t = (ovr - 55) / 10;
-      baseSalary = 2.0 + t * 4.0;   // $2M → $6M
-    } else if (ovr <= 75) {
-      const t = (ovr - 65) / 10;
-      baseSalary = 6.0 + t * 9.0;   // $6M → $15M
-    } else if (ovr <= 85) {
-      const t = (ovr - 75) / 10;
-      baseSalary = 15.0 + t * 15.0; // $15M → $30M
-    } else {
-      const t = (ovr - 85) / 14;
-      baseSalary = 30.0 + t * 11.0; // $30M → $41M
-    }
-    let salary = baseSalary;
-    if (age !== undefined) {
-      if (age <= 25) salary *= 1.15;
-      else if (age <= 27) salary *= 1.05;
-      else if (age >= 33) salary *= 0.65;
-      else if (age >= 31) salary *= 0.80;
-      else if (age >= 29) salary *= 0.90;
-    }
+  // Every other position with a market of its own: priced from MARKET_CURVE.
+  const curve = marketCurveFor(position, subPosition);
+  if (curve) {
+    let salary = interpolate(curve.points, ovr) * curve.scale;
+    if (age !== undefined) salary *= ageFactor(age);
     if (potential !== undefined && age !== undefined && age <= 27) {
-      salary += Math.max(0, potential - overall) * 0.15;
+      salary += upsideBonus(salary, potential - overall);
     }
-    salary = Math.min(salary, POSITION_SALARY_CEILING['WR'] ?? 41);
-    salary *= capInflation;
-    return Math.round(Math.max(LEAGUE_MINIMUM_SALARY, salary) * 10) / 10;
-  }
-
-  // CBs: top-heavy. Depth $1-3M, backups $3-6M, starters $10-14M, CB1s $22-30M.
-  if (position === 'CB') {
-    if (ovr <= 55) {
-      const t = (ovr - 40) / 15;
-      baseSalary = LEAGUE_MINIMUM_SALARY + t * (2.0 - LEAGUE_MINIMUM_SALARY);
-    } else if (ovr <= 65) {
-      const t = (ovr - 55) / 10;
-      baseSalary = 2.0 + t * 3.0;   // $2M → $5M
-    } else if (ovr <= 75) {
-      const t = (ovr - 65) / 10;
-      baseSalary = 5.0 + t * 7.0;   // $5M → $12M
-    } else if (ovr <= 85) {
-      const t = (ovr - 75) / 10;
-      baseSalary = 12.0 + t * 12.0; // $12M → $24M
-    } else {
-      const t = (ovr - 85) / 14;
-      baseSalary = 24.0 + t * 8.0;  // $24M → $32M
-    }
-    let salary = baseSalary;
-    if (age !== undefined) {
-      if (age <= 25) salary *= 1.15;
-      else if (age <= 27) salary *= 1.05;
-      else if (age >= 33) salary *= 0.65;
-      else if (age >= 31) salary *= 0.80;
-      else if (age >= 29) salary *= 0.90;
-    }
-    if (potential !== undefined && age !== undefined && age <= 27) {
-      salary += Math.max(0, potential - overall) * 0.15;
-    }
-    salary = Math.min(salary, POSITION_SALARY_CEILING['CB'] ?? 32);
-    salary *= capInflation;
-    return Math.round(Math.max(LEAGUE_MINIMUM_SALARY, salary) * 10) / 10;
-  }
-
-  // LBs: 2026 market re-cal (Tyler report — asks were too low vs real comps).
-  // Depth $1-3M, backups $2-6M, starters $6-13M, Pro-Bowl tier (Lloyd/Walker/
-  // Dean $12-15M, last year's Bolton/Baun/Sherwood $15-17M) $13-20M, Fred
-  // Warner (the lone $21M off-ball LB) sets the $23M ceiling.
-  if (position === 'LB') {
-    if (ovr <= 55) {
-      const t = (ovr - 40) / 15;
-      baseSalary = LEAGUE_MINIMUM_SALARY + t * (2.0 - LEAGUE_MINIMUM_SALARY);
-    } else if (ovr <= 65) {
-      const t = (ovr - 55) / 10;
-      baseSalary = 2.0 + t * 4.0;   // $2M → $6M
-    } else if (ovr <= 75) {
-      const t = (ovr - 65) / 10;
-      baseSalary = 6.0 + t * 7.0;   // $6M → $13M
-    } else if (ovr <= 85) {
-      const t = (ovr - 75) / 10;
-      baseSalary = 13.0 + t * 7.0;  // $13M → $20M
-    } else {
-      const t = (ovr - 85) / 14;
-      baseSalary = 20.0 + t * 3.0;  // $20M → $23M (ceiling)
-    }
-    let salary = baseSalary;
-    if (age !== undefined) {
-      if (age <= 25) salary *= 1.15;
-      else if (age <= 27) salary *= 1.05;
-      else if (age >= 33) salary *= 0.65;
-      else if (age >= 31) salary *= 0.80;
-      else if (age >= 29) salary *= 0.90;
-    }
-    if (potential !== undefined && age !== undefined && age <= 27) {
-      salary += Math.max(0, potential - overall) * 0.15;
-    }
-    salary = Math.min(salary, POSITION_SALARY_CEILING['LB'] ?? 22);
-    salary *= capInflation;
-    return Math.round(Math.max(LEAGUE_MINIMUM_SALARY, salary) * 10) / 10;
-  }
-
-  // Safeties: same market shape as LBs. Depth $1-3M, starters $5-9M, elite $18-22M.
-  if (position === 'S') {
-    if (ovr <= 55) {
-      const t = (ovr - 40) / 15;
-      baseSalary = LEAGUE_MINIMUM_SALARY + t * (1.5 - LEAGUE_MINIMUM_SALARY);
-    } else if (ovr <= 65) {
-      const t = (ovr - 55) / 10;
-      baseSalary = 1.5 + t * 4.0;   // $1.5M → $5.5M
-    } else if (ovr <= 75) {
-      const t = (ovr - 65) / 10;
-      baseSalary = 5.5 + t * 5.5;   // $5.5M → $11M
-    } else if (ovr <= 85) {
-      const t = (ovr - 75) / 10;
-      baseSalary = 11.0 + t * 9.5;  // $11M → $20.5M
-    } else {
-      const t = (ovr - 85) / 14;
-      baseSalary = 20.5 + t * 1.5;  // $20.5M → $22M (ceiling)
-    }
-    let salary = baseSalary;
-    if (age !== undefined) {
-      if (age <= 25) salary *= 1.15;
-      else if (age <= 27) salary *= 1.05;
-      else if (age >= 33) salary *= 0.65;
-      else if (age >= 31) salary *= 0.80;
-      else if (age >= 29) salary *= 0.90;
-    }
-    if (potential !== undefined && age !== undefined && age <= 27) {
-      salary += Math.max(0, potential - overall) * 0.15;
-    }
-    salary = Math.min(salary, POSITION_SALARY_CEILING['S'] ?? 22);
-    salary *= capInflation;
-    return Math.round(Math.max(LEAGUE_MINIMUM_SALARY, salary) * 10) / 10;
-  }
-
-  // TEs: moderate market. Backup $1-3M, starters $5-10M, elite $17-19M.
-  if (position === 'TE') {
-    if (ovr <= 55) {
-      const t = (ovr - 40) / 15;
-      baseSalary = LEAGUE_MINIMUM_SALARY + t * (1.5 - LEAGUE_MINIMUM_SALARY);
-    } else if (ovr <= 65) {
-      const t = (ovr - 55) / 10;
-      baseSalary = 1.5 + t * 3.5;   // $1.5M → $5M
-    } else if (ovr <= 75) {
-      const t = (ovr - 65) / 10;
-      baseSalary = 5.0 + t * 6.0;   // $5M → $11M
-    } else if (ovr <= 85) {
-      const t = (ovr - 75) / 10;
-      baseSalary = 11.0 + t * 8.0;  // $11M → $19M
-    } else {
-      const t = (ovr - 85) / 14;
-      baseSalary = 19.0 + t * 2.0;  // $19M → $21M (ceiling $20M applies)
-    }
-    let salary = baseSalary;
-    if (age !== undefined) {
-      if (age <= 25) salary *= 1.15;
-      else if (age <= 27) salary *= 1.05;
-      else if (age >= 33) salary *= 0.65;
-      else if (age >= 31) salary *= 0.80;
-      else if (age >= 29) salary *= 0.90;
-    }
-    if (potential !== undefined && age !== undefined && age <= 27) {
-      salary += Math.max(0, potential - overall) * 0.15;
-    }
-    salary = Math.min(salary, POSITION_SALARY_CEILING['TE'] ?? 20);
-    salary *= capInflation;
-    return Math.round(Math.max(LEAGUE_MINIMUM_SALARY, salary) * 10) / 10;
-  }
-
-  // EDGE rushers: most top-heavy defensive market. Rotational $3-6M, starters $14-22M, elite $34-44M.
-  if (subPosition === 'EDGE') {
-    if (ovr <= 55) {
-      const t = (ovr - 40) / 15;
-      baseSalary = LEAGUE_MINIMUM_SALARY + t * (2.5 - LEAGUE_MINIMUM_SALARY);
-    } else if (ovr <= 65) {
-      const t = (ovr - 55) / 10;
-      baseSalary = 2.5 + t * 3.0;   // $2.5M → $5.5M
-    } else if (ovr <= 75) {
-      const t = (ovr - 65) / 10;
-      baseSalary = 5.5 + t * 8.5;   // $5.5M → $14M
-    } else if (ovr <= 85) {
-      const t = (ovr - 75) / 10;
-      baseSalary = 14.0 + t * 16.0; // $14M → $30M
-    } else {
-      const t = (ovr - 85) / 14;
-      baseSalary = 30.0 + t * 16.0; // $30M → $46M
-    }
-    let salary = baseSalary;
-    if (age !== undefined) {
-      if (age <= 25) salary *= 1.15;
-      else if (age <= 27) salary *= 1.05;
-      else if (age >= 33) salary *= 0.65;
-      else if (age >= 31) salary *= 0.80;
-      else if (age >= 29) salary *= 0.90;
-    }
-    if (potential !== undefined && age !== undefined && age <= 27) {
-      salary += Math.max(0, potential - overall) * 0.15;
-    }
-    salary = Math.min(salary, SUB_POSITION_SALARY_CEILING['EDGE'] ?? 46);
-    salary *= capInflation;
-    return Math.round(Math.max(LEAGUE_MINIMUM_SALARY, salary) * 10) / 10;
-  }
-
-  // Interior DL (DT): significantly below EDGE market. Rotational $2-4M, starters $9-16M, elite $22-30M.
-  if (subPosition === 'DT') {
-    if (ovr <= 55) {
-      const t = (ovr - 40) / 15;
-      baseSalary = LEAGUE_MINIMUM_SALARY + t * (1.5 - LEAGUE_MINIMUM_SALARY);
-    } else if (ovr <= 65) {
-      const t = (ovr - 55) / 10;
-      baseSalary = 1.5 + t * 2.5;   // $1.5M → $4M
-    } else if (ovr <= 75) {
-      const t = (ovr - 65) / 10;
-      baseSalary = 4.0 + t * 6.0;   // $4M → $10M
-    } else if (ovr <= 85) {
-      const t = (ovr - 75) / 10;
-      baseSalary = 10.0 + t * 12.0; // $10M → $22M
-    } else {
-      const t = (ovr - 85) / 14;
-      baseSalary = 22.0 + t * 10.0; // $22M → $32M
-    }
-    let salary = baseSalary;
-    if (age !== undefined) {
-      if (age <= 25) salary *= 1.15;
-      else if (age <= 27) salary *= 1.05;
-      else if (age >= 33) salary *= 0.65;
-      else if (age >= 31) salary *= 0.80;
-      else if (age >= 29) salary *= 0.90;
-    }
-    if (potential !== undefined && age !== undefined && age <= 27) {
-      salary += Math.max(0, potential - overall) * 0.15;
-    }
-    salary = Math.min(salary, SUB_POSITION_SALARY_CEILING['DT'] ?? 32);
-    salary *= capInflation;
-    return Math.round(Math.max(LEAGUE_MINIMUM_SALARY, salary) * 10) / 10;
-  }
-
-  // Offensive tackles: premium OL. Backup $2-5M, starters $7-16M, elite $27-28M.
-  if (subPosition === 'OT') {
-    if (ovr <= 55) {
-      const t = (ovr - 40) / 15;
-      baseSalary = LEAGUE_MINIMUM_SALARY + t * (2.0 - LEAGUE_MINIMUM_SALARY);
-    } else if (ovr <= 65) {
-      const t = (ovr - 55) / 10;
-      baseSalary = 2.0 + t * 5.0;   // $2M → $7M
-    } else if (ovr <= 75) {
-      const t = (ovr - 65) / 10;
-      baseSalary = 7.0 + t * 9.0;   // $7M → $16M
-    } else if (ovr <= 85) {
-      const t = (ovr - 75) / 10;
-      baseSalary = 16.0 + t * 12.0; // $16M → $28M
-    } else {
-      const t = (ovr - 85) / 14;
-      baseSalary = 28.0 + t * 3.0;  // $28M → $31M (ceiling $30M applies)
-    }
-    let salary = baseSalary;
-    if (age !== undefined) {
-      if (age <= 25) salary *= 1.15;
-      else if (age <= 27) salary *= 1.05;
-      else if (age >= 33) salary *= 0.65;
-      else if (age >= 31) salary *= 0.80;
-      else if (age >= 29) salary *= 0.90;
-    }
-    if (potential !== undefined && age !== undefined && age <= 27) {
-      salary += Math.max(0, potential - overall) * 0.15;
-    }
-    salary = Math.min(salary, SUB_POSITION_SALARY_CEILING['OT'] ?? 30);
+    if (curve.ceiling !== undefined) salary = Math.min(salary, curve.ceiling);
     salary *= capInflation;
     return Math.round(Math.max(LEAGUE_MINIMUM_SALARY, salary) * 10) / 10;
   }
