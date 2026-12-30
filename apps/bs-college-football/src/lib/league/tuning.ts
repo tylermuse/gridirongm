@@ -69,6 +69,21 @@ export const DEVELOPMENT_GAIN: Record<string, number> = { SO: 4, JR: 3, SR: 3, G
 /** One player in ten makes a jump of this many points or more; three in twenty stall. */
 export const DEVELOPMENT_JUMP = { chance: 0.1, least: 8, most: 11 };
 export const DEVELOPMENT_STALL_CHANCE = 0.15;
+/**
+ * The top of the scale is squeezed. College ratings share BS Football's scale and sit lower on it: the best player in
+ * the country should be 78 to 80 and a Heisman-level player about 77, because the 80s and 90s are for the pros. Any
+ * rating above the knee keeps only this share of what is above it, both when a player is created and when he grows.
+ */
+export const TOP_KNEE = 76;
+export const TOP_SQUEEZE = 0.4;
+/** A rating or potential with the part above the knee squeezed: 84 becomes 79, 90 becomes 82. */
+export const squeezeTop = (rating: number): number => (rating <= TOP_KNEE ? rating : Math.round(TOP_KNEE + (rating - TOP_KNEE) * TOP_SQUEEZE));
+/** A winter's gain with the part that lands above the knee squeezed. Losses are left alone. */
+export function squeezeGain(overall: number, gain: number): number {
+  if (gain <= 0 || overall + gain <= TOP_KNEE) return gain;
+  const from = Math.max(overall, TOP_KNEE);
+  return from - overall + Math.round((overall + gain - from) * TOP_SQUEEZE);
+}
 /** A program's prestige moves toward its results by at most this much a year. */
 export const PRESTIGE_MAX_STEP = 3;
 /** Compact game lines are kept for this many past seasons. Full box scores are kept for the current one only. */
