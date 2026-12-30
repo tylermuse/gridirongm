@@ -155,6 +155,7 @@ This is where the game will be judged. Read spec section 8.2 first. Starting num
 - Built (step 18 PR). Budget `1,000 + 17,000 × q²`. Default split 40/20/40 (keeping players, portal, recruits); the coach sets it before week 1. Asks are `2 × (OVR − 62)²` in $K from 66 OVR up, and a transfer costs 1.5 times that. CPU programs use the default split and pay best first.
 
 **19. Coaches.** Generated head coach, coordinators and position coaches with effects on development and recruiting. CPU firings and hires. Job offers for the player, who can take over a new program in the same league. The player can be fired after three seasons well under expectations.
+- Built (step 19 PR). Staff lives on each program row (head coach, two coordinators, seven position coaches); the player's program has no head coach. The carousel runs with departures, so the offseason still has five steps. Expectations are wins out of 12 from prestige; a season 2.5 short is a bad one and three in a row gets a head coach fired, the player included. Real-roster leagues treat 35% of listed seniors as already in a fifth year in the first winter (`REAL_SENIORS_ALREADY_FIFTH`), which removed the season-two talent bump.
 
 ### Stage 4: launch
 

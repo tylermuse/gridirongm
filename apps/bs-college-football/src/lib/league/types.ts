@@ -73,6 +73,52 @@ export interface Program {
   /** One list of player ids per position, best first. The sim is handed the dressed two-deep cut from this (decision 13). */
   depthChart: Record<Position, string[]>;
   baseFormation: '3-4' | '4-3' | 'Nickel';
+  /** The coaching staff. The player's own program has no head coach: that is him. Absent in leagues made before coaches existed. */
+  staff?: Partial<Record<StaffRole, Coach>>;
+}
+
+export type StaffRole = 'HC' | 'OC' | 'DC' | 'QB' | 'RB' | 'WR' | 'OL' | 'DL' | 'LB' | 'DB';
+export interface Coach {
+  name: string;
+  age: number;
+  /** 0-100: how well he teaches. */
+  dev: number;
+  /** 0-100: how well he recruits. */
+  rec: number;
+  /** The first season he works in this job. */
+  since: number;
+  /** Head coaches: record in this job, and seasons in a row well under expectations. */
+  wins?: number;
+  losses?: number;
+  under?: number;
+}
+/** One head-coaching change. */
+export interface CoachMove {
+  programId: string;
+  /** Who left the job, and why. 'you' means the player took it. */
+  out: string;
+  why: 'fired' | 'retired' | 'left' | 'you';
+  in: string;
+  /** Where the new man came from, if he was coaching in the league. */
+  from?: string;
+  fromRole?: StaffRole;
+  /** The season's record that went with it. */
+  record?: [number, number];
+}
+/** The player's own job. */
+export interface CoachState {
+  /** The first season he coaches his current program. */
+  since: number;
+  /** Seasons in a row well under expectations. */
+  under: number;
+  /** Set in the winter he is fired: he must take one of the offers. */
+  fired?: boolean;
+  /** Programs offering him their job this winter. */
+  offers: string[];
+  /** Staff changes he has made this winter. */
+  hires: number;
+  /** Jobs he has left. */
+  jobs: { programId: string; from: number; to: number; wins: number; losses: number; fired?: boolean }[];
 }
 
 /** One row per program per season. Kept apart from Program so a week of games does not rewrite depth charts. */
@@ -193,7 +239,7 @@ export interface PortalMove {
   from: string;
   /** Where he ended up: a program, his old one if he came back, null if he left the game. Absent while he is still deciding. */
   to?: string | null;
-  why: 'playing time' | 'bigger program' | 'unhappy' | 'fresh start' | 'money';
+  why: 'playing time' | 'bigger program' | 'unhappy' | 'fresh start' | 'money' | 'coaching change';
   day?: number;
 }
 
@@ -287,6 +333,10 @@ export interface LeagueMeta {
   portal?: PortalState;
   /** How the coach splits his NIL money. Absent means the default. */
   nilSplit?: NilSplit;
+  /** The player's job: tenure, job security and offers. Absent in leagues made before coaches existed. */
+  coach?: CoachState;
+  /** The last winter's head-coaching changes. */
+  carousel?: { season: number; moves: CoachMove[] };
   /** Bumped when the stored shape changes, so old saves can be migrated. */
   schemaVersion: number;
 }

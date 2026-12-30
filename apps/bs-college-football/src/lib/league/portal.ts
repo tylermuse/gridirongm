@@ -12,6 +12,7 @@
  * add a price (step 18). Neither is wired yet.
  */
 import { POSITIONS, type Position } from '@bs/sport-football/types';
+import { newHeadCoach } from './coaches';
 import { askOf, payBestFirst, portalPrice, potOf } from './nil';
 import { gaussian, rngFor, type Rng } from './random';
 import { userBoard } from './recruiting';
@@ -26,6 +27,8 @@ const ENTRY = { blocked: 0.3, runningOut: 0.2, movingUp: 0.18, anyone: 0.03 };
 const NEWS_MAX = 40;
 /** A paid player's chance of entering is cut to this share; an unpaid one's is at least this. (tune) */
 const PAID_STAYS = 0.5, UNPAID_LEAVES = 0.35;
+/** How much more often players enter the portal the winter their head coach changes. (tune) */
+const NEW_COACH = 1.5;
 /** The least a program must appeal to a player for him to take a place there with no offer in hand. (tune) */
 const SETTLE_FOR = 64;
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
@@ -74,7 +77,7 @@ export function appeal(state: LeagueState, r: Rooms, program: Program, p: Colleg
 }
 
 /** Why a player might leave, and how likely. */
-function entryChance(p: CollegePlayer, program: Program, rank: number, leagueStarter: number, leagueStar: number, paid: boolean): { chance: number; why: PortalMove['why'] } {
+function entryChance(p: CollegePlayer, program: Program, rank: number, leagueStarter: number, leagueStar: number, paid: boolean, shaken: boolean): { chance: number; why: PortalMove['why'] } {
   let chance = ENTRY.anyone, why: PortalMove['why'] = 'fresh start';
   const starter = rank < STARTERS[p.position];
   // A backup at a big program waits his turn more often than one at a small program: the name on the shirt is worth something.
@@ -86,6 +89,8 @@ function entryChance(p: CollegePlayer, program: Program, rank: number, leagueSta
   if (p.mood < 65 && why === 'fresh start') why = 'unhappy';
   if (p.classYear === 'FR') chance *= 0.5;
   if (p.position === 'K' || p.position === 'P') chance *= 0.5;
+  // A new head coach unsettles a roster.
+  if (shaken) { chance *= NEW_COACH; if (why === 'fresh start') why = 'coaching change'; }
   // Money: a player who asked and was paid mostly stays. One who was turned down looks around.
   if (askOf(p.ratings.overall) > 0) {
     if (paid) chance *= PAID_STAYS;
@@ -118,13 +123,14 @@ export function openPortal(state: LeagueState, rng: Rng): LeaguePatch {
     const lists = byProgram.get(program.id)!;
     // Who is paid to stay: the coach's own choices for his program, best first out of the pot everywhere else.
     const mine = program.id === meta.userProgramId;
+    const shaken = newHeadCoach(state, program);
     const paid = mine ? new Map(lists.flat().filter(p => (p.nil ?? 0) > 0).map(p => [p.id, p.nil!])) : payBestFirst(lists.flat(), potOf(meta, program, 'retain'));
     if (mine) unpaid = lists.flat().filter(p => askOf(p.ratings.overall) > 0 && !paid.has(p.id)).length;
     // Nobody empties a position room: a program keeps enough to dress.
     lists.forEach((list, idx) => {
       let leaving = 0;
       list.forEach((p, rank) => {
-        const { chance, why } = entryChance(p, program, rank, leagueStarter[idx], leagueStar[idx], paid.has(p.id));
+        const { chance, why } = entryChance(p, program, rank, leagueStarter[idx], leagueStar[idx], paid.has(p.id), shaken);
         if (rng() >= chance || list.length - leaving <= DRESSED_QUOTA[p.position]) return;
         leaving++;
         gone.add(p.id);
