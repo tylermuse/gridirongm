@@ -980,8 +980,24 @@ export function simulateGame(
     for (const k of Object.keys(r) as (keyof typeof r)[]) r[k] = Math.min(99, r[k] + homeEdge);
     return { ...p, ratings: r };
   };
-  const homeScaled = homeRoster.map(scaleForPlayThrough).map(withHomeEdge);
-  const awayScaled = awayRoster.map(scaleForPlayThrough);
+  // Rating gap (RuleSet): stretch every rating away from the average OVR of the players in this game. 1 leaves the
+  // rosters untouched, which is the NFL set.
+  const gapScale = rule.ratingGapScale;
+  let gapPivot = 0;
+  if (gapScale !== 1) {
+    let sum = 0, count = 0;
+    for (const p of homeRoster) { sum += p.ratings.overall; count++; }
+    for (const p of awayRoster) { sum += p.ratings.overall; count++; }
+    gapPivot = (count ? sum / count : 0) + rule.ratingGapPivotShift;
+  }
+  const withGap = (p: Player): Player => {
+    if (gapScale === 1) return p;
+    const r = { ...p.ratings };
+    for (const k of Object.keys(r) as (keyof typeof r)[]) r[k] = Math.max(1, Math.min(99, gapPivot + (r[k] - gapPivot) * gapScale));
+    return { ...p, ratings: r };
+  };
+  const homeScaled = homeRoster.map(scaleForPlayThrough).map(withGap).map(withHomeEdge);
+  const awayScaled = awayRoster.map(scaleForPlayThrough).map(withGap);
   // Sort the roster arrays by depth chart per position before any internal
   // filter() runs — that way `filter(p => p.position === 'RB')[0]` returns
   // the user's RB1 rather than whoever happened to be created first. Players

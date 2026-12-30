@@ -26,3 +26,50 @@ export const INJURY_TYPES: readonly [string, number, number, number][] = [
   ['Ankle sprain', 1, 3, 24], ['Hamstring', 1, 4, 18], ['Shoulder', 1, 5, 14], ['Concussion', 1, 3, 12],
   ['Knee sprain', 2, 6, 12], ['Wrist', 1, 4, 8], ['Foot', 3, 8, 6], ['Torn knee ligament', 10, 14, 4], ['Broken collarbone', 6, 10, 2],
 ];
+
+// ── Rankings (NEXT-BUILD section 5.3) ───────────────────────────────────────
+/** A single result counts for at most this many points of margin. */
+export const RATING_MARGIN_CAP = 24;
+/** Points a home team is expected to be better by. */
+export const RATING_HOME_FIELD = 2.5;
+/** The preseason rating fades out by this week. */
+export const PRESEASON_FADE_WEEKS = 9;
+/** Rating points per point of starting-22 OVR above the league average, for the preseason rating. */
+export const PRESEASON_POINTS_PER_OVR = 1.7;
+/** The committee ranking replaces the poll once this many weeks are played. */
+export const COMMITTEE_FROM_WEEK = 10;
+/** Committee weights (tune). */
+export const COMMITTEE_WEIGHTS = { record: 0.4, schedule: 0.3, power: 0.2, title: 0.1 };
+
+// ── Departures and development (NEXT-BUILD section 5.1; all tune) ───────────
+/** Draft grade = OVR, potential and this season's production, in these shares. */
+export const DRAFT_GRADE_WEIGHTS = { overall: 0.6, potential: 0.25, production: 0.15 };
+/** Kickers and punters never grade above this. */
+export const DRAFT_GRADE_SPECIALIST_CAP = 45;
+/** Players whose grade is inside this many may leave for the draft: the size of a pro draft. */
+export const DRAFT_SLOTS = 224;
+/** How many leaving players an exported draft class holds: the draft plus 40% more as undrafted free agents. */
+export const DRAFT_EXPORT_SIZE = Math.round(DRAFT_SLOTS * 1.4);
+/** Chance a draftable player leaves: near-certain through the first round, about even near pick 150, a long shot at the end. */
+export const declareChance = (rank: number) => (rank <= 32 ? 0.97 : Math.max(0.2, 0.97 - ((rank - 32) / (DRAFT_SLOTS - 32)) * 0.75));
+/** Share of seniors not headed to the draft who come back for a fifth year. */
+export const FIFTH_YEAR_RETURN = 0.45;
+/**
+ * Real rosters cannot show redshirts, so some of their listed seniors are already in a fifth year.
+ * In a real-roster league's first winter that share of seniors is treated as out of eligibility. (tune)
+ */
+export const REAL_SENIORS_ALREADY_FIFTH = 0.35;
+/** The chance a senior comes back for a fifth year this winter. */
+export const fifthYearReturn = (meta: { rosterSource: 'real' | 'generated' }, seasonsPlayed: number) =>
+  FIFTH_YEAR_RETURN * (meta.rosterSource === 'real' && seasonsPlayed === 0 ? 1 - REAL_SENIORS_ALREADY_FIFTH : 1);
+/** Chance any other player leaves the sport: about two a team. */
+export const LEAVE_SPORT_CHANCE = 0.025;
+/** Average OVR gained on becoming each class. */
+export const DEVELOPMENT_GAIN: Record<string, number> = { SO: 4, JR: 3, SR: 3, GR: 1 };
+/** One player in ten makes a jump of this many points or more; three in twenty stall. */
+export const DEVELOPMENT_JUMP = { chance: 0.1, least: 8, most: 11 };
+export const DEVELOPMENT_STALL_CHANCE = 0.15;
+/** A program's prestige moves toward its results by at most this much a year. */
+export const PRESTIGE_MAX_STEP = 3;
+/** Compact game lines are kept for this many past seasons. Full box scores are kept for the current one only. */
+export const GAME_HISTORY_SEASONS = 3;

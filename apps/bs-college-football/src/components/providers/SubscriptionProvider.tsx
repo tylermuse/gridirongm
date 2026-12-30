@@ -7,6 +7,8 @@ import {
   hasFeature as checkFeature, resolvePlan, setCurrentPlan, setCurrentSubscriptionTier,
 } from '@bs/core/billing';
 import { trackAuthEvent } from '@bs/core/analytics';
+import { captureAttribution, saveAttribution } from '@bs/core/analytics/attribution';
+import { APP_ID } from '@/lib/config';
 import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
 
 /**
@@ -121,6 +123,13 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     setIsAdmin(false);
     window.location.href = '/';
   }, [supabase]);
+
+  // Signup attribution, as in the other two apps: record this device's first
+  // visit, then write it once for a newly signed-up user. Never blocks render.
+  useEffect(() => { captureAttribution(); }, []);
+  useEffect(() => {
+    if (supabase && user) void saveAttribution(supabase, user, APP_ID);
+  }, [supabase, user]);
 
   const isFoundingMember = !!user?.created_at && new Date(user.created_at) < new Date(FOUNDING_MEMBER_CUTOFF);
 
