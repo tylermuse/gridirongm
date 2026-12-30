@@ -13,6 +13,8 @@ import { simulateGame } from '@bs/sport-football/sim/simulate';
 import { COLLEGE_RULES, type RuleSet } from '@bs/sport-football/sim/ruleSet';
 import { POSITIONS, type GameResult, type Position } from '@bs/sport-football/types';
 import { rngFor, withRandom, type Rng } from './random';
+import { applyPatch, mergePatches } from './patch';
+import { autoRecruit, recruitingWeek, userBoard, type WeekGame } from './recruiting';
 import { INJURY_CHANCE_PER_GAME, INJURY_TYPES } from './tuning';
 import {
   DRESSED_QUOTA, REGULAR_SEASON_WEEKS,
@@ -205,12 +207,23 @@ export function simWeek(state: LeagueState, rng?: Rng, live?: PlayedLive): SimWe
   for (const g of result.games) { record(g, g.homeId, g.homeScore, g.awayScore); record(g, g.awayId, g.awayScore, g.homeScore); }
 
   const nextMeta = { ...meta, week, phase: week >= REGULAR_SEASON_WEEKS ? 'postseason' as const : 'regular' as const };
+  // Recruiting: every program works its board once the games are in.
+  const school = new Map(state.programs.map(p => [p.id, p.school]));
+  const weekGames = new Map<string, WeekGame>();
+  for (const g of result.games) {
+    weekGames.set(g.homeId, { home: !g.neutral, won: g.homeScore > g.awayScore, opponent: school.get(g.awayId) ?? '' });
+    weekGames.set(g.awayId, { home: false, won: g.awayScore > g.homeScore, opponent: school.get(g.homeId) ?? '' });
+  }
+  // The staff first spends what the coach left, if he has them on auto.
+  const staff = userBoard(state).auto ? autoRecruit(state) : {};
+  const recruiting = mergePatches(staff, recruitingWeek(userBoard(state).auto ? applyPatch(state, staff) : state, week, weekGames));
   return {
     week,
     userGame: result.games.find(g => g.homeId === meta.userProgramId || g.awayId === meta.userProgramId) ?? null,
     patch: {
       meta: nextMeta, games: result.games, boxScores: result.boxScores,
       standings: [...changedStandings.values()], playerSeasonStats: result.playerSeasonStats, players: result.players,
+      recruits: recruiting.recruits, boards: recruiting.boards,
     },
   };
 }

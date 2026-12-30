@@ -37,6 +37,8 @@ export default function PlayerPage() {
         <p className="text-sm text-[var(--text-sec)]">
           {player.subPosition ?? player.position} · {classLabel(player.classYear)} · {player.height}, {player.weight} lb · from {player.homeState}
           {program && <> · <ProgramLink program={program} /></>}
+          {player.portal && <> · In the transfer portal, leaving {index.programs.get(player.portal.from)?.school}</>}
+          {player.transfer && <> · Transferred from {index.programs.get(player.transfer.from)?.school} after {player.transfer.season}</>}
         </p>
         <p className="mt-1 text-sm text-[var(--text-sec)]">
           {player.stars}-star recruit · {player.real ? 'On the real roster' : 'Generated player'}. Ratings are made by the game, not taken from real life.
