@@ -6,7 +6,7 @@ import { FIRE_AFTER, HIRES_PER_WINTER, candidatesFor, hireAssistant, staffView, 
 import type { CoachMove, LeaguePatch, StaffRole } from '@/lib/league/types';
 import { useLeague, useLeagueStore } from '@/lib/store/leagueStore';
 
-const btn = 'rounded-lg border px-2.5 py-1.5 text-xs font-semibold hover:bg-[var(--surface-2)] disabled:opacity-40 disabled:hover:bg-transparent';
+const btn = 'rounded-lg border border-transparent bg-[var(--surface-2)] px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-[var(--border)] disabled:opacity-40';
 const SEAT = ['Safe', 'Warm', 'Hot'];
 const SEAT_COLOR = ['var(--positive, #15803d)', 'var(--text)', 'var(--negative, #b91c1c)'];
 const WHY: Record<CoachMove['why'], string> = { fired: 'fired', retired: 'retired', left: 'left for another job', you: 'replaced' };
@@ -36,7 +36,7 @@ export default function StaffPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="mb-1 text-2xl font-extrabold tracking-tight">Coaching staff</h1>
+        <h1 className="mb-1 text-2xl font-black font-display tracking-tight leading-tight">Coaching staff</h1>
         <p className="text-sm text-[var(--text-sec)]">
           You are the head coach of {index.user.school}. Your assistants shape how fast your players improve and how many recruiting points you get each week.
         </p>
@@ -45,7 +45,7 @@ export default function StaffPage() {
 
       {view.fired && (
         <section className={`${card} p-4`} style={{ borderColor: 'var(--negative, #b91c1c)' }}>
-          <h2 className="text-sm font-bold" style={{ color: 'var(--negative, #b91c1c)' }}>You have been fired</h2>
+          <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]" style={{ color: 'var(--negative, #b91c1c)' }}>You have been fired</h2>
           <p className="mt-1 text-sm">
             {index.user.school} finished well under expectations {FIRE_AFTER} seasons running. Take one of the jobs below.
             If you press “Continue” without choosing, you take the first one.
@@ -62,7 +62,7 @@ export default function StaffPage() {
 
       {view.offers.length > 0 && (
         <section>
-          <h2 className="mb-1 text-sm font-bold">Job offers <span className="font-normal text-[var(--text-sec)]">{view.offers.length}</span></h2>
+          <h2 className="mb-1 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">Job offers <span className="font-normal text-[var(--text-sec)]">{view.offers.length}</span></h2>
           <p className="mb-2 text-xs text-[var(--text-sec)]">These stand until the portal opens. Taking one is for good: you get that school&apos;s roster, staff, recruiting class and NIL money, and {index.user.school} hires someone else.</p>
           <ul className={`${card} divide-y text-sm`} style={border}>
             {view.offers.map(({ program, expects }) => (
@@ -81,16 +81,16 @@ export default function StaffPage() {
       )}
 
       <section>
-        <h2 className="mb-1 text-sm font-bold">Your assistants</h2>
+        <h2 className="mb-1 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">Your assistants</h2>
         <p className="mb-2 text-xs text-[var(--text-sec)]">
           Teaching averages {view.teaching} (50 is ordinary). Your coordinators&apos; recruiting gives you {view.points} recruiting points a week.{' '}
           {view.open ? `You can make ${view.hiresLeft} more staff change${view.hiresLeft === 1 ? '' : 's'} this winter (${HIRES_PER_WINTER} a winter).` : 'You can replace assistants in the winter, after departures and before the portal opens.'}
         </p>
         <div className={`${card} overflow-x-auto`} style={border}>
           <table className="w-full text-sm">
-            <thead><tr className="border-b text-left text-xs text-[var(--text-sec)]" style={border}>
-              <th className="px-3 py-2 font-semibold">Job</th><th className="px-3 py-2 font-semibold">Coach</th><th className="px-3 py-2 text-right font-semibold">Age</th>
-              <th className="px-3 py-2 text-right font-semibold">Teaching</th><th className="px-3 py-2 text-right font-semibold">Recruiting</th><th className="px-3 py-2 text-right font-semibold">Since</th><th className="px-3 py-2" />
+            <thead><tr className="border-b border-[var(--border)] text-left text-xs uppercase tracking-wider text-[var(--text-sec)]">
+              <th className="px-3 py-2 font-bold">Job</th><th className="px-3 py-2 font-bold">Coach</th><th className="px-3 py-2 text-right font-bold">Age</th>
+              <th className="px-3 py-2 text-right font-bold">Teaching</th><th className="px-3 py-2 text-right font-bold">Recruiting</th><th className="px-3 py-2 text-right font-bold">Since</th><th className="px-3 py-2" />
             </tr></thead>
             <tbody>
               {view.rows.map(({ role, label, coach }) => (
@@ -125,7 +125,7 @@ export default function StaffPage() {
 
       {view.jobs.length > 0 && (
         <section>
-          <h2 className="mb-2 text-sm font-bold">Your past jobs</h2>
+          <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">Your past jobs</h2>
           <ul className={`${card} divide-y text-sm`} style={border}>
             {view.jobs.map(job => (
               <li key={`${job.programId}-${job.to}`} className="flex flex-wrap items-baseline gap-x-2 px-3 py-2" style={border}>
@@ -139,7 +139,7 @@ export default function StaffPage() {
       )}
 
       <section>
-        <h2 className="mb-2 text-sm font-bold">Head coaching changes <span className="font-normal text-[var(--text-sec)]">{view.moves.length}</span></h2>
+        <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">Head coaching changes <span className="font-normal text-[var(--text-sec)]">{view.moves.length}</span></h2>
         {view.moves.length ? (
           <ul className={`${card} divide-y text-sm`} style={border}>
             {view.moves.map(move => {

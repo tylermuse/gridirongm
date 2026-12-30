@@ -24,7 +24,7 @@ export default function OffseasonPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-extrabold tracking-tight">Offseason</h1>
+        <h1 className="text-2xl font-black font-display tracking-tight leading-tight">Offseason</h1>
         <p className="mt-1 text-sm text-[var(--text-sec)]">
           After the national championship the offseason runs in five steps. The transfer portal is ten presses, one for each day. Press “Continue” at the top of the page to run the next one.
         </p>
@@ -70,7 +70,7 @@ export default function OffseasonPage() {
             </p>
           )}
           <section>
-            <h2 className="mb-2 text-sm font-bold">Left after {summary.season} <span className="font-normal text-[var(--text-sec)]">{summary.left.length}</span></h2>
+            <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">Left after {summary.season} <span className="font-normal text-[var(--text-sec)]">{summary.left.length}</span></h2>
             {summary.left.length ? (
               <ul className={`${card} divide-y text-sm`} style={border}>
                 {summary.left.map((p, i) => (
@@ -86,7 +86,7 @@ export default function OffseasonPage() {
 
           {summary.developed.length > 0 && (
             <section>
-              <h2 className="mb-2 text-sm font-bold">Development <span className="font-normal text-[var(--text-sec)]">biggest changes first</span></h2>
+              <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">Development <span className="font-normal text-[var(--text-sec)]">biggest changes first</span></h2>
               <ul className={`${card} divide-y text-sm`} style={border}>
                 {summary.developed.map(d => {
                   const p = index.players.get(d.playerId);
@@ -109,7 +109,7 @@ export default function OffseasonPage() {
 
           {summary.arrived.length > 0 && (
             <section>
-              <h2 className="mb-2 text-sm font-bold">Incoming freshmen <span className="font-normal text-[var(--text-sec)]">{summary.arrived.length}</span></h2>
+              <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">Incoming freshmen <span className="font-normal text-[var(--text-sec)]">{summary.arrived.length}</span></h2>
               {summary.signing && (
                 <p className="mb-2 text-sm">
                   Your class ranks <b>{summary.signing.classes.find(c => c.programId === index.user.id)?.rank}</b> of {summary.signing.classes.length}.{' '}

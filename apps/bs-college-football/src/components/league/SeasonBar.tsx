@@ -48,52 +48,44 @@ export function SeasonBar() {
     headline = `Next: ${stage ?? 'the postseason'}`;
   }
 
+  const primary = 'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-lg shadow-blue-600/20 transition-all duration-150 hover:bg-blue-500 active:scale-95 disabled:pointer-events-none disabled:opacity-40';
+  const secondary = 'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[var(--surface-2)] px-3 py-1.5 text-xs font-semibold text-[var(--text)] transition-all duration-150 hover:bg-[var(--border)] active:scale-95 disabled:pointer-events-none disabled:opacity-40';
+  let detail = '';
+  if (offseason && league.meta.phase === 'offseason') detail = `Next: ${offseason}`;
+  else if (preseason && league.history.length > 0) detail = 'A new season. Check your depth chart before week 1.';
+  else if (lastText && !offseason) detail = lastText;
+
+  // Laid out as BS Football's top bar: where the season stands on the left, the buttons that move it on the right.
   return (
-    <section className="mb-6 rounded-xl border bg-[var(--surface)] p-4" style={{ borderColor: 'var(--border)' }}>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-bold uppercase tracking-wide text-[var(--text-sec)]">{eyebrow}</p>
-          <p className="truncate text-lg font-extrabold">{headline}</p>
-          {lastText && !offseason && <p className="truncate text-sm text-[var(--text-sec)]">{lastText}</p>}
-          {offseason && league.meta.phase === 'offseason' && <p className="text-sm text-[var(--text-sec)]">Next: {offseason}</p>}
+    <header className="border-b border-[var(--border)] bg-[var(--surface)]">
+      <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3 py-2 md:px-6">
+        <div className="min-w-0 text-sm text-[var(--text-sec)]">
+          <p className="truncate">{eyebrow} · <span className="font-semibold text-[var(--text)]">{headline}</span></p>
+          {detail && <p className="hidden truncate text-xs sm:block">{detail}</p>}
           {result && (
-            <p className="mt-1 text-sm" role="status" aria-live="polite">
+            <p className="text-xs text-[var(--text)]" role="status" aria-live="polite">
               {result.text}{' '}
-              <Link href={result.href} className="font-semibold underline">{result.link}</Link>
+              <Link href={result.href} className="font-semibold text-blue-600 hover:underline">{result.link}</Link>
             </p>
           )}
-          {preseason && league.history.length > 0 && <p className="text-sm text-[var(--text-sec)]">A new season. Check your depth chart before week 1.</p>}
         </div>
-        {!done && !offseason && (
-          <div className="flex flex-wrap gap-2">
-            {next && (
-              <Link href="/league/live" className="rounded-lg border px-4 py-2.5 text-sm font-semibold hover:bg-[var(--surface-2)]" style={{ borderColor: 'var(--border)' }}>
-                Play live
-              </Link>
-            )}
-            <button onClick={() => void sim()} disabled={simming}
-              className="rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60" style={{ background: 'var(--accent)' }}>
-              {simming ? 'Simulating…' : 'Sim week'}
-            </button>
-            <button onClick={() => void sim(true)} disabled={simming}
-              className="rounded-lg border px-4 py-2.5 text-sm font-semibold hover:bg-[var(--surface-2)] disabled:opacity-60" style={{ borderColor: 'var(--border)' }}>
-              Sim to end of season
-            </button>
-          </div>
-        )}
-        {offseason && (
-          <button onClick={() => void advance()} disabled={simming}
-            className="rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60" style={{ background: 'var(--accent)' }}>
-            {simming ? 'Working…' : 'Continue'}
-          </button>
-        )}
-        {done && stage && (
-          <button onClick={() => void advance()} disabled={simming}
-            className="rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60" style={{ background: 'var(--accent)' }}>
-            {simming ? 'Simulating…' : 'Play next round'}
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-1 md:gap-2">
+          {!done && !offseason && (
+            <>
+              {next && (
+                <Link href="/league/live" className={`${primary} !bg-red-600 !shadow-none hover:!bg-red-700`}>
+                  <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-white" aria-hidden="true" />
+                  Play live
+                </Link>
+              )}
+              <button onClick={() => void sim()} disabled={simming} className={primary}>{simming ? 'Simulating…' : 'Sim week'}</button>
+              <button onClick={() => void sim(true)} disabled={simming} className={secondary}>Sim to end of season</button>
+            </>
+          )}
+          {offseason && <button onClick={() => void advance()} disabled={simming} className={primary}>{simming ? 'Working…' : 'Continue'}</button>}
+          {done && stage && <button onClick={() => void advance()} disabled={simming} className={primary}>{simming ? 'Simulating…' : 'Play next round'}</button>}
+        </div>
       </div>
-    </section>
+    </header>
   );
 }

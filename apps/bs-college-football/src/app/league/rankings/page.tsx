@@ -20,17 +20,17 @@ export default function RankingsPage() {
   const rows = order.slice(0, 25).map(id => index.programs.get(id)!);
   return (
     <>
-      <h1 className="text-2xl font-extrabold tracking-tight">{title}</h1>
+      <h1 className="text-2xl font-black font-display tracking-tight leading-tight">{title}</h1>
       <p className="mt-1 text-sm text-[var(--text-sec)]">{note} {index.user.school} is ranked {mine} of {order.length}.</p>
       <div className={`${card} mt-4 overflow-x-auto`} style={border}>
         <table className="w-full min-w-[22rem] text-sm">
           <thead>
-            <tr className="text-left text-xs text-[var(--text-sec)]">
-              <th className="px-3 py-2 font-semibold">#</th>
-              <th className="px-3 py-2 font-semibold">Program</th>
-              <th className="px-3 py-2 text-right font-semibold">Record</th>
-              <th className="px-3 py-2 text-right font-semibold">Rating</th>
-              <th className="px-3 py-2 text-right font-semibold">Schedule</th>
+            <tr className="border-b border-[var(--border)] text-left text-xs uppercase tracking-wider text-[var(--text-sec)]">
+              <th className="px-3 py-2 font-bold">#</th>
+              <th className="px-3 py-2 font-bold">Program</th>
+              <th className="px-3 py-2 text-right font-bold">Record</th>
+              <th className="px-3 py-2 text-right font-bold">Rating</th>
+              <th className="px-3 py-2 text-right font-bold">Schedule</th>
             </tr>
           </thead>
           <tbody>

@@ -7,7 +7,7 @@ import { newsPage } from '@/lib/league/news';
 import { REGULAR_SEASON_WEEKS } from '@/lib/league/types';
 import { useLeague } from '@/lib/store/leagueStore';
 
-const btn = 'rounded-lg border px-2.5 py-1.5 text-xs font-semibold hover:bg-[var(--surface-2)] disabled:opacity-40 disabled:hover:bg-transparent';
+const btn = 'rounded-lg border border-transparent bg-[var(--surface-2)] px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-[var(--border)] disabled:opacity-40';
 const weekName = (week: number) => (week === 0 ? 'Preseason' : week <= REGULAR_SEASON_WEEKS ? `Week ${week}` : `Postseason ${week - REGULAR_SEASON_WEEKS}`);
 
 /** Headlines and short recaps for a week of the season, or for the winter. */
@@ -22,7 +22,7 @@ export default function NewsPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="mb-1 text-2xl font-extrabold tracking-tight">News</h1>
+        <h1 className="mb-1 text-2xl font-black font-display tracking-tight leading-tight">News</h1>
         <p className="text-sm text-[var(--text-sec)]">Headlines from around the country and a recap of your game, written after every week.</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">

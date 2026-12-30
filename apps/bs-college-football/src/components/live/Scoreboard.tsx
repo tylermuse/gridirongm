@@ -17,33 +17,70 @@ export function periodText(quarter: number): string {
   return quarter === 5 ? 'OT' : `${quarter - 4}OT`;
 }
 
-/** The score, the clock and the down. `at` is the last play shown; null before kickoff. */
-export function Scoreboard({ home, away, at, final }: { home: Program; away: Program; at: PlayEvent | null; final: boolean }) {
+/** A colour that reads on the page: a school's near-white or near-black primary gives way to its second colour. */
+function ink(p: Program): string {
+  const lum = (hex: string) => (0.299 * parseInt(hex.slice(1, 3), 16) + 0.587 * parseInt(hex.slice(3, 5), 16) + 0.114 * parseInt(hex.slice(5, 7), 16)) / 255;
+  return lum(p.primaryColor) > 0.75 ? p.secondaryColor : p.primaryColor;
+}
+
+/**
+ * The score bug, laid out as BS Football's: away on the left, the clock in the
+ * middle, home on the right, then the down and the last play. `at` is the last
+ * play shown; null before kickoff.
+ */
+export function Scoreboard({ home, away, at, final, live, lastPlay }: { home: Program; away: Program; at: PlayEvent | null; final: boolean; live?: boolean; lastPlay?: string | null }) {
   const offense = at?.possession === 'home' ? home : away, defense = at?.possession === 'home' ? away : home;
-  const side = (p: Program, score: number, hasBall: boolean) => (
-    <div className="flex min-w-0 items-center gap-2">
-      <Badge program={p} size={36} />
-      <span className="min-w-0 flex-1 truncate font-bold">{p.school}</span>
-      {hasBall && !final && <span aria-label="has the ball" title="Has the ball" className="text-xs">🏈</span>}
-      <span className="text-3xl font-extrabold tabular-nums">{score}</span>
-    </div>
-  );
-  let status = 'Not started';
-  if (final) status = at && at.quarter > 4 ? `Final (${periodText(at.quarter)})` : 'Final';
-  else if (at) status = at.quarter > 4 ? periodText(at.quarter) : `${periodText(at.quarter)} · ${at.timeStr}`;
-  const down = at && !final && at.down >= 1 && at.down <= 4
-    ? `${ORDINALS[at.down - 1]} & ${at.yardsToGo <= 0 ? 'goal' : at.yardsToGo} at ${spotText(at.fieldPos, offense, defense)}`
-    : '';
+  const showDown = !!at && !final && at.down >= 1 && at.down <= 4;
+  const dot = (p: Program, on: boolean) => on && !final && <span aria-label="has the ball" title="Has the ball" className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: ink(p) }} />;
+  const score = (p: Program, n: number) => <span className="text-2xl font-black tabular-nums" style={{ color: ink(p) }}>{n}</span>;
+  const name = (p: Program) => <span className="hidden min-w-0 truncate text-sm font-bold sm:inline">{p.school}</span>;
   return (
-    <section className="rounded-xl border bg-[var(--surface)] p-4" style={{ borderColor: 'var(--border)' }}>
-      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 text-xs font-bold uppercase tracking-wide text-[var(--text-sec)]">
-        <span>{status}</span>
-        <span className="normal-case tracking-normal">{down}</span>
+    <div>
+      <div className={`overflow-hidden border border-[var(--border)] bg-[var(--surface)] ${showDown || lastPlay ? 'rounded-t-xl' : 'rounded-xl'}`}>
+        <div className="flex items-stretch">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5 px-4 py-2.5">
+            <Badge program={away} size={32} />
+            {name(away)}
+            {score(away, at?.awayScore ?? 0)}
+            {dot(away, at?.possession === 'away')}
+          </div>
+          <div className="flex min-w-[90px] flex-col items-center justify-center border-x border-[var(--border)] px-4">
+            {final ? (
+              <span className="text-xs font-bold uppercase text-[var(--text-sec)]">{at && at.quarter > 4 ? `Final (${periodText(at.quarter)})` : 'Final'}</span>
+            ) : at ? (
+              <>
+                <span className="text-[10px] font-bold uppercase text-[var(--text-sec)]">{periodText(at.quarter)}</span>
+                {at.quarter <= 4 && <span className="font-mono text-sm font-bold tabular-nums">{at.timeStr}</span>}
+              </>
+            ) : <span className="text-[10px] font-bold uppercase text-[var(--text-sec)]">Not started</span>}
+            {!final && live && (
+              <span className="flex items-center gap-1 text-[9px] font-bold text-red-500"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-500" />LIVE</span>
+            )}
+          </div>
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-2.5 px-4 py-2.5">
+            {dot(home, at?.possession === 'home')}
+            {score(home, at?.homeScore ?? 0)}
+            {name(home)}
+            <Badge program={home} size={32} />
+          </div>
+        </div>
       </div>
-      <div className="space-y-2">
-        {side(away, at?.awayScore ?? 0, at?.possession === 'away')}
-        {side(home, at?.homeScore ?? 0, at?.possession === 'home')}
-      </div>
-    </section>
+      {showDown && (
+        <div className={`flex items-center gap-3 border-x border-[var(--border)] bg-[var(--surface-2)] px-4 py-1.5 text-xs ${lastPlay ? '' : 'rounded-b-xl border-b'}`}>
+          <span className="font-bold">{ORDINALS[at.down - 1]} &amp; {at.yardsToGo <= 0 ? 'Goal' : at.yardsToGo}</span>
+          <span className="text-[var(--text-sec)]">at</span>
+          <span className="font-semibold">{spotText(at.fieldPos, offense, defense)}</span>
+          <div className="relative ml-2 hidden h-1.5 w-24 overflow-hidden rounded-full bg-[var(--border)] sm:block" aria-hidden="true">
+            <div className="absolute top-0 h-full w-1.5 -translate-x-1/2 rounded-full" style={{ left: `${at.possession === 'home' ? at.fieldPos : 100 - at.fieldPos}%`, backgroundColor: ink(offense) }} />
+            <div className="absolute bottom-0 left-1/2 top-0 w-px bg-[var(--text-sec)] opacity-30" />
+          </div>
+        </div>
+      )}
+      {lastPlay && (
+        <div className="rounded-b-xl border border-t-0 border-[var(--border)] bg-[var(--surface)] px-4 py-2">
+          <p className="line-clamp-2 text-xs leading-relaxed text-[var(--text-sec)]">{lastPlay}</p>
+        </div>
+      )}
+    </div>
   );
 }

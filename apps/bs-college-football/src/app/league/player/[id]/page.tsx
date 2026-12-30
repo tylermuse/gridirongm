@@ -38,7 +38,7 @@ export default function PlayerPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-extrabold">{player.firstName} {player.lastName}</h1>
+        <h1 className="text-2xl font-black font-display tracking-tight leading-tight">{player.firstName} {player.lastName}</h1>
         <p className="text-sm text-[var(--text-sec)]">
           {player.subPosition ?? player.position} · {classLabel(player.classYear)} · {player.height}, {player.weight} lb · from {player.homeState}
           {program && <> · <ProgramLink program={program} /></>}
@@ -67,7 +67,7 @@ export default function PlayerPage() {
         )}
       </section>
       <section>
-        <h2 className="mb-2 text-sm font-bold">Ratings</h2>
+        <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">Ratings</h2>
         <dl className={`${card} grid grid-cols-2 gap-x-6 gap-y-1 p-4 text-sm sm:grid-cols-3`} style={border}>
           {RATINGS.map(([key, label]) => (
             <div key={key} className="flex justify-between"><dt className="text-[var(--text-sec)]">{label}</dt><dd className="font-semibold tabular-nums">{ratings[key]}</dd></div>
@@ -75,7 +75,7 @@ export default function PlayerPage() {
         </dl>
       </section>
       <section>
-        <h2 className="mb-2 text-sm font-bold">{index.league.meta.season} season</h2>
+        <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">{index.league.meta.season} season</h2>
         {shown.length ? (
           <dl className={`${card} grid grid-cols-2 gap-x-6 gap-y-1 p-4 text-sm sm:grid-cols-3`} style={border}>
             {shown.map(([key, label]) => (

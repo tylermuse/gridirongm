@@ -17,19 +17,19 @@ function ClassTable({ index, rows, title, note }: { index: LeagueView; rows: Cla
   if (mine && mine.rank > 25) shown.push(mine);
   return (
     <section>
-      <h2 className="mb-1 text-sm font-bold">{title}</h2>
+      <h2 className="mb-1 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">{title}</h2>
       <p className="mb-2 text-xs text-[var(--text-sec)]">{note}</p>
       <div className={`${card} overflow-x-auto`} style={border}>
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-left text-xs uppercase tracking-wide text-[var(--text-sec)]">
-              <th className="px-3 py-2 font-semibold">Rank</th>
-              <th className="px-3 py-2 font-semibold">Program</th>
-              <th className="px-3 py-2 text-right font-semibold">Signed</th>
-              <th className="px-3 py-2 text-right font-semibold">5★</th>
-              <th className="px-3 py-2 text-right font-semibold">4★</th>
-              <th className="px-3 py-2 text-right font-semibold">3★</th>
-              <th className="px-3 py-2 text-right font-semibold">Score</th>
+            <tr className="border-b border-[var(--border)] text-left text-xs uppercase tracking-wider text-[var(--text-sec)]">
+              <th className="px-3 py-2 font-bold">Rank</th>
+              <th className="px-3 py-2 font-bold">Program</th>
+              <th className="px-3 py-2 text-right font-bold">Signed</th>
+              <th className="px-3 py-2 text-right font-bold">5★</th>
+              <th className="px-3 py-2 text-right font-bold">4★</th>
+              <th className="px-3 py-2 text-right font-bold">3★</th>
+              <th className="px-3 py-2 text-right font-bold">Score</th>
             </tr>
           </thead>
           <tbody>
@@ -86,7 +86,7 @@ export default function SigningDayPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="mb-1 text-2xl font-extrabold tracking-tight">Signing day</h1>
+        <h1 className="mb-1 text-2xl font-black font-display tracking-tight leading-tight">Signing day</h1>
         <p className="text-sm text-[var(--text-sec)]">
           Commitments are only promises until signing day, in the offseason after the playoff. Then every prospect signs: most where they committed, a few somewhere else.
         </p>
@@ -110,7 +110,7 @@ export default function SigningDayPage() {
 
           <section>
             <div className="mb-2 flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-bold">Announcements <span className="font-normal text-[var(--text-sec)]">{count} of {day.notes.length}</span></h2>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">Announcements <span className="font-normal text-[var(--text-sec)]">{count} of {day.notes.length}</span></h2>
               <button className={`${btn} ml-auto`} style={border} disabled={count >= day.notes.length} onClick={() => setRevealed(count + 1)}>Next announcement</button>
               <button className={btn} style={border} disabled={count >= day.notes.length} onClick={() => setRevealed(day.notes.length)}>Show all</button>
             </div>
@@ -123,7 +123,7 @@ export default function SigningDayPage() {
 
           {arrived.length > 0 && (
             <section>
-              <h2 className="mb-1 text-sm font-bold">Your class <span className="font-normal text-[var(--text-sec)]">{arrived.length}</span></h2>
+              <h2 className="mb-1 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">Your class <span className="font-normal text-[var(--text-sec)]">{arrived.length}</span></h2>
               <p className="mb-2 text-xs text-[var(--text-sec)]">Now that they are yours, you can see what they really are: overall, then potential.</p>
               <ul className={`${card} divide-y text-sm`} style={border}>
                 {[...arrived].sort((a, b) => a.recruitRank! - b.recruitRank!).map(p => (

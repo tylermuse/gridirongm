@@ -33,7 +33,7 @@ export default function RecruitsPage() {
   if (!recruits.length) {
     return (
       <>
-        <h1 className="mb-1 text-2xl font-extrabold tracking-tight">Recruits</h1>
+        <h1 className="mb-1 text-2xl font-black font-display tracking-tight leading-tight">Recruits</h1>
         <p className={`${card} p-4 text-sm`} style={border}>
           This class has signed. See how it went on <Link href="/league/signing-day" className="font-semibold underline">Signing day</Link>. The next class arrives when the new season starts.
         </p>
@@ -55,7 +55,7 @@ export default function RecruitsPage() {
 
   return (
     <>
-      <h1 className="mb-1 text-2xl font-extrabold tracking-tight">Recruits</h1>
+      <h1 className="mb-1 text-2xl font-black font-display tracking-tight leading-tight">Recruits</h1>
       <p className="mb-4 text-sm text-[var(--text-sec)]">
         The high school class of {index.league.meta.season + 1}: {recruits.length.toLocaleString()} prospects. Stars and ranks are what scouts think,
         and scouts get some wrong. Work a board of up to {BOARD_MAX} with your weekly points; every other program is doing the same.
@@ -87,15 +87,15 @@ export default function RecruitsPage() {
       <div className={`${card} overflow-x-auto`} style={border}>
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-left text-xs uppercase tracking-wide text-[var(--text-sec)]">
-              <th className="px-3 py-2 font-semibold">Rank</th>
-              <th className="px-3 py-2 font-semibold">Name</th>
-              <th className="px-3 py-2 font-semibold">Pos</th>
-              <th className="px-3 py-2 font-semibold">Stars</th>
-              <th className="hidden px-3 py-2 font-semibold sm:table-cell">Ht</th>
-              <th className="hidden px-3 py-2 font-semibold sm:table-cell">Wt</th>
-              <th className="px-3 py-2 font-semibold">Home</th>
-              <th className="px-3 py-2 font-semibold">Status</th>
+            <tr className="border-b border-[var(--border)] text-left text-xs uppercase tracking-wider text-[var(--text-sec)]">
+              <th className="px-3 py-2 font-bold">Rank</th>
+              <th className="px-3 py-2 font-bold">Name</th>
+              <th className="px-3 py-2 font-bold">Pos</th>
+              <th className="px-3 py-2 font-bold">Stars</th>
+              <th className="hidden px-3 py-2 font-bold sm:table-cell">Ht</th>
+              <th className="hidden px-3 py-2 font-bold sm:table-cell">Wt</th>
+              <th className="px-3 py-2 font-bold">Home</th>
+              <th className="px-3 py-2 font-bold">Status</th>
             </tr>
           </thead>
           <tbody>
