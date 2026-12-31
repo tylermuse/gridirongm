@@ -14,7 +14,7 @@ Steps 1 to 7 of the spec are done. Nothing under `apps/bs-college-football` has 
 |---|---|
 | Shared engine: quick sim, play-by-play, Live Coach, 3D bridge | `packages/sport-football/src/{sim,players,sim3d,components}` |
 | College scoring rules for the quick sim | `sim/ruleSet.ts` (`COLLEGE_RULES`) |
-| 138 programs, 15,481 real players, cut to 85 a team, ratings generated | `src/lib/data/{programs,roster}.json`, `src/lib/league/createLeague.ts` |
+| 138 programs, 15,481 real players, cut to 85 a team, ratings generated from prestige, stars, class year and real production (`scripts/college/add-production.mjs`) | `src/lib/data/{programs,roster}.json`, `src/lib/league/createLeague.ts` |
 | Database, snapshot format, cloud push and pull (nothing calls the cloud part) | `src/lib/league/{db,snapshot,cloud}.ts` |
 | Program picker, login, roster page, feedback and help sheet | `src/app`, `src/components` |
 | Vercel project `bs-college-football`, deploying from `main` | Private behind Vercel login, `noindex`, no custom domain |
