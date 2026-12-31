@@ -219,7 +219,7 @@ describe('what the server accepts from a browser', () => {
     expect(e.topics.length).toBe(1 + MAX_STORY_TOPICS);
     expect(e.record).toBe('');
     expect(e.rank).toBe(0);
-    for (const t of e.topics) { expect(t.notes.length).toBe(MAX_TOPIC_NOTES); for (const n of t.notes) expect(n.length).toBeLessThanOrEqual(900); }
+    for (const t of e.topics) { expect(t.notes.length).toBe(MAX_TOPIC_NOTES); for (const n of t.notes) expect(n.length).toBeLessThanOrEqual(960); }
     expect(JSON.stringify(e).length).toBeLessThan(20_000);
   });
 });
@@ -254,6 +254,30 @@ describe('the writer', () => {
     for (let i = 0; i < 10; i++) read(line(2, 'marcus'));
     expect(got.filter(l => l.topic === 1).length).toBe(MAX_LINES.topic);
     expect(got.every(l => l.speaker === 'marcus' || l.speaker === 'tony')).toBe(true);
+  });
+
+  it('lets the writer say which score a line is about, in the game topic only and never on its first line', () => {
+    expect(WRITER_SYSTEM_PROMPT).toMatch(/"play":<that score.s number>/);
+    const state = [...atWeek.values()].find(s => { const b = buildShow(s)!; return b.episode.topics[0].deep && (b.graphics[0].clips?.length ?? 0) > 1; })!;
+    const { episode: e, graphics } = buildShow(state)!;
+    // The numbers the writer is given are the ones the replays go by.
+    const scoring = e.topics[0].notes.find(n => n.startsWith('Scoring, in order and numbered'))!;
+    const numbered = [...scoring.matchAll(/#(\d+) (?:Q\d|overtime) /g)].map(m => Number(m[1]));
+    expect(numbered.length).toBeGreaterThan(1);
+    expect(numbered).toEqual([...numbered].sort((a, b) => a - b));
+    for (const c of graphics[0].clips!) if (numbered.includes(c.n)) expect(scoring).toContain(`#${c.n} `);
+    expect(graphics[0].clips!.some(c => numbered.includes(c.n))).toBe(true);
+
+    const got: WrittenLine[] = [];
+    const read = lineReader(e, l => got.push(l));
+    const line = (t: number, play?: unknown) => JSON.stringify({ t, speaker: 'tony', text: 'A line about the game that is long enough.', ...(play === undefined ? {} : { play }) });
+    read(line(1, 2));        // the tee-up line never carries a play
+    read(line(1, 2));
+    read(line(1, '3'));      // not a number
+    read(line(1, 2.5));
+    read(line(2, 1));        // not the game
+    expect(got.map(l => l.play)).toEqual([undefined, 2, undefined, undefined, undefined]);
+    expect(Object.keys(got[0])).not.toContain('play');
   });
 });
 

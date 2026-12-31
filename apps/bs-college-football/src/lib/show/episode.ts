@@ -12,7 +12,7 @@ export interface ShowBlock {
   /** Base64 mp3 of the whole block. */
   audio: string;
   /** Each line and where it sits in the audio (seconds). */
-  lines: { speaker: Host; text: string; start: number; duration: number }[];
+  lines: { speaker: Host; text: string; start: number; duration: number; /** The score this line is about (its number in the game), when the writer named one. */ play?: number }[];
 }
 
 /** A finished episode (what the cache stores and a replay returns). */
