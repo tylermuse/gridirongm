@@ -116,7 +116,7 @@ export function videoFor(m: Pick<SimPlayMessage, 'res' | 'pre' | 'who'>): VideoP
 
 const MODE_KEY = 'bsgm.videoPlays', COUNT_KEY = 'bsgm.videoPlays.counts';
 
-/** Video plays are on in a branch preview (…vercel.app) unless ?videoPlays=0, and off on the live site unless ?videoPlays=1. The choice lasts for the tab. */
+/** Video plays are on in a branch preview (gridirongm-….vercel.app) unless ?videoPlays=0, and off on the live site unless ?videoPlays=1. The choice lasts for the tab. */
 export function videoPlaysOn(): boolean {
   if (typeof window === 'undefined') return false;
   const q = new URLSearchParams(window.location.search).get('videoPlays');
@@ -125,7 +125,8 @@ export function videoPlaysOn(): boolean {
     const saved = q ?? window.sessionStorage.getItem(MODE_KEY);
     if (saved === '1' || saved === '0') return saved === '1';
   } catch { if (q) return q === '1'; }
-  return window.location.hostname.endsWith('.vercel.app');
+  // BS Football's own previews only: BS College Football shares this component but not the video page
+  return /^gridirongm-.*\.vercel\.app$/.test(window.location.hostname);
 }
 
 export interface VideoCounts { plays: number; films: Record<string, number>; in3d: Record<string, number>; backToBack: number; last?: string }
