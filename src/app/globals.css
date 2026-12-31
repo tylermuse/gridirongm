@@ -163,6 +163,12 @@ html[data-theme="dark"] .ticker-tie  { background-color: rgb(245 158 11 / 0.18);
 html[data-theme="dark"] .team-color-text {
   filter: brightness(1.6) saturate(0.85);
 }
+/* Brightening cannot lift a near-black navy far enough. Where the component also passes the color as --tc
+ * (teamColorStyle / teamDotStyle in the football package), keep its hue and raise only its lightness. */
+@supports (color: oklch(from red max(l, 0.5) c h)) {
+  html[data-theme="dark"] .team-color-text[style*="--tc"] { filter: none; color: oklch(from var(--tc) max(l, 0.66) c h) !important; }
+  html[data-theme="dark"] .team-color-dot[style*="--tc"] { background-color: oklch(from var(--tc) max(l, 0.66) c h) !important; }
+}
 
 @keyframes pulse-slow {
   0%, 100% { opacity: 0.3; }

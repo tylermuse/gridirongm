@@ -1,6 +1,7 @@
 'use client';
 
 import type { PlayEvent } from '../sim/playByPlay';
+import { teamColorStyle, teamDotStyle } from './teamColorStyle';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -93,15 +94,15 @@ export function ScoreBug({
             </div>
             <span
               className="text-2xl font-black tabular-nums team-color-text"
-              style={{ color: awayColor }}
+              style={teamColorStyle(awayColor)}
             >
               {awayScore}
             </span>
             {/* Possession indicator */}
             {possession === 'away' && !isFinished && (
               <span
-                className="w-2 h-2 rounded-full shrink-0"
-                style={{ backgroundColor: awayColor }}
+                className="w-2 h-2 rounded-full shrink-0 team-color-dot"
+                style={teamDotStyle(awayColor)}
               />
             )}
             {/* Timeouts — 3 small dots, unlit as used */}
@@ -110,8 +111,8 @@ export function ScoreBug({
                 {[0, 1, 2].map(i => (
                   <span
                     key={i}
-                    className="w-1.5 h-1.5 rounded-sm"
-                    style={{ backgroundColor: i < awayTimeouts ? awayColor : 'var(--border)', opacity: i < awayTimeouts ? 1 : 0.4 }}
+                    className="w-1.5 h-1.5 rounded-sm team-color-dot"
+                    style={i < awayTimeouts ? teamDotStyle(awayColor) : { backgroundColor: 'var(--border)', opacity: 0.4 }}
                   />
                 ))}
               </div>
@@ -148,21 +149,21 @@ export function ScoreBug({
                 {[0, 1, 2].map(i => (
                   <span
                     key={i}
-                    className="w-1.5 h-1.5 rounded-sm"
-                    style={{ backgroundColor: i < homeTimeouts ? homeColor : 'var(--border)', opacity: i < homeTimeouts ? 1 : 0.4 }}
+                    className="w-1.5 h-1.5 rounded-sm team-color-dot"
+                    style={i < homeTimeouts ? teamDotStyle(homeColor) : { backgroundColor: 'var(--border)', opacity: 0.4 }}
                   />
                 ))}
               </div>
             )}
             {possession === 'home' && !isFinished && (
               <span
-                className="w-2 h-2 rounded-full shrink-0"
-                style={{ backgroundColor: homeColor }}
+                className="w-2 h-2 rounded-full shrink-0 team-color-dot"
+                style={teamDotStyle(homeColor)}
               />
             )}
             <span
               className="text-2xl font-black tabular-nums team-color-text"
-              style={{ color: homeColor }}
+              style={teamColorStyle(homeColor)}
             >
               {homeScore}
             </span>
@@ -191,10 +192,10 @@ export function ScoreBug({
               <div className="w-24 h-1.5 rounded-full bg-[var(--border)] relative overflow-hidden">
                 {/* Ball position */}
                 <div
-                  className="absolute top-0 h-full w-1.5 rounded-full"
+                  className="absolute top-0 h-full w-1.5 rounded-full team-color-dot"
                   style={{
                     left: `${(possession === 'home' ? fieldPos : 100 - fieldPos)}%`,
-                    backgroundColor: possession === 'home' ? homeColor : awayColor,
+                    ...teamDotStyle(possession === 'home' ? homeColor : awayColor),
                     transform: 'translateX(-50%)',
                   }}
                 />

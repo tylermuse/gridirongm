@@ -4,7 +4,8 @@
 // the quarter table, the drive chart, the win probability chart, the on-field energy lineup and the sim hint.
 // Moved out of BS Football's game page as they stood, so the two games' pages cannot drift apart.
 
-import { useEffect } from 'react';
+import { useEffect, type CSSProperties } from 'react';
+import { teamColorStyle } from './teamColorStyle';
 import { trackEvent } from '@bs/core/analytics/track';
 import type { PlayEvent } from '../sim/playByPlay';
 import { simQuarterLabel } from '../sim/simQuarterLabel';
@@ -233,14 +234,14 @@ export function QuarterScoreTable({
       </thead>
       <tbody>
         <tr>
-          <td className="py-1 font-bold team-color-text" style={{ color: awayColor }}>{awayAbbr}</td>
+          <td className="py-1 font-bold team-color-text" style={teamColorStyle(awayColor)}>{awayAbbr}</td>
           {awayByQ.map((pts, i) => (
             <td key={i} className="py-1 text-center text-[var(--text)]">{pts}</td>
           ))}
           <td className="py-1 text-center font-black text-[var(--text)]">{awayTotal}</td>
         </tr>
         <tr>
-          <td className="py-1 font-bold team-color-text" style={{ color: homeColor }}>{homeAbbr}</td>
+          <td className="py-1 font-bold team-color-text" style={teamColorStyle(homeColor)}>{homeAbbr}</td>
           {homeByQ.map((pts, i) => (
             <td key={i} className="py-1 text-center text-[var(--text)]">{pts}</td>
           ))}
@@ -345,7 +346,7 @@ export function DriveChart({ drives, homeColor, awayColor, homeAbbr, awayAbbr }:
 
         return (
           <div key={idx} className="flex items-center gap-2">
-            <span className="text-[10px] font-bold w-8 text-right shrink-0 team-color-text" style={{ color: teamColor }}>
+            <span className="text-[10px] font-bold w-8 text-right shrink-0 team-color-text" style={teamColorStyle(teamColor)}>
               {teamAbbr}
             </span>
             <div className="flex-1 relative h-5 bg-[var(--surface-2)] rounded overflow-hidden">
@@ -355,8 +356,8 @@ export function DriveChart({ drives, homeColor, awayColor, homeAbbr, awayAbbr }:
                   style={{ left: `${yd}%` }} />
               ))}
               {/* Drive bar */}
-              <div className="absolute top-1 bottom-1 rounded transition-all duration-300"
-                style={{ left: `${barLeft}%`, width: `${barWidth}%`, backgroundColor: teamColor + 'cc' }} />
+              <div className="absolute top-1 bottom-1 rounded transition-all duration-300 team-color-dot"
+                style={{ left: `${barLeft}%`, width: `${barWidth}%`, backgroundColor: teamColor + 'cc', '--tc': teamColor } as CSSProperties} />
               {/* Result marker */}
               <div className="absolute top-0 bottom-0 w-1 rounded"
                 style={{ left: `${clamp(endPct - 0.5, 0, 99.5)}%`, backgroundColor: RESULT_COLORS[drive.result] }} />
@@ -569,8 +570,8 @@ export function WinProbabilityChart({
       <div className="flex items-center justify-between mb-1">
         <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-sec)]">Win Probability</span>
         <div className="flex items-center gap-3 text-xs font-bold">
-          <span className="team-color-text" style={{ color: topColor }}>{topAbbr} {topPct}%</span>
-          <span className="team-color-text" style={{ color: botColor }}>{botAbbr} {botPct}%</span>
+          <span className="team-color-text" style={teamColorStyle(topColor)}>{topAbbr} {topPct}%</span>
+          <span className="team-color-text" style={teamColorStyle(botColor)}>{botAbbr} {botPct}%</span>
         </div>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: 100 }} preserveAspectRatio="none">
