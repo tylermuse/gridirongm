@@ -21,6 +21,9 @@ import { getHeadCoach, coachScheme, schemeFit, SCHEME_LABELS, type SchemeFit } f
 import { getInjuries } from '@/lib/injuries';
 import { activeSuspension, type ActiveSuspension } from '@/lib/discipline';
 import { teamCap, fmtMoney } from '@/lib/dashboard/summary';
+import { capRoom } from '@/lib/freeAgency/freeAgency';
+import { upcomingSeason } from '@/lib/draft/draft';
+import { getMaxRoster } from '@/lib/rules/leagueRules';
 import { regularSeasonStatsByPlayer, statsForPlayer } from '@/lib/stats/seasonStats';
 import { lastSeasonLog } from '@/lib/stats/statLine';
 import { playerMood, moodFactors, type Mood, type MoodFactor } from '@/lib/roster/mood';
@@ -47,7 +50,6 @@ const POSITIONS: BasketballPosition[] = ['PG', 'SG', 'SF', 'PF', 'C'];
 const POS_COLORS: Record<BasketballPosition, string> = {
   PG: '#06b6d4', SG: '#10b981', SF: '#f59e0b', PF: '#f97316', C: '#8b5cf6',
 };
-const TARGET_ROSTER = 15;
 
 // Scheme-fit dot palette — shared by the legend and every row's dot so neutral
 // reads the same in both (muted amber rather than the engine's grey text token).
@@ -238,6 +240,7 @@ export default function RosterPage() {
   const playerById = league.players as Record<string, BasketballPlayer>;
   const season = league.currentSeason;
   const cap = teamCap(league, team);
+  const maxRoster = getMaxRoster(league);
   const counts = countByPos(roster);
   const lineup: BasketballLineup = {
     starters: starters as BasketballLineup['starters'],
@@ -488,7 +491,11 @@ export default function RosterPage() {
     .sort((a, b) => (b.st.daysLeft ?? 1e9) - (a.st.daysLeft ?? 1e9));
   const suspendedCount = roster.filter(p => activeSuspension(league, p.id)).length;
   const capClass = cap.capRoom > 10_000_000 ? 'text-green-600' : cap.capRoom > 0 ? 'text-amber-600' : 'text-red-600';
-  const overLimit = !isReadOnly && roster.length > TARGET_ROSTER;
+  const overLimit = !isReadOnly && roster.length > maxRoster;
+  // Between seasons the bar above quotes next season's cap room, so name the
+  // season on both figures instead of showing two that seem to disagree.
+  const nextCapSeason = upcomingSeason(league);
+  const nextRoom = nextCapSeason !== season ? capRoom(league, team.id) : null;
 
   const renderMood = (p: BasketballPlayer, isStarter: boolean) => (
     <MoodCell
@@ -579,11 +586,16 @@ export default function RosterPage() {
         subtitle={
           <span className="flex flex-wrap items-center gap-x-4 gap-y-0.5">
             <span className="tabular-nums font-semibold text-[var(--text)]">{team.record.wins}–{team.record.losses}</span>
-            <span className={`tabular-nums ${overLimit ? 'text-red-600 font-bold' : ''}`}>{roster.length}/{TARGET_ROSTER} players</span>
+            <span className={`tabular-nums ${overLimit ? 'text-red-600 font-bold' : ''}`}>{roster.length}/{maxRoster} players</span>
             <span className="tabular-nums">Payroll {fmtMoney(cap.payroll)}</span>
             <span className={`tabular-nums ${capClass}`}>
-              {cap.capRoom >= 0 ? `${fmtMoney(cap.capRoom)} cap space` : `${fmtMoney(-cap.capRoom)} over cap`}
+              {nextRoom !== null && `${season}: `}{cap.capRoom >= 0 ? `${fmtMoney(cap.capRoom)} cap space` : `${fmtMoney(-cap.capRoom)} over cap`}
             </span>
+            {nextRoom !== null && (
+              <span className={`tabular-nums ${nextRoom >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                {nextCapSeason}: {nextRoom >= 0 ? `${fmtMoney(nextRoom)} cap space` : `${fmtMoney(-nextRoom)} over cap`}
+              </span>
+            )}
             {injured.length > 0 && <span className="text-red-600">{injured.length} injured</span>}
             {suspendedCount > 0 && <span style={{ color: '#a855f7' }}>{suspendedCount} suspended</span>}
           </span>
@@ -591,7 +603,7 @@ export default function RosterPage() {
         right={
           <>
             {overLimit && (
-              <span className="text-xs font-bold rounded-full px-3 py-1 text-red-600 bg-red-500/15">Cut to {TARGET_ROSTER}</span>
+              <span className="text-xs font-bold rounded-full px-3 py-1 text-red-600 bg-red-500/15">Cut to {maxRoster}</span>
             )}
             <div className="max-w-full overflow-x-auto no-scrollbar">
               <SegmentedControl

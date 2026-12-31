@@ -3,8 +3,8 @@
  *
  * The roster table groups by starter/bench; this gives the other lens football
  * has — for each position, the ordered depth (starter → backups), a thin/ok/deep
- * health read, and a role tag per player (starter / rotation / reserve / two-way).
- * Two-way is a derived designation for young end-of-bench players. Pure
+ * health read, and a role tag per player (starter / rotation / reserve).
+ * The game has no two-way contracts, so nobody is tagged as one. Pure
  * derivation off the roster + chosen starters; nothing persisted.
  */
 
@@ -12,20 +12,18 @@ import type { BasketballPlayer, BasketballPosition } from '@bs/sport-basketball'
 
 export const POSITIONS: BasketballPosition[] = ['PG', 'SG', 'SF', 'PF', 'C'];
 
-export type RosterRole = 'starter' | 'rotation' | 'reserve' | 'two_way';
+export type RosterRole = 'starter' | 'rotation' | 'reserve';
 
 export const ROLE_LABEL: Record<RosterRole, string> = {
   starter: 'Starter',
   rotation: 'Rotation',
   reserve: 'Reserve',
-  two_way: 'Two-way',
 };
 
 export const ROLE_COLOR: Record<RosterRole, string> = {
   starter: '#f59e0b',
   rotation: '#10b981',
   reserve: '#64748b',
-  two_way: '#8b5cf6',
 };
 
 export interface DepthEntry { player: BasketballPlayer; role: RosterRole; isStarter: boolean }
@@ -33,8 +31,7 @@ export interface PositionDepth { position: BasketballPosition; entries: DepthEnt
 
 /**
  * Role per player, by team OVR rank: the 5 starters are 'starter', the next
- * tier is 'rotation', the rest are 'reserve' — except young (age ≤ 23) reserves,
- * who are flagged 'two_way'.
+ * tier is 'rotation', the rest are 'reserve'.
  */
 export function rosterRoles(roster: BasketballPlayer[], starterIds: string[]): Map<string, RosterRole> {
   const roles = new Map<string, RosterRole>();
@@ -44,7 +41,7 @@ export function rosterRoles(roster: BasketballPlayer[], starterIds: string[]): M
   for (const p of ranked) {
     if (starters.has(p.id)) { roles.set(p.id, 'starter'); continue; }
     if (rotationLeft > 0) { roles.set(p.id, 'rotation'); rotationLeft--; continue; }
-    roles.set(p.id, p.age <= 23 ? 'two_way' : 'reserve');
+    roles.set(p.id, 'reserve');
   }
   return roles;
 }

@@ -5,6 +5,7 @@
 // pregame show. Each takes plain values, so neither game's store reaches in here.
 
 import { Fragment, type ReactNode } from 'react';
+import { teamColorStyle, teamDotStyle } from './teamColorStyle';
 import type { PlayEvent } from '../sim/playByPlay';
 import { PREGAME_HOSTS, type PregameShow } from '../sim/pregameShow';
 import { playerAvailable } from '../sim/simulate';
@@ -208,9 +209,9 @@ export function AllPlaysCard({ events, homeColor, awayColor }: {
                 )}
                 {ev.isScoring && (
                   <span className="text-[10px] font-mono font-bold shrink-0">
-                    <span className="team-color-text" style={{ color: awayColor }}>{ev.awayScore}</span>
+                    <span className="team-color-text" style={teamColorStyle(awayColor)}>{ev.awayScore}</span>
                     <span className="text-[var(--text-sec)] mx-0.5">-</span>
-                    <span className="team-color-text" style={{ color: homeColor }}>{ev.homeScore}</span>
+                    <span className="team-color-text" style={teamColorStyle(homeColor)}>{ev.homeScore}</span>
                   </span>
                 )}
               </div>
@@ -300,9 +301,9 @@ export function PlayByPlayCard({ events, homeAbbr, awayAbbr, homeColor, awayColo
                   {ev.isScoring && (
                     <div className="shrink-0 text-right">
                       <div className="text-xs font-mono font-bold">
-                        <span className="team-color-text" style={{ color: awayColor }}>{ev.awayScore}</span>
+                        <span className="team-color-text" style={teamColorStyle(awayColor)}>{ev.awayScore}</span>
                         <span className="text-[var(--text-sec)] mx-1">–</span>
-                        <span className="team-color-text" style={{ color: homeColor }}>{ev.homeScore}</span>
+                        <span className="team-color-text" style={teamColorStyle(homeColor)}>{ev.homeScore}</span>
                       </div>
                     </div>
                   )}
@@ -347,7 +348,7 @@ function TeamLeaders<P extends SimPlayer>({ stats, players, abbr, color }: {
   return (
     <div className="flex-1">
       <div className="flex items-center gap-2 mb-3 pb-2 border-b border-[var(--border)]">
-        <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: color }} />
+        <div className="w-3 h-3 rounded-sm team-color-dot" style={teamDotStyle(color)} />
         <span className="font-bold text-sm">{abbr}</span>
       </div>
 
@@ -538,18 +539,18 @@ export function AroundTheLeague({ games, quarter, finished, title = 'Around the 
       <div className="space-y-1.5 max-h-[calc(100vh-6rem)] overflow-y-auto">
         {games.map(g => (
           <div key={g.id} className={`rounded-lg border px-3 py-2 text-xs ${
-            g.highlight ? 'border-blue-300 bg-blue-50/50' : 'border-[var(--border)] bg-[var(--surface)]'
+            g.highlight ? 'border-blue-300 bg-blue-50/50 dark:border-blue-400/50 dark:bg-blue-500/10' : 'border-[var(--border)] bg-[var(--surface)]'
           }`}>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-sm shrink-0" style={{ backgroundColor: g.away.color }} />
+                <span className="w-2 h-2 rounded-sm shrink-0 team-color-dot" style={teamDotStyle(g.away.color)} />
                 <span className="font-medium">{g.away.abbr}</span>
               </div>
               <span className="font-mono font-bold">{g.away.score ?? ''}</span>
             </div>
             <div className="flex items-center justify-between mt-0.5">
               <div className="flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-sm shrink-0" style={{ backgroundColor: g.home.color }} />
+                <span className="w-2 h-2 rounded-sm shrink-0 team-color-dot" style={teamDotStyle(g.home.color)} />
                 <span className="font-medium">{g.home.abbr}</span>
               </div>
               <span className="font-mono font-bold">{g.home.score ?? ''}</span>

@@ -24,6 +24,7 @@ import { sim3dCapArm, readSim3DQuota, countGame, SIM3D_WEEKLY_FREE_GAMES, type S
 import { nextSnapSituation } from '@/lib/engine/scorebugSituation';
 import { clockSeconds, formationForSet, scoreBeforeTry } from '@/lib/engine/liveSim3d';
 import { ScoreBug } from '@/components/game/ScoreBug';
+import { teamColorStyle } from '@bs/sport-football/components/teamColorStyle';
 import { GamePlanModal } from '@/components/game/GamePlanModal';
 import { buildMatchupMetrics, rankForMetric } from '@/lib/engine/matchupRanks';
 import { PlayCallMenu, type PlayCallType } from '@/components/game/PlayCallMenu';
@@ -1972,12 +1973,12 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
                 <div className="flex items-center justify-center gap-6">
                   <div className="text-center">
                     <div className="text-xs text-[var(--text-sec)]">{awayAbbr}</div>
-                    <div className="text-3xl font-black team-color-text" style={{ color: awayColor }}>{finalAway}</div>
+                    <div className="text-3xl font-black team-color-text" style={teamColorStyle(awayColor)}>{finalAway}</div>
                   </div>
                   <div className="text-[var(--text-sec)] text-xl">–</div>
                   <div className="text-center">
                     <div className="text-xs text-[var(--text-sec)]">{homeAbbr}</div>
-                    <div className="text-3xl font-black team-color-text" style={{ color: homeColor }}>{finalHome}</div>
+                    <div className="text-3xl font-black team-color-text" style={teamColorStyle(homeColor)}>{finalHome}</div>
                   </div>
                 </div>
                 {isUserGame && (
