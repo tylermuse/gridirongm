@@ -106,7 +106,7 @@ const T = [ [0, 3.0], [3.0, 8.8], [8.8, 11.5], [11.5, 14.0], [14.0, 18.3], [18.3
 const h1 = wide ? headline(['Every snap.', '*Your* *call.*'], S.hx, 262, S.hw) : headline(['Every snap. *Your* *call.*'], S.hx, S.hy, S.hw);
 const k1 = mk('Live coach mode', 'el kicker');
 const sb = card('scoreboard', wide ? 0.86 : 0.98, 12);
-const CPS = wide ? 1.2 : 1.1;
+const CPS = wide ? 1.26 : 1.16;
 const cp = card('callplay', CPS);
 const fd = card('firstdown', wide ? 1.5 : 1.45, 999);
 const tap1 = mk('', 'el tap');
@@ -172,17 +172,17 @@ function draw(t) {
     place(k1, kx, ky + 10 * (1 - L.i), L.a);
     const sbL = life(t, a + .15, b, .6), cpL = life(t, a + .3, b, .7);
     const sbw = SZ.scoreboard[0] * (wide ? 0.86 : 0.98), cpw = SZ.callplay[0] * CPS;
-    const sx = wide ? 610 : (W - sbw) / 2, sy = wide ? 126 : 206;
+    const sx = wide ? 610 : (W - sbw) / 2, sy = wide ? 104 : 166;
     place(sb, sx, sy + 40 * (1 - sbL.i) - 30 * sbL.o, sbL.a);
-    const cx = sx + sbw / 2 - cpw / 2, cy = wide ? 200 : 278;
+    const cx = sx + sbw / 2 - cpw / 2, cy = wide ? 172 : 230;
     place(cp, cx, cy + 60 * (1 - cpL.i) - 30 * cpL.o, cpL.a);
-    // tap on "Deep Shot" (~ (85, 214) in the card's own px)
-    const bx = cx + 85 * CPS, by = cy + 214 * CPS;
+    // tap on "Deep Shot" (its centre in the card's own px; capture.mjs prints it)
+    const bx = cx + 77 * CPS, by = cy + 258 * CPS;
     const tp = prog(t, a + 1.25, .45);
     if (tp > 0 && tp < 1) place(tap1, bx - 22, by - 22, 1 - tp, .6 + 1.2 * tp);
     // first down badge
     const f = back(prog(t, a + 1.55, .45)), fo = easeInOut(prog(t, b - .35, .35));
-    const fx = wide ? sx + 30 : 52, fy = wide ? 84 : 158;
+    const fx = wide ? sx + 30 : 52, fy = wide ? 62 : 122;
     place(fd, fx, fy + 18 * (1 - f) - 30 * fo, clamp(f * 1.5) * (1 - fo), .7 + .3 * f, `rotate(${-3 * f}deg)`);
   }
   // ---- S2: 3D ----

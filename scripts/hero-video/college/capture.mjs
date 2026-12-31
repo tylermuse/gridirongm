@@ -1,14 +1,14 @@
 // Re-capture the UI cut-outs in assets/ (3x PNGs + sizes.js) from a throwaway guest league.
 //   node capture.mjs league nil live week rec portal      (in this order; each step can also be run on its own)
 // league: start a Michigan league          nil: the NIL split card, before and after "+5%" on the portal pot
-// live:   scoreboard + Call the Play       week: sim one week (so the board has a week of history and fresh points)
+// live:   score row + Call the Play         week: sim one week (so the board has a week of history and fresh points)
 // rec:    six recruiting-board rows + the first one opened     portal: sim to the portal window, five portal rows
 // Columns and widths are narrowed with injected CSS so each cut-out fits the video; nothing else is changed.
 import fs from 'node:fs';
 import path from 'node:path';
 import { open, BASE, HERE, sleep } from './lib.mjs';
 const steps = process.argv.slice(2);
-const PROGRAM = process.env.PROGRAM || 'mich', SCHOOL = process.env.SCHOOL || 'Michigan';
+const PROGRAM = process.env.PROGRAM || 'mich';
 const RECRUIT = process.env.RECRUIT;   // the prospect to work and open; default: the first on the board
 const OUT = process.env.OUT || path.join(HERE, 'assets');
 const sizesFile = path.join(OUT, 'sizes.js');
@@ -43,17 +43,16 @@ for (const step of steps) {
     await snap(cardEl, 'nil_after');
     await pot.locator('button', { hasText: '−5%' }).click(); await sleep(900);   // put the split back
   }
-  if (step === 'live') {
+  if (step === 'live') {   // Live Coach is on by default, so the first snap brings up Call the Play
     await go('/league/live');
-    await page.getByRole('button', { name: /Live Coach OFF/ }).click();
-    await page.getByRole('button', { name: /^Fast$/ }).click();
-    await page.getByRole('button', { name: /Kick off/ }).click();
-    const call = page.locator('div.shadow-lg:visible', { hasText: 'Call the Play' }).first();
+    const kick = page.getByRole('button', { name: /Kick Off/ });   // the Pregame Show's button
+    if (await kick.count()) await kick.first().click();
+    const call = page.locator('div.bg-purple-600:visible', { hasText: 'Call the Play' }).first().locator('xpath=..');
     await call.waitFor({ timeout: 180000 }); await sleep(1200);
     await snap(call, 'callplay');
-    const bug = page.locator('div.overflow-hidden', { hasText: SCHOOL }).filter({ hasText: 'LIVE' }).first().locator('xpath=..');
-    await bug.evaluate(el => { el.style.width = '668px'; }); await sleep(300);
-    await snap(bug.locator(':scope > div').first(), 'scoreboard');   // the score row only
+    const deep = await call.getByRole('button', { name: /Deep Shot/ }).boundingBox(), box = await call.boundingBox();
+    console.log('Deep Shot centre in the card:', Math.round(deep.x + deep.width / 2 - box.x), Math.round(deep.y + deep.height / 2 - box.y), '(the tap point in motion.html, S1)');
+    await snap(page.locator('div.rounded-t-xl.overflow-hidden > div.flex.items-stretch').first(), 'scoreboard');   // the score row only
   }
   if (step === 'week') {   // work one prospect by hand, let auto-recruit spend the rest, then sim the week
     await go('/league/recruits');
