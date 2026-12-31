@@ -48,6 +48,12 @@ const nextConfig: NextConfig = {
   // when @bs/core/analytics became the first cross-package import.
   transpilePackages: ['@bs/core', '@bs/sport-football'],
   ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
+  async rewrites() {
+    return [
+      // The real-video players preview: a standalone page (public/video-plays-app) that borrows the 3D sim's three.js files.
+      { source: '/video-plays', destination: '/video-plays-app/index.html' },
+    ];
+  },
   async headers() {
     return [
       {
