@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { ContentArticle } from '@/components/marketing/ContentPage';
 import { seoPages, getPageBySlug } from '@/lib/content/pages';
+import { SHARE_IMAGE } from '@/lib/content/shareImage';
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -25,6 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title: page.seoTitle,
       description: page.metaDescription,
       url: `https://bs-football.com/${section}/${page.slug}`,
+      images: [SHARE_IMAGE],
     },
     alternates: { canonical: `https://bs-football.com/${section}/${page.slug}` },
   };
