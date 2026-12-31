@@ -5,6 +5,7 @@ import { Providers } from '@/components/providers/Providers';
 import { FeedbackWidget } from '@/components/shell/FeedbackWidget';
 import { AppShell } from '@/components/shell/AppShell';
 import { GoogleAnalytics } from '@/components/providers/GoogleAnalytics';
+import { DOM_GUARD_SCRIPT } from '@bs/core/dom-guard';
 import './globals.css';
 
 const barlow = Barlow_Condensed({
@@ -72,6 +73,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             __html: `(function(){try{if(localStorage.getItem('bshoops-theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();`,
           }}
         />
+        {/* Stops the "removeChild ... not a child of this node" crash when page
+            translation or an extension rewrites the DOM under React. Must run
+            before React loads. See @bs/core/dom-guard. */}
+        <script dangerouslySetInnerHTML={{ __html: DOM_GUARD_SCRIPT }} />
       </head>
       <body className="antialiased min-h-screen font-sans" style={{ fontFamily: 'var(--font-body), system-ui, sans-serif' }}>
         <Providers>

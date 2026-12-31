@@ -33,6 +33,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const tradeTeams: MetadataRoute.Sitemap = getTradeMachineData().teams.map(t => page(`/trade-machine/${t.slug}`, 0.7, 'weekly'));
   // One playoff-odds page per team; same slugs as the roster pages, rebuilt weekly with the hub.
   const oddsTeams: MetadataRoute.Sitemap = getLeague2026().teams.map(t => page(`/predictions/${t.slug}`, 0.7, 'weekly'));
+  // The 2027 mock draft: simulator, hub and one page per team. The order moves with the standings on each rebuild.
+  const mockDraftTeams: MetadataRoute.Sitemap = getLeague2026().teams.map(t => page(`/mock-draft/2027/${t.slug}`, 0.7, 'weekly'));
 
   return [
     page('/', 1, 'weekly'),
@@ -44,6 +46,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...oddsTeams,
     page('/trade-machine', 0.9, 'weekly'),
     ...tradeTeams,
+    page('/mock-draft', 0.9, 'weekly'),
+    page('/mock-draft/2027', 0.9, 'weekly'),
+    ...mockDraftTeams,
     page('/player-tiers', 0.8, 'monthly'),
     page('/rosters', 0.8, 'weekly'),
     page('/rosters/2026', 0.8, 'monthly'),

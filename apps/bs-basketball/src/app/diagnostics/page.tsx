@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import { listLeagues, type LeagueSaveMeta } from '@/lib/persistence/db';
 import { useSubscription } from '@/components/providers/SubscriptionProvider';
-import { clearCrashes, readCrashes, type CrashBreadcrumb } from '@/lib/diagnostics/breadcrumbs';
+import { clearCrashes, formatCrashes, readCrashes, REPORT_MAX_CHARS, type CrashBreadcrumb } from '@/lib/diagnostics/breadcrumbs';
+import { domGuardHits, pageIsTranslated } from '@bs/core/dom-guard';
 
 /**
  * /diagnostics — one copy-paste block for #bug-reports, no devtools needed
@@ -24,6 +25,8 @@ interface Snapshot {
   serviceWorker: string;
   storage: string;
   indexedDb: string;
+  translated: boolean;
+  guardHits: number;
   leagues: LeagueSaveMeta[];
   crashes: CrashBreadcrumb[];
 }
@@ -67,20 +70,22 @@ async function collect(): Promise<Snapshot> {
     serviceWorker,
     storage,
     indexedDb,
+    translated: pageIsTranslated(),
+    guardHits: domGuardHits(),
     leagues,
     crashes: readCrashes(),
   };
 }
 
 function pasteBlock(s: Snapshot, tier: string): string {
-  const lines = [
+  const head = [
     'BS Hoops — diagnostics',
     `Captured: ${s.captured}`,
     `Build: ${s.build}`,
     `Browser: ${s.userAgent}`,
     `Viewport: ${s.viewport} · ${s.online ? 'online' : 'offline'} · SW ${s.serviceWorker}`,
     `Storage: ${s.storage} · IndexedDB ${s.indexedDb}`,
-    `Tier: ${tier}`,
+    `Tier: ${tier} · Page translated: ${s.translated ? 'yes' : 'no'}${s.guardHits ? ` · DOM guard ${s.guardHits}` : ''}`,
     '',
     `# Saved leagues (${s.leagues.length})`,
     ...(s.leagues.length
@@ -88,17 +93,12 @@ function pasteBlock(s: Snapshot, tier: string): string {
       : ['(none)']),
     '',
     `# Recent crashes (${s.crashes.length})`,
-    ...(s.crashes.length
-      ? s.crashes.flatMap(c => [
-          `--- ${c.at} · ${c.where} · ${c.path}${c.digest ? ` · ref ${c.digest}` : ''} ---`,
-          c.message,
-          // A stack's first line usually repeats the message.
-          ...(c.stack ? [c.stack.split('\n').filter((l, i) => i > 0 || !l.includes(c.message)).join('\n')] : []),
-          '',
-        ])
-      : ['(none)']),
-  ];
-  return lines.join('\n');
+  ].join('\n');
+  // The crash list gets whatever the header leaves of the feedback box's limit,
+  // so every crash's time, page and message survives a paste.
+  const budget = Math.max(400, REPORT_MAX_CHARS - head.length - 1);
+  const crashes = s.crashes.length ? formatCrashes(s.crashes, budget) : ['(none)'];
+  return [head, ...crashes].join('\n');
 }
 
 async function copyText(text: string): Promise<boolean> {

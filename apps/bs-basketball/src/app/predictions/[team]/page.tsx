@@ -366,6 +366,7 @@ export default async function TeamPredictionsPage({ params }: Props) {
             { href: `/predictions/playoff-machine?team=${team.slug}`, label: 'NBA playoff machine', note: `Set the seeds and pick every series, following the ${name}` },
             { href: `/rosters/2026/${team.slug}`, label: `${full} ${odds.season} roster`, note: 'Ratings, contracts, payroll and cap outlook' },
             { href: `/trade-machine/${team.slug}`, label: `${full} trade machine`, note: 'Their trade assets, picks and salary matching' },
+            { href: `/mock-draft/2027/${team.slug}`, label: `${full} 2027 mock draft`, note: 'Their picks, roster needs and likely targets' },
             { href: '/predictions', label: 'Playoff odds for all 30 teams', note: 'Both conferences, and how the model works' },
           ].map(l => (
             <Link key={l.href} href={l.href} prefetch={false} className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 hover:border-[var(--accent)] transition-colors">

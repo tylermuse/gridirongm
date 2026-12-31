@@ -15,7 +15,9 @@ import oddsSnapshot from '@/lib/data/predictions/nba-latest.json';
  * roster and odds hubs and the playoff machine, since those have no publish date of their own. On Tuesdays in
  * the regular season it also submits /predictions and the 30 team odds pages,
  * the day after their Monday rebuild (see /api/cron/rebuild-predictions), as
- * BS Football does for its odds page.
+ * BS Football does for its odds page. The 2027 mock draft pages (/mock-draft,
+ * /mock-draft/2027 and the 30 team pages) go with them: their order is built
+ * from the same odds, so they change on the same rebuild.
  *
  * Ownership is proven by the key file at /<INDEXNOW_KEY>.txt in /public.
  */
@@ -44,6 +46,8 @@ function recentlyChangedUrls(now: Date): string[] {
   if (now.getUTCDay() === 2 && (month >= 9 || month <= 3)) {
     urls.push(`${BASE}/predictions`);
     for (const slug of ODDS_TEAM_SLUGS) urls.push(`${BASE}/predictions/${slug}`);
+    urls.push(`${BASE}/mock-draft`, `${BASE}/mock-draft/2027`);
+    for (const slug of ODDS_TEAM_SLUGS) urls.push(`${BASE}/mock-draft/2027/${slug}`);
   }
   return [...new Set(urls)];
 }

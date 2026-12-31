@@ -36,6 +36,7 @@ const POSITION_NAMES: Record<string, string> = {
 export default function DraftPreviewPage() {
   const { draftClassPreview, season, phase, week, leagueSettings, ensureDraftClassPreview, nflMockDraft, teams, userTeamId, draftResults } = useGameStore();
   const tradeDeadline = leagueSettings?.tradeDeadlineWeek ?? 12;
+  const draftClassStrength = leagueSettings?.draftClassStrength;
   // The upcoming draft year is next year if the current season's draft has already happened
   const targetDraftYear = draftResults.length > 0 ? season + 1 : season;
   const isPreviewAvailable = draftClassPreview && draftClassPreview.season === targetDraftYear;
@@ -48,10 +49,10 @@ export default function DraftPreviewPage() {
   // so useMemo gives us per-offset stability.
   const [yearOffset, setYearOffset] = useState<0 | 1 | 2>(0);
   const futurePreviews = useMemo(() => ({
-    1: generateDraftClassPreview(targetDraftYear + 1),
-    2: generateDraftClassPreview(targetDraftYear + 2),
+    1: generateDraftClassPreview(targetDraftYear + 1, draftClassStrength),
+    2: generateDraftClassPreview(targetDraftYear + 2, draftClassStrength),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [targetDraftYear]);
+  }), [targetDraftYear, draftClassStrength]);
   const activePreview = yearOffset === 0 ? draftClassPreview : futurePreviews[yearOffset];
   const activeSeason = yearOffset === 0 ? targetDraftYear : targetDraftYear + yearOffset;
   const showSelector = isPreviewAvailable; // only show future-year tabs once current is ready

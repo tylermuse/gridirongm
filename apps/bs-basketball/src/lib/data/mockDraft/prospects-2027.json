@@ -1,0 +1,2477 @@
+{
+  "_about": [
+    "The 2027 NBA draft class for the BS Hoops mock draft (/mock-draft). Hand-checked data, not generated at build time.",
+    "Each prospect: name, position, school or club, age, height, weight, this season's stat line and a short scouting note, researched on the date below with the pages listed in `sources`.",
+    "`rank` is the place on the consensus board described in `board`. `id` is used in share links: never reuse or renumber one; add new prospects with new ids.",
+    "`age` is in years on `ageAsOf`, from `birthdate` where one was found and from ESPN's listed age otherwise (see `dataNote`).",
+    "`status` is shown on the page; `dataNote` records where sources disagree and is not shown.",
+    "Notes are our own summaries of public scouting coverage and box-score numbers. Update the file as the season goes on: stats, injuries and the board all move."
+  ],
+  "draftYear": 2027,
+  "researchedAt": "2026-12-30",
+  "ageAsOf": "2026-12-30",
+  "board": {
+    "method": "A consensus of three public boards read in December 2026. Each player's score is the weighted average of his rank on ESPN's top 100 (weight 2), his slot in Bleacher Report's mock draft where he appears in its first 45 picks (weight 1.5) and his rank on FanSided's top 100 (weight 1); a player missing from a top 100 counts as 101st there. Lowest score ranks first.",
+    "sources": [
+      {
+        "name": "ESPN 2027 NBA draft big board: top 100 prospects",
+        "author": "Jeremy Woo",
+        "date": "2026-12-17",
+        "url": "https://abc7.com/post/2027-nba-draft-big-board-rankings-top-100-prospects/20017483/"
+      },
+      {
+        "name": "Bleacher Report 2027 NBA mock draft: full two-round predictions",
+        "author": "Jonathan Wasserman",
+        "date": "2026-12-22",
+        "url": "https://bleacherreport.com/articles/25545939-new-2027-nba-mock-draft-full-2-round-predictions"
+      },
+      {
+        "name": "FanSided 2027 NBA draft big board: top 100 prospects in early December",
+        "author": "Christopher Kline",
+        "date": "2026-12-09",
+        "url": "https://fansided.com/nba/2027-nba-draft-big-board-top-100-prospects-in-early-december"
+      }
+    ]
+  },
+  "prospects": [
+    {
+      "id": 1,
+      "rank": 1,
+      "name": "Tyran Stokes",
+      "pos": "SF",
+      "pos2": "PF",
+      "team": "Kansas",
+      "league": "NCAA",
+      "classYear": "Freshman",
+      "height": "6-8",
+      "weight": 230,
+      "birthdate": "2007-10-12",
+      "age": 19.2,
+      "from": "Louisville, Kentucky",
+      "stats": "11 G: 15.8 pts, 7.8 reb, 2.2 ast, 43.9% FG, 34.9% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Missed three of Kansas's first 14 games with a right-knee bone bruise suffered Nov. 17.",
+      "note": "Strong, versatile wing who handles, passes and rebounds well for his size and is at his best in transition. The questions are his shooting, free throws especially, and whether he can finish in the half court as a lead scorer.",
+      "boardRanks": {
+        "espn": 1,
+        "bleacherReport": 1,
+        "fansided": 2
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/kansas/men/2027.html",
+        "https://en.wikipedia.org/wiki/Tyran_Stokes",
+        "https://abc7.com/post/2027-nba-draft-big-board-rankings-top-100-prospects/20017483/"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 2,
+      "rank": 2,
+      "name": "Quentin Coleman",
+      "pos": "SG",
+      "pos2": "PG",
+      "team": "Illinois",
+      "league": "NCAA",
+      "classYear": "Freshman",
+      "height": "6-4",
+      "weight": 180,
+      "birthdate": "2008-07-28",
+      "age": 18.4,
+      "from": "O'Fallon, Illinois",
+      "stats": "12 G: 19.3 pts, 6.9 reb, 3.9 ast, 58.7% FG, 37.7% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Originally signed with Wake Forest; released from his letter of intent in March 2026 and committed to Illinois in April 2026.",
+      "note": "Combo guard who scores efficiently at the rim and from three, moves well off the ball and piles up rebounds and steals. He has a slight frame, and scouts want to see whether he can run an offense full time.",
+      "boardRanks": {
+        "espn": 2,
+        "bleacherReport": 2,
+        "fansided": 1
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/illinois/men/2027.html",
+        "https://en.wikipedia.org/wiki/Quentin_Coleman",
+        "https://abc7.com/post/2027-nba-draft-big-board-rankings-top-100-prospects/20017483/"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 3,
+      "rank": 3,
+      "name": "Caleb Holt",
+      "pos": "SG",
+      "pos2": "PG",
+      "team": "Arizona",
+      "league": "NCAA",
+      "classYear": "Freshman",
+      "height": "6-5",
+      "weight": 215,
+      "birthdate": "2007-11-26",
+      "age": 19.1,
+      "from": "Huntsville, Alabama",
+      "stats": "14 G: 20.0 pts, 6.4 reb, 1.4 ast, 53.0% FG, 42.4% 3P",
+      "statsThrough": "2026-12-29",
+      "status": null,
+      "note": "Physical two-way guard with a high motor who defends several positions, slashes, rebounds and has shot the three well so far. He creates little for teammates, and his unusual shooting form leaves some doubt the percentages will hold.",
+      "boardRanks": {
+        "espn": 4,
+        "bleacherReport": 3,
+        "fansided": 4
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/arizona/men/2027.html",
+        "https://en.wikipedia.org/wiki/Caleb_Holt",
+        "https://abc7.com/post/2027-nba-draft-big-board-rankings-top-100-prospects/20017483/"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 4,
+      "rank": 4,
+      "name": "Motiejus Krivas",
+      "pos": "C",
+      "pos2": null,
+      "team": "Arizona",
+      "league": "NCAA",
+      "classYear": "Senior",
+      "height": "7-2",
+      "weight": 260,
+      "birthdate": "2004-12-01",
+      "age": 22.1,
+      "from": "Lithuania",
+      "stats": "14 G: 21.0 pts, 10.5 reb, 2.8 ast, 70.3% FG, 45.5% 3P (5-of-11)",
+      "statsThrough": "2026-12-29",
+      "status": "Returned to Arizona for his senior season rather than enter the 2026 draft.",
+      "note": "Huge center who protects the rim, rebounds and is having his best scoring season with footwork and touch in the post. His value rests mostly on defense, and he has barely tested a jump shot.",
+      "boardRanks": {
+        "espn": 6,
+        "bleacherReport": 4,
+        "fansided": 3
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/arizona/men/2027.html",
+        "https://en.wikipedia.org/wiki/Motiejus_Krivas",
+        "https://abc7.com/post/2027-nba-draft-big-board-rankings-top-100-prospects/20017483/"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 5,
+      "rank": 5,
+      "name": "Stefan Joksimovic",
+      "nameAlt": "Stefan Joksimović",
+      "pos": "PG",
+      "pos2": "SG",
+      "team": "Baskonia",
+      "league": "Spain ACB / EuroLeague",
+      "classYear": null,
+      "height": "6-7",
+      "weight": null,
+      "birthdate": "2008-11-16",
+      "age": 18.1,
+      "from": "Slovenia",
+      "stats": "EuroLeague 18 G: 6.7 pts, 1.9 reb, 1.8 ast, 42.6% 2P, 28.0% 3P; Liga ACB 14 G: 6.9 pts, 2.5 reb, 1.5 ast, 59.0% 2P, 26.7% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Professional with Baskonia in Spain. Born in Belgrade, Serbia; plays internationally for Slovenia.",
+      "note": "Tall left-handed playmaker, 18, already getting regular EuroLeague minutes; he reads the pick-and-roll with patience and passes well with either hand. He lacks strength and burst, and his jump shot is still inconsistent.",
+      "boardRanks": {
+        "espn": 3,
+        "bleacherReport": 6,
+        "fansided": 8
+      },
+      "sources": [
+        "https://www.euroleaguebasketball.com/en/euroleague/players/stefan-joksimovic/014107",
+        "https://acb.com/es/liga/jugadores/stefan-joksimovic-30004071",
+        "https://abc7.com/post/2027-nba-draft-big-board-rankings-top-100-prospects/20017483/"
+      ],
+      "confidence": "medium",
+      "dataNote": "Height from the ACB league page (2.01 m); ESPN lists 6-8 and the EuroLeague site 194 cm. No official weight listing."
+    },
+    {
+      "id": 6,
+      "rank": 6,
+      "name": "Jordan Smith Jr.",
+      "pos": "SG",
+      "pos2": "PG",
+      "team": "Arkansas",
+      "league": "NCAA",
+      "classYear": "Freshman",
+      "height": "6-2",
+      "weight": 210,
+      "birthdate": "2007-09-11",
+      "age": 19.3,
+      "from": "Washington, D.C.",
+      "stats": "12 G: 17.7 pts, 4.4 reb, 3.7 ast, 51.3% FG, 28.0% 3P",
+      "statsThrough": "2026-12-29",
+      "status": null,
+      "note": "Strong, fast guard who attacks the paint and transition and is a tough defender at the point of attack. He has shot poorly from three and the line, and has played more off the ball than as a lead guard.",
+      "boardRanks": {
+        "espn": 5,
+        "bleacherReport": 5,
+        "fansided": 7
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/arkansas/men/2027.html",
+        "https://en.wikipedia.org/wiki/Jordan_Smith_Jr.",
+        "https://abc7.com/post/2027-nba-draft-big-board-rankings-top-100-prospects/20017483/"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 7,
+      "rank": 7,
+      "name": "Ivan Kharchenkov",
+      "pos": "SF",
+      "pos2": "SG",
+      "team": "Arizona",
+      "league": "NCAA",
+      "classYear": "Sophomore",
+      "height": "6-7",
+      "weight": 230,
+      "birthdate": "2006-09-20",
+      "age": 20.3,
+      "from": "Germany",
+      "stats": "11 G: 19.2 pts, 6.6 reb, 4.9 ast, 53.5% FG, 41.2% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Missed three of Arizona's first 14 games with a knee injury and then a sprained right foot (Dec. 12). Born in Moscow and raised in Munich; plays for Germany's youth national teams.",
+      "note": "Strong wing who guards opponents' best players, passes well and has taken on a much bigger scoring role as a sophomore. He is not especially quick off the dribble, which may limit how much shot creation carries over.",
+      "boardRanks": {
+        "espn": 7,
+        "bleacherReport": 9,
+        "fansided": 9
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/arizona/men/2027.html",
+        "https://arizonasports.com/ncaa/arizona-wildcats/uofa-basketball/ivan-kharchenkov-out-arkansas",
+        "https://abc7.com/post/2027-nba-draft-big-board-rankings-top-100-prospects/20017483/"
+      ],
+      "confidence": "medium"
+    },
+    {
+      "id": 8,
+      "rank": 8,
+      "name": "Alijah Arenas",
+      "pos": "SG",
+      "pos2": null,
+      "team": "USC",
+      "league": "NCAA",
+      "classYear": "Sophomore",
+      "height": "6-7",
+      "weight": 199,
+      "birthdate": "2007-03-16",
+      "age": 19.8,
+      "from": "Woodland Hills, California",
+      "stats": "13 G: 20.3 pts, 3.5 reb, 2.2 ast, 47.2% FG, 41.8% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Declared for the 2026 draft, then withdrew and returned to USC. Missed the first half of his freshman season (2025-26) after surgery for a torn meniscus.",
+      "note": "Tall scoring guard who creates his own shot with footwork and touch, mostly from midrange, and has been efficient after a difficult, injury-shortened freshman year. He is a below-average defender and rebounder and looks to score far more than pass.",
+      "boardRanks": {
+        "espn": 9,
+        "bleacherReport": 7,
+        "fansided": 10
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/southern-california/men/2027.html",
+        "https://en.wikipedia.org/wiki/Alijah_Arenas",
+        "https://abc7.com/post/2027-nba-draft-big-board-rankings-top-100-prospects/20017483/"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 9,
+      "rank": 9,
+      "name": "Patrick Ngongba II",
+      "pos": "C",
+      "pos2": null,
+      "team": "Duke",
+      "league": "NCAA",
+      "classYear": "Junior",
+      "height": "6-11",
+      "weight": 250,
+      "birthdate": "2006-02-13",
+      "age": 20.9,
+      "from": "Manassas, Virginia",
+      "stats": "11 G: 13.7 pts, 6.8 reb, 3.2 ast, 61.5% FG, 25.0% 3P (4-of-16)",
+      "statsThrough": "2026-12-29",
+      "status": "Out since a high ankle sprain on Dec. 15, with no return date given.",
+      "note": "Skilled center who passes very well from the high post, finishes efficiently and defends steadily. He is not a jump shooter or an explosive athlete, and a history of foot and lower-leg injuries, plus a current high ankle sprain, raises durability questions.",
+      "boardRanks": {
+        "espn": 12,
+        "bleacherReport": 11,
+        "fansided": 6
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/duke/men/2027.html",
+        "https://roundtable.io/sports/ncaa/duke/mbb/insider-provides-update-on-key-duke-basketball-injury",
+        "https://abc7.com/post/2027-nba-draft-big-board-rankings-top-100-prospects/20017483/"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 10,
+      "rank": 10,
+      "name": "Colben Landrew",
+      "pos": "SG",
+      "pos2": "SF",
+      "team": "UConn",
+      "league": "NCAA",
+      "classYear": "Freshman",
+      "height": "6-6",
+      "weight": 236,
+      "birthdate": "2008-02-27",
+      "age": 18.8,
+      "from": "McComb, Mississippi",
+      "stats": "13 G: 12.1 pts, 7.5 reb, 2.1 ast, 43.9% FG, 27.1% 3P",
+      "statsThrough": "2026-12-29",
+      "status": null,
+      "note": "Strong, physical freshman wing who can handle, pass and defend bigger players with poise. His production has been uneven and he is shooting 27% from three, though scouts expect the shot to come around.",
+      "boardRanks": {
+        "espn": 10,
+        "bleacherReport": 8,
+        "fansided": 16
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/connecticut/men/2027.html",
+        "https://en.wikipedia.org/wiki/Colben_Landrew",
+        "https://abc7.com/post/2027-nba-draft-big-board-rankings-top-100-prospects/20017483/"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 11,
+      "rank": 11,
+      "name": "Bruce Branch III",
+      "pos": "SG",
+      "pos2": "SF",
+      "team": "BYU",
+      "league": "NCAA",
+      "classYear": "Freshman",
+      "height": "6-8",
+      "weight": null,
+      "birthdate": "2008-10-24",
+      "age": 18.2,
+      "from": "Gilbert, Arizona",
+      "stats": "14 G: 13.4 pts, 6.1 reb, 2.6 ast, 42.2% FG, 21.5% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Reclassified from the 2027 high school class to 2026 in November 2025, so he is among the youngest players in the draft class.",
+      "note": "Long, athletic wing with defensive potential and flashes of passing and ball-handling; he is one of the youngest players in the class. He has struggled to shoot (22% from three, 57% at the line) and does not yet create his own shot.",
+      "boardRanks": {
+        "espn": 8,
+        "bleacherReport": 10,
+        "fansided": 20
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/brigham-young/men/2027.html",
+        "https://en.wikipedia.org/wiki/Bruce_Branch_III",
+        "https://abc7.com/post/2027-nba-draft-big-board-rankings-top-100-prospects/20017483/"
+      ],
+      "confidence": "medium",
+      "dataNote": "No weight on the BYU or ESPN roster; other listings say 190 or 200."
+    },
+    {
+      "id": 12,
+      "rank": 12,
+      "name": "Amari Allen",
+      "pos": "SF",
+      "pos2": "SG",
+      "team": "Alabama",
+      "league": "NCAA",
+      "classYear": "Sophomore",
+      "height": "6-6",
+      "weight": 215,
+      "birthdate": "2006-01-26",
+      "age": 20.9,
+      "from": "Green Bay, Wisconsin",
+      "stats": "13 G: 16.3 pts, 6.2 reb, 5.3 ast, 43.5% FG, 38.1% 3P",
+      "statsThrough": "2026-12-29",
+      "status": null,
+      "note": "Versatile wing who has taken over much of Alabama's ball-handling, with good vision, rebounding and feel. He lacks burst and plays below the rim, so he projects as a connecting piece more than a primary creator.",
+      "boardRanks": {
+        "espn": 13,
+        "bleacherReport": 15,
+        "fansided": 11
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/alabama/men/2027.html",
+        "https://en.wikipedia.org/wiki/Amari_Allen",
+        "https://abc7.com/post/2027-nba-draft-big-board-rankings-top-100-prospects/20017483/"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 13,
+      "rank": 13,
+      "name": "Malachi Moreno",
+      "pos": "C",
+      "pos2": null,
+      "team": "Kentucky",
+      "league": "NCAA",
+      "classYear": "Sophomore",
+      "height": "7-0",
+      "weight": 250,
+      "birthdate": "2006-10-24",
+      "age": 20.2,
+      "from": "Georgetown, Kentucky",
+      "stats": "13 G: 15.9 pts, 10.0 reb, 3.3 ast, 66.9% FG, 0-of-1 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Declared for the 2026 draft while keeping his eligibility, then returned to Kentucky for his sophomore season.",
+      "note": "Seven-foot center who protects the rim, passes well from the elbow and finishes with touch, and his scoring has grown this season. He is not especially long or strong for the position and has no outside shot.",
+      "boardRanks": {
+        "espn": 16,
+        "bleacherReport": 20,
+        "fansided": 12
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/kentucky/men/2027.html",
+        "https://en.wikipedia.org/wiki/Malachi_Moreno",
+        "https://abc7.com/post/2027-nba-draft-big-board-rankings-top-100-prospects/20017483/"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 14,
+      "rank": 14,
+      "name": "Billy Richmond III",
+      "pos": "SG",
+      "pos2": "SF",
+      "team": "Arkansas",
+      "league": "NCAA",
+      "classYear": "Junior",
+      "height": "6-7",
+      "weight": 205,
+      "birthdate": "2006-04-11",
+      "age": 20.7,
+      "from": "Memphis, Tennessee",
+      "stats": "14 G: 15.0 pts, 5.0 reb, 3.8 ast, 56.0% FG, 35.1% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Declared for the 2026 draft, attended the combine, and withdrew on May 27, 2026 to return to Arkansas.",
+      "note": "Explosive, high-energy wing who defends, cuts, rebounds and runs the floor, with improved decision-making as a junior. He is a low-volume three-point shooter and a limited ball-handler, so sustaining his better shooting matters.",
+      "boardRanks": {
+        "espn": 18,
+        "bleacherReport": 14,
+        "fansided": 18
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/arkansas/men/2027.html",
+        "https://en.wikipedia.org/wiki/Billy_Richmond_III",
+        "https://abc7.com/post/2027-nba-draft-big-board-rankings-top-100-prospects/20017483/"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 15,
+      "rank": 15,
+      "name": "Jordan Scott",
+      "pos": "SF",
+      "pos2": null,
+      "team": "Michigan State",
+      "league": "NCAA",
+      "classYear": "Sophomore",
+      "height": "6-8",
+      "weight": 200,
+      "birthdate": "2007-02-06",
+      "age": 19.9,
+      "from": "Reston, Virginia",
+      "stats": "13 G: 11.2 pts, 5.0 reb, 2.1 ast, 51.5% FG, 43.9% 3P",
+      "statsThrough": "2026-12-29",
+      "status": null,
+      "note": "Long forward who has become one of college basketball's better perimeter defenders, with good instincts for steals and blocks. He does not create his own shot, and scouts are watching whether his three-point shooting holds up.",
+      "boardRanks": {
+        "espn": 14,
+        "bleacherReport": 24,
+        "fansided": 13
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/michigan-state/men/2027.html",
+        "https://en.wikipedia.org/wiki/Jordan_Scott_(basketball)",
+        "https://abc7.com/post/2027-nba-draft-big-board-rankings-top-100-prospects/20017483/"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 16,
+      "rank": 16,
+      "name": "Thomas Haugh",
+      "pos": "SF",
+      "pos2": "PF",
+      "team": "Florida",
+      "league": "NCAA",
+      "classYear": "Senior",
+      "height": "6-9",
+      "weight": 215,
+      "birthdate": "2003-07-07",
+      "age": 23.5,
+      "from": "New Oxford, Pennsylvania",
+      "stats": "14 G: 14.6 pts, 6.7 reb, 2.4 ast, 49.6% FG, 41.4% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Passed on the 2026 draft, where he was projected as a lottery pick, to return for his senior season. Turns 24 in July 2027.",
+      "note": "Experienced forward who shoots threes, passes, finishes above the rim and can guard both forward spots. He turns 24 soon after the draft, so teams will weigh a role player who can help right away against limited room to grow.",
+      "boardRanks": {
+        "espn": 11,
+        "bleacherReport": 17,
+        "fansided": 40
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/florida/men/2027.html",
+        "https://en.wikipedia.org/wiki/Thomas_Haugh",
+        "https://abc7.com/post/2027-nba-draft-big-board-rankings-top-100-prospects/20017483/"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 17,
+      "rank": 17,
+      "name": "Michael Ruzic",
+      "nameAlt": "Michael Ružić",
+      "pos": "PF",
+      "pos2": "C",
+      "team": "LSU",
+      "league": "NCAA",
+      "classYear": "Freshman",
+      "height": "7-0",
+      "weight": 240,
+      "birthdate": "2006-10-04",
+      "age": 20.2,
+      "from": "Croatia",
+      "stats": "14 G: 11.8 pts, 6.9 reb, 1.4 ast, 66.7% FG, 38.1% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "A 20-year-old freshman who played professionally for Joventut Badalona in Spain from 2023 to 2026 and withdrew from the 2025 draft. Born in France to Croatian parents.",
+      "note": "Mobile seven-footer with soft touch, good footwork and passing from the post, plus some shooting range; he played professionally in Spain before LSU. He is not long or explosive for a center, so his defense and rim protection are the questions.",
+      "boardRanks": {
+        "espn": 23,
+        "bleacherReport": 23,
+        "fansided": 14
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/louisiana-state/men/2027.html",
+        "https://en.wikipedia.org/wiki/Michael_Ru%C5%BEi%C4%87",
+        "https://abc7.com/post/2027-nba-draft-big-board-rankings-top-100-prospects/20017483/"
+      ],
+      "confidence": "high",
+      "dataNote": "LSU's roster lists 7-0, 240; ESPN's board lists 6-10."
+    },
+    {
+      "id": 18,
+      "rank": 18,
+      "name": "Braylon Mullins",
+      "pos": "SG",
+      "pos2": null,
+      "team": "UConn",
+      "league": "NCAA",
+      "classYear": "Sophomore",
+      "height": "6-6",
+      "weight": 198,
+      "birthdate": "2006-04-18",
+      "age": 20.7,
+      "from": "Greenfield, Indiana",
+      "stats": "13 G: 17.4 pts, 3.2 reb, 2.2 ast, 40.9% FG, 36.4% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Returned to UConn for his sophomore season rather than enter the 2026 draft.",
+      "note": "One of the best shooters in college basketball, comfortable shooting on the move and off screens with a growing pull-up game. He struggles to get to the rim or create off the dribble and needs to add strength.",
+      "boardRanks": {
+        "espn": 17,
+        "bleacherReport": 13,
+        "fansided": 42
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/connecticut/men/2027.html",
+        "https://en.wikipedia.org/wiki/Braylon_Mullins",
+        "https://abc7.com/post/2027-nba-draft-big-board-rankings-top-100-prospects/20017483/"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 19,
+      "rank": 19,
+      "name": "Tounde Yessoufou",
+      "pos": "SF",
+      "pos2": "SG",
+      "team": "St. John's",
+      "league": "NCAA",
+      "classYear": "Sophomore",
+      "height": "6-5",
+      "weight": 220,
+      "birthdate": "2006-05-15",
+      "age": 20.6,
+      "from": "Benin",
+      "stats": "14 G: 13.5 pts, 5.6 reb, 1.4 ast, 43.3% FG, 30.9% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Transferred from Baylor in 2026. Declared for the 2026 draft and withdrew on May 28, 2026, when he committed to St. John's. Born in Cotonou, Benin; played high school basketball in Santa Maria, California.",
+      "note": "Powerful, long-armed wing whose effort shows up in steals, blocks and rebounds; he has looked more disciplined since transferring from Baylor. His ball skills and shot creation are limited, and his three-point shooting remains inconsistent.",
+      "boardRanks": {
+        "espn": 20,
+        "bleacherReport": 30,
+        "fansided": 19
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/st-johns-ny/men/2027.html",
+        "https://en.wikipedia.org/wiki/Tounde_Yessoufou",
+        "https://abc7.com/post/2027-nba-draft-big-board-rankings-top-100-prospects/20017483/"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 20,
+      "rank": 20,
+      "name": "David Mirkovic",
+      "nameAlt": "David Mirković",
+      "pos": "PF",
+      "pos2": "SF",
+      "team": "Illinois",
+      "league": "NCAA",
+      "classYear": "Sophomore",
+      "height": "6-9",
+      "weight": 250,
+      "birthdate": "2006-01-06",
+      "age": 21.0,
+      "from": "Montenegro",
+      "stats": "5 G: 10.6 pts, 3.6 reb, 3.2 ast, 53.8% FG, 33.3% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Missed the first month of the season after foot surgery and an emergency appendectomy; made his season debut Dec. 4 against UConn and has played five games.",
+      "note": "Skilled, heavy-set forward who can shoot, handle, pass and rebound, back from a foot injury that cost him the season's first month. Scouts question his foot speed and explosiveness and whether he can defend in the NBA.",
+      "boardRanks": {
+        "espn": 25,
+        "bleacherReport": 18,
+        "fansided": 33
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/illinois/men/2027.html",
+        "https://en.wikipedia.org/wiki/David_Mirkovi%C4%87",
+        "https://abc7.com/post/2027-nba-draft-big-board-rankings-top-100-prospects/20017483/"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 21,
+      "rank": 21,
+      "name": "Brandon McCoy Jr.",
+      "pos": "SG",
+      "pos2": "PG",
+      "team": "Michigan",
+      "league": "NCAA",
+      "classYear": "Freshman",
+      "height": "6-5",
+      "weight": 200,
+      "birthdate": "2007-11-13",
+      "age": 19.1,
+      "from": "Oakland, California",
+      "stats": null,
+      "statsThrough": null,
+      "status": "Out for the entire 2026-27 season with a torn ACL in his right knee, suffered in late August on Michigan's European tour (announced Sept. 1, 2026). Has not played a college game.",
+      "note": "Big guard valued for his defense, playmaking and improving jump shot. A torn ACL in August ended his freshman season before it began, so teams will have little college evidence to judge him on.",
+      "boardRanks": {
+        "espn": 29,
+        "bleacherReport": 21,
+        "fansided": 23
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/michigan/men/2027.html",
+        "https://en.wikipedia.org/wiki/Brandon_McCoy_Jr.",
+        "https://bleacherreport.com/articles/25545939-new-2027-nba-mock-draft-full-2-round-predictions"
+      ],
+      "confidence": "medium"
+    },
+    {
+      "id": 22,
+      "rank": 22,
+      "name": "Luigi Suigo",
+      "pos": "C",
+      "pos2": null,
+      "team": "Villanova",
+      "league": "NCAA",
+      "classYear": "Freshman",
+      "height": "7-3",
+      "weight": 289,
+      "birthdate": "2007-01-29",
+      "age": 19.9,
+      "from": "Italy",
+      "stats": "13 G: 13.5 pts, 8.2 reb, 2.2 ast, 61.2% FG, 31.6% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Played professionally for Olimpia Milano (2023 to 2025) and Mega Basket in Serbia (2025-26). Declared for the 2026 draft, withdrew on June 13, 2026, and committed to Villanova.",
+      "note": "Enormous center with unusual coordination for his size: touch with both hands, some passing and early signs of three-point range. He is slow-footed, has struggled against better opponents, and scouts want more physical play inside.",
+      "boardRanks": {
+        "espn": 21,
+        "bleacherReport": 31,
+        "fansided": 26
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/villanova/men/2027.html",
+        "https://en.wikipedia.org/wiki/Luigi_Suigo",
+        "https://abc7.com/post/2027-nba-draft-big-board-rankings-top-100-prospects/20017483/"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 23,
+      "rank": 23,
+      "name": "Tyler Tanner",
+      "pos": "PG",
+      "pos2": null,
+      "team": "Vanderbilt",
+      "league": "NCAA",
+      "classYear": "Junior",
+      "height": "6-0",
+      "weight": 181,
+      "birthdate": "2006-02-01",
+      "age": 20.9,
+      "from": "Brentwood, Tennessee",
+      "stats": "14 G: 17.9 pts, 4.8 reb, 3.6 ast, 3.1 stl, 52.7% FG, 34.5% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Declared for the 2026 NBA draft, withdrew on May 27, 2026 and returned for his junior season. First-team All-SEC and SEC All-Defensive Team in 2025-26.",
+      "note": "Small, quick point guard who forces turnovers, finishes well at the rim and rarely gives the ball away. The question is whether a slight, roughly six-foot frame holds up against NBA physicality, and whether his pull-up shooting improves.",
+      "boardRanks": {
+        "espn": 38,
+        "bleacherReport": null,
+        "fansided": 5
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/vanderbilt/men/2027.html",
+        "https://vucommodores.com/sports/mbball/roster/",
+        "https://fansided.com/nba/2027-nba-draft-big-board-top-100-prospects-in-early-december"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 24,
+      "rank": 24,
+      "name": "Caleb Gaskins",
+      "pos": "PF",
+      "pos2": "SF",
+      "team": "Miami (FL)",
+      "league": "NCAA",
+      "classYear": "Freshman",
+      "height": "6-8",
+      "weight": 219,
+      "birthdate": "2008-08-13",
+      "age": 18.4,
+      "from": "Melbourne, Florida",
+      "stats": "13 G: 10.3 pts, 5.2 reb, 1.6 ast, 46.1% FG, 39.1% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Missed time in November with a shoulder injury and has started 7 of his 13 games.",
+      "note": "Strong-framed freshman forward who makes spot-up threes and decides quickly off the ball. He has mostly come off the bench since a November shoulder injury, and scouts want more than scoring: his defensive tools have not yet produced steals or blocks.",
+      "boardRanks": {
+        "espn": 19,
+        "bleacherReport": null,
+        "fansided": 55
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/miami-fl/men/2027.html",
+        "https://abc7.com/post/2027-nba-draft-big-board-rankings-top-100-prospects/20017483/",
+        "https://en.wikipedia.org/wiki/Caleb_Gaskins"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 25,
+      "rank": 25,
+      "name": "Brady Koehler",
+      "pos": "PF",
+      "pos2": null,
+      "team": "Notre Dame",
+      "league": "NCAA",
+      "classYear": "Sophomore",
+      "height": "6-10",
+      "weight": 220,
+      "birthdate": "2006-08-28",
+      "age": 20.3,
+      "from": "Fishers, Indiana",
+      "stats": "14 G: 14.6 pts, 7.0 reb, 2.4 ast, 1.6 blk, 45.3% FG, 44.6% 3P",
+      "statsThrough": "2026-12-21",
+      "status": "Breakout sophomore: he averaged 5.6 points a game as a freshman.",
+      "note": "Left-handed 6-10 forward whose breakout as a three-point shooter gives him a clear path as a floor-spacing big; he also handles and passes well for his size. He needs much more strength to rebound and defend inside.",
+      "boardRanks": {
+        "espn": 22,
+        "bleacherReport": null,
+        "fansided": 50
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/notre-dame/men/2027.html",
+        "https://abc7.com/post/2027-nba-draft-big-board-rankings-top-100-prospects/20017483/",
+        "https://en.wikipedia.org/wiki/Brady_Koehler"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 26,
+      "rank": 26,
+      "name": "Adonis Ratliff",
+      "pos": "PF",
+      "pos2": "C",
+      "team": "USC",
+      "league": "NCAA",
+      "classYear": "Freshman",
+      "height": "6-11",
+      "weight": null,
+      "birthdate": "2007-03-01",
+      "age": 19.8,
+      "from": "Atlanta, Georgia",
+      "stats": "14 G: 9.1 pts, 4.6 reb, 1.1 ast, 1.2 blk, 41.3% FG, 36.4% 3P",
+      "statsThrough": "2026-12-22",
+      "status": "Has started all 14 games. Twin brother Darius is also a USC freshman; their father is former NBA center Theo Ratliff.",
+      "note": "Near-seven-foot freshman forward, son of longtime NBA center Theo Ratliff, who starts for USC and offers a developing jump shot plus some shot blocking. The question is efficiency and role: he shoots about 41 percent in under 19 minutes a game.",
+      "boardRanks": {
+        "espn": 31,
+        "bleacherReport": null,
+        "fansided": 34
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/southern-california/men/2027.html",
+        "https://www.espn.com/mens-college-basketball/player/_/id/5210968/adonis-ratliff",
+        "https://www.cbssports.com/college-basketball/news/usc-basketball-recruiting-trojans-kickstart-2026-haul-with-prized-four-star-twins-darius-and-adonis-ratliff"
+      ],
+      "confidence": "medium",
+      "dataNote": "No weight on the USC roster; other listings say 215 or 244. Birthdate from a search summary of RealGM, consistent with ESPN's listed age."
+    },
+    {
+      "id": 27,
+      "rank": 27,
+      "name": "Davion Thompson",
+      "pos": "PG",
+      "pos2": null,
+      "team": "Arkansas",
+      "league": "NCAA",
+      "classYear": "Freshman",
+      "height": "6-2",
+      "weight": 190,
+      "birthdate": null,
+      "age": 18.0,
+      "from": "Bolingbrook, Illinois",
+      "stats": "14 G: 11.2 pts, 2.3 reb, 6.0 ast, 49.6% FG, 43.1% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Reclassified from the high school class of 2027 to 2026 after committing in June 2026. Has started 9 of 14 games.",
+      "note": "Freshman point guard who enrolled a year early and now runs the Arkansas offense, piling up assists with few turnovers and making his threes. He is 6-2 and among the youngest players on the board, so the sample against top competition is still small.",
+      "boardRanks": {
+        "espn": 30,
+        "bleacherReport": null,
+        "fansided": 36
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/arkansas/men/2027.html",
+        "https://arkansasrazorbacks.com/roster/davion-thompson/",
+        "https://abc7.com/post/2027-nba-draft-big-board-rankings-top-100-prospects/20017483/"
+      ],
+      "confidence": "medium",
+      "dataNote": "No birthdate found; age is ESPN's listing of Dec. 17, 2026."
+    },
+    {
+      "id": 28,
+      "rank": 28,
+      "name": "Austin Goosby",
+      "pos": "SG",
+      "pos2": "PG",
+      "team": "Texas",
+      "league": "NCAA",
+      "classYear": "Freshman",
+      "height": "6-5",
+      "weight": 205,
+      "birthdate": "2007-11-17",
+      "age": 19.1,
+      "from": "Melissa, Texas",
+      "stats": "14 G: 7.2 pts, 5.1 reb, 4.0 ast, 1.6 stl, 39.5% FG, 34.8% 3P",
+      "statsThrough": "2026-12-29",
+      "status": null,
+      "note": "Big freshman guard valued for his feel: he passes, cuts, defends and makes quick decisions, and he has started every game for Texas. The question is scoring, since his outside shot is inconsistent and he is shooting under 40 percent from the field.",
+      "boardRanks": {
+        "espn": 26,
+        "bleacherReport": null,
+        "fansided": 45
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/texas/men/2027.html",
+        "https://en.wikipedia.org/wiki/Austin_Goosby",
+        "https://bleacherreport.com/articles/25297547-austin-goosby-commits-texas-scouting-report-what-experts-say-about-5-star-guard"
+      ],
+      "confidence": "medium"
+    },
+    {
+      "id": 29,
+      "rank": 29,
+      "name": "Christian Collins",
+      "pos": "SF",
+      "pos2": "PF",
+      "team": "USC",
+      "league": "NCAA",
+      "classYear": "Freshman",
+      "height": "6-9",
+      "weight": 200,
+      "birthdate": "2007-09-11",
+      "age": 19.3,
+      "from": "Inglewood, California",
+      "stats": "11 G: 7.8 pts, 4.5 reb, 1.2 ast, 42.6% FG, 46.2% 3P",
+      "statsThrough": "2026-12-22",
+      "status": "Missed the first three games after a summer foot injury; has come off the bench in all 11 appearances.",
+      "note": "Long 6-9 freshman forward with a reported 7-2 wingspan who rebounds, moves well and has made threes at a high rate since returning from a summer foot injury. He is raw on offense, with a stiff release and weak free-throw and two-point numbers.",
+      "boardRanks": {
+        "espn": 15,
+        "bleacherReport": 12,
+        "fansided": null
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/southern-california/men/2027.html",
+        "https://abc7.com/post/2027-nba-draft-big-board-rankings-top-100-prospects/20017483/",
+        "https://bleacherreport.com/articles/25545939-new-2027-nba-mock-draft-full-2-round-predictions"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 30,
+      "rank": 30,
+      "name": "Maximo Adams",
+      "pos": "SF",
+      "pos2": "PF",
+      "team": "North Carolina",
+      "league": "NCAA",
+      "classYear": "Freshman",
+      "height": "6-7",
+      "weight": 220,
+      "birthdate": "2008-01-21",
+      "age": 18.9,
+      "from": "Los Angeles, California",
+      "stats": "13 G: 10.7 pts, 6.8 reb, 0.9 ast, 45.5% FG, 42.9% 3P",
+      "statsThrough": "2026-12-21",
+      "status": "Has started 9 of 13 games after being projected as a bench player in the preseason.",
+      "note": "Strong 6-7 freshman forward who plays with effort, rebounds well for his position and scores in several ways, including from three. He averages under one assist and shoots 60 percent at the line, so creation and shooting consistency are the questions.",
+      "boardRanks": {
+        "espn": 36,
+        "bleacherReport": null,
+        "fansided": 28
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/north-carolina/men/2027.html",
+        "https://en.wikipedia.org/wiki/Maximo_Adams",
+        "https://www.si.com/college/unc/tar-heels-how-maximo-adams-finding-his-place"
+      ],
+      "confidence": "medium"
+    },
+    {
+      "id": 31,
+      "rank": 31,
+      "name": "Miles Sadler",
+      "pos": "PG",
+      "pos2": null,
+      "team": "West Virginia",
+      "league": "NCAA",
+      "classYear": "Freshman",
+      "height": "6-0",
+      "weight": 170,
+      "birthdate": "2007-07-04",
+      "age": 19.5,
+      "from": "Brampton, Ontario, Canada",
+      "stats": "14 G: 18.6 pts, 2.6 reb, 6.1 ast, 2.6 stl, 42.6% FG, 24.1% 3P",
+      "statsThrough": "2026-12-21",
+      "status": null,
+      "note": "Six-foot freshman point guard carrying a heavy creation load, with quick drives, a high assist total and active hands on defense. His size and lack of lift are concerns, and his three-point shot has been well below average so far.",
+      "boardRanks": {
+        "espn": 52,
+        "bleacherReport": 26,
+        "fansided": 15
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/west-virginia/men/2027.html",
+        "https://bleacherreport.com/articles/25545939-new-2027-nba-mock-draft-full-2-round-predictions",
+        "https://fansided.com/nba/2027-nba-draft-big-board-top-100-prospects-in-early-december"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 32,
+      "rank": 32,
+      "name": "Andrej Stojakovic",
+      "pos": "SG",
+      "pos2": "SF",
+      "team": "Illinois",
+      "league": "NCAA",
+      "classYear": "Senior",
+      "height": "6-7",
+      "weight": 205,
+      "birthdate": "2004-08-17",
+      "age": 22.4,
+      "from": "Thessaloniki, Greece",
+      "stats": "12 G: 23.4 pts, 5.5 reb, 3.5 ast, 53.9% FG, 31.4% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Senior who played at Stanford (2023-24) and California (2024-25) before transferring to Illinois in 2025. Declared for the 2026 NBA draft and withdrew on May 27, 2026.",
+      "note": "Senior wing scoring over 23 points a game, using pace and body control to get to his spots and finish efficiently inside the arc. He is 22, and scouts still want to see a more reliable three-point shot.",
+      "boardRanks": {
+        "espn": 44,
+        "bleacherReport": 19,
+        "fansided": 43
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/illinois/men/2027.html",
+        "https://bleacherreport.com/articles/25545939-new-2027-nba-mock-draft-full-2-round-predictions",
+        "https://en.wikipedia.org/wiki/Andrej_Stojakovi%C4%87"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 33,
+      "rank": 33,
+      "name": "Jason Crowe Jr.",
+      "pos": "SG",
+      "pos2": "PG",
+      "team": "Missouri",
+      "league": "NCAA",
+      "classYear": "Freshman",
+      "height": "6-4",
+      "weight": 190,
+      "birthdate": "2008-07-18",
+      "age": 18.5,
+      "from": "Inglewood, California",
+      "stats": "14 G: 18.6 pts, 3.0 reb, 3.3 ast, 42.9% FG, 34.1% 3P",
+      "statsThrough": "2026-12-22",
+      "status": null,
+      "note": "Freshman scoring guard who can work on or off the ball and is among the top-scoring freshmen in the country. Scouts question his shot selection, decision-making and defensive effort, and his turnovers nearly match his assists.",
+      "boardRanks": {
+        "espn": 33,
+        "bleacherReport": 32,
+        "fansided": 47
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/missouri/men/2027.html",
+        "https://bleacherreport.com/articles/25545939-new-2027-nba-mock-draft-full-2-round-predictions",
+        "https://en.wikipedia.org/wiki/Jason_Crowe_Jr."
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 34,
+      "rank": 34,
+      "name": "Pryce Sandfort",
+      "pos": "SF",
+      "pos2": null,
+      "team": "Nebraska",
+      "league": "NCAA",
+      "classYear": "Senior",
+      "height": "6-7",
+      "weight": 218,
+      "birthdate": "2004-06-23",
+      "age": 22.5,
+      "from": "Waukee, Iowa",
+      "stats": "13 G: 18.7 pts, 4.8 reb, 2.9 ast, 45.7% FG, 38.7% 3P (3.5 made threes a game on 9.2 attempts)",
+      "statsThrough": "2026-12-20",
+      "status": "Senior who transferred from Iowa in 2025 and passed on the 2026 NBA draft to return to Nebraska.",
+      "note": "Senior 6-7 wing whose value is shooting: he takes about nine threes a game and makes them off movement and off the dribble, with good scoring instincts. He is 22, one of the older players on the board.",
+      "boardRanks": {
+        "espn": 43,
+        "bleacherReport": 36,
+        "fansided": 21
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/nebraska/men/2027.html",
+        "https://bleacherreport.com/articles/25545939-new-2027-nba-mock-draft-full-2-round-predictions",
+        "https://en.wikipedia.org/wiki/Pryce_Sandfort"
+      ],
+      "confidence": "high",
+      "dataNote": "Sports-Reference lists him as a junior; ESPN's roster lists him as a senior."
+    },
+    {
+      "id": 35,
+      "rank": 35,
+      "name": "Jeremy Fears Jr.",
+      "pos": "PG",
+      "pos2": null,
+      "team": "Michigan State",
+      "league": "NCAA",
+      "classYear": "Junior",
+      "height": "6-2",
+      "weight": 190,
+      "birthdate": "2005-04-19",
+      "age": 21.7,
+      "from": "Joliet, Illinois",
+      "stats": "14 G: 16.1 pts, 2.6 reb, 9.9 ast, 1.4 stl, 52.7% FG, 40.5% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Redshirt junior in his fourth year at Michigan State. Declared for the 2026 NBA draft and withdrew on May 27, 2026. Led the NCAA in assists in 2025-26.",
+      "note": "Pass-first point guard who led the country in assists last season and is near ten a game again, running pick-and-roll with pace and toughness. He is 6-2 and 21, and his outside shot, at 40 percent so far this season, has been a long-running question.",
+      "boardRanks": {
+        "espn": 39,
+        "bleacherReport": null,
+        "fansided": 31
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/michigan-state/men/2027.html",
+        "https://www.babcockhoops.com/post/2026-nba-draft-jeremy-fears-jr-scouting-report",
+        "https://en.wikipedia.org/wiki/Jeremy_Fears_Jr."
+      ],
+      "confidence": "high",
+      "dataNote": "ESPN lists junior; Sports-Reference lists senior."
+    },
+    {
+      "id": 36,
+      "rank": 36,
+      "name": "Na'jai Hines",
+      "pos": "C",
+      "pos2": null,
+      "team": "UConn",
+      "league": "NCAA",
+      "classYear": "Sophomore",
+      "height": "6-11",
+      "weight": 278,
+      "birthdate": "2007-03-27",
+      "age": 19.8,
+      "from": "Plainfield, New Jersey",
+      "stats": "13 G: 11.6 pts, 6.3 reb, 1.2 ast, 1.9 blk, 67.9% FG, no three-point attempts",
+      "statsThrough": "2026-12-23",
+      "status": "Transferred from Seton Hall in April 2026 after his freshman season.",
+      "note": "Very large sophomore center, listed at 6-11 and 278 pounds, who transferred from Seton Hall and gives UConn rim protection, rebounding and efficient finishing around the basket. He has not attempted a three this season, so his offense is limited to the paint.",
+      "boardRanks": {
+        "espn": 42,
+        "bleacherReport": null,
+        "fansided": 25
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/connecticut/men/2027.html",
+        "https://en.wikipedia.org/wiki/Na%27jai_Hines",
+        "https://roundtable.io/sports/ncaa/uconn/news/the-najai-hines-hype-train-has-left-station-for-uconn-basketball"
+      ],
+      "confidence": "medium",
+      "dataNote": "Many outlets spell his first name Najai."
+    },
+    {
+      "id": 37,
+      "rank": 37,
+      "name": "Toni Bryant",
+      "pos": "PF",
+      "pos2": "C",
+      "team": "Missouri",
+      "league": "NCAA",
+      "classYear": "Freshman",
+      "height": "6-10",
+      "weight": 215,
+      "birthdate": "2006-11-07",
+      "age": 20.1,
+      "from": "Tampa, Florida",
+      "stats": "14 G: 10.6 pts, 4.4 reb, 1.1 ast, 2.2 blk, 64.4% FG, 31.3% 3P",
+      "statsThrough": "2026-12-22",
+      "status": "A 20-year-old freshman; has started all 14 games.",
+      "note": "Freshman big, 6-10 and 215 pounds, who finishes above the rim, blocks and contests shots consistently and is willing to shoot threes. He is already 20 as a freshman and averages under five rebounds a game.",
+      "boardRanks": {
+        "espn": 37,
+        "bleacherReport": 27,
+        "fansided": 49
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/missouri/men/2027.html",
+        "https://bleacherreport.com/articles/25545939-new-2027-nba-mock-draft-full-2-round-predictions",
+        "https://en.wikipedia.org/wiki/Toni_Bryant"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 38,
+      "rank": 38,
+      "name": "Hugo Yimga-Moukouri",
+      "pos": "SF",
+      "pos2": null,
+      "team": "Nanterre 92",
+      "league": "France LNB / Basketball Champions League",
+      "classYear": null,
+      "height": "6-8",
+      "weight": 218,
+      "birthdate": "2008-07-03",
+      "age": 18.5,
+      "from": "France",
+      "stats": "LNB Elite, 14 G: 11.9 pts, 5.6 reb, 0.5 ast, 49.4% FG, 37.7% 3P. Basketball Champions League, 6 G: 10.3 pts, 4.3 reb, 0.5 ast",
+      "statsThrough": null,
+      "status": "Second professional season with Nanterre 92. Born in Colombes, France; has played two 2027 World Cup qualifiers for France.",
+      "note": "French forward, 18, in his second season in France's top league with Nanterre, where he makes spot-up threes and also slashes and finishes. His size and shooting point to a three-and-D role; on-ball creation and passing are still developing.",
+      "boardRanks": {
+        "espn": 41,
+        "bleacherReport": 29,
+        "fansided": 39
+      },
+      "sources": [
+        "https://www.basketball-reference.com/international/players/hugo-yimga-moukouri-1.html",
+        "https://www.fiba.basketball/en/players/344991-hugo-yimga-moukouri",
+        "https://bleacherreport.com/articles/25545939-new-2027-nba-mock-draft-full-2-round-predictions"
+      ],
+      "confidence": "medium",
+      "dataNote": "The stats pages carry no date; read 2026-12-30. Height 6-8 per FIBA and Basketball-Reference, 6-9 per Wikipedia."
+    },
+    {
+      "id": 39,
+      "rank": 39,
+      "name": "Matas Vokietaitis",
+      "pos": "C",
+      "pos2": null,
+      "team": "Texas",
+      "league": "NCAA",
+      "classYear": "Junior",
+      "height": "7-0",
+      "weight": 255,
+      "birthdate": "2004-11-05",
+      "age": 22.1,
+      "from": "Marijampole, Lithuania",
+      "stats": "14 G: 19.2 pts, 9.4 reb, 0.9 ast, 0.9 blk, 68.2% FG, no made threes",
+      "statsThrough": "2026-12-29",
+      "status": "Junior who transferred from Florida Atlantic in 2025.",
+      "note": "Seven-foot, 255-pound Lithuanian center who scores in the low post, finishes efficiently and crashes the offensive glass. He is 22, does not shoot from outside and is not known as a shot blocker, which caps how high teams may value him.",
+      "boardRanks": {
+        "espn": 45,
+        "bleacherReport": 34,
+        "fansided": 24
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/texas/men/2027.html",
+        "https://bleacherreport.com/articles/25545939-new-2027-nba-mock-draft-full-2-round-predictions",
+        "https://en.wikipedia.org/wiki/Matas_Vokietaitis"
+      ],
+      "confidence": "high",
+      "dataNote": "Bleacher Report lists his age as 19; he was born Nov. 5, 2004."
+    },
+    {
+      "id": 40,
+      "rank": 40,
+      "name": "Shelton Henderson",
+      "pos": "SF",
+      "pos2": "SG",
+      "team": "Miami (FL)",
+      "league": "NCAA",
+      "classYear": "Sophomore",
+      "height": "6-6",
+      "weight": 240,
+      "birthdate": "2006-11-17",
+      "age": 20.1,
+      "from": "Houston, Texas",
+      "stats": "15 G: 16.1 pts, 6.5 reb, 3.2 ast, 1.5 stl, 54.2% FG, 22.2% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Returned for his sophomore season without entering the 2026 NBA draft.",
+      "note": "Strong 6-6, 240-pound sophomore wing who gets into the paint, finishes efficiently, rebounds and guards top scorers. The jump shot is the question: he is making about 22 percent of his threes after shooting about 25 percent last season.",
+      "boardRanks": {
+        "espn": 32,
+        "bleacherReport": null,
+        "fansided": 51
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/miami-fl/men/2027.html",
+        "https://www.si.com/college/miami/what-does-shelton-henderson-return-mean-for-miami",
+        "https://en.wikipedia.org/wiki/Shelton_Henderson"
+      ],
+      "confidence": "medium",
+      "dataNote": "ESPN's board lists SG/SF; Miami and ESPN's roster list him as a forward. Birthdate from a search summary of FIBA, consistent with ESPN's listed age."
+    },
+    {
+      "id": 41,
+      "rank": 41,
+      "name": "Davis Fogle",
+      "pos": "SG",
+      "pos2": "SF",
+      "team": "Gonzaga",
+      "league": "NCAA",
+      "classYear": "Sophomore",
+      "height": "6-7",
+      "weight": 200,
+      "birthdate": "2006-06-06",
+      "age": 20.6,
+      "from": "Anacortes, Washington",
+      "stats": "12 G: 15.0 pts, 6.3 reb, 3.3 ast, 1.7 stl, 41.6% FG, 23.1% 3P",
+      "statsThrough": "2026-12-19",
+      "status": "His role has grown sharply from his freshman season (8.6 points a game in 2025-26).",
+      "note": "Athletic 6-7 sophomore guard who stands out in transition and on defense and has taken on far more shot creation as Gonzaga's first option. His efficiency has dropped with the bigger role, and he is shooting 23 percent from three.",
+      "boardRanks": {
+        "espn": 50,
+        "bleacherReport": 35,
+        "fansided": 22
+      },
+      "sources": [
+        "https://www.sports-reference.com/cbb/schools/gonzaga/men/2027.html",
+        "https://bleacherreport.com/articles/25545939-new-2027-nba-mock-draft-full-2-round-predictions",
+        "https://en.wikipedia.org/wiki/Davis_Fogle"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 42,
+      "rank": 42,
+      "name": "Cheickh Niang",
+      "pos": "SG",
+      "pos2": "SF",
+      "team": "Dolomiti Energia Trento",
+      "league": "Italy LBA / EuroCup",
+      "classYear": null,
+      "height": "6-5",
+      "weight": 194,
+      "birthdate": "2008-09-16",
+      "age": 18.3,
+      "from": "Mandello del Lario, Italy",
+      "stats": "Serie A, 13 G: 8.5 pts, 2.7 reb, 0.8 ast, 46% FG, 28% 3P; EuroCup, 12 G: 8.1 pts, 2.5 reb, 1.1 ast, 36% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Professional with Trento in Italy. Younger brother of Saliou Niang, the 58th pick of the 2025 NBA draft.",
+      "note": "Athletic Italian guard, 18, already in Trento's rotation in Serie A and the EuroCup. He wins with burst and leaping and his shot is improving; the question is how quickly his ball skills catch up to the athleticism.",
+      "boardRanks": {
+        "espn": 51,
+        "bleacherReport": 16,
+        "fansided": 52
+      },
+      "sources": [
+        "https://www.aquilabasket.it/roster/papa-cheickh-niang",
+        "https://www.euroleaguebasketball.com/en/players/cheickh-niang/013756",
+        "https://bleacherreport.com/articles/25545939-new-2027-nba-mock-draft-full-2-round-predictions"
+      ],
+      "confidence": "medium",
+      "dataNote": "Weight conflicts: club 88 kg (194 lb), Lega Basket 94 kg. The club uses the full name Papa Cheickh Niang. Scouting note rests on one source (Bleacher Report)."
+    },
+    {
+      "id": 43,
+      "rank": 43,
+      "name": "Mercy Miller",
+      "pos": "SG",
+      "pos2": null,
+      "team": "Houston",
+      "league": "NCAA",
+      "classYear": "Junior",
+      "height": "6-4",
+      "weight": 200,
+      "birthdate": "2005-09-13",
+      "age": 21.3,
+      "from": "Los Angeles, California",
+      "stats": "14 G: 14.9 pts, 4.4 reb, 2.6 ast, 53% FG, 43% 3P",
+      "statsThrough": "2026-12-29",
+      "status": null,
+      "note": "Junior guard who has become one of Houston's main scorers after two seasons as a reserve. He scores efficiently within the offense, off the catch and on drives, and forces steals; the question is whether the shooting holds after a 34% three-point season.",
+      "boardRanks": {
+        "espn": 55,
+        "bleacherReport": 22,
+        "fansided": 37
+      },
+      "sources": [
+        "https://uhcougars.com/sports/mens-basketball/roster/mercy-miller/10140",
+        "https://www.espn.com/mens-college-basketball/player/_/id/4873086/mercy-miller",
+        "https://bleacherreport.com/articles/25545939-new-2027-nba-mock-draft-full-2-round-predictions"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 44,
+      "rank": 44,
+      "name": "Alex Condon",
+      "pos": "PF",
+      "pos2": "C",
+      "team": "Florida",
+      "league": "NCAA",
+      "classYear": "Senior",
+      "height": "7-0",
+      "weight": 236,
+      "birthdate": "2004-07-25",
+      "age": 22.4,
+      "from": "Perth, Australia",
+      "stats": "14 G: 12.5 pts, 8.6 reb, 5.1 ast, 50% FG, 39% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Senior with a fifth year of college eligibility available; ESPN says it is unclear whether he turns pro in 2027.",
+      "note": "Mobile, experienced big man who passes well for his size, rebounds and defends both frontcourt spots. The jump shot is still the question: he made 17% of his threes last season and shoots 60% at the line.",
+      "boardRanks": {
+        "espn": 24,
+        "bleacherReport": 40,
+        "fansided": 74
+      },
+      "sources": [
+        "https://floridagators.com/sports/mens-basketball/roster/alex-condon/18495",
+        "https://www.espn.com/mens-college-basketball/player/_/id/5174657/alex-condon",
+        "https://abc7.com/post/2027-nba-draft-big-board-rankings-top-100-prospects/20017483/"
+      ],
+      "confidence": "high",
+      "dataNote": "Height differs by source: Florida's 2026-27 roster says 7-0, ESPN and Bleacher Report say 6-11. His 39% from three this season is on only 23 attempts."
+    },
+    {
+      "id": 45,
+      "rank": 45,
+      "name": "Sayon Keita",
+      "pos": "C",
+      "pos2": null,
+      "team": "North Carolina",
+      "league": "NCAA",
+      "classYear": "Freshman",
+      "height": "7-1",
+      "weight": 205,
+      "birthdate": "2008-03-01",
+      "age": 18.8,
+      "from": "Bamako, Mali",
+      "stats": "14 G: 5.6 pts, 5.7 reb, 0.6 ast, 2.1 blk, 55% FG (no three-point attempts)",
+      "statsThrough": "2026-12-30",
+      "status": "Joined North Carolina in 2026 after four seasons in FC Barcelona's program in Spain. ESPN says he might need a second college season.",
+      "note": "Long, mobile 7-1 freshman center from FC Barcelona's program who protects the rim and runs the floor. He is thin and raw on offense, struggles to play through contact, and may need a second college season.",
+      "boardRanks": {
+        "espn": 27,
+        "bleacherReport": null,
+        "fansided": 73
+      },
+      "sources": [
+        "https://goheels.com/sports/mens-basketball/roster/sayon-keita/28592",
+        "https://www.espn.com/mens-college-basketball/player/_/id/5347035/sayon-keita",
+        "https://www.espn.com/nba/story/_/id/50596923/2027-nba-mock-draft-60-picks"
+      ],
+      "confidence": "high",
+      "dataNote": "Stats include the Dec 30 game vs California (10 pts, 12 reb, 8 blk); ESPN's season line on his player page had not yet added that game and still showed 13 G, 5.2 pts, 5.2 reb. ESPN's Nov 5 board listed him at 6-11."
+    },
+    {
+      "id": 46,
+      "rank": 46,
+      "name": "Dash Daniels",
+      "pos": "SG",
+      "pos2": "PG",
+      "team": "South East Melbourne Phoenix",
+      "league": "Australia NBL",
+      "classYear": null,
+      "height": "6-5",
+      "weight": 212,
+      "birthdate": "2007-12-18",
+      "age": 19.0,
+      "from": "Australia",
+      "stats": "20 G: 11.4 pts, 4.8 reb, 2.4 ast, 46% FG, 32% 3P",
+      "statsThrough": "2026-12-26",
+      "status": "NBL Next Star who moved from Melbourne United to South East Melbourne in July 2026. Younger brother of NBA guard Dyson Daniels.",
+      "note": "Big Australian guard with a strong frame, known first for his defense and rebounding, now in a larger role after changing NBL clubs. The question is whether his improved jump shot is real; he looks more like a combo guard than a lead playmaker.",
+      "boardRanks": {
+        "espn": 28,
+        "bleacherReport": 39,
+        "fansided": 78
+      },
+      "sources": [
+        "https://www.legz.com.au/nbl/players/76/dash-daniels",
+        "https://www.semphoenix.com.au/news/daniels-set-to-dash-to-phoenix-for-nbl27",
+        "https://www.espn.com/nba/story/_/id/50596923/2027-nba-mock-draft-60-picks"
+      ],
+      "confidence": "medium",
+      "dataNote": "Stats from a third-party NBL tracker, not the league site. Weight is approximate (an ESPN story of July 20, 2026 says about 96 kg). He turned 19 on Dec. 18, 2026; Bleacher Report lists 18."
+    },
+    {
+      "id": 47,
+      "rank": 47,
+      "name": "Obinna Ekezie Jr.",
+      "pos": "C",
+      "pos2": null,
+      "team": "Louisville",
+      "league": "NCAA",
+      "classYear": "Freshman",
+      "height": "7-2",
+      "weight": 245,
+      "birthdate": "2008-05-08",
+      "age": 18.6,
+      "from": "Lagos, Nigeria",
+      "stats": "13 G: 4.4 pts, 2.9 reb, 0.1 ast, 45% FG, 24% 3P",
+      "statsThrough": "2026-12-19",
+      "status": "Reclassified in May 2026 from the 2027 high school class and had shoulder surgery earlier in 2026. Comes off the bench behind Flory Bidunga.",
+      "note": "Reclassified 7-2 freshman center with a strong frame, shot-blocking and some shooting touch. He has had a slow start in a bench role behind Flory Bidunga, so judging him this season will take patience.",
+      "boardRanks": {
+        "espn": 34,
+        "bleacherReport": null,
+        "fansided": 61
+      },
+      "sources": [
+        "https://gocards.com/sports/mens-basketball/roster/obinna-ekezie-jr/18085",
+        "https://www.espn.com/mens-college-basketball/player/_/id/5210950/obinna-ekezie-jr",
+        "https://www.espn.com/nba/story/_/id/50596923/2027-nba-mock-draft-60-picks"
+      ],
+      "confidence": "high",
+      "dataNote": "Shoulder surgery and the scouting detail on rim protection come from ESPN's Nov 5 board (mirror: https://www.tsn.ca/nba/article/breaking-down-top-prospects-for-2027-nba-draft-n1-50379717/)."
+    },
+    {
+      "id": 48,
+      "rank": 48,
+      "name": "Dylan Mingo",
+      "pos": "PG",
+      "pos2": "SG",
+      "team": "Baylor",
+      "league": "NCAA",
+      "classYear": "Freshman",
+      "height": "6-5",
+      "weight": 185,
+      "birthdate": "2008-10-06",
+      "age": 18.2,
+      "from": "Farmingdale, New York",
+      "stats": "13 G: 10.1 pts, 5.7 reb, 3.4 ast, 44% FG, 19% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Five-star freshman who first committed to North Carolina, reopened his recruitment in April 2026 and signed with Baylor. Missed most of his senior high school season with an injury.",
+      "note": "Five-star freshman guard who gets downhill with a tight handle, sees the floor, rebounds and uses long arms to force turnovers. The jump shot is the big question (19% on threes), along with his injury history and loose passes.",
+      "boardRanks": {
+        "espn": 59,
+        "bleacherReport": null,
+        "fansided": 17
+      },
+      "sources": [
+        "https://baylorbears.com/sports/mens-basketball/roster/dylan-mingo/15670",
+        "https://www.espn.com/mens-college-basketball/player/_/id/5144473/dylan-mingo",
+        "https://fansided.com/nba/2027-nba-draft-big-board-top-100-prospects-in-early-december"
+      ],
+      "confidence": "high",
+      "dataNote": "Baylor lists 6-5, 185; FanSided 6-5, 190; ESPN 6-4 with no weight. The North Carolina decommitment is from Wikipedia."
+    },
+    {
+      "id": 49,
+      "rank": 49,
+      "name": "Joseph Tugler",
+      "pos": "PF",
+      "pos2": "C",
+      "team": "Houston",
+      "league": "NCAA",
+      "classYear": "Senior",
+      "height": "6-8",
+      "weight": 230,
+      "birthdate": null,
+      "age": 22.0,
+      "from": "Monroe, Louisiana",
+      "stats": "14 G: 9.5 pts, 6.3 reb, 2.2 ast, 50% FG, 43% 3P",
+      "statsThrough": "2026-12-29",
+      "status": null,
+      "note": "Senior forward and former Big 12 Defensive Player of the Year who blocks shots, switches onto guards and plays with constant effort. He is undersized for a center at 6-8 and offers little offense away from the rim.",
+      "boardRanks": {
+        "espn": 35,
+        "bleacherReport": null,
+        "fansided": 71
+      },
+      "sources": [
+        "https://uhcougars.com/sports/mens-basketball/roster/joseph-tugler/10141",
+        "https://www.espn.com/mens-college-basketball/player/_/id/5060700/joseph-tugler",
+        "https://www.babcockhoops.com/post/2025-nba-draft-joseph-tugler-scouting-report"
+      ],
+      "confidence": "medium",
+      "dataNote": "Birthdate unconfirmed (one listing says May 16, 2005, which does not match ESPN's listed age), so it is left out; age is ESPN's listing of Dec. 17, 2026. Born in Monroe, Louisiana; went to high school in Houston. His 43% from three is 3-for-7."
+    },
+    {
+      "id": 50,
+      "rank": 50,
+      "name": "Paul McNeil Jr.",
+      "pos": "SG",
+      "pos2": null,
+      "team": "NC State",
+      "league": "NCAA",
+      "classYear": "Junior",
+      "height": "6-6",
+      "weight": 190,
+      "birthdate": "2006-04-19",
+      "age": 20.7,
+      "from": "Rockingham, North Carolina",
+      "stats": "15 G: 20.6 pts, 4.7 reb, 2.3 ast, 45% FG, 45% 3P",
+      "statsThrough": "2026-12-29",
+      "status": null,
+      "note": "Junior wing and one of college basketball's highest-volume three-point shooters, making 45% on about ten attempts a game. He projects as an off-ball shooting specialist; the question is how much he offers beyond the shooting.",
+      "boardRanks": {
+        "espn": 56,
+        "bleacherReport": 42,
+        "fansided": 44
+      },
+      "sources": [
+        "https://gopack.com/sports/mens-basketball/roster/paul-mcneil-jr/16876",
+        "https://www.espn.com/mens-college-basketball/player/_/id/4873151/paul-mcneil-jr",
+        "https://bleacherreport.com/articles/25545939-new-2027-nba-mock-draft-full-2-round-predictions"
+      ],
+      "confidence": "high",
+      "dataNote": "NC State's site writes the name 'Paul McNeil, Jr.'; Bleacher Report's August board dropped the 'Jr.'"
+    },
+    {
+      "id": 51,
+      "rank": 51,
+      "name": "Sebastian Rancik",
+      "pos": "PF",
+      "pos2": "C",
+      "team": "Florida State",
+      "league": "NCAA",
+      "classYear": "Junior",
+      "height": "6-11",
+      "weight": 230,
+      "birthdate": "2005-12-03",
+      "age": 21.1,
+      "from": "Bratislava, Slovakia",
+      "stats": "14 G: 21.6 pts, 6.4 reb, 2.2 ast, 53% FG, 34% 3P",
+      "statsThrough": "2026-12-22",
+      "status": "Transferred from Colorado in 2026.",
+      "note": "Slovak forward, 6-11, who has broken out as a high-usage scorer after transferring from Colorado. He scores off the dribble, in the post and on pick-and-pops; the question is whether the efficiency holds, since he shot 40% from the field a year ago.",
+      "boardRanks": {
+        "espn": 48,
+        "bleacherReport": 33,
+        "fansided": 87
+      },
+      "sources": [
+        "https://seminoles.com/sports/mens-basketball/roster/sebastian-rancik/8555",
+        "https://www.espn.com/mens-college-basketball/player/_/id/5144392/sebastian-rancik",
+        "https://bleacherreport.com/articles/25545939-new-2027-nba-mock-draft-full-2-round-predictions"
+      ],
+      "confidence": "high",
+      "dataNote": "Weight: Florida State and ESPN list 230; Bleacher Report lists 215. He is 21 (Bleacher Report lists 20). Birthdate source: https://www.fiba.basketball/en/players/301411-sebastian-rancik"
+    },
+    {
+      "id": 52,
+      "rank": 52,
+      "name": "Stefan Vaaks",
+      "pos": "SG",
+      "pos2": "SF",
+      "team": "Illinois",
+      "league": "NCAA",
+      "classYear": "Sophomore",
+      "height": "6-7",
+      "weight": 215,
+      "birthdate": "2005-05-08",
+      "age": 21.6,
+      "from": "Tabasalu, Estonia",
+      "stats": "13 G: 15.5 pts, 4.6 reb, 2.7 ast, 49% FG, 41% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Transferred from Providence in 2026.",
+      "note": "Estonian wing, 6-7, whose shot-making and passing stand out for his size. Limited athleticism holds back his rim pressure and defense, so he projects as a connecting piece more than a lead option.",
+      "boardRanks": {
+        "espn": 46,
+        "bleacherReport": 28,
+        "fansided": null
+      },
+      "sources": [
+        "https://fightingillini.com/sports/mens-basketball/roster/stefan-vaaks/15981",
+        "https://www.espn.com/mens-college-basketball/player/_/id/5311991/stefan-vaaks",
+        "https://bleacherreport.com/articles/25545939-new-2027-nba-mock-draft-full-2-round-predictions"
+      ],
+      "confidence": "high",
+      "dataNote": "Birthdate differs by three days between FIBA (May 8, 2005; https://www.fiba.basketball/en/players/274649-stefan-vaaks) and Illinois' bio (May 5, 2005)."
+    },
+    {
+      "id": 53,
+      "rank": 53,
+      "name": "Kayden Mingo",
+      "pos": "PG",
+      "pos2": null,
+      "team": "Baylor",
+      "league": "NCAA",
+      "classYear": "Sophomore",
+      "height": "6-3",
+      "weight": 195,
+      "birthdate": "2007-02-05",
+      "age": 19.9,
+      "from": "Farmingdale, New York",
+      "stats": "13 G: 15.6 pts, 4.4 reb, 4.8 ast, 44% FG, 35% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Transferred from Penn State in 2026. Older brother of Baylor freshman Dylan Mingo.",
+      "note": "Sophomore point guard who transferred from Penn State to play beside his younger brother Dylan. He sets up teammates and pressures the ball for steals; his size and an inconsistent jump shot are the questions.",
+      "boardRanks": {
+        "espn": 57,
+        "bleacherReport": null,
+        "fansided": 48
+      },
+      "sources": [
+        "https://baylorbears.com/sports/mens-basketball/roster/kayden-mingo/15667",
+        "https://www.espn.com/mens-college-basketball/player/_/id/5144108/kayden-mingo",
+        "https://www.espn.com/mens-college-basketball/story/_/id/50211673/impact-newcomer-player-rankings-2026-27"
+      ],
+      "confidence": "medium",
+      "dataNote": "No draft-specific scouting write-up found; the note is built from ESPN's college coverage and his stat line (24% on threes at Penn State, 63% at the line this season). Height: Baylor 6-3, ESPN 6-1. Birthdate not read on a primary page."
+    },
+    {
+      "id": 54,
+      "rank": 54,
+      "name": "Gavin Placide",
+      "pos": "PF",
+      "pos2": "C",
+      "team": "Wake Forest",
+      "league": "NCAA",
+      "classYear": "Freshman",
+      "height": "6-11",
+      "weight": 225,
+      "birthdate": null,
+      "age": 20.2,
+      "from": "Denver, Colorado",
+      "stats": "14 G: 15.1 pts, 8.1 reb, 1.4 ast, 59% FG, 36% 3P",
+      "statsThrough": "2026-12-22",
+      "status": "A 20-year-old freshman. His brother Gallagher is also a Wake Forest freshman.",
+      "note": "Productive 6-11 freshman forward who finishes around the rim, crashes the offensive glass and can play more than one frontcourt spot. He is old for his class at 20, shoots 56% at the line and has taken few threes.",
+      "boardRanks": {
+        "espn": 53,
+        "bleacherReport": null,
+        "fansided": 65
+      },
+      "sources": [
+        "https://godeacs.com/sports/mens-basketball/roster/gavin-placide/9472",
+        "https://www.espn.com/mens-college-basketball/player/_/id/5144551/gavin-placide",
+        "https://www.espn.com/mens-college-basketball/story/_/id/50841763/midseason-freshman-breakdown-best-surprises-watch"
+      ],
+      "confidence": "medium",
+      "dataNote": "No birthdate found; age is ESPN's listing of Dec. 17, 2026. No draft-specific write-up found; the note uses ESPN's college coverage and his stat line. His 36% from three is 5-for-14."
+    },
+    {
+      "id": 55,
+      "rank": 55,
+      "name": "Collin Chandler",
+      "pos": "SG",
+      "pos2": "SF",
+      "team": "BYU",
+      "league": "NCAA",
+      "classYear": "Junior",
+      "height": "6-6",
+      "weight": 205,
+      "birthdate": "2004-02-09",
+      "age": 22.9,
+      "from": "Farmington, Utah",
+      "stats": "9 G: 19.9 pts, 4.0 reb, 2.8 ast, 52% FG, 48% 3P",
+      "statsThrough": "2026-12-05",
+      "status": "Had wrist surgery around Dec 9, 2026 and was expected to miss 4 to 6 weeks; he last played Dec 5. Transferred from Kentucky in 2026. Older than most juniors (22) because he served a two-year church mission before college.",
+      "note": "Scoring guard who transferred from Kentucky and was averaging nearly 20 points on 48% three-point shooting before wrist surgery in December. Shot-making and transition scoring are the draw; he will be 23 at the draft and has to show the half-court creation is real.",
+      "boardRanks": {
+        "espn": 69,
+        "bleacherReport": 38,
+        "fansided": 68
+      },
+      "sources": [
+        "https://byucougars.com/sports/mens-basketball/roster/player/collin-chandler",
+        "https://www.espn.com/mens-college-basketball/player/_/id/5238207/collin-chandler",
+        "https://www.espn.com/mens-college-basketball/story/_/id/50737981/byu-collin-chandler-4-6-weeks-wrist-surgery"
+      ],
+      "confidence": "high",
+      "dataNote": "Weight is from ESPN (BYU's roster page shows no weight). Wikipedia lists 6-5, 202."
+    },
+    {
+      "id": 56,
+      "rank": 56,
+      "name": "Daniel Jacobsen",
+      "pos": "C",
+      "pos2": null,
+      "team": "Purdue",
+      "league": "NCAA",
+      "classYear": "Junior",
+      "height": "7-4",
+      "weight": 250,
+      "birthdate": "2006-04-25",
+      "age": 20.7,
+      "from": "Chicago, Illinois",
+      "stats": "14 G: 13.9 pts, 6.2 reb, 2.3 ast, 66% FG, 12% 3P",
+      "statsThrough": "2026-12-21",
+      "status": "Played only two games in 2024-25, so this is his second full college season.",
+      "note": "A 7-4 center in a major role for the first time who finishes at a high rate, blocks shots and rebounds on offense. The question is how his game works away from the basket; he has made one three this season.",
+      "boardRanks": {
+        "espn": 74,
+        "bleacherReport": null,
+        "fansided": 30
+      },
+      "sources": [
+        "https://purduesports.com/sports/mens-basketball/roster/player/daniel-jacobsen",
+        "https://www.espn.com/mens-college-basketball/player/_/id/5144147/daniel-jacobsen",
+        "https://www.si.com/nba/draft/newsfeed/2027-nba-draft-three-players-who-could-have-breakout-junior-seasons"
+      ],
+      "confidence": "medium",
+      "dataNote": "The only draft write-up found is a June 2026 Sports Illustrated piece; nothing draft-specific from this season. The reason for the two-game 2024-25 season was not confirmed on a page I read. Birthdate not read on a primary page. His 12% from three is 1-for-8."
+    },
+    {
+      "id": 57,
+      "rank": 57,
+      "name": "Dame Sarr",
+      "pos": "SG",
+      "pos2": "SF",
+      "team": "Duke",
+      "league": "NCAA",
+      "classYear": "Sophomore",
+      "height": "6-8",
+      "weight": 200,
+      "birthdate": "2006-06-04",
+      "age": 20.6,
+      "from": "Oderzo, Italy",
+      "stats": "13 G: 9.7 pts, 3.9 reb, 1.8 ast, 46% FG, 27% 3P",
+      "statsThrough": "2026-12-21",
+      "status": "Returned to Duke for a second season after being seen as a possible first-round pick; played for FC Barcelona before college.",
+      "note": "Long 6-8 Italian wing whose best skill is on-ball defense, with better finishing as a sophomore. The outside shot is still inconsistent (27% on threes this season), and that will decide whether he climbs back into the first round.",
+      "boardRanks": {
+        "espn": 40,
+        "bleacherReport": null,
+        "fansided": null
+      },
+      "sources": [
+        "https://goduke.com/sports/mens-basketball/roster/dame-sarr/24887",
+        "https://www.espn.com/mens-college-basketball/player/_/id/5287474/dame-sarr",
+        "https://www.si.com/college/duke/blue-devils-ranking-basketball-top-2027-nba-draft-prospects"
+      ],
+      "confidence": "high",
+      "dataNote": "Full name Elhadji Dame Sarr (Wikipedia). Wikipedia lists 190 lb; Duke and ESPN list 200."
+    },
+    {
+      "id": 58,
+      "rank": 58,
+      "name": "Milan Momcilovic",
+      "pos": "PF",
+      "pos2": "SF",
+      "team": "Kentucky",
+      "league": "NCAA",
+      "classYear": "Senior",
+      "height": "6-9",
+      "weight": 220,
+      "birthdate": "2004-09-22",
+      "age": 22.3,
+      "from": "Pewaukee, Wisconsin",
+      "stats": "14 G: 14.2 pts, 4.1 reb, 2.3 ast, 42% FG, 37% 3P",
+      "statsThrough": "2026-12-28",
+      "status": "Transferred from Iowa State in 2026.",
+      "note": "A 6-9 senior forward and one of college basketball's most accurate high-volume shooters, with a high, compact release; he made 49% of his threes at Iowa State last season. He projects as a shooting specialist, and the question is what else he adds.",
+      "boardRanks": {
+        "espn": 58,
+        "bleacherReport": 41,
+        "fansided": null
+      },
+      "sources": [
+        "https://ukathletics.com/sports/mbball/roster/player/milan-momcilovic/",
+        "https://www.espn.com/mens-college-basketball/player/_/id/4848637/milan-momcilovic",
+        "https://bleacherreport.com/articles/25545939-new-2027-nba-mock-draft-full-2-round-predictions"
+      ],
+      "confidence": "high",
+      "dataNote": "Position differs by source: ESPN PF, Bleacher Report SF. His three-point accuracy is down to 37% at Kentucky from 49% last season."
+    },
+    {
+      "id": 59,
+      "rank": 59,
+      "name": "Flory Bidunga",
+      "pos": "C",
+      "pos2": null,
+      "team": "Louisville",
+      "league": "NCAA",
+      "classYear": "Junior",
+      "height": "6-9",
+      "weight": 235,
+      "birthdate": "2005-05-20",
+      "age": 21.6,
+      "from": "Kinshasa, DR Congo",
+      "stats": "13 G: 13.4 pts, 8.5 reb, 1.5 ast, 64% FG, 0% 3P",
+      "statsThrough": "2026-12-19",
+      "status": "Transferred from Kansas in 2026.",
+      "note": "Athletic interior defender who blocks shots, finishes lobs and rebounds; he was all-Big 12 at Kansas before transferring to Louisville. At 6-9 he is short for a center and has no jump shot, which narrows his offensive role.",
+      "boardRanks": {
+        "espn": 65,
+        "bleacherReport": null,
+        "fansided": 57
+      },
+      "sources": [
+        "https://gocards.com/sports/mens-basketball/roster/flory-bidunga/18087",
+        "https://www.espn.com/mens-college-basketball/player/_/id/5044426/flory-bidunga",
+        "https://www.espn.com/mens-college-basketball/story/_/id/50211673/impact-newcomer-player-rankings-2026-27"
+      ],
+      "confidence": "high",
+      "dataNote": "Boards list him at C, but Louisville's roster and ESPN's player page list him as a forward. He is 0-for-2 on threes. Moved from Kinshasa to Kokomo, Indiana in high school. The 'undersized for a center' view is from search summaries of Sports Illustrated and Babcock Hoops reports written while he was at Kansas, not pages I read in full."
+    },
+    {
+      "id": 60,
+      "rank": 60,
+      "name": "Isaiah Johnson",
+      "pos": "PG",
+      "pos2": null,
+      "team": "Texas",
+      "league": "NCAA",
+      "classYear": "Sophomore",
+      "height": "6-2",
+      "weight": 182,
+      "birthdate": "2007-05-25",
+      "age": 19.6,
+      "from": "Los Angeles, California",
+      "stats": "14 G: 14.1 pts, 2.5 reb, 3.1 ast, 45% FG, 39% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Transferred from Colorado in 2026.",
+      "note": "Point guard listed at 6-2 who averaged 16.9 points as a Colorado freshman after going unranked as a recruit, then transferred to run Texas's offense. He shoots 39% from three and gets to the line; his size is the main question.",
+      "boardRanks": {
+        "espn": 78,
+        "bleacherReport": null,
+        "fansided": 35
+      },
+      "sources": [
+        "https://texaslonghorns.com/sports/mens-basketball/roster/isaiah-johnson/17091",
+        "https://www.espn.com/mens-college-basketball/player/_/id/5254159/isaiah-johnson",
+        "https://www.espn.com/mens-college-basketball/story/_/id/50297863/mens-college-basketball-preseason-player-rankings-top-100"
+      ],
+      "confidence": "medium",
+      "dataNote": "No draft-specific scouting write-up found; the note uses ESPN's college coverage and his stat line, and the size question is my reading of his listed measurements. Texas' bio says he was born in League City, Texas and lists Los Angeles as his hometown. Birthdate not read on a primary page."
+    },
+    {
+      "id": 61,
+      "rank": 61,
+      "name": "Silas Demary Jr.",
+      "pos": "PG",
+      "pos2": "SG",
+      "team": "UConn",
+      "league": "NCAA",
+      "classYear": "Senior",
+      "height": "6-4",
+      "weight": 191,
+      "birthdate": "2004-06-29",
+      "age": 22.5,
+      "from": "Raleigh, North Carolina",
+      "stats": "12 G: 15.3 pts, 3.6 reb, 6.4 ast, 43% FG, 37% 3P",
+      "statsThrough": "2026-12-20",
+      "status": "Had surgery on his left hand after a practice injury (announced Dec. 23, 2026) and will be re-evaluated in 4 to 6 weeks. Transferred from Georgia to UConn in 2025.",
+      "note": "Senior point guard who runs an offense, gets to the rim and defends, leading UConn in assists and steals. The consistency of his jump shot is the main question.",
+      "boardRanks": {
+        "espn": 80,
+        "bleacherReport": null,
+        "fansided": 32
+      },
+      "sources": [
+        "https://www.espn.com/mens-college-basketball/player/_/id/5054083/silas-demary-jr",
+        "https://bleacherreport.com/articles/25545939-new-2027-nba-mock-draft-full-2-round-predictions",
+        "https://en.wikipedia.org/wiki/Silas_Demary_Jr."
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 62,
+      "rank": 62,
+      "name": "Sam Lewis",
+      "pos": "SG",
+      "pos2": "SF",
+      "team": "Virginia",
+      "league": "NCAA",
+      "classYear": "Senior",
+      "height": "6-7",
+      "weight": 216,
+      "birthdate": null,
+      "age": 22.0,
+      "from": "Chicago, Illinois",
+      "stats": "14 G: 16.5 pts, 4.4 reb, 2.1 ast, 47% FG, 41% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Second season at Virginia after transferring from Toledo in 2025.",
+      "note": "Big wing who was an efficient spot-up shooter last season and now does more as a driver and transition scorer. He is not especially explosive or creative off the dribble, so he projects as a complementary player.",
+      "boardRanks": {
+        "espn": 62,
+        "bleacherReport": 44,
+        "fansided": null
+      },
+      "sources": [
+        "https://www.espn.com/mens-college-basketball/player/_/id/5176232/sam-lewis",
+        "https://virginiasports.com/player/sam-lewis/",
+        "https://bleacherreport.com/articles/25545939-new-2027-nba-mock-draft-full-2-round-predictions"
+      ],
+      "confidence": "high",
+      "dataNote": "No birthdate found; age is ESPN's listing of Dec. 17, 2026."
+    },
+    {
+      "id": 63,
+      "rank": 63,
+      "name": "Baba Oladotun",
+      "pos": "SF",
+      "pos2": "PF",
+      "team": "Maryland",
+      "league": "NCAA",
+      "classYear": "Freshman",
+      "height": "6-10",
+      "weight": 205,
+      "birthdate": "2008-12-06",
+      "age": 18.1,
+      "from": "Silver Spring, Maryland",
+      "stats": "14 G: 8.0 pts, 3.0 reb, 2.4 ast, 47% FG, 18% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Reclassified from the high school class of 2027 to 2026 and turned 18 on Dec. 6, 2026. Mostly a reserve so far (4 starts in 14 games).",
+      "note": "An 18-year-old, 6-10 forward who handles the ball, passes and has guarded several positions. His jump shot (18% from three, 49% at the line) and strength are the main questions.",
+      "boardRanks": {
+        "espn": 47,
+        "bleacherReport": null,
+        "fansided": null
+      },
+      "sources": [
+        "https://www.espn.com/mens-college-basketball/player/_/id/5210434/baba-oladotun",
+        "https://www.essentiallysports.com/ncaa-college-basketball-news-marylands-six-foot-ten-freshman-baba-oladotun-is-a-one-through-five-prospect-exclusive/",
+        "https://africa.espn.com/mens-college-basketball/story/_/id/45920701/top-2027-hoops-recruit-babatunde-oladotun-reclassifying-2026"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 64,
+      "rank": 64,
+      "name": "Rueben Chinyelu",
+      "pos": "C",
+      "pos2": null,
+      "team": "Florida",
+      "league": "NCAA",
+      "classYear": "Senior",
+      "height": "6-10",
+      "weight": 265,
+      "birthdate": "2003-09-30",
+      "age": 23.2,
+      "from": "Nigeria",
+      "stats": "14 G: 12.5 pts, 10.6 reb, 1.6 ast, 72% FG, 1-1 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Went through the 2026 NBA draft process and returned to Florida for his senior season (announced May 2026). Began his college career at Washington State.",
+      "note": "Strong 6-10 center whose value is rebounding and interior defense; he averages a double-double on 72% shooting. His offense is still limited to finishing near the basket, and he is 23.",
+      "boardRanks": {
+        "espn": 68,
+        "bleacherReport": null,
+        "fansided": 59
+      },
+      "sources": [
+        "https://www.espn.com/mens-college-basketball/player/_/id/5174971/rueben-chinyelu",
+        "https://bleacherreport.com/articles/25545939-new-2027-nba-mock-draft-full-2-round-predictions",
+        "https://en.wikipedia.org/wiki/Rueben_Chinyelu"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 65,
+      "rank": 65,
+      "name": "Amare Bynum",
+      "pos": "PF",
+      "pos2": null,
+      "team": "Ohio State",
+      "league": "NCAA",
+      "classYear": "Sophomore",
+      "height": "6-8",
+      "weight": 245,
+      "birthdate": null,
+      "age": 19.9,
+      "from": "Omaha, Nebraska",
+      "stats": "14 G: 16.1 pts, 5.5 reb, 1.4 ast, 56% FG, 28% 3P",
+      "statsThrough": "2026-12-22",
+      "status": null,
+      "note": "Powerful 6-8 forward who finishes above the rim and has raised his scoring with a bigger role as a sophomore. His outside shot (28% from three, 67% at the line) is still unproven.",
+      "boardRanks": {
+        "espn": 64,
+        "bleacherReport": 43,
+        "fansided": null
+      },
+      "sources": [
+        "https://www.espn.com/mens-college-basketball/player/_/id/5196946/amare-bynum",
+        "https://bleacherreport.com/articles/25545939-new-2027-nba-mock-draft-full-2-round-predictions"
+      ],
+      "confidence": "high",
+      "dataNote": "No sourced birthdate; age is ESPN's listing of Dec. 17, 2026."
+    },
+    {
+      "id": 66,
+      "rank": 66,
+      "name": "Johann Grunloh",
+      "nameAlt": "Johann Grünloh",
+      "pos": "C",
+      "pos2": null,
+      "team": "Virginia",
+      "league": "NCAA",
+      "classYear": "Sophomore",
+      "height": "7-0",
+      "weight": 250,
+      "birthdate": "2005-08-14",
+      "age": 21.4,
+      "from": "Germany",
+      "stats": "14 G: 11.1 pts, 7.5 reb, 2.0 ast, 53% FG, 18% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Withdrew from the 2025 NBA draft to enroll at Virginia; this is his second college season. Previously played for Rasta Vechta in Germany.",
+      "note": "Seven-foot German center who protects the rim (3.1 blocks a game), passes and can step out as a pick-and-pop option. His three-point shot has dipped to 18% this season, and scouts question his strength and mobility defending in space.",
+      "boardRanks": {
+        "espn": 66,
+        "bleacherReport": null,
+        "fansided": 66
+      },
+      "sources": [
+        "https://www.espn.com/mens-college-basketball/player/_/id/5311844/johann-grunloh",
+        "https://virginiasports.com/player/johann-grunloh/",
+        "https://www.si.com/nba/draft/newsfeed/what-scouts-will-want-to-see-from-johann-grunloh-next-season"
+      ],
+      "confidence": "high",
+      "dataNote": "Virginia spells his name Grünloh. Birthdate 2005-08-14 per FIBA and Proballers; Wikipedia's 2003 does not match ESPN's listed age."
+    },
+    {
+      "id": 67,
+      "rank": 67,
+      "name": "Cameron Houindo",
+      "pos": "PF",
+      "pos2": "C",
+      "team": "Cedevita Olimpija",
+      "league": "Adriatic ABA / EuroCup",
+      "classYear": null,
+      "height": "6-9",
+      "weight": 245,
+      "birthdate": "2008-01-10",
+      "age": 19.0,
+      "from": "France",
+      "stats": "7 G (EuroCup): 7.9 pts, 4.1 reb, 0.7 ast, 57% FG, 29% 3P",
+      "statsThrough": "2026-12-30",
+      "status": "MVP of the 2026 Basketball Without Borders camp at NBA All-Star weekend. The stat line is EuroCup only; he also plays in the ABA League and the Slovenian league.",
+      "note": "Athletic 18-year-old French big man who finishes inside and has earned regular EuroCup minutes with Cedevita Olimpija. He is still a low-volume scorer, and his free-throw (59%) and outside shooting are unproven.",
+      "boardRanks": {
+        "espn": 49,
+        "bleacherReport": null,
+        "fansided": null
+      },
+      "sources": [
+        "https://api-live.euroleague.net/v2/competitions/U/seasons/U2026/people/013063/stats",
+        "https://en.wikipedia.org/wiki/Cameron_Houindo",
+        "https://www.eurohoops.net/en/fiba/1933591/cameron-houindo-basketball-without-borders-mvp-fiba-nba/"
+      ],
+      "confidence": "medium",
+      "dataNote": "EuroCup and the ABA League list him as a center at 206 cm, 111 kg."
+    },
+    {
+      "id": 68,
+      "rank": 68,
+      "name": "Matt Able",
+      "pos": "SG",
+      "pos2": "SF",
+      "team": "North Carolina",
+      "league": "NCAA",
+      "classYear": "Sophomore",
+      "height": "6-5",
+      "weight": 200,
+      "birthdate": null,
+      "age": 20.4,
+      "from": "Baltimore, Maryland",
+      "stats": "13 G: 12.5 pts, 2.2 reb, 2.6 ast, 44% FG, 39% 3P",
+      "statsThrough": "2026-12-21",
+      "status": "Transferred from NC State in April 2026. Entered the 2026 NBA draft, played at the combine and withdrew.",
+      "note": "Sophomore shooting guard known for catch-and-shoot scoring who has taken on more ball-handling since moving from NC State. Whether he can create consistently off the dribble is the open question.",
+      "boardRanks": {
+        "espn": 70,
+        "bleacherReport": null,
+        "fansided": 62
+      },
+      "sources": [
+        "https://www.espn.com/mens-college-basketball/player/_/id/5196877/matt-able",
+        "https://www.si.com/college/unc/tar-heels-what-matt-able-expanded-skill-set-means-role",
+        "https://en.wikipedia.org/wiki/Matt_Able"
+      ],
+      "confidence": "medium",
+      "dataNote": "Birthdate sources conflict (Wikipedia says July 12, 2007; ESPN's age implies 2006); age is ESPN's listing of Dec. 17, 2026."
+    },
+    {
+      "id": 69,
+      "rank": 69,
+      "name": "Miikka Muurinen",
+      "pos": "PF",
+      "pos2": null,
+      "team": "Arkansas",
+      "league": "NCAA",
+      "classYear": "Freshman",
+      "height": "7-0",
+      "weight": 220,
+      "birthdate": "2007-03-04",
+      "age": 19.8,
+      "from": "Finland",
+      "stats": "14 G: 7.2 pts, 3.9 reb, 0.9 ast, 39% FG, 28% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Freshman at Arkansas after a short professional stint with Partizan in 2025-26; committed to Arkansas in April 2026. Played for Finland at EuroBasket 2025.",
+      "note": "Seven-foot Finnish forward with athleticism around the rim and a projectable outside shot. His first college season has been inefficient (39% from the field, frequent turnovers), and scouts have questioned his feel and maturity.",
+      "boardRanks": {
+        "espn": 54,
+        "bleacherReport": null,
+        "fansided": null
+      },
+      "sources": [
+        "https://www.espn.com/mens-college-basketball/player/_/id/5185443/miikka-muurinen",
+        "https://bleacherreport.com/articles/25545939-new-2027-nba-mock-draft-full-2-round-predictions",
+        "https://en.wikipedia.org/wiki/Miikka_Muurinen"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 70,
+      "rank": 70,
+      "name": "Paulius Murauskas",
+      "pos": "PF",
+      "pos2": null,
+      "team": "Arizona State",
+      "league": "NCAA",
+      "classYear": "Senior",
+      "height": "6-8",
+      "weight": 235,
+      "birthdate": "2004-02-14",
+      "age": 22.9,
+      "from": "Lithuania",
+      "stats": "14 G: 24.9 pts, 9.9 reb, 3.1 ast, 48% FG, 26% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Transferred from Saint Mary's to Arizona State in 2026; began his college career at Arizona in 2023-24.",
+      "note": "Lithuanian forward scoring 24.9 points a game through post-ups, drives, cuts and nearly 10 free-throw attempts a night. He is 22 and making only 26% of his threes, so the outside shot is the swing skill.",
+      "boardRanks": {
+        "espn": 93,
+        "bleacherReport": 45,
+        "fansided": 64
+      },
+      "sources": [
+        "https://www.espn.com/mens-college-basketball/player/_/id/5174955/paulius-murauskas",
+        "https://bleacherreport.com/articles/25545939-new-2027-nba-mock-draft-full-2-round-predictions",
+        "https://en.wikipedia.org/wiki/Paulius_Murauskas"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 71,
+      "rank": 71,
+      "name": "Eric Reibe",
+      "pos": "C",
+      "pos2": null,
+      "team": "USC",
+      "league": "NCAA",
+      "classYear": "Sophomore",
+      "height": "7-1",
+      "weight": 260,
+      "birthdate": "2006-06-29",
+      "age": 20.5,
+      "from": "Germany",
+      "stats": null,
+      "statsThrough": null,
+      "status": "Has not played in 2026-27 after foot surgery in late July 2026; no return date had been announced as of Nov. 19. Transferred from UConn to USC in April 2026.",
+      "note": "Left-handed 7-1 German center with touch, passing and pick-and-pop range who was a reserve at UConn as a freshman. He has not played this season after foot surgery, and durability and strength are the concerns.",
+      "boardRanks": {
+        "espn": 60,
+        "bleacherReport": null,
+        "fansided": null
+      },
+      "sources": [
+        "https://www.espn.com/mens-college-basketball/player/_/id/5152763/eric-reibe",
+        "https://clutchpoints.com/ncaa-basketball/usc-basketball-news-trojans-unfortunate-injury-updates-tarleton-clash",
+        "https://clutchpoints.com/ncaa-basketball/usc-basketball-news-trojans-injury-update-uconn-transfer"
+      ],
+      "confidence": "medium"
+    },
+    {
+      "id": 72,
+      "rank": 72,
+      "name": "Tomislav Ivisic",
+      "pos": "C",
+      "pos2": null,
+      "team": "Illinois",
+      "league": "NCAA",
+      "classYear": "Senior",
+      "height": "7-1",
+      "weight": 270,
+      "birthdate": "2003-08-09",
+      "age": 23.4,
+      "from": "Croatia",
+      "stats": "13 G: 10.8 pts, 4.1 reb, 3.4 ast, 48% FG, 32% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Third season at Illinois.",
+      "note": "Croatian 7-1 center who spaces the floor and passes well for his size. Rim protection and mobility in space have been the questions, and he is 23.",
+      "boardRanks": {
+        "espn": 75,
+        "bleacherReport": null,
+        "fansided": 72
+      },
+      "sources": [
+        "https://www.espn.com/mens-college-basketball/player/_/id/5214642/tomislav-ivisic",
+        "https://www.noceilingsnba.com/p/the-clear-path-for-tomislav-ivisic",
+        "https://en.wikipedia.org/wiki/Tomislav_Ivi%C5%A1i%C4%87"
+      ],
+      "confidence": "medium"
+    },
+    {
+      "id": 73,
+      "rank": 73,
+      "name": "David Punch",
+      "pos": "PF",
+      "pos2": null,
+      "team": "Texas",
+      "league": "NCAA",
+      "classYear": "Junior",
+      "height": "6-7",
+      "weight": 245,
+      "birthdate": "2006-08-02",
+      "age": 20.4,
+      "from": "Harker Heights, Texas",
+      "stats": "14 G: 11.9 pts, 6.6 reb, 1.8 ast, 63% FG, 31% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Transferred from TCU to Texas in April 2026.",
+      "note": "Strong 6-7 forward who rebounds, finishes efficiently (63% from the field) and produces steals and blocks. He is undersized for an interior player and has not shown a reliable three-point shot.",
+      "boardRanks": {
+        "espn": 61,
+        "bleacherReport": null,
+        "fansided": null
+      },
+      "sources": [
+        "https://www.espn.com/mens-college-basketball/player/_/id/5164368/david-punch",
+        "https://www.si.com/nba/draft/newsfeed/tcu-sophomore-david-punch-continues-breakout-2025-26-campaign-01kck0tmfmav",
+        "https://www.si.com/nba/draft/newsfeed/under-the-radar-players-who-could-become-2027-nba-draft-prospects-01ky2vxy930f"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 74,
+      "rank": 74,
+      "name": "Roman Domon",
+      "pos": "SF",
+      "pos2": "SG",
+      "team": "Murray State",
+      "league": "NCAA",
+      "classYear": "Sophomore",
+      "height": "6-9",
+      "weight": 225,
+      "birthdate": "2005-10-06",
+      "age": 21.2,
+      "from": "France",
+      "stats": "15 G: 24.9 pts, 5.4 reb, 3.5 ast, 45% FG, 30% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Second season at Murray State, where he was the 2026 Missouri Valley Freshman of the Year and Sixth Man of the Year. Previously with Gravelines-Dunkerque in France.",
+      "note": "A 6-9 French wing scoring 24.9 points a game at Murray State with varied shot-making and more than 10 free-throw attempts a night. His three-point shooting has fallen to 30%, and he lacks burst in traffic.",
+      "boardRanks": {
+        "espn": 90,
+        "bleacherReport": 37,
+        "fansided": null
+      },
+      "sources": [
+        "https://www.espn.com/mens-college-basketball/player/_/id/5313873/roman-domon",
+        "https://bleacherreport.com/articles/25545939-new-2027-nba-mock-draft-full-2-round-predictions",
+        "https://en.wikipedia.org/wiki/Roman_Domon"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 75,
+      "rank": 75,
+      "name": "Dedan Thomas Jr.",
+      "pos": "PG",
+      "pos2": null,
+      "team": "Houston",
+      "league": "NCAA",
+      "classYear": "Senior",
+      "height": "6-1",
+      "weight": 180,
+      "birthdate": "2005-09-08",
+      "age": 21.3,
+      "from": "Las Vegas, Nevada",
+      "stats": "14 G: 14.9 pts, 2.4 reb, 5.9 ast, 46% FG, 41% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Transferred from LSU to Houston in April 2026 after an injury limited him to 16 games in 2025-26. Began his career at UNLV.",
+      "note": "Left-handed 6-1 point guard who gets into the lane, runs pick-and-roll and scores from mid-range. He is small, takes few threes (1.6 a game) and missed much of last season at LSU with an injury.",
+      "boardRanks": {
+        "espn": 63,
+        "bleacherReport": null,
+        "fansided": null
+      },
+      "sources": [
+        "https://www.espn.com/mens-college-basketball/player/_/id/4873093/dedan-thomas-jr",
+        "https://www.si.com/college/houston/basketball/what-addition-of-dedan-thomas-jr-means-for-houston-basketball",
+        "https://africa.espn.com/mens-college-basketball/story/_/id/48459472/houston-lands-lsu-thomas-kent-state-gillespie-portal"
+      ],
+      "confidence": "medium"
+    },
+    {
+      "id": 76,
+      "rank": 76,
+      "name": "John Mobley Jr.",
+      "pos": "PG",
+      "pos2": "SG",
+      "team": "Ohio State",
+      "league": "NCAA",
+      "classYear": "Junior",
+      "height": "6-2",
+      "weight": 190,
+      "birthdate": "2005-08-22",
+      "age": 21.4,
+      "from": "Reynoldsburg, Ohio",
+      "stats": "14 G: 19.9 pts, 2.3 reb, 5.3 ast, 51% FG, 44% 3P",
+      "statsThrough": "2026-12-22",
+      "status": "Also known as Juni Mobley. Third season at Ohio State.",
+      "note": "Smaller guard whose calling card is shooting (44% on 7.6 threes a game, 93% at the line) and who is creating more for teammates this season. Size and defense are the concerns.",
+      "boardRanks": {
+        "espn": null,
+        "bleacherReport": 25,
+        "fansided": null
+      },
+      "sources": [
+        "https://www.espn.com/mens-college-basketball/player/_/id/5060708/john-mobley-jr",
+        "https://bleacherreport.com/articles/25545939-new-2027-nba-mock-draft-full-2-round-predictions",
+        "https://en.wikipedia.org/wiki/John_Mobley_Jr."
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": 77,
+      "rank": 77,
+      "name": "Ethan Brown",
+      "pos": "SG",
+      "pos2": "PG",
+      "team": "Illinois",
+      "league": "NCAA",
+      "classYear": "Freshman",
+      "height": "6-4",
+      "weight": 185,
+      "birthdate": "2007-11-14",
+      "age": 19.1,
+      "from": "Rolla, Missouri",
+      "stats": "13 G: 11.2 pts, 4.8 reb, 4.0 ast, 55% FG, 50% 3P",
+      "statsThrough": "2026-12-29",
+      "status": null,
+      "note": "Freshman guard who has started every game for Illinois, shooting 50% from three with four assists and under one turnover a game. Evaluators want to see whether he can defend and run a team as a lead guard.",
+      "boardRanks": {
+        "espn": null,
+        "bleacherReport": null,
+        "fansided": 27
+      },
+      "sources": [
+        "https://www.espn.com/mens-college-basketball/player/_/id/5325990/ethan-brown",
+        "https://www.espn.com/college-sports/basketball/recruiting/player/_/id/268633",
+        "https://en.wikipedia.org/wiki/Ethan_Brown_(basketball)"
+      ],
+      "confidence": "medium",
+      "dataNote": "Birthdate from Wikipedia only."
+    },
+    {
+      "id": 78,
+      "rank": 78,
+      "name": "Miles Byrd",
+      "pos": "SG",
+      "pos2": "SF",
+      "team": "Providence",
+      "league": "NCAA",
+      "classYear": "Senior",
+      "height": "6-6",
+      "weight": 200,
+      "birthdate": "2004-09-08",
+      "age": 22.3,
+      "from": "Stockton, California",
+      "stats": "14 G: 7.6 pts, 4.3 reb, 2.1 ast, 32% FG, 24% 3P",
+      "statsThrough": "2026-12-22",
+      "status": "Transferred from San Diego State to Providence in 2026. Entered the 2025 NBA draft and withdrew.",
+      "note": "Long wing whose value is defense: he averages 3.4 steals and 1.4 blocks and can guard several positions. His shooting has dropped off in his first season at Providence (32% from the field, 24% from three).",
+      "boardRanks": {
+        "espn": 77,
+        "bleacherReport": null,
+        "fansided": 76
+      },
+      "sources": [
+        "https://www.espn.com/mens-college-basketball/player/_/id/5107804/miles-byrd",
+        "https://www.si.com/nba/draft/prospect-profiles/nba-draft-scouting-report-san-diego-state-miles-byrd",
+        "https://en.wikipedia.org/wiki/Miles_Byrd"
+      ],
+      "confidence": "medium",
+      "dataNote": "Birthdate from Wikipedia, unsourced there."
+    },
+    {
+      "id": 79,
+      "rank": 79,
+      "name": "Trevin Jirak",
+      "pos": "C",
+      "pos2": "PF",
+      "team": "Iowa",
+      "league": "NCAA",
+      "classYear": "Sophomore",
+      "height": "6-11",
+      "weight": 249,
+      "birthdate": "2006-09-25",
+      "age": 20.3,
+      "from": "West Des Moines, Iowa",
+      "stats": "14 G: 11.6 pts, 3.9 reb, 3.5 ast, 57% FG, 43% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "2025 Iowa Mr. Basketball; played only 17 games as a freshman in 2025-26.",
+      "note": "Skilled 6-11 sophomore center who passes (3.5 assists a game) and makes threes (43%) after barely playing as a freshman. Low rebounding numbers (3.9 a game) raise questions about his interior presence and defense.",
+      "boardRanks": {
+        "espn": null,
+        "bleacherReport": null,
+        "fansided": 29
+      },
+      "sources": [
+        "https://www.espn.com/mens-college-basketball/player/_/id/5311843/trevin-jirak",
+        "https://hawkeyesports.com/sports/mbball/roster/player/trevin-jirak",
+        "https://roundtable.io/sports/ncaa/iowa/mbb/instant-observations-from-iowa-mens-basketballs-loss-to-creighton"
+      ],
+      "confidence": "medium"
+    },
+    {
+      "id": 80,
+      "rank": 80,
+      "name": "Mason Falslev",
+      "pos": "SG",
+      "pos2": "PG",
+      "team": "Utah State",
+      "league": "NCAA",
+      "classYear": "Senior",
+      "height": "6-4",
+      "weight": 200,
+      "birthdate": "2001-10-30",
+      "age": 25.2,
+      "from": "Benson, Utah",
+      "stats": "14 G: 21.5 pts, 6.9 reb, 4.9 ast, 56% FG, 31% 3P",
+      "statsThrough": "2026-12-29",
+      "status": "Will be 25 on draft night, older than nearly every other prospect. 2026 Mountain West Player of the Year.",
+      "note": "Productive 25-year-old guard (21.5 points, 6.9 rebounds, 4.9 assists) who scores with craft and makes plays for others. His age and whether his shot creation holds up against NBA athletes are the questions.",
+      "boardRanks": {
+        "espn": 73,
+        "bleacherReport": null,
+        "fansided": 86
+      },
+      "sources": [
+        "https://www.espn.com/mens-college-basketball/player/_/id/5107864/mason-falslev",
+        "https://bleacherreport.com/articles/25545939-new-2027-nba-mock-draft-full-2-round-predictions",
+        "https://en.wikipedia.org/wiki/Mason_Falslev"
+      ],
+      "confidence": "high"
+    }
+  ]
+}
