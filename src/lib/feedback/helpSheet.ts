@@ -11,7 +11,7 @@
  * - Leave out anything you are not sure of. The model returns no answer for
  *   what the sheet does not cover, and the developer answers it by hand.
  *
- * Last checked against the code: 2026-12-28 (award winners, create player, draft class and spectating lines added 2026-11-17 from player questions; "Play Action" added 2026-11-19; draft class "Import Mode" added 2026-12-20; "+ Add Player" and "Change Position" added 2026-12-28; BS College Football draft class files added 2026-12-29; "Draft Class Strength" added 2026-12-30).
+ * Last checked against the code: 2026-12-28 (award winners, create player, draft class and spectating lines added 2026-11-17 from player questions; "Play Action" added 2026-11-19; draft class "Import Mode" added 2026-12-20; "+ Add Player" and "Change Position" added 2026-12-28; BS College Football draft class files added 2026-12-29; "Draft Class Strength" added 2026-12-30; video plays preview added 2026-12-31).
  * Weekly review 2026-12-28: Discord sign-in removed (the button is hidden), Hail Mary line added,
  * duplicate expansion and create-player lines dropped for the size budget.
  */
@@ -56,6 +56,7 @@ DURING A LIVE GAME
 - Hail Mary: thrown automatically in watched games with 8 seconds or less left in the first half, or in the 4th quarter when trailing by 8 or fewer, from 30 to 60 yards out, unless you call the play in Live Coach. Not in the game: a Hail Mary play call.
 - "📋 Game Plan" in the live game controls sets run/pass tendency, risk, red zone strategy, blitz rate, coverage and tempo.
 - "🎥 3D Sim" in the live game controls plays every snap in 3D. It is off until you turn it on, and the game remembers your choice. Some free players get 3 free 3D games a week; for them the button shows how many are left. A game counts once you have watched a full quarter of it in 3D, your first-ever 3D game and exhibitions never count, and the count resets every Monday. Once they are used up the game plays in 2D. Premium has unlimited 3D. Free players watching in 3D may get a short commercial break ("We'll be right back") at the end of the 1st and 3rd quarters, at halftime and at the two-minute warnings: tap "▶ Play the break", and the game picks up where it stopped. There are no breaks in your first-ever 3D game, in exhibitions, or for Premium.
+- The real-looking players at bs-football.com/video-plays are a preview only: 16 sample plays with sample teams, not linked from the game. They are not in live games or your league, and nothing there affects a save.
 
 SIMMING AND ADVANCING
 - "Sim Week N" in the top bar sims every unplayed game that week, including yours. If you watched your game live first, it sims the rest.
