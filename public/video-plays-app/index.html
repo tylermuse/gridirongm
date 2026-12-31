@@ -93,6 +93,7 @@ body{color-scheme:light;padding:0;margin:0;background:#fff;color:#14201a} .old{d
 .meter{display:flex;flex-wrap:wrap;gap:6px 30px;align-items:baseline;margin-top:18px;padding-top:14px;border-top:1px solid #d5dcd3;font-size:15px}
 .meter b{font:700 24px var(--display);margin-right:5px;font-variant-numeric:tabular-nums} #verdict{font-weight:600;flex:1 1 100%;margin:0}
 .fine{font-size:13px;color:#4a584f;margin:14px 0 0;max-width:80ch} .fine a{color:#1d6b3a}
+body.embed{background:#000} body.embed #app{padding:0;max-width:none} body.embed #app>*:not(.stage),body.embed .old{display:none!important}
 </style>
 </head><body data-video="7349519">
 <main id="app"><header class="top"><a class="brand" href="/">BS Football</a><a href="/">Play the free game</a></header>
@@ -668,11 +669,13 @@ function paintBoards(){ crowd.recolor(); for(const b of boards){ const c=b.userD
   b.material.map.needsUpdate=true; } }
 // goalposts
 const postMat = new THREE.MeshLambertMaterial({color:'#f2d13b'});
-[-1,1].forEach(s=>{ const z = s*60.5;
+const nearPosts=[];   /* the posts behind the offense: the video plays hide them when the camera has to stand behind them (backed up at the goal line) */
+[-1,1].forEach(s=>{ const z = s*60.5, n0 = scene.children.length;
   const up = new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,3.3), postMat); up.position.set(0,1.65,z); scene.add(up);
   const pad = new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,1.9), new THREE.MeshLambertMaterial({color:'#1f3a68'})); pad.position.set(0,.95,z); scene.add(pad);
   const cb = new THREE.Mesh(new THREE.BoxGeometry(6.2,.2,.2), postMat); cb.position.set(0,3.3,z); scene.add(cb);
   [-3.08,3.08].forEach(x=>{ const u=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,10), postMat); u.position.set(x,8.3,z); scene.add(u); });
+  if(s<0) nearPosts.push(...scene.children.slice(n0));
 });
 // line of scrimmage + line to gain overlays
 const losLine = new THREE.Mesh(new THREE.PlaneGeometry(53.3,.35), new THREE.MeshBasicMaterial({color:'#2f7de1',transparent:true,opacity:.85}));
@@ -1094,10 +1097,13 @@ const formOf = () => FORMS[G.formation] || FORMS.shotgun;
 const QB_UC = -1.55;   /* the QB under center: right behind the center's hips (yards from the line) */
 const rbSpot = f => f.uc? [0, f.fb? -7.3 : -7.0] : [1.6, -6.6];   /* the (tail)back: straight behind an under-center QB, offset beside a shotgun QB */
 /* the video plays bring their own men: no 3D players on the field, only the lines, the chains and the sideline */
-const CLIP_PAGE = !!document.querySelector('script[src^="clip-play"]');
+const CLIP_PAGE = !EMBED && !!document.querySelector('script[src^="clip-play"]');
+/* in a live game this page has both casts: video men when a film fits the result, the 3D players for everything else */
+const videoIdle = kind => EMBED && !G.forPlay && !!window.__clip?.idle?.(kind);
 function setupFormation(kind){
-  if(CLIP_PAGE){ clearPlayers(); G.formKind = kind || null; buildSideline(); const z0 = G.fieldPos-50; placeChain(z0); losLine.position.z = z0; ltgLine.position.z = Math.min(z0+G.toGo, 50); ltgLine.visible = z0+G.toGo < 50;
+  if(CLIP_PAGE || G.film || videoIdle(kind)){ clearPlayers(); G.formKind = kind || null; buildSideline(); const z0 = G.fieldPos-50; placeChain(z0); losLine.position.z = z0; ltgLine.position.z = Math.min(z0+G.toGo, 50); ltgLine.visible = z0+G.toGo < 50;
     ballPlan = []; cameraTarget = {x:0, z:z0}; preSnap = true; return; }
+  if(EMBED && window.__clip?.on) window.__clip.off();
   clearPlayers(); G.formKind = kind || null; buildSideline();
   const FM = kind? null : formOf();   /* scrimmage snaps only: the kick units have their own line-up below */
   const to = team(G.off), td = team(1-G.off);
@@ -3456,7 +3462,7 @@ function frame(now){
   const _p2 = performance.now(); const _k=.08; PERF.sim+= (_p1-_p0-PERF.sim)*_k; PERF.render+=(_p2-_p1-PERF.render)*_k; PERF.frame+=(_p2-_p0-PERF.frame)*_k; PERF.fps+=((1/Math.max(dtRaw,1e-3))-PERF.fps)*_k; PERF.n++;
   if(!window.__manualClock) requestAnimationFrame(frame);
 }
-window.__x={TIERS,perimeter,crowdU,concrete:concreteMeshes,setSun:(x,y,z)=>{ sunOff=[x,y,z]; },hemi,crowd,paintSky,setLighting,LEGACY_K,THREE,grain,apron,losLine,ltgLine,TEAMS,team,clearPlayers,renderBug,scene,renderer,camera,G,runPlay,setupFormation,actors:()=>actors,ball,sky,field,sun,sideline:()=>sideline,refs:()=>refObjs,play:()=>play,t:()=>playT,run:()=>running};
+window.__x={nearPosts,TIERS,perimeter,crowdU,concrete:concreteMeshes,setSun:(x,y,z)=>{ sunOff=[x,y,z]; },hemi,crowd,paintSky,setLighting,LEGACY_K,THREE,grain,apron,losLine,ltgLine,TEAMS,team,clearPlayers,renderBug,scene,renderer,camera,G,runPlay,setupFormation,actors:()=>actors,ball,sky,field,sun,sideline:()=>sideline,refs:()=>refObjs,play:()=>play,t:()=>playT,run:()=>running};
 window.__advance = (n, dt=1/30) => { window.__manualClock = true; for(let i=0;i<n;i++) frame(last + dt*1000); };   /* QA: step the sim on a fixed clock (frame-exact captures, works in a hidden tab) */
 
 function resize(){ const w=stage.clientWidth, h=stage.clientHeight; renderer.setSize(w,h,false); camera.aspect=w/h; window.__narrow = clamp((1.78 - w/h)/.8, 0, 1); camera.fov = 48 + window.__narrow*(window.__narrowFov ?? 10); camera.userData.baseFov = camera.fov;   /* narrow frames (the phone embed is square): a little more lens, and the camera climbs and backs off (in the camera update) so the play still fits side to side without filling the frame with stands */ camera.updateProjectionMatrix(); POST.composer.setPixelRatio(renderer.getPixelRatio()); POST.composer.setSize(w,h); }   /* PERF 11/17: EffectComposer applies the pixel ratio itself — passing w*pr here rendered retina / phone screens at 4x the width and height (16x the pixels, with 4x MSAA): the main cause of "3D mode is laggy". The composer sizes its passes (bloom, AO) too. */
@@ -3532,10 +3538,10 @@ const QUALITY = (()=>{
     {name:'low',   dpr:1.25, ao:false, post:false, crowd:.45, bench:false, shadow:2048, shadowEvery:1, lod:.8},
     {name:'lower', dpr:1,    ao:false, post:false, crowd:.3,  bench:false, shadow:1024, shadowEvery:2, lod:.65},
     {name:'min',   dpr:.75,  ao:false, post:false, crowd:.15, bench:false, shadow:1024, shadowEvery:3, lod:.5}];
-  const KEY='bsgm.clipTestQ', qp=new URLSearchParams(location.search).get('q'), pinned = qp!=null && qp!=='' && L[+qp] ? +qp : null, POST_OK = POST.on;
+  const KEY=EMBED?'bsgm.videoGameQ':'bsgm.clipTestQ', qp=new URLSearchParams(location.search).get('q'), pinned = qp!=null && qp!=='' && L[+qp] ? +qp : null, POST_OK = POST.on;
   const coarse = matchMedia('(pointer:coarse)').matches;
   let saved=null; try{ const v=localStorage.getItem(KEY); if(v!=null && L[+v]) saved=+v; }catch(e){}
-  let cur = pinned ?? saved ?? 1, startQ = cur, fell = false, sent = false;
+  let cur = pinned ?? saved ?? (EMBED && coarse? 2 : 1), startQ = cur, fell = false, sent = false;
   /* rolling window of real frame intervals (tab switches / long stalls excluded) */
   let acc=0, n=0, good=0, warm=0, sumAll=0, nAll=0, shadowK=0;
   function apply(i){ cur=i; const q=L[i];
@@ -3553,7 +3559,7 @@ const QUALITY = (()=>{
     if(!(dt>0) || dt>.25 || document.hidden || window.__manualClock) return;
     if(warm<1.5){ warm+=dt; return; }   /* skip load / first-frame shader compiles, and let a tier change settle */
     sumAll+=dt; nAll++; acc+=dt; n++;
-    if(!sent && nAll>=900 && EMBED){ sent=true; try{ const gl=renderer.getContext(), ext=gl.getExtension('WEBGL_debug_renderer_info');
+    if(false && !sent && nAll>=900 && EMBED){ sent=true; try{ const gl=renderer.getContext(), ext=gl.getExtension('WEBGL_debug_renderer_info');
       window.parent.postMessage({type:'bsgm:perf', ...api.stats(), gpu: String(ext? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)).slice(0,80), cssW:renderer.domElement.clientWidth, cssH:renderer.domElement.clientHeight, devDpr:window.devicePixelRatio||1, coarse, look2:LOOK2}, '*'); }catch(e){} }   /* one sample per page load, after ~900 measured frames */
     if(acc<2 || pinned!=null) return;
     const fps=n/acc; acc=0; n=0;
@@ -3787,7 +3793,7 @@ function finishPlay(){
     text='Punt'; log(`${t.id}: punt, returned to the ${newFP<=50? team(1-G.off).id+' '+newFP : t.id+' '+(100-newFP)}`);
     G.off=1-G.off; G.fieldPos=newFP; G.down=1; G.toGo=Math.min(10,100-newFP); newDrive=true;
   } else if(r.fumble && play.fumbled && !r.kept){
-    const rn = play.fumbleRec && play.fumbleRec.num!=null? `#${play.fumbleRec.num} ` : '';
+    const rn = play.fumbleRec && play.fumbleRec.num!=null? `#${play.fumbleRec.num} ` : play.film? 'Defense ' : '';
     text= `${r.kind==='sack'? 'Strip-sack!' : 'Fumble!'} ${rn}recovers · ${team(1-G.off).id} ball`; cls='big';
     if(play.fumbleTd){ text = `Scoop and score! ${rn}${team(1-G.off).id} touchdown`; G.score[1-G.off] += EMBED? 6 : 7; }   /* in-game the try is its own play */
     const at = Math.round(G.fieldPos + ((r.fumbleZ ?? (G.fieldPos-50)) - (G.fieldPos-50)));   /* spot of the recovery, offense yards */
@@ -3828,7 +3834,7 @@ function finishPlay(){
   const koNext = EMBED && r.kind==='fg' && (r.xp || r.good);
   if(koNext && !r.xp) G.off = 1-G.off;   /* the FG branch above handed the ball over for the standalone page's own flow; the scorer kicks */
   if(koNext){ G.fieldPos = 35; G.down = 1; G.toGo = 10; }
-  setTimeout(()=>{ setupFormation(koNext? 'kickoff' : undefined); setBusy(false); renderBug(); }, EMBED? 700 : 1500/G.speed + 300);
+  setTimeout(()=>{ setupFormation(koNext? 'kickoff' : undefined); setBusy(false); renderBug(); }, play.film? (play.td? 2200 : 1000) : EMBED? 700 : 1500/G.speed + 300);
   function advance(y){
     G.fieldPos = Math.max(1, Math.min(99, G.fieldPos + y)); G.toGo -= y;
     if(G.toGo<=0){ G.down=1; G.toGo=Math.min(10,100-G.fieldPos); return true; }
@@ -3853,7 +3859,7 @@ selA.addEventListener('change', retheme); selB.addEventListener('change', rethem
 // boot: draw once fonts are ready so canvas text uses the display face
 $('hint').textContent='Loading players…';
 const loadBot = () => new Promise((res,rej)=>{
-  const sc=document.createElement('script'); sc.src=({repaired:'player.js',fp27:'player-fp27.js',mh1:'player-mh1.js',mh2:'player-mh2.js',procedural:'player-procedural.js',original:'player-original.js'})[modelChoice] || 'player.js'; if(CLIP_PAGE) sc.src='player-bench.js'; sc.src += '?v='+SIM_BUILD;   /* the player file carries the clips: a stale cached one would be missing the newest */ sc.onerror=rej; document.head.appendChild(sc);
+  const sc=document.createElement('script'); sc.src=({repaired:'player.js',fp27:'player-fp27.js',mh1:'player-mh1.js',mh2:'player-mh2.js',procedural:'player-procedural.js',original:'player-original.js'})[modelChoice] || 'player.js'; if(CLIP_PAGE) sc.src='player-bench.js'; else sc.src='/chase-cam/'+sc.getAttribute('src'); sc.src += '?v='+SIM_BUILD;   /* the player file carries the clips: a stale cached one would be missing the newest */ sc.onerror=rej; document.head.appendChild(sc);
   const b64 = str => { const bin=atob(str), buf=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) buf[i]=bin.charCodeAt(i); return buf; };
   sc.onload=async()=>{ try {
     if(CLIP_PAGE) while(window.__test?.state==='live' || window.__test?.state==='starting') await new Promise(r=>setTimeout(r,250));   /* unpacking takes a moment: never in the middle of a play */
@@ -3891,25 +3897,37 @@ Promise.all([document.fonts?.ready ?? Promise.resolve(), botReady]).then(()=>{
 //      {type:'bsgm:state', possession, pre:{...}}   (idle only: pre-snap formation + scorebug for the current situation)
 //      {type:'bsgm:skip'}
 // out: {type:'bsgm:ready'} once the model is loaded; {type:'bsgm:dead', id} at the whistle (the broadcast makes its call); {type:'bsgm:result', id} with the result banner (the page shows the play text); {type:'bsgm:done', id} when the play (and its post-play beat) is over; {type:'bsgm:error'}
+/* the home team's kind of stadium: domes and artificial turf where the real clubs have them, natural grass elsewhere */
+const DOMES='ARI ATL DAL DET HOU IND LV LAC LAR MIN NO'.split(' '), TURF='BUF CAR CIN NE NYG NYJ SEA TEN'.split(' ');
+async function dressStadium(h){ for(let i=0;i<200 && !(window.__field?.ready && window.__crowd);i++) await new Promise(r=>setTimeout(r,100)); if(!window.__field?.set) return;
+  window.__field.set(DOMES.includes(h?.id)? 'dome' : TURF.includes(h?.id)? 'turf' : 'grass', true); window.__field.paint(); window.__crowd?.dress(); }
 function embedStart(){
   const post = m => { try{ window.parent.postMessage(m, '*'); }catch(e){} };
   let pending=null, current=null; window.__embedQueue = ()=>pending;
   const applyPre = m => { G.off = m.possession==='away'? 1 : 0; const pr=m.pre||{}; G.fieldPos = clamp(Math.round(pr.fieldPos ?? 25),1,99); G.down = pr.down ?? 1; G.toGo = pr.toGo ?? 10; G.quarter = pr.quarter ?? 1; G.clock = pr.clock ?? 900; G.score = [pr.homeScore ?? 0, pr.awayScore ?? 0]; G.look = (m.look in LOOKS)? m.look : null; };   /* look: the defense's look for this snap (LOOKS), if one was called */
+  /* a filmed play: the game's result is already decided, so the end of the play (score, banner, next spot) goes through the same finishPlay as a 3D one */
+  const runFilm = m => { const c=m.clip, r=m.res, z0=G.fieldPos-50, kind=(r.kind==='fg'||r.kind==='punt'||r.kind==='kickoff')? r.kind : null;
+    if(!window.__clip.on) window.__clip.idle(kind); G.film=true; setupFormation(kind); G.film=false; setBusy(true); $('banner').hidden=true; preSnap=false; renderBug();
+    window.__clip.play(c, ()=>{ if(r.kind==='punt') r.puntEndZ=50-r.endAt; if(r.kind==='int') r.intEndZ=50-r.endAt; if(r.fumble) r.fumbleZ=z0+r.yards;
+      if(c.td) r.yards=100-G.fieldPos; play={film:true, res:r, td:!!c.td, fumbled:!!r.fumble, fumbleRec: m.who?.rec? {num:m.who.rec.n} : {num:null}}; playDead(); finishPlay(); G.look=null; },
+      ()=>{ G.busy=false; pending={...m, no3d:true}; runNext(); }); };
   const runNext = ()=>{ if(G.busy || !pending) return; const m=pending; pending=null; current=m.id; window.__curPlayId=m.id; G.pat = !!(m.res && m.res.xp);
     G.formation = (m.formation in FORMS)? m.formation : 'shotgun';   /* before planWho: it needs to know which bodies are receivers */
     const was = preSnap && !G.busy && !G.formKind && D.all? {spot:G.fieldPos, look:G.look, off:G.off, at:D.all.map(a=>[a.x, a.z, a.face])} : null;
     applyPre(m);
+    if(!m.no3d && m.clip && window.__clip?.has?.(m.clip.key)){ post({type:'bsgm:film', id:m.id, key:m.clip.key}); return runFilm(m); }
+    post({type:'bsgm:film', id:m.id, key:null, why: m.clip? (window.__clip?.slow? 'Phone too slow for video' : m.no3d? 'Video would not start' : 'Video still downloading') : m.why});
     PRE_CARRY = was && was.spot===G.fieldPos && was.look===G.look && was.off===G.off && G.look? was.at : null;   /* BLITZ_SHOW: eased into their spots in runPlay */
     if(G.fieldPos >= 99 && (m.res.kind==='run' || m.res.kind==='complete') && m.res.yards >= 1) m.res.yards = 99;   /* at the 1: any gain is a score */
     m.res.lock = true; renderBug(); PLAY_OVR = planWho(m); G.forPlay = true; setupFormation((m.res.kind==='fg' || m.res.kind==='punt' || m.res.kind==='kickoff')? m.res.kind : null); G.forPlay = false; runPlay(m.res); PLAY_OVR = []; G.look = null; };   /* the look is this snap's only: the re-form after the play is the base defense */
   window.addEventListener('message', ev=>{ const m=ev.data; if(!m || typeof m!=='object') return;
-    if(m.type==='bsgm:setup'){ EMB_TEAMS[0]=m.home||null; EMB_TEAMS[1]=m.away||null; if(fieldMat.map) fieldMat.map.dispose(); fieldMat.map = fieldTexture(team(0)); fieldMat.needsUpdate=true; if(!G.busy) setupFormation(); paintBoards(); renderBug(); }
+    if(m.type==='bsgm:setup'){ EMB_TEAMS[0]=m.home||null; EMB_TEAMS[1]=m.away||null; if(fieldMat.map) fieldMat.map.dispose(); fieldMat.map = fieldTexture(team(0)); fieldMat.needsUpdate=true; if(!G.busy) setupFormation(); paintBoards(); renderBug(); dressStadium(m.home); }
     else if(m.type==='bsgm:play'){ pending=m; sndInit(); runNext(); }
     else if(m.type==='bsgm:clock'){ if(m.clock!=null) G.clock = m.clock; if(m.quarter) G.quarter = m.quarter; renderBug(); }   /* the page's game clock, as its scorebug shows it (it runs during the play too): the 3D bug mirrors it */
     else if(m.type==='bsgm:state'){ if(!G.busy && !pending){ applyPre(m); G.pat = m.form==='xp'; G.formation = (m.formation in FORMS)? m.formation : 'shotgun'; if(performance.now()-bannerAt > BANNER_MS) $('banner').hidden=true; renderBug(); setupFormation(G.pat? 'fg' : (m.form==='kickoff' || m.form==='punt' || m.form==='fg')? m.form : null); snapCamera(); } }   /* 'punt' / 'fg': the CPU's 4th-down kick is next — the punt or kick unit lines up, not the shotgun offense (QA 11/8) */   /* form 'xp' / 'kickoff': the try after a TD (kick unit at the 15) or the kickoff after a score (kicking team at its 35), not the offense at the old spot */   /* idle between plays: re-form at the game's real situation (e.g. the 3 for a two-point try) */
     else if(m.type==='bsgm:hello'){ post({type:'bsgm:ready'}); }   /* the page asks again after a (re)mount: a ready sent before its listener was up is lost */
-    else if(m.type==='bsgm:skip'){ pending=null; if(G.busy){ G.speed = 12; } }   /* fast-forward to the end; the done message still fires, the page has already hidden us */
-    else if(m.type==='bsgm:view'){ if(m.cam && (m.cam in CAMS)){ window.__camProfile = CAMS[m.cam]; if(!running) snapCamera(); } if(m.lighting==='day' || m.lighting==='night') setLighting(m.lighting); }   /* camera angle + day/night from the game's controls */
+    else if(m.type==='bsgm:skip'){ pending=null; if(G.busy){ G.speed = 12; window.__clip?.skip?.(); } }   /* fast-forward to the end; the done message still fires, the page has already hidden us */
+    else if(m.type==='bsgm:view'){ return;   /* the films have one camera, and each stadium its own light */ if(m.cam && (m.cam in CAMS)){ window.__camProfile = CAMS[m.cam]; if(!running) snapCamera(); } if(m.lighting==='day' || m.lighting==='night') setLighting(m.lighting); }   /* camera angle + day/night from the game's controls */
     else if(m.type==='bsgm:crowd'){ if(m.level!=null) sndCrowd(m.level, 1); } });
   // the play is over when the sim re-sets the formation (setBusy(false) after the post-play beat)
   window.__onDead = ()=>{ if(current!=null) post({type:'bsgm:dead', id:current}); };

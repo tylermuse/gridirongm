@@ -19,6 +19,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PlayEvent } from '../sim/playByPlay';
 import { getDeviceId, DEVICE_CREATED_KEY, trackEvent } from '@bs/core/analytics/track';
 import { isRealPhoto, sampleSkinFromPhoto, toSimPlay, toSimTeam, type SimFormation, type SimNamedPlayer, type SimPlayerLike, type SimStateMessage, type SimTeam } from '../sim3d/liveSim3d';
+import { countPlay, emptyCounts, readVideoCounts, saveVideoCounts, videoFor, videoPlaysOn, VIDEO_PLAY_NAMES, type VideoCounts, type VideoPlayKey } from '../sim3d/videoPlays';
 
 /** A defensive call the user just made is shown set for this long before the ball is snapped (ms). */
 const LOOK_HOLD_MS = 900;
@@ -53,6 +54,10 @@ export const SIM_URL = `/chase-cam/index.html?embed=1&model=fp27&motion=2&speed=
 function simSrc(): string {
   if (typeof window === 'undefined') return SIM_URL;
   const q = new URLSearchParams(window.location.search);
+  if (videoPlaysOn()) {   // the video-players test page: same messages, same 3D players for whatever has no film (videoPlays.ts)
+    const rate = q.get('clipSpeed');
+    return SIM_URL.replace('/chase-cam/', '/video-plays-app/') + (rate && /^\d(\.\d+)?$/.test(rate) ? `&clipspeed=${rate}` : '');
+  }
   let src = SIM_URL;
   if (q.get('simModel') === 'mh2') src = src.replace('model=fp27', 'model=mh2');
   if (q.get('simMotion') === '0') src = src.replace('&motion=2', '');
@@ -224,6 +229,7 @@ export function LiveSim3D({
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [active, setActive] = useState(false);
+  const [counts, setCounts] = useState<VideoCounts | null>(null);   // video-players test only: how often each film has played
   const [view, setView] = useSimView();
   const activeIdRef = useRef<number | null>(null);
   const lastIdRef = useRef<number | null>(null);
@@ -265,6 +271,7 @@ export function LiveSim3D({
       else if (m.type === 'bsgm:dead') { if (m.id != null && m.id === activeIdRef.current) onPlayDead?.(m.id); }
       else if (m.type === 'bsgm:result') { if (m.id != null && m.id === activeIdRef.current) onPlayResult?.(m.id); }
       else if (m.type === 'bsgm:done') { if (m.id === activeIdRef.current) { activeIdRef.current = null; setActiveBoth(false); } }
+      else if (m.type === 'bsgm:film') { const f = ev.data as { key: string | null; why?: string }; const c = countPlay(readVideoCounts(), f.key, f.why); saveVideoCounts(c); setCounts(c); }
       else if (m.type === 'bsgm:perf') { const perf: Record<string, unknown> = { ...m }; delete perf.type; trackEvent('sim3d_perf', perf); }   // frame rate + quality tier the sim settled on (one per page load)
       else if (m.type === 'bsgm:error') { setFailed(m.message || 'failed to load'); setActiveBoth(false); }
     };
@@ -327,6 +334,7 @@ export function LiveSim3D({
     lastIdRef.current = event.id;
     const play = toSimPlay(event, { home: homePlayers ?? [], away: awayPlayers ?? [], photoSkins }, nextEvent);
     if (!play) return;   // nothing to picture (kickoff, fumble, XP, penalty…): the 2D field carries it
+    const msg = videoPlaysOn() ? { ...play, ...videoFor(play) } : play;   // which film shows this result, or why none does
     activeIdRef.current = play.id;
     lastPlayPreRef.current = JSON.stringify({ possession: play.possession, ...play.pre });
     setActiveBoth(true);
@@ -338,10 +346,10 @@ export function LiveSim3D({
       // Same when the offense lines up differently for this snap than what's on screen: show the new formation, then snap.
       post({ type: 'bsgm:state', possession: play.possession, pre: play.pre, ...(play.look ? { look: play.look } : {}), ...(play.formation ? { formation: play.formation } : {}) } satisfies SimStateMessage);
       postClock();
-      holdTimerRef.current = window.setTimeout(() => { holdTimerRef.current = null; if (activeIdRef.current === play.id) { post(play); postClock(); } },
+      holdTimerRef.current = window.setTimeout(() => { holdTimerRef.current = null; if (activeIdRef.current === play.id) { post(msg); postClock(); } },
         event.userDefCall && play.look ? LOOK_HOLD_MS : FORM_HOLD_MS);
     } else {
-      post(play);
+      post(msg);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- rosters/skins only label the play; a change must not re-send it
   }, [enabled, event, off, ready, failed, post, postClock, setActiveBoth]);
@@ -359,6 +367,7 @@ export function LiveSim3D({
   useEffect(() => () => { if (holdTimerRef.current != null) window.clearTimeout(holdTimerRef.current); }, []);
 
   if (!enabled) return null;
+  const video = videoPlaysOn();
   return (
     <div ref={boxRef} className="absolute inset-0 z-30 overflow-hidden rounded-lg bg-black">
       <iframe
@@ -378,7 +387,7 @@ export function LiveSim3D({
           3D sim unavailable ({failed}) — showing the 2D field
         </div>
       )}
-      {ready && !failed && (
+      {ready && !failed && !video && (
         /* phones: one small chip that cycles the camera, plus the day/night icon — the full pill row covered a third of the frame */
         <div className="absolute bottom-2 left-2 flex items-center gap-1 rounded-full bg-black/55 p-0.5 text-[10px] font-bold text-white sm:hidden">
           <button type="button" onClick={() => { const i = CAM_LABELS.findIndex(([c]) => c === view.cam); setView({ cam: CAM_LABELS[(i + 1) % CAM_LABELS.length][0] }); }}
@@ -387,7 +396,7 @@ export function LiveSim3D({
             className="rounded-full px-1.5 py-0.5">{view.lighting === 'day' ? '☀️' : '🌙'}</button>
         </div>
       )}
-      {ready && !failed && (
+      {ready && !failed && !video && (
         <div className="absolute bottom-3 left-3 hidden items-center gap-1 rounded-full bg-black/55 p-1 text-[11px] font-bold text-white sm:flex">
           {CAM_LABELS.map(([c, label]) => (
             <button key={c} type="button" onClick={() => setView({ cam: c })} aria-pressed={view.cam === c}
@@ -398,6 +407,7 @@ export function LiveSim3D({
             className="rounded-full px-2 py-0.5 hover:bg-white/20">{view.lighting === 'day' ? '☀️ Day' : '🌙 Night'}</button>
         </div>
       )}
+      {ready && !failed && video && <VideoRepeats counts={counts} onReset={() => { const c = emptyCounts(); saveVideoCounts(c); setCounts(c); }} />}
       {ready && !failed && (
         <button
           type="button"
@@ -417,6 +427,37 @@ export function LiveSim3D({
           Skip ▸
         </button>
       )}
+    </div>
+  );
+}
+
+/** Video-players test only: how often each film has played, so the most repeated ones get new versions first. Kept across games in this browser. */
+function VideoRepeats({ counts, onReset }: { counts: VideoCounts | null; onReset: () => void }) {
+  const [open, setOpen] = useState(false);
+  const c = counts ?? readVideoCounts();
+  const rows = (o: Record<string, number>) => Object.entries(o).sort((a, b) => b[1] - a[1]);
+  const in3d = rows(c.in3d).reduce((a, [, n]) => a + n, 0);
+  return (
+    <div className="absolute bottom-2 left-2 z-10 text-xs text-slate-900 sm:bottom-3 sm:left-3">
+      {open && (
+        <div className="mb-1 max-h-[60vh] w-64 overflow-y-auto rounded-lg bg-white p-3 shadow-lg" style={{ maxHeight: 'min(60vh, 260px)' }}>
+          <p className="font-bold">{c.plays} plays shown, {c.plays - in3d} as video</p>
+          <p className="mb-2 text-slate-600">Same video twice in a row: {c.backToBack}</p>
+          <table className="w-full">
+            <tbody>
+              {rows(c.films).map(([k, n]) => <tr key={k}><td className="py-0.5">{VIDEO_PLAY_NAMES[k as VideoPlayKey] ?? k}</td><td className="text-right tabular-nums font-semibold">{n}</td></tr>)}
+            </tbody>
+          </table>
+          {in3d > 0 && (
+            <>
+              <p className="mt-2 font-bold">No video, shown in 3D: {in3d}</p>
+              <table className="w-full"><tbody>{rows(c.in3d).map(([k, n]) => <tr key={k}><td className="py-0.5">{k}</td><td className="text-right tabular-nums font-semibold">{n}</td></tr>)}</tbody></table>
+            </>
+          )}
+          <button type="button" onClick={onReset} className="mt-2 rounded border border-slate-300 px-2 py-1 font-semibold">Start the count over</button>
+        </div>
+      )}
+      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="rounded-full bg-white/90 px-2.5 py-1 font-bold shadow">{open ? 'Close' : 'Play counts'}</button>
     </div>
   );
 }

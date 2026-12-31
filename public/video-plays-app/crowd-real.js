@@ -74,5 +74,5 @@ function light(){ const h=X.hemi, s=X.sun, k=1/Math.PI, dome=window.__field?.ven
   U.uSun.value.copy(s.color).multiplyScalar(s.intensity*k*(dome?.35:.8)); D.copy(s.position).sub(s.target.position).normalize(); U.uDir.value.copy(D); U.uGain.value=dome?.80:1; concrete.forEach(m=>m.material.color.set(dome?'#454953':'#777b85')); }
 scene.onBeforeRender=()=>{ const now=performance.now(), dt=Math.min(.1,(now-was)/1000); was=now; light(); const want=window.__clip?.mood?.()||[0,0], v=U.uCheer.value;
   for(const [k,i] of [['x',0],['y',1]]) v[k]+=(want[i]-v[k])*Math.min(1,dt*(want[i]>v[k]?(want[i]>=.8?10:5):1.6)); };
-window.__crowd={count:P.length,meshes,U};
+window.__crowd={dress,count:P.length,meshes,U};
 })();

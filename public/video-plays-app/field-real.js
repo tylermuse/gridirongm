@@ -113,12 +113,12 @@ let roof=null; function makeRoof(){ const R=new T.Group(), deck=new T.Mesh(new T
   const chord=[],thin=[],post=[],lamp=[]; for(let z=-112;z<=112;z+=16){ chord.push([0,48,z],[0,54.5,z]); for(let x=-96;x<=96;x+=8) post.push([x,51.2,z]); if(Math.abs(z)<90) for(let x=-36;x<=36;x+=6) lamp.push([x,47.3,z]); } for(let x=-96;x<=96;x+=12) thin.push([x,55.6,0]);
   many(200,.7,.7,steel,chord); many(.5,.5,240,pale,thin); many(.3,6.5,.3,steel,post); many(3.6,.35,1.1,led,lamp); scene.add(R); return R; }
 const say=X.scene.fog, V3=(u,a)=>U[u].value.set(...a); let venue='';
-function set(k){ if(!VENUES[k]) k='grass'; venue=k; window.__field.venue=k; const v=VENUES[k], L=v.light||{base:'day'}; V3('DARK',v.dark); V3('LITE',v.lite); V3('DRY',v.dry); V3('SOIL',v.soil); U.uMix.value.set(...v.mix); U.uTex.value.set(...v.tex,0);
+function set(k,quiet){ if(!VENUES[k]) k='grass'; venue=k; window.__field.venue=k; const v=VENUES[k], L=v.light||{base:'day'}; V3('DARK',v.dark); V3('LITE',v.lite); V3('DRY',v.dry); V3('SOIL',v.soil); U.uMix.value.set(...v.mix); U.uTex.value.set(...v.tex,0);
   X.setLighting(L.base); const h=X.hemi, s=X.sun, K=X.LEGACY_K;
   if(L.hemi){ h.color.set(L.hemi[0]); h.groundColor.set(L.hemi[1]); h.intensity=L.hemi[2]*K; s.color.set(L.sun[0]); s.intensity=L.sun[1]*K; X.setSun(...L.from); renderer.toneMappingExposure=L.expo; }
   if(L.crowd) X.crowd.mats.forEach(m=>m.color.set(L.crowd)); if(L.sky) X.paintSky(...L.sky); if(L.fog) say.color.set(L.fog);
   if(L.roof&&!roof) roof=makeRoof(); if(roof) roof.visible=!!L.roof;
-  try{ localStorage.setItem('bsgm.venue',k); }catch(e){} const e=document.getElementById('venue'); if(e) e.value=k; }
+  if(!quiet) try{ localStorage.setItem('bsgm.venue',k); }catch(e){} const e=document.getElementById('venue'); if(e) e.value=k; }
 { const e=document.getElementById('venue'); if(e){ for(const k in VENUES) e.add(new Option(VENUES[k].name,k)); e.addEventListener('change',()=>set(e.value)); } }
 let first=new URLSearchParams(location.search).get('field'); if(!first) try{ first=localStorage.getItem('bsgm.venue'); }catch(e){}
 set(first||'grass'); Object.assign(window.__field,{set,VENUES,ready:true});
