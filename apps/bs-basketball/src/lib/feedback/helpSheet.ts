@@ -36,19 +36,19 @@ ROSTER LIMIT
 - Not in the game: two-way contracts, a G League team, an injured list (IR) or inactive list, a minimum roster size, and an automatic trim button.
 
 CUTTING / RELEASING PLAYERS
-- To release a player: "Roster & Lineup", "Actions ▾" at the right end of his row ("⋯" on phones), "Release"; or "Release Player" on his "Player Card".
+- To release a player: "Roster & Lineup", click his name, "Release Player" in the panel; also on his "Player Card".
 - With guaranteed money left choose "Waive" (each remaining year stays on your cap as dead money in its season) or "Waive & stretch" (the total spread evenly over twice the remaining years plus one), then "Confirm release". With none left: a clean release, no dead cap.
 - Dead cap counts against the cap. Released players go straight to free agency; any team can sign them.
 - Not in the game: a waiver wire or claim period, buyouts, contract restructures, and an undo for a release.
 
 LINEUP AND ROTATION
-- Set starters: "Roster & Lineup", "Lineup" tab; drag a player onto another to swap, click (phone: tap) his row then who he swaps with, or use "Start" / "Bench". Nothing changes until "Save Lineup", which needs all five slots filled. Anyone can start at any slot; out of position only shows a "⚠" warning.
-- Bench order is your rotation: drag a bench player onto another (phone: tap his row, then whose spot he takes), or "Actions ▾", "▲ Move Up". The first five get minutes; the rest: "Out of rotation · projected DNP".
-- "Auto-fill" sets the best lineup and bench order by rating (then "Save Lineup"); with no saved lineup the game uses that default.
-- "Min" is projected minutes from lineup order. Not in the game: setting minutes by hand; closest is the Game Plan's "Rotation" ("Ride starters", "Balanced", "Develop bench").
-- Injured and suspended players sit out automatically and the next in your bench order fills in.
-- After a trade, signing or the draft, check the "Lineup" tab: new players join the end of the bench and may get no minutes until moved up and saved.
-- The "Depth" tab only shows depth by position; you cannot reorder players there (reorder on the "Lineup" tab).
+- Set starters: "Roster & Lineup", press the spot beside a name (like "PG") and pick. Or click a player, "Start him at". The "Lineup" tab shows the five spots; press one, or drag players. Changes save by themselves; "Undo" steps back. Anyone can start at any slot.
+- Bench order is your rotation: click a bench player, "More minutes" or "Fewer minutes"; or "Up" / "Down" on the "Lineup" tab. The first five get minutes; the rest are "Out of the rotation".
+- "Use best lineup" sets the best lineup and bench order; the default when none is saved.
+- "Min" is projected minutes from lineup order (0 when he can't play). Not in the game: setting minutes by hand; closest is the Game Plan's "Rotation" ("Ride starters", "Balanced", "Develop bench").
+- Injured and suspended players sit out automatically and the next in your bench order fills in ("Filling in at ...").
+- After a trade, signing or the draft, check your bench order: new players join the end and may get no minutes.
+- Depth by position: the "Lineup" tab lists who is "Behind him" at each spot. Roster columns: "Overview", "Stats", "Contracts", "Development".
 - Changing position: only with God Mode on (the card's "🛠️ God Mode" editor, "Position", "Apply changes").
 
 GAME PLAN (COACHING STRATEGY)
@@ -75,15 +75,15 @@ SIMMING AND ADVANCING
 
 INJURIES
 - Injury report: "Roster & Lineup", "Injuries" tab ("GTD" or "OUT", days left). The Dashboard shows a "🏥 Availability Report" card when someone is hurt or suspended.
-- All injured players sit out, "GTD" too, unless you use "Play through →" on that card (day-to-day and minor injuries only): he returns at once with raised re-injury risk for 10 days.
+- All injured players sit out, "GTD" too, unless you use "Play through →" on that card or "Play through it" on his Roster panel (day-to-day and minor injuries only): he returns at once with raised re-injury risk for 10 days.
 - Not in the game: an injured reserve list or a medical staff. Settings, "League Rules", "Health & Development" has "Injury frequency" and "Injury duration".
 
 PLAYER CARD, EXTENSIONS, MOOD
-- His "Player Card" (click his name): "Add to Trading Block", "Extend Contract", "Release Player" for yours, "Trade for this player" for others; "Open full player page →".
-- Extensions: "Extend Contract" (also in "Actions ▾"): any of your players, any time, 1 to 5 years after his current deal. "Make offer" or "Offer what he wants ($X)". He counters a few times; a lowball can end talks, then only "Pay his price" keeps him.
-- "Mood" on the roster runs from Thrilled to Angry; click it for the reasons. Stars not starting and good players in their last contract year get unhappy.
-- "📣 Trade request" badge: unhappy at least a week if Angry, at least ten days otherwise, plus up to two more weeks per player; at most two players league-wide file per day, so requests arrive a few at a time. There is no button to answer it: it clears when his mood improves (start or extend him) or you trade him.
-- "Ovr": current overall; "Pot": projected ceiling, with a word under it (Elite, High, Average, Low). The ▲/▼ by Ovr is the change since last season. The coloured dot before a name is scheme fit with your head coach.
+- His "Player Card" (click his name; on Roster, then "Full profile, ratings and history"): "Add to Trading Block", "Extend Contract", "Release Player" for yours, "Trade for this player" for others; "Open full player page →".
+- Extensions: "Extend Contract" (also in his Roster panel): any of your players, any time, 1 to 5 years after his current deal. "Make offer" or "Offer what he wants ($X)". He counters a few times; a lowball can end talks, then only "Pay his price" keeps him.
+- "Mood" on the roster runs from Thrilled to Angry; click the player for the reasons. Stars not starting and good players in their last contract year get unhappy.
+- "Trade request" note: unhappy at least a week if Angry, at least ten days otherwise, plus up to two more weeks per player; at most two players league-wide file per day, so requests arrive a few at a time. There is no button to answer it: it clears when his mood improves (start or extend him) or you trade him.
+- "Ovr": current overall; "Potential" (or "Pot"): projected ceiling, with a word (Elite, High, Average, Low). The +/− by OVR is the change since last season. "Fit": scheme fit with your head coach.
 - Ratings change in the offseason: young players grow toward potential, older ones decline. Your "Player Development Coach" affects growth under 25.
 - From age 37 a player's share of his team's shots is capped, tighter each year to 40, so old stars score less than their ratings suggest.
 `;
@@ -94,7 +94,7 @@ TRADES
 - Proposing: "Propose Trade", a team in "Select a trade partner…", players and picks under "Your Offer" and "You Receive", then the button under "Evaluation": "Propose Trade" if they would accept, "Send Offer" if they would likely decline. Answers are immediate.
 - Not in the game: a button that fills in a deal for you. Closest: "Trade Finder": pick one of your players to list deals teams would accept, with "Load & tweak".
 - Salaries must match: a team over the cap can take back only limited salary (less over the first or second apron), else the button reads "Salary doesn't match" with a hint of how much to trim or add. A team under the cap can absorb salary up to its cap room.
-- Trading block: "Trading Block" tab, pick players under "Players on the Block" (picks optional) and wants under "Seeking in return", then "Ask for Proposals". Or "Add to Trade Block" in "Actions ▾", or "Add to Trading Block" on his card.
+- Trading block: "Trading Block" tab, pick players under "Players on the Block" (picks optional) and wants under "Seeking in return", then "Ask for Proposals". Or "Add to Trade Block" in his Roster panel, or "Add to Trading Block" on his card.
 - AI teams offer trades in the regular season until the deadline (red count on "Trade"): "Accept", "Counter" or "Decline"; offers expire after 6 days. A counter gets an instant deal, one "Final offer", or a walk-away.
 - Any completed trade (your proposal, a Trade Finder deal, an accepted or countered offer, a draft-day swap) shows a "Trade complete" card with your letter grade; for Trade Center deals, the one the "Evaluation" panel or offer card showed. It closes after a few seconds or on a tap. On your next Dashboard visit a "New arrivals" note lists the players you got, once; a picks-only trade shows none.
 - Draft picks: both rounds of the next 3 drafts can be traded, plus unmade picks while the draft is running.
