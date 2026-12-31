@@ -12,7 +12,7 @@ import oddsSnapshot from '@/lib/data/predictions/nba-latest.json';
  * Runs daily via Vercel Cron (vercel.json). Submits blog posts that just hit
  * their publishDate (future-dated posts auto-publish), and on the 1st of each
  * month the evergreen landing pages (/vs, /best, …, /player-tiers) plus the
- * roster and odds hubs, since those have no publish date of their own. On Tuesdays in
+ * roster and odds hubs and the playoff machine, since those have no publish date of their own. On Tuesdays in
  * the regular season it also submits /predictions and the 30 team odds pages,
  * the day after their Monday rebuild (see /api/cron/rebuild-predictions), as
  * BS Football does for its odds page.
@@ -37,7 +37,7 @@ function recentlyChangedUrls(now: Date): string[] {
   if (newPosts.length) urls.push(`${BASE}/blog`);
   if (now.getUTCDate() === 1) {
     for (const p of seoPages) urls.push(`${BASE}/${p.section}/${p.slug}`);
-    urls.push(`${BASE}/player-tiers`, `${BASE}/rosters/2026`, `${BASE}/predictions`);
+    urls.push(`${BASE}/player-tiers`, `${BASE}/rosters/2026`, `${BASE}/predictions`, `${BASE}/predictions/playoff-machine`);
   }
   // The NBA regular season runs from October to mid-April.
   const month = now.getUTCMonth();

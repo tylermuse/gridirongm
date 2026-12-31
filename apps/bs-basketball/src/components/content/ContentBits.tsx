@@ -105,6 +105,7 @@ const CONTENT_FOOTER = [
       { label: 'Player Tiers', href: '/player-tiers' },
       { label: 'Player Ratings', href: '/rosters/2026/players' },
       { label: 'Playoff Odds', href: '/predictions' },
+      { label: 'NBA Playoff Machine', href: '/predictions/playoff-machine' },
       { label: 'NBA Trade Machine', href: '/trade-machine' },
     ],
   },

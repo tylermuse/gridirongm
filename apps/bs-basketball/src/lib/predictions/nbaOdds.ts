@@ -36,6 +36,7 @@ import path from 'node:path';
 import { basketballAdapter, type BasketballPlayer, type BasketballTeam } from '@bs/sport-basketball';
 import { convertBbgmLeague, type BbgmLeagueFile } from '../data/leagueImport';
 import { resolveLineup } from '../lineup';
+import { HOME_COURT, RESULTS_WEIGHT_K, hostsGame, ratingUncertainty, winProb } from './gameModel';
 import snapshot from '../data/predictions/nba-latest.json';
 
 export interface NbaTeamOdds {
@@ -49,6 +50,12 @@ export interface NbaTeamOdds {
   record: string;
   /** Rating in points per game vs. a league-average team (engine prior blended with results). */
   rating: number;
+  /** The same rating once the regular season is over and most injuries have healed: what playoff games are
+   *  simulated with. Absent from snapshots written before the playoff machine; fall back to `rating`. */
+  playoffRating?: number;
+  /** How unsure the simulation is about that rating: one standard deviation, in points. Absent from older
+   *  snapshots; ratingUncertainty(games played) gives the same number. */
+  ratingSd?: number;
   projectedWins: number;
   /** % chance of a top-6 finish (straight into the playoffs). */
   top6: number;
@@ -83,11 +90,8 @@ const START_YEAR = 2026;
 const GAMES_PER_TEAM = 82;
 export const DEFAULT_SIMS = 10000;
 
-// Model constants
-const HOME_COURT = 2.5;       // points; the modern NBA home edge is ~2-3 (the engine doesn't model one)
-const LOGISTIC_SCALE = 7.0;   // logistic ≈ normal with a ~12-point game-to-game SD
-const RESULTS_WEIGHT_K = 15;  // games played at which results and ratings get equal weight
-const RATING_SD = 3.5;        // preseason uncertainty in a team's true strength (points); shrinks as games are played
+// Model constants. The ones the playoff machine also needs (home court, the win-chance curve, who hosts which
+// game of a series, how much weight results get and how unsure a rating is) live in gameModel.ts.
 const ENGINE_REPS = 3;        // home + away games per matchup per rep in the engine round-robin
 /** Rotation minutes by depth slot (sums to 240), used to phase injured players back in. */
 const MINUTES = [34, 34, 32, 30, 28, 24, 20, 16, 12, 10];
@@ -329,13 +333,12 @@ function simulate({ games, resultsBefore, info, strength, sims, seed }: SimInput
     const wt = gp[i] / (gp[i] + RESULTS_WEIGHT_K);
     return (1 - wt) * prior + wt * pdPerGame;
   };
-  const winProb = (margin: number) => 1 / (1 + Math.exp(-margin / LOGISTIC_SCALE));
   for (const g of remaining) g.margin = rating(g.h, g.hn) - rating(g.a, g.an) + (g.neutral ? 0 : HOME_COURT);
   const extraMargin = teams.map((_, i) => rating(i, GAMES_PER_TEAM));
   // Each simulated season draws one "true strength" error per team, so the
   // odds reflect that we don't know exactly how good anyone is — less so as
   // real games pile up.
-  const ratingSd = gp.map(g => RATING_SD * Math.sqrt(RESULTS_WEIGHT_K / (g + RESULTS_WEIGHT_K)));
+  const ratingSd = gp.map(g => ratingUncertainty(g));
   const err = new Float64Array(teams.length);
 
   // Playoff games use end-of-season ratings (most injuries healed). Series are
@@ -381,7 +384,7 @@ function simulate({ games, resultsBefore, info, strength, sims, seed }: SimInput
     const series = (hi: number, lo: number) => {
       let a = 0, b = 0;
       for (let g = 0; a < 4 && b < 4; g++) {
-        const hiHome = g === 0 || g === 1 || g === 4 || g === 6;
+        const hiHome = hostsGame(g);
         const winner = hiHome ? game(hi, lo) : game(lo, hi);
         if (winner === hi) a++; else b++;
       }
@@ -433,6 +436,8 @@ function simulate({ games, resultsBefore, info, strength, sims, seed }: SimInput
         division: ti.div,
         record: `${b.w}-${b.l}`,
         rating: Math.round(rating(i, gp[i] + 1) * 10) / 10,
+        playoffRating: Math.round(endRating[i] * 10) / 10,
+        ratingSd: Math.round(ratingSd[i] * 100) / 100,
         projectedWins: Math.round((tally[i].wins / sims) * 10) / 10,
         top6: r1(tally[i].top6 / sims),
         playIn: r1(tally[i].playIn / sims),

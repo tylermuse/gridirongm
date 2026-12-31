@@ -143,6 +143,19 @@ export default async function PredictionsPage() {
         </p>
       </header>
 
+      <Link
+        href="/predictions/playoff-machine"
+        className="mb-8 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-4 hover:border-[var(--accent)] transition-colors"
+      >
+        <span className="flex-1 min-w-[14rem]">
+          <span className="block font-black text-lg" style={{ fontFamily: 'var(--font-display)' }}>NBA Playoff Machine</span>
+          <span className="block text-sm text-[var(--text-sec)]">
+            Set the standings, play the play-in and pick every series through the Finals. Win chances on every matchup.
+          </span>
+        </span>
+        <span className="shrink-0 font-semibold text-[var(--accent)]">Build your bracket →</span>
+      </Link>
+
       <section>
         <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-sec)] mb-3">Title favorites</h2>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -233,6 +246,11 @@ export default async function PredictionsPage() {
         <p>
           Every model rates teams differently. Ours starts from BS Hoops player ratings run through our own game engine, then leans on
           real results as the season goes on. Other sites use betting markets, Elo, or play-by-play efficiency.
+        </p>
+        <h3>Can I pick the playoffs myself?</h3>
+        <p>
+          Yes. The <Link href="/predictions/playoff-machine">NBA playoff machine</Link> starts from these projected standings and lets
+          you move the seeds, play the play-in and pick every series, with the win chance shown on each matchup.
         </p>
         <h3>Can I simulate the season myself?</h3>
         <p>
