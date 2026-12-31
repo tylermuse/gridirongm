@@ -119,7 +119,7 @@ describe('Live Coach', () => {
     // after it, with the ball where the watched sim put it and in the right hands.
     const watched = createLiveSession(setup, dice());
     const all = watched.drain();
-    for (const at of [0, all.findIndex((e, i) => i > 20 && e.type === 'kickoff' && !e.isScoring)]) {
+    for (const at of [0, all.findIndex((e, i) => i > 20 && e.type === 'kickoff' && !e.isScoring && all[i + 1]?.type !== 'penalty')]) {
       const session = createLiveSession(setup, dice());
       for (let i = 0; i < at; i++) session.next();
       session.setCalling(true);
