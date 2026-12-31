@@ -57,8 +57,16 @@ describe('real players in a new league', () => {
     }
     expect(n).toBe(400);
     // Without production: about 145 start and 55 are cut.
-    expect(start).toBeGreaterThan(260);
-    expect(cut).toBeLessThan(15);
+    expect(start).toBeGreaterThan(340);
+    expect(cut).toBeLessThan(5);
+  });
+
+  it('rates a real star about the same in every league', () => {
+    // The best receiver by production, at one of the best programs.
+    const [program, best] = Object.entries(roster.programs).flatMap(([id, list]) => list.map(r => [id, r] as const)).filter(([, r]) => r[2] === 'WR' && r[9] !== undefined).sort((a, b) => b[1][9]! - a[1][9]!)[0];
+    const ovrs = [1, 2, 3].map(seed => createLeague({ seed, userProgramId: 'osu', roster }).players.find(p => p.teamId === program && p.firstName === best[0] && p.lastName === best[1])!.ratings.overall);
+    expect(Math.max(...ovrs) - Math.min(...ovrs)).toBeLessThanOrEqual(3);
+    expect(Math.min(...ovrs)).toBeGreaterThanOrEqual(75);
   });
 
   it('keeps the bell curve the plain roll had', () => {

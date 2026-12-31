@@ -26,9 +26,9 @@ import { rollPersonality, rollPotential } from '@bs/sport-football/players/playe
 import { FIRST_NAMES, LAST_NAMES } from '@bs/sport-football/players/names';
 import { generateStaff, type CoachesFile } from './coaches';
 import { PROGRAMS, type ProgramIdentity } from '../data/programs';
-import { CLASS_ADJ, programTalent, squeezeRatings } from './talent';
+import { CLASS_ADJ, programTalent, shiftRatings, squeezeRatings } from './talent';
 import { squeezeTop } from './tuning';
-import { FORM_SD, formRoll, unprovenShares, type UnprovenShares } from './form';
+import { expectedOverall, formRoll, formSd, unprovenShares, type UnprovenShares } from './form';
 import { applyPatch } from './patch';
 import { openRecruiting } from './recruiting';
 import { generateRecruitClass } from './recruits';
@@ -113,7 +113,9 @@ function generatedDraft(rng: Rng, program: ProgramIdentity, position: Position, 
 
 function toPlayer(rng: Rng, ids: IdMinter, program: ProgramIdentity, d: Draft, averageStars: number, walkOn: boolean, unproven?: UnprovenShares): CollegePlayer {
   // Luck for a generated player; for a real one, mostly what he has done on the field. Two draws either way.
-  const luck = d.real && unproven ? FORM_SD * formRoll(gaussian(rng, 0, 1), d.form, unproven[d.position] ?? 1) : gaussian(rng, 0, 4);
+  const share = d.real ? unproven?.[d.position] ?? 1 : 1;
+  const byForm = share < 1;
+  const luck = byForm ? formSd(d.position) * formRoll(gaussian(rng, 0, 1), d.form, share) : gaussian(rng, 0, 4);
   const proven = d.real && d.form !== undefined;
   const talent = programTalent(program.prestige) + CLASS_ADJ[d.classYear] + (d.stars - averageStars) * (proven ? PROVEN_STAR_WEIGHT : STAR_WEIGHT)
     + (walkOn ? -6 : 0) + luck;
@@ -122,7 +124,10 @@ function toPlayer(rng: Rng, ids: IdMinter, program: ProgramIdentity, d: Draft, a
   // The shared generators draw from Math.random; lend them this league's rng.
   return withRandom(rng, () => {
     // Drawn at full height, then the top of the scale is squeezed, so the random draws are the same either way.
-    const raw = generateRatings(d.position, talent);
+    const rolled = generateRatings(d.position, talent);
+    // Each skill is rolled on its own, which moves OVR by several points. A real player's form already covers
+    // that much spread, so his skills keep their shape and move together to the OVR his talent implies.
+    const raw = byForm ? shiftRatings(rolled, d.position, Math.round(expectedOverall(d.position, talent) - rolled.overall)) : rolled;
     const ratings = squeezeRatings(raw, d.position);
     const personality = rollPersonality();
     return {
