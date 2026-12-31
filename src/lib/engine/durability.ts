@@ -117,5 +117,9 @@ export function medicalRead(
     : weeks >= 8 || outlook.length > 0 ? 'minor'
     : 'clean';
 
-  return { grade, label: info.label, riskDetail, history, ...(outlook.length ? { outlook } : {}) };
+  // A sturdy player can still carry real injuries. Say both, so the heading
+  // doesn't contradict the warnings under it.
+  const label = grade === 'minor' ? `${info.label}, but has injury history` : info.label;
+
+  return { grade, label, riskDetail, history, ...(outlook.length ? { outlook } : {}) };
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { injuryLabel } from '@/lib/engine/injuryHistory';
 import { use } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -171,7 +172,7 @@ export default function TeamPage({ params }: { params: Promise<{ id: string }> }
                           <span className="ml-1.5 align-middle"><ArcPills arcs={arcsFor(p)} compact max={2} /></span>
                           {p.injury && (
                             <span className="block text-xs text-red-400">
-                              {p.injury.type} ({p.injury.weeksLeft}w)
+                              {injuryLabel(p.injury.type, p.injury.part)} ({p.injury.weeksLeft}w)
                             </span>
                           )}
                         </td>
