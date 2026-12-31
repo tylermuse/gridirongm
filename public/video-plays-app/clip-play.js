@@ -176,13 +176,15 @@ function kickPlay(o){ const tx=-2.2, N=o.c+o.run, ret=path([[0,-1,o.land],[o.c,-
   return {men,balls:[...(o.line?[]:[[0,T0,spotAt(0,.17,0),spotAt(0,.17,0),0]]),[T0,T1,null,null,0,0,0,B]],
    cam:t=>{ const u=smooth((t-T0+4)/(T1-T0+18)), w=smooth((t-T0)/22)*(1-smooth((t-T1+34)/40)), b=B(t), S=o.start, r=ease(ret,12)(Math.min(t,N)); const v=smooth((t-T1)/(N-T1)); const ez=o.tk; return {p:[mix(S.p[0],tx*.8,u),mix(S.p[1],mix(7.6,6.4,v),u),mix(S.p[2],ez-18.5,u)],l:[mix(mix(S.l[0],r[0]*.8,u),b[0],w*.8),mix(mix(S.l[1],1,u),b[1],w*.55),mix(mix(S.l[2],mix(r[1],ez+6,v),u),Math.max(b[2],S.l[2]),w*.8)],fov:mix(S.fov,32,u),n:mix(24,20.5,u)}; },say:o.say}; }
 
+/* '?r=9' on this script's own address goes on every play file too, so a saved copy of an older round is never mixed in */
+const VER=document.currentScript?new URL(document.currentScript.src).search:'';
 /* ---------- running a play ---------- */
 let key='short', yards=12, spot=30, miss=false, now=null, cast=[], f=0, state='loading', perf=null, points=0;
 const look=new T.Vector3(), store={};
 /* every play is fetched once; asking again (or while it is still on its way) shares the same download */
 const coming={};
 function fetchPlay(k,on){ if(store[k]) return Promise.resolve(store[k]); if(coming[k]){ coming[k].on=on||coming[k].on; return coming[k].p; } const c=coming[k]={on};
-  c.p=(async()=>{ const [L,pic,blob]=await Promise.all([fetch(`v/${k}.json`).then(r=>r.json()),loader.loadAsync(`v/${k}.jpg`).then(prep),get(`v/${k}.mp4`,n=>c.on&&c.on(n))]); return store[k]={L,pic,url:URL.createObjectURL(blob)}; })().finally(()=>{ delete coming[k]; }); return c.p; }
+  c.p=(async()=>{ const [L,pic,blob]=await Promise.all([fetch(`v/${k}.json${VER}`).then(r=>r.json()),loader.loadAsync(`v/${k}.jpg${VER}`).then(prep),get(`v/${k}.mp4${VER}`,n=>c.on&&c.on(n))]); return store[k]={L,pic,url:URL.createObjectURL(blob)}; })().finally(()=>{ delete coming[k]; }); return c.p; }
 /* load-ahead: once a play is ready, quietly bring in the next ones, one at a time, so they start at once */
 const AHEAD=navigator.connection?.saveData?0:2; let aheadOn=0;
 async function loadAhead(k){ const me=++aheadOn, all=Object.keys(PLAYS), i=all.indexOf(k); for(let j=1;j<=AHEAD;j++){ if(me!==aheadOn) return; try{ await fetchPlay(all[(i+j)%all.length]); }catch(e){} } }
