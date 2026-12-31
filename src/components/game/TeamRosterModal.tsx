@@ -1,5 +1,6 @@
 'use client';
 
+import { injuryLabel } from '@/lib/engine/injuryHistory';
 import { useState } from 'react';
 import { useGameStore, computeAllLeagueTeams } from '@/lib/engine/store';
 import { getActiveRoster } from '@/lib/engine/roster';
@@ -265,7 +266,7 @@ export function TeamRosterModal({ teamId, onClose, onPlayerClick }: TeamRosterMo
                       </div>
                       {p.injury && (
                         <span className="text-[10px] text-red-600 block">
-                          {p.injury.type} ({p.injury.weeksLeft}w)
+                          {injuryLabel(p.injury.type, p.injury.part)} ({p.injury.weeksLeft}w)
                         </span>
                       )}
                     </td>

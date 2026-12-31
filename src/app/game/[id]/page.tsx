@@ -1,5 +1,6 @@
 'use client';
 
+import { injuryLabel } from '@/lib/engine/injuryHistory';
 import { use, useRef, useEffect, useState, useCallback, useMemo, Fragment } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -1944,7 +1945,7 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
             <span className="font-black">OUT</span>
             <span>
               <span className="font-semibold">{team.abbreviation} QB {out.firstName} {out.lastName}</span> (injured
-              {out.injury?.type ? `: ${out.injury.type}` : ''}).{' '}
+              {out.injury?.type ? `: ${injuryLabel(out.injury.type, out.injury.part)}` : ''}).{' '}
               {starter
                 ? `${starter.firstName} ${starter.lastName} starts at quarterback.`
                 : 'No healthy quarterback is on the roster.'}

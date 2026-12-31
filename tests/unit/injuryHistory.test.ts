@@ -4,7 +4,7 @@ import {
   INJURY_LOG_MAX, applyNewInjury, injuryLabel, injuryOutlook, lastingRatingLoss, rollBodyPart, wearMultiplier,
   type InjuryRecord,
 } from '@/lib/engine/injuryHistory';
-import { medicalRead } from '@/lib/engine/durability';
+import { durabilityTier, medicalRead } from '@/lib/engine/durability';
 import { projectDevelopment } from '@/lib/engine/devOutlook';
 
 /** Small seeded generator so every run rolls the same dice. */
@@ -111,6 +111,13 @@ describe('injury history', () => {
     expect(read.outlook?.join(' ')).toContain('10% faster');
     expect(read.grade).not.toBe('clean');
     expect(medicalRead({ id: 'x', injury: null, injuryLog: [], position: 'WR' }, 2030).outlook).toBeUndefined();
+  });
+
+  it('never calls a sturdy player simply durable when he has injury history', () => {
+    const id = Array.from({ length: 200 }, (_, i) => `s${i}`).find(x => durabilityTier({ id: x }) === 'sturdy')!;
+    const read = (injuryLog: InjuryRecord[]) => medicalRead({ id, injury: null, injuryLog, position: 'WR' }, 2030).label;
+    expect(read([])).toBe('Durable');
+    expect(read([acl(2029)])).toBe('Durable, but has injury history');
   });
 
   it('labels injuries by body part', () => {

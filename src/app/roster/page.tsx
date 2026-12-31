@@ -1,5 +1,6 @@
 'use client';
 
+import { injuryLabel } from '@/lib/engine/injuryHistory';
 import React, { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useGameStore, computeAllLeagueTeams } from '@/lib/engine/store';
@@ -584,7 +585,7 @@ export default function RosterPage() {
         </div>
         {player.injury && (
           <div className="text-[10px] text-red-600">
-            {player.injury.type} ({player.injury.weeksLeft}w)
+            {injuryLabel(player.injury.type, player.injury.part)} ({player.injury.weeksLeft}w)
             {playingThrough && <span className="ml-1 text-amber-700 font-bold">· ⚠</span>}
           </div>
         )}
@@ -917,7 +918,7 @@ export default function RosterPage() {
                         <span>Age {p.age}</span>
                         <span>{contractSalaryLabel(p.contract)}/{p.contract.yearsLeft}yr</span>
                         {depthLabel && <span className="font-medium text-[var(--text)]">{depthLabel}</span>}
-                        {p.injury && <span className="text-red-600">{p.injury.type} ({p.injury.weeksLeft}w)</span>}
+                        {p.injury && <span className="text-red-600">{injuryLabel(p.injury.type, p.injury.part)} ({p.injury.weeksLeft}w)</span>}
                       </div>
                       {p.stats.gamesPlayed > 0 && (
                         <div className="text-[10px] text-[var(--text-sec)] mt-1">
@@ -1008,7 +1009,7 @@ export default function RosterPage() {
                           </div>
                           {p.injury && (
                             <span className="text-[10px] text-red-600 block">
-                              {p.injury.type} ({p.injury.weeksLeft}w)
+                              {injuryLabel(p.injury.type, p.injury.part)} ({p.injury.weeksLeft}w)
                               {p.playingThroughInjury && (
                                 <span className="ml-1 text-amber-700 font-bold">· ⚠ Playing through</span>
                               )}
@@ -1435,7 +1436,7 @@ export default function RosterPage() {
                           <PositionLink position={p.position} subPosition={p.subPosition} />
                         </td>
                         <td className={`py-2.5 text-center font-bold ${ratingColor(p.ratings.overall)}`}>{p.ratings.overall}</td>
-                        <td className="py-2.5 text-center">{p.injury?.type}</td>
+                        <td className="py-2.5 text-center">{p.injury && injuryLabel(p.injury.type, p.injury.part)}</td>
                         <td className="py-2.5 text-center">
                           <span className={`text-xs font-bold px-2 py-0.5 rounded ${
                             p.onIR ? 'bg-amber-50 text-amber-600' :
@@ -1692,7 +1693,7 @@ export default function RosterPage() {
                       <span className="text-[11px] text-[var(--text-sec)]">
                         Listed {p.position} {p.ratings.overall}
                         {playsAt(p) !== p.position && ` · now at ${playsAt(p)}`}
-                        {p.injury && p.injury.weeksLeft > 0 && ` · ${p.injury.type} (${p.injury.weeksLeft}w)`}
+                        {p.injury && p.injury.weeksLeft > 0 && ` · ${injuryLabel(p.injury.type, p.injury.part)} (${p.injury.weeksLeft}w)`}
                       </span>
                     </span>
                     <span className={`text-sm font-black shrink-0 ${ratingColor(at)}`}>{pos} {at}</span>

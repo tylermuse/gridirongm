@@ -1,5 +1,6 @@
 'use client';
 
+import { injuryLabel } from '@/lib/engine/injuryHistory';
 import React, { useState, useEffect, useRef } from 'react';
 import HeroVideo from './HeroVideo';
 import Link from 'next/link';
@@ -1724,7 +1725,7 @@ function Dashboard() {
                           <span className="text-xs text-[var(--text-sec)]">{p.ratings.overall} OVR</span>
                         </button>
                         <div className="text-xs text-[var(--text-sec)]">
-                          <span className="text-red-600">{p.injury?.type}</span>
+                          <span className="text-red-600">{p.injury && injuryLabel(p.injury.type, p.injury.part)}</span>
                           <span className="ml-2">{p.injury?.weeksLeft}w{p.onIR ? ' · IR' : ''}</span>
                         </div>
                       </div>
