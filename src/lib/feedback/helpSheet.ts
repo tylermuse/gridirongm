@@ -19,35 +19,36 @@
 const IN_SEASON = `
 NAVIGATION
 - The sidebar has: Dashboard, Standings, Playoffs, Stats, Rankings, Player Search, News, History (League); Roster, Staff, Finances (Team); Re-signing, Draft Preview, Draft, Draft Recap, Free Agency, Trades (Players); Settings (Other). At the bottom: "Feedback & questions", the account area, "Save/Load" and "New League" (phone: top of the menu).
-- On a phone the sidebar is hidden: tap the three-line menu button at the top-left to open it. The buttons the help calls "the top bar" (sim, advance, draft) sit in a bar at the bottom of the screen in every phase, and many labels are shortened ("Sim Wk", "To Deadline", "Live", "Next Game", "Sim All", "To My Pick", "Auto All", "End FA Early", "Depth", "Practice").
+- On a phone the sidebar is hidden: tap the three-line menu button at the top-left to open it. The buttons the help calls "the top bar" (sim, advance, draft) sit in a bar at the bottom of the screen in every phase, and many labels are shortened ("Sim Wk", "To Deadline", "Live", "Next Game", "Sim All", "To My Pick", "Auto All", "End FA Early").
 - "Trades" disappears from the sidebar after the trade deadline and during the playoffs. "Draft Recap" appears only after a draft. "Expansion" appears only during "Re-signing" or "Free Agency", and only with "God Mode" on.
 
 CUTTING / RELEASING PLAYERS
-- To cut a player: open "Roster" in the sidebar, stay on the "Roster" tab, click "Actions ▾" at the right end of the player's row, then "Cut Player". The row then shows a red "Cut (save $XM, $YM dead)" button: click it to confirm, or "✕" to back out. On a phone the roster table scrolls sideways and "Actions ▾" is at the far right of the row.
-- Or click the player's name to open his card and press "Release Player", then "Confirm Release?".
+- To cut a player: "Roster" in the sidebar, click his name, press "Cut Player" in the panel (phone: it slides up from the bottom), then "Confirm cut", or "Keep him" to back out.
+- To cut several: "Select players" above the list, tick them, "Cut N", "Confirm cut". Over 53, the boxes show on their own.
 - A cut player goes straight to free agency. His remaining guaranteed money becomes dead cap. There is no undo.
-- Practice squad players: Roster, "Practice Squad" tab, "Cut" on his row, then "Confirm" on the same button. No dead cap.
+- Practice squad players: Roster, "Practice Squad", "Cut" on his row, then "Confirm" on the same button. No dead cap.
 - Over 53 players: a red "✂️ Trim to 53" button appears at the top of the Roster page. It moves long-term injured players to IR, fills the practice squad with the lowest-rated eligible players, and releases only whoever is left over, after a confirm.
 
 ROSTER LIMITS, PRACTICE SQUAD, IR
 - The active roster limit is 53. Practice squad and IR players do not count toward it.
 - You cannot sim the first week of a league while over 53: "Sim Week" is disabled and the top bar says "Roster N/53 · cut X to sim". Cut or demote players, or use "✂️ Trim to 53".
 - Teams run by the AI start at 53. Your own team starts at 53 only when you start from the real current NFL season; with other starts it can be over 53 and you trim it yourself.
-- Practice squad: Roster, "Practice Squad" tab. 16 slots, players rated 80 OVR or lower, salary does not count against the cap. "Demote to PS" there, or "Actions ▾" then "Demote to Practice Squad" on the Roster tab (shown only for eligible players). "Promote" brings a player back and needs an open spot on the 53.
+- Practice squad: Roster, "Practice Squad". 16 slots, players rated 80 OVR or lower, salary does not count against the cap. "Demote to PS" there, or click his name on the Roster list and press "Demote to Practice Squad" (shown only for eligible players). "Promote" brings a player back and needs an open spot on the 53.
 - After each draft the "Post-Draft Cuts" page makes you "Demote to PS" or "Cut" until you are at the limit.
-- The "Roster Composition" box on the Roster tab shows how many players you have at each position against a recommended range.
+- The position buttons above the Roster list count your players at each position; amber means outside the usual range.
+- Roster views: "Overview", "Contracts", "Development", "Stats"; headings sort. "Needs a decision" lists things like starters in the last year of their deal; press one to see those players.
 
 DEPTH CHART / WHO STARTS
-- To change who starts: Roster, "Depth Chart" tab ("Depth" on phones). Drag a player's tile to a new spot in his position row, or use the small "▲" / "▼" buttons on the tile (the buttons are the way to do it on a phone). Each position row lists its "Starters" first, each tile labelled with the lineup spot he fills, then its "Backups" in order.
-- To bench your QB for the backup: in the "QB" row, move the backup up until he is the first tile, labelled "Starter". Do this before the game.
-- OL, DL, LB and S are split into sub-rows (Tackles, Guards, Centers; Edge, Interior DL; Outside LB, Inside LB; Free Safety, Strong Safety). You can only reorder inside a sub-row.
-- Out of position: each "Depth Chart" position has "+ Add Player", listing your other players by rating there. He plays there at that rating (an arrow on his tile sends him back); listed position, contract and trade value stay. Nickel corner: "Base: Nickel", add a safety at CB, move him to third.
-- There is no auto depth chart button for the whole team. Each position has "↺ Reset" to restore its default order.
+- To change who starts: on Roster, press the spot beside a name (like "WR1") and pick from the list, best first (press "QB" to bench your QB). Do it before the game. Or click a player and use "Start him at". The "Depth Chart" tab shows every spot; press one for the same list. Under "Full depth order" you can drag tiles or use "▲" / "▼".
+- Backup order: click a backup, then "Move up" or "Move down".
+- OL, DL, LB and S spots go by exact position (OT/OG/C, EDGE/DT, OLB/MLB, FS/SS). To start a tackle at guard, press "Switch to X" beside him in that spot's list. It re-lists him and may re-sort the others; "Auto" on his full profile undoes it.
+- Out of position: press the spot, then "Use someone from another position". Or "Depth Chart", "+ Add Player". He plays there at that rating ("Send back to ..." on his panel undoes it); listed position, contract and trade value stay. Nickel corner: "Base: Nickel", add a safety at CB, move him to third.
+- "Reset whole depth chart" on the "Depth Chart" tab restores every position's default order; "↺ Reset" does one position.
 - Simming does not reorder your depth chart. But completing a trade rebuilds your whole chart by overall rating, and signing a free agent, promoting from the practice squad or activating a player from IR re-sorts that position. Re-check the chart after any of those.
 - Injured players are skipped automatically in games, so the next healthy player at the position plays.
 
 DURING A LIVE GAME
-- You cannot substitute players by hand during a game. Not in the game: a mid-game substitution or bench button. The lineup comes from your depth chart. To change who plays (for example a QB who is throwing interceptions), reorder the depth chart on the Roster page before your next game.
+- You cannot substitute players by hand during a game. Not in the game: a mid-game substitution or bench button. The lineup comes from your depth chart. To change who plays (for example a QB who is throwing interceptions), change the starter on the Roster page before your next game.
 - "🔄 Auto-subs" only changes what the "On the Field" display shows. It never swaps the QB.
 - To watch your game instead of simming it: press the red "Watch Live" button in the top bar ("Live" on phones), then "🏈 Kick Off" on the pregame show.
 - Live game controls: "▶ Play" / "⏸ Pause", "⏩ Skip Qtr", "⏭ Sim to End" (sims the rest of the game now; the result counts), and "Speed" of 0.5x, 1x, 2x, 5x or max.
@@ -65,9 +66,9 @@ SIMMING AND ADVANCING
 - Playoffs: "Sim Next Game", "Sim Round" and "Sim Remaining" in the top bar, plus "Watch Live" for your game. After the championship, "Advance to Re-signing →" starts the offseason.
 
 INJURIES
-- Roster, "Injuries" tab shows the injury report with weeks left. The Dashboard also has an "Injury Report" card.
+- Roster, "Injuries" shows the injury report with weeks left. The Dashboard also has an "Injury Report" card.
 - "Place on IR" appears for players with 4 or more weeks left. It frees his roster spot and takes his salary off your payroll. "Activate" needs him to have spent at least 3 weeks on IR and be within 2 weeks of healthy, and needs an open spot on the 53.
-- A player with 3 or fewer weeks left can play hurt: "Play through ➜" under his name on the Roster tab. He plays at a lower rating with a chance of re-injury.
+- A player with 3 or fewer weeks left can play hurt: click him on the Roster, "Play through" ("Rest him" stops it). Lower rating, and a chance of re-injury.
 - If the first quarterback on your depth chart is injured and not playing through it, the live game page shows a red "OUT" notice naming him and the quarterback who starts instead.
 
 TRADES
@@ -75,7 +76,7 @@ TRADES
 - To propose: "Propose Trade", pick a team under "Select Trade Partner", tick players and draft picks under "Your Offer" and "You Receive", then "Send Offer". The answer is immediate. "What makes this work?" fills in the smallest package of your players and picks the other team would accept, valued the way that team values them; if it finds none, it says why.
 - "Call the GM" (Premium, beside "Send Offer") opens a call with that team's general manager, a fictional character. Talk ("Call") or type ("Type instead"). Whatever is in your trade builder is your opening offer. The trade engine judges every offer the same way "Send Offer" does; the GM only says the answer. When an offer falls short, the GM counters with exactly what you'd have to add on top of it (often a player at a position they need), and everything you already offered stays in. "On the table" shows the terms the engine holds. When they accept, a card asks you to "Confirm trade"; nothing moves until you tap it. Lowball offers use up the GM's patience; when it runs out, or you keep talking about things other than the trade, the GM hangs up and won't take that team's calls again that week. Calls last up to 4 minutes. If you hang up without a deal, the last terms stay in the trade builder. Signed-out players are asked to sign in; free players see the Premium page. Each Premium player has a daily call limit.
 - Incoming offers can come with a call: an "Incoming call" strip on the offer card, with "Answer". The other team's GM pitches the offer they sent; you can take it as is, push back, or ask for more, by voice or "Answer by text". The same rules apply: the trade engine judges every change and nothing happens until you tap "Confirm trade". A deal done on the call replaces the written offer; if you hang up without one, the written offer is still there to "Accept Trade", "Counter" or "Reject".
-- Trading block: "Trading Block" tab, tick players or picks, choose what you want under "Seeking in Return", then "Ask for Proposals". Or Roster, "Actions ▾", "Add to Trade Block".
+- Trading block: "Trading Block" tab, tick players or picks, choose what you want under "Seeking in Return", then "Ask for Proposals". Or Roster, click a player, "Add to Trade Block". "Select players" puts several on at once.
 - AI teams send you offers too: a count appears on "Trades". Answer with "Accept Trade", "Counter" or "Reject".
 - Draft picks can be traded (current season or later, unused).
 - Trade deadline: set in Settings under "Trades" (default Week 12); trading stays open through the week after. After that, and during the playoffs, no trades until the offseason.
@@ -84,15 +85,15 @@ TRADES
 POSITIONS AND CONTRACTS
 - Sub-position: open your player's card. OL, DL, LB and S have a "Position:" row of buttons (OT / OG / C, EDGE / DT, MLB / OLB, FS / SS), plus "Auto" to undo a pin. The game picks left or right side for tackles and guards itself.
 - Moving a lineman to a specific spot such as LT or RG: you cannot choose the exact spot. The closest thing is to pin him on his card's "Position:" row (for example pin a tackle to "OG" to make him a guard); the game then decides left or right.
-- Changing position for good: "Change Position" on his card, player page or Roster row menu; no God Mode, your players only. It previews his new overall and value before you confirm. He is re-rated for the new position and AI teams value him that way. Changing back restores his rating.
-- Extend a contract: Roster, "Actions ▾", "Extend Contract" (or "Extend Contract" on the player's card). He needs at least 1 year left, and you get 3 extensions per season. He won't extend for much less than his "Asking" salary, which is higher than he'd ask at re-signing (he is giving up free agency). Recent awards (MVP, Championship MVP, Player of the Year, All-League) raise both asks.
-- Restructure: Roster, "Actions ▾", "Restructure Contract". Needs 2 or more years left; once per player per season.
+- Changing position for good: "Change Position" on his Roster panel, card or player page; no God Mode, your players only. It previews his new overall and value before you confirm. He is re-rated for the new position and AI teams value him that way. Changing back restores his rating.
+- Extend a contract: Roster, click the player, "Extend Contract". He needs at least 1 year left, and you get 3 extensions per season. He won't extend for much less than his "Asking" salary, which is higher than he'd ask at re-signing (he is giving up free agency). Recent awards (MVP, Championship MVP, Player of the Year, All-League) raise both asks.
+- Restructure: Roster, click the player, "Restructure Contract". Needs 2 or more years left; once per player per season.
 - Franchise tag: only on the "Re-signing" page in the offseason, the "Tag ($XM)" button next to an expiring player. One tag per season, 1-year fully guaranteed deal.
 
 RATINGS
 - "Ovr" is a player's current overall rating; "Pot" is his ceiling. For players in their first two seasons potential shows as a label: Elite (90+), Above Average (80-89), Average (65-79), Below Average (50-64), Poor (under 50). From the third season it shows as a number.
 - Ratings change in the offseason: young players grow toward their potential, players hold steady in their prime, then decline with age (running backs earliest, quarterbacks and kickers latest). Settings, "Player Development" has "Progression Rate" and "Regression Rate".
-- "Fit" on the Roster is scheme fit with your coaches: "Great Fit" gives a small rating boost in games, "Poor Fit" a small penalty.
+- "Fit" on the Roster is scheme fit with your coaches: "Great" gives a small rating boost in games, "Poor" a small penalty.
 - "Mood" runs from Thrilled to Angry; hover it for the reason.
 `;
 
