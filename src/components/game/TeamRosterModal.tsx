@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { useGameStore, computeAllLeagueTeams } from '@/lib/engine/store';
 import { getActiveRoster } from '@/lib/engine/roster';
 import { calcTeamOvr } from '@/lib/engine/teamOvr';
+import { atDepthPositions } from '@/lib/engine/lineup';
+import { depthOrder, depthRoles } from '@/lib/engine/depthRoles';
 import { Modal } from '@/components/ui/Modal';
 import { potentialLabel, potentialColor } from '@/lib/engine/development';
 import { POSITIONS, formatRecord } from '@/types';
@@ -30,7 +32,6 @@ function ratingBg(val: number): string {
   return 'bg-red-50';
 }
 
-const DEPTH_LABELS = ['Starter', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
 
 function getGenericStat(p: Player): string {
   const s = p.stats;
@@ -122,20 +123,9 @@ export function TeamRosterModal({ teamId, onClose, onPlayerClick }: TeamRosterMo
     for (const entry of currentAllLeague.second) allProPlayerIds.add(entry.playerId);
   }
 
-  // Depth position for each player
-  function getDepthLabel(player: Player): string {
-    const dc = team!.depthChart[player.position];
-    if (!dc) return '';
-    const idx = dc.indexOf(player.id);
-    return idx >= 0 ? (DEPTH_LABELS[idx] ?? `${idx + 1}th`) : '';
-  }
-
-  function getDepthIndex(player: Player): number {
-    const dc = team!.depthChart[player.position];
-    if (!dc) return 999;
-    const idx = dc.indexOf(player.id);
-    return idx >= 0 ? idx : 999;
-  }
+  // Starter or backup, from the same formation slots the Depth Chart tab uses.
+  const linedUp = atDepthPositions(team, teamRoster);
+  const roleById = depthRoles(pos => depthOrder(team.depthChart, linedUp, pos), team.baseFormation);
 
   // Sort
   function handleSort(key: SortKey) {
@@ -241,8 +231,8 @@ export function TeamRosterModal({ teamId, onClose, onPlayerClick }: TeamRosterMo
             </thead>
             <tbody>
               {sortedRoster.map((p, idx) => {
-                const isStarter = getDepthIndex(p) === 0;
-                const depthLabel = getDepthLabel(p);
+                const isStarter = roleById.get(p.id)?.starter ?? false;
+                const depthLabel = roleById.get(p.id)?.label ?? '';
                 const [stat1, stat2] = filterPos !== 'ALL' ? getStatValues(p) : [getGenericStat(p), ''];
                 const prevPlayer = idx > 0 ? sortedRoster[idx - 1] : null;
                 const showPosSeparator = sortKey === 'pos' && filterPos === 'ALL' && prevPlayer && prevPlayer.position !== p.position;
