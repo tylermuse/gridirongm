@@ -102,6 +102,7 @@ export default async function TeamTradeMachinePage({ params }: Props) {
       <section className="mt-10 flex flex-wrap gap-2">
         <Link href={`/rosters/2026/${t.slug}`} className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-sm font-semibold hover:border-[var(--accent)]">{full} roster & payroll</Link>
         <Link href={`/predictions/${t.slug}`} className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-sm font-semibold hover:border-[var(--accent)]">{t.name} playoff odds</Link>
+        <Link href={`/mock-draft/2027/${t.slug}`} className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-sm font-semibold hover:border-[var(--accent)]">{t.name} 2027 mock draft</Link>
         <Link href="/trade-machine" className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-sm font-semibold hover:border-[var(--accent)]">All teams</Link>
       </section>
     </ContentFrame>
