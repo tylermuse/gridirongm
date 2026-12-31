@@ -8,7 +8,7 @@ import { atDepthPositions, depthPositions, lineupDepthChart } from './lineup';
 import { gameDayRoster } from './gameDay';
 import { carryDepthMoves, placeAtDepthPosition, removeFromDepthChart } from './depthChart';
 import { changeToPosition, ratingAtPosition } from '@bs/sport-football/players/positionFit';
-import { livePracticeSquad, returnInjuredReserveToRoster } from './roster';
+import { livePracticeSquad, returnInjuredReserveToRoster, salaryOnBooks } from './roster';
 import { getItem as idbGetItem, setItem as idbSetItem, removeItem as idbRemoveItem, queueWrite, flushPendingWrites, getWriteFailure, onWriteResult, type WriteFailure } from '@bs/core/storage';
 import { isCloudSyncEnabled } from '@bs/core/supabase/cloud-saves';
 import { scheduleCloudAutosavePush } from '@/lib/data/cloudAutosave';
@@ -6922,6 +6922,16 @@ export const useGameStore = create<GameStore>()(
           return;
         }
 
+        const ownTeam = state.teams.find(t => t.id === state.userTeamId);
+        // Practice-squad players carry no dead cap and no payroll, whichever
+        // screen the cut comes from.
+        if (ownTeam?.practiceSquad?.includes(playerId)) {
+          get().cutFromPracticeSquad(playerId);
+          return;
+        }
+        // Going on injured reserve already took his salary off the payroll.
+        const onBooks = !!ownTeam?.roster.includes(playerId);
+
         // Ensure guaranteed is set (handles old saves where it might be missing)
         const contract = { ...player.contract };
         if (contract.guaranteed === undefined || contract.guaranteed === null) {
@@ -6931,7 +6941,7 @@ export const useGameStore = create<GameStore>()(
         // Use V2 functions that handle restructured contracts (accelerated prorated bonus)
         const deadCap = calculateDeadCapV2(contract);
         const capHit = getCapHit(contract);
-        const capSavings = capHit - deadCap;
+        const capSavings = onBooks ? capHit - deadCap : 0;
 
         const unamortizedBonus = getUnamortizedBonus(contract);
         const bonusNote = unamortizedBonus > 0
@@ -6939,7 +6949,7 @@ export const useGameStore = create<GameStore>()(
           : '';
         const deadCapNote = deadCap > 0
           ? ` Dead cap hit: $${Math.round(deadCap * 10) / 10}M${bonusNote}. Cap savings: $${capSavings > 0 ? Math.round(capSavings * 10) / 10 : 0}M.`
-          : ` Saves $${capHit}M/yr cap space.`;
+          : onBooks ? ` Saves $${capHit}M/yr cap space.` : ' His salary was already off your cap on injured reserve.';
 
         const releaseNews = makeNews({
           season: state.season,
@@ -6956,8 +6966,9 @@ export const useGameStore = create<GameStore>()(
           // Every list: he may be lined up away from his listed position.
           const chart = removeFromDepthChart(t.depthChart, [playerId]);
 
-          // Dead cap: remove full salary but add dead cap charge
-          const actualSavings = Math.max(0, capSavings);
+          // Dead cap: remove full salary but add dead cap charge. From IR there
+          // is no salary left to remove, only the charge to add.
+          const payrollChange = onBooks ? -Math.max(0, capSavings) : Math.round(deadCap * 10) / 10;
           const existingDeadCap = t.deadCap ?? [];
           const newDeadCap: DeadCapEntry[] = deadCap > 0
             ? [...existingDeadCap, {
@@ -6977,7 +6988,8 @@ export const useGameStore = create<GameStore>()(
             // slot, ghost-promotes). Mirrors the roster/depthChart prune above
             // and the PS filters already used elsewhere in this store.
             practiceSquad: (t.practiceSquad ?? []).filter(id => id !== playerId),
-            totalPayroll: Math.max(0, t.totalPayroll - actualSavings),
+            injuredReserve: (t.injuredReserve ?? []).filter(id => id !== playerId),
+            totalPayroll: Math.max(0, t.totalPayroll + payrollChange),
             depthChart: chart,
             deadCap: newDeadCap,
           };
@@ -7311,7 +7323,9 @@ export const useGameStore = create<GameStore>()(
 
         const oldCapHit = getCapHit(player.contract);
         const newCapHit = Math.round((years[0].baseSalary + years[0].proratedBonus) * 100) / 100;
-        const capDelta = newCapHit - oldCapHit; // negative = savings
+        // Negative = savings. Off the payroll (IR, practice squad) there is no hit to lower.
+        const onBooks = !!state.teams.find(t => t.id === state.userTeamId)?.roster.includes(playerId);
+        const capDelta = onBooks ? newCapHit - oldCapHit : 0;
 
         const newContract = {
           ...contract,
@@ -8046,6 +8060,9 @@ export const useGameStore = create<GameStore>()(
           }
         }
 
+        // He joins the new team's active roster, so the old team's IR stint ends
+        // (his injury does not). Left set, it would keep him out all season.
+        const offIR = { onIR: false, irPlacedWeek: undefined };
         // Strip prorated bonus from traded players (receiving team gets base salary only)
         const updatedPlayers = state.players.map(p => {
           if (offeredPlayerIdsSet.has(p.id)) {
@@ -8061,7 +8078,7 @@ export const useGameStore = create<GameStore>()(
                   restructureHistory: undefined,
                 }
               : p.contract;
-            return { ...p, teamId: counterpartTeamId, acquiredVia: 'trade' as const, acquiredSeason: state.season, contract: cleanContract, jerseyNumber: pickJerseyFor(p.position, counterpartTeamId, state.players, state.teams, p.jerseyNumber) };
+            return { ...p, teamId: counterpartTeamId, ...offIR, acquiredVia: 'trade' as const, acquiredSeason: state.season, contract: cleanContract, jerseyNumber: pickJerseyFor(p.position, counterpartTeamId, state.players, state.teams, p.jerseyNumber) };
           }
           if (receivedPlayerIdsSet.has(p.id)) {
             const cleanContract = p.contract.contractYears
@@ -8076,7 +8093,7 @@ export const useGameStore = create<GameStore>()(
                   restructureHistory: undefined,
                 }
               : p.contract;
-            return { ...p, teamId: state.userTeamId, acquiredVia: 'trade' as const, acquiredSeason: state.season, contract: cleanContract, jerseyNumber: pickJerseyFor(p.position, state.userTeamId, state.players, state.teams, p.jerseyNumber) };
+            return { ...p, teamId: state.userTeamId, ...offIR, acquiredVia: 'trade' as const, acquiredSeason: state.season, contract: cleanContract, jerseyNumber: pickJerseyFor(p.position, state.userTeamId, state.players, state.teams, p.jerseyNumber) };
           }
           return p;
         });
@@ -8089,6 +8106,11 @@ export const useGameStore = create<GameStore>()(
           const p = state.players.find(pl => pl.id === id);
           return sum + (p?.contract.salary ?? 0);
         }, 0);
+
+        // What each side sheds: nothing for practice-squad and IR players, who
+        // were never on its payroll. They do count for the team that gets them.
+        const userSheds = salaryOnBooks(userTeam, state.players, offeredPlayerIds);
+        const aiSheds = salaryOnBooks(aiTeam, state.players, receivedPlayerIds);
 
         // Calculate dead money impact on payroll
         const userDeadCapTotal = userDeadCapEntries.reduce((s, e) => s + e.amount, 0);
@@ -8115,8 +8137,9 @@ export const useGameStore = create<GameStore>()(
               // or they linger as a ghost PS entry that can't be cut (mirrors the
               // releasePlayer prune). Harmless no-op for active-roster players.
               practiceSquad: (t.practiceSquad ?? []).filter(id => !offeredPlayerIdsSet.has(id)),
+              injuredReserve: (t.injuredReserve ?? []).filter(id => !offeredPlayerIdsSet.has(id)),
               draftPicks: newPicks,
-              totalPayroll: t.totalPayroll - offeredSalary + receivedSalary + userDeadCapTotal,
+              totalPayroll: t.totalPayroll - userSheds + receivedSalary + userDeadCapTotal,
               // Rebuilt by overall, keeping anyone lined up away from his listed position there.
               depthChart: carryDepthMoves(t.depthChart, buildDefaultDepthChart(allPlayers), allPlayers),
               deadCap: [...(t.deadCap ?? []), ...userDeadCapEntries],
@@ -8138,8 +8161,9 @@ export const useGameStore = create<GameStore>()(
               roster: newRoster,
               // Same prune on the counterpart side for players it sends away.
               practiceSquad: (t.practiceSquad ?? []).filter(id => !receivedPlayerIdsSet.has(id)),
+              injuredReserve: (t.injuredReserve ?? []).filter(id => !receivedPlayerIdsSet.has(id)),
               draftPicks: newPicks,
-              totalPayroll: t.totalPayroll - receivedSalary + offeredSalary + aiDeadCapTotal,
+              totalPayroll: t.totalPayroll - aiSheds + offeredSalary + aiDeadCapTotal,
               deadCap: [...(t.deadCap ?? []), ...aiDeadCapEntries],
             };
           }

@@ -727,7 +727,8 @@ export default function RosterPage() {
           onConfirm: () => { const err = cutFromPracticeSquad(p.id); if (err) say(err, true); else setPanel(docked && next ? { kind: 'player', id: next.id } : null); },
         } : {
           label: 'Cut Player', confirm: 'Confirm cut',
-          detail: `He goes straight to free agency. You save ${money(cost.save)}${cost.dead > 0 ? ` and carry ${money(cost.dead)} in dead cap` : ', with no dead cap'}. There is no undo.`,
+          detail: p.onIR ? `He goes straight to free agency. His salary is already off your cap${cost.dead > 0 ? `, so this adds ${money(cost.dead)} in dead cap` : ', and there is no dead cap'}. There is no undo.`
+            : `He goes straight to free agency. You save ${money(cost.save)}${cost.dead > 0 ? ` and carry ${money(cost.dead)} in dead cap` : ', with no dead cap'}. There is no undo.`,
           onConfirm: () => { releasePlayer(p.id); setPanel(docked && next ? { kind: 'player', id: next.id } : null); },
         }}
         mates={onChart ? {
