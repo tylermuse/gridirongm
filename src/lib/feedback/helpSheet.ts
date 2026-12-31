@@ -11,7 +11,7 @@
  * - Leave out anything you are not sure of. The model returns no answer for
  *   what the sheet does not cover, and the developer answers it by hand.
  *
- * Last checked against the code: 2026-12-28 (award winners, create player, draft class and spectating lines added 2026-11-17 from player questions; "Play Action" added 2026-11-19; draft class "Import Mode" added 2026-12-20; "+ Add Player" and "Change Position" added 2026-12-28; BS College Football draft class files added 2026-12-29).
+ * Last checked against the code: 2026-12-28 (award winners, create player, draft class and spectating lines added 2026-11-17 from player questions; "Play Action" added 2026-11-19; draft class "Import Mode" added 2026-12-20; "+ Add Player" and "Change Position" added 2026-12-28; BS College Football draft class files added 2026-12-29; "Draft Class Strength" added 2026-12-30).
  * Weekly review 2026-12-28: Discord sign-in removed (the button is hidden), Hail Mary line added,
  * duplicate expansion and create-player lines dropped for the size budget.
  */
@@ -118,13 +118,14 @@ FREE AGENCY
 
 DRAFT
 - Open "Draft" in the sidebar. When the header says "YOU'RE ON THE CLOCK", click "Draft" on a prospect's row. Seven rounds. There is no timer that picks for you.
-- "Sim Pick" sims one pick, "Sim to My Pick" jumps to your next pick, and "Auto-Draft All" lets the AI finish the whole draft including your picks.
+- "Sim Pick" sims one pick, "Sim to My Pick" jumps to your next pick, and "Auto-Draft All" finishes the whole draft, your picks included.
 - Trading picks during the draft: "Trade Pick" in the on-the-clock header.
-- The draft ends after the last pick, or sooner if the prospects run out first (an imported league with more than 32 teams has more picks than prospects). Either way the top bar then shows "Draft Recap" and "Start New Season →".
+- The draft ends after the last pick, or when prospects run out. The top bar then shows "Draft Recap" and "Start New Season →".
 - Scouting: click "Scout" on a prospect to spend 1 scout point and unlock his full report. "Scout Pts" shows what you have left, and "Auto-scout" spends the rest. Free accounts get 10 points per draft, Premium 30.
 - "Draft Preview" in the sidebar shows the upcoming class. It unlocks after the trade deadline.
+- Stronger or weaker classes: Settings, "Draft Class Strength" ("Weak", "Normal", "Strong"). Future generated classes only.
 - Draft class edits: on "Draft", "📥 Import Draft Class" loads a class from a file; "📤 Export Current Class" downloads the current one. Under "Import Mode", "Add to class" keeps the class; "Replace class" removes un-drafted prospects first (before pick one only). BS College Football classes load too, by file or (signed in) under "From your BS College Football leagues": ratings are scaled to this league; "You coached him" marks your players. With "God Mode" on you can also use "Edit Player" on any player's card.
-- A drafted rookie is slotted into your depth chart by overall rating, so he starts right away if he is your best player at the position. Rookies get a 4-year contract.
+- A drafted rookie joins your depth chart by overall rating, so he starts right away if he is your best at the position. Rookies get a 4-year contract.
 - Not in the game: scouting tiers such as "pro-level scouting". There is one "Scout" action.
 
 SALARY CAP AND FINANCES

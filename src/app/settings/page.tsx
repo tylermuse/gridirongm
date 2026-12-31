@@ -963,6 +963,32 @@ export default function SettingsPage() {
           </div>
         </Card>
 
+        {/* Draft Class Strength */}
+        <Card className="mb-4">
+          <CardHeader><CardTitle>Draft Class Strength</CardTitle></CardHeader>
+          <div className="space-y-3">
+            <p className="text-xs text-[var(--text-sec)]">
+              How talented generated draft classes are. &quot;Strong&quot; raises the top of the class the most (about +4 overall for first-round picks), &quot;Weak&quot; lowers it (about -3). Applies to classes the game generates from now on; a class that already exists and imported classes are not changed.
+            </p>
+            <div className="inline-flex rounded-lg border border-[var(--border)] overflow-hidden">
+              {([['weak', 'Weak'], ['normal', 'Normal'], ['strong', 'Strong']] as const).map(([value, label]) => {
+                const active = (draft.draftClassStrength ?? 'normal') === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setDraft(d => ({ ...d, draftClassStrength: value }))}
+                    className={`px-4 py-1.5 text-sm font-semibold transition-colors ${active ? 'bg-blue-500 text-white' : 'bg-white text-[var(--text-sec)] hover:bg-gray-50'}`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </Card>
+
         {/* Big Moments */}
         <Card className="mb-4">
           <CardHeader><CardTitle>Celebrations</CardTitle></CardHeader>
