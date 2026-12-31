@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { PlayCta } from '@/components/marketing/ContentPage';
 import { getPublishedPosts } from '@/lib/content/posts';
+import { SHARE_IMAGE } from '@/lib/content/shareImage';
 
 export const metadata: Metadata = {
   title: 'Blog — BS Football',
@@ -10,6 +11,7 @@ export const metadata: Metadata = {
     title: 'Blog — BS Football',
     description: 'Tips, strategies, and guides for football management games.',
     url: 'https://bs-football.com/blog',
+    images: [SHARE_IMAGE],
   },
 };
 

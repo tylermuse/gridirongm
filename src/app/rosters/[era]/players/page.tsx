@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
+import { SHARE_IMAGE } from '@/lib/content/shareImage';
 import ReferenceChrome from '@/components/reference/ReferenceChrome';
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import { listEras, getEraMeta, getPlayerDetails, POS_ORDER, POS_NAMES } from '@/lib/data/referenceRosters';
@@ -25,7 +26,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const title = `${meta.season} NFL Player Ratings: Best Players at Every Position`;
   const description = `BS Football's ${meta.season} ratings for every NFL player, ranked by position: the top ${TOP_N} quarterbacks, running backs, receivers, linemen, defenders and kickers, with real season stats. Updated weekly.`;
   const url = `https://bs-football.com/rosters/${era}/players`;
-  return { title, description, alternates: { canonical: url }, openGraph: { title, description, url } };
+  return { title, description, alternates: { canonical: url }, openGraph: { title, description, url, images: [SHARE_IMAGE] } };
 }
 
 export default async function PlayersHub({ params }: { params: Params }) {

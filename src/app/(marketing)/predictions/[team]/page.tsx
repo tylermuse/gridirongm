@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
+import { SHARE_IMAGE } from '@/lib/content/shareImage';
 import { getNflOdds, type NflGame, type NflOdds, type NflTeamOdds } from '@/lib/predictions/nflOdds';
 import { teamSlug } from '@/lib/mockDraft/engine';
 import { getMockDraftData } from '@/lib/mockDraft/serverData';
@@ -110,8 +111,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
       `${team.name.toLowerCase()} super bowl odds`,
     ],
     alternates: { canonical: url },
-    openGraph: { title: t, description, url, type: 'website' },
-    twitter: { card: 'summary', title: t, description },
+    openGraph: { title: t, description, url, type: 'website', images: [SHARE_IMAGE] },
+    twitter: { card: 'summary_large_image', title: t, description, images: [SHARE_IMAGE] },
   };
 }
 

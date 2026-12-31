@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
+import { SHARE_IMAGE } from '@/lib/content/shareImage';
 import { getNflOdds } from '@/lib/predictions/nflOdds';
 import { teamSlug } from '@/lib/mockDraft/engine';
 import { getMockDraftData } from '@/lib/mockDraft/serverData';
@@ -27,8 +28,8 @@ export async function generateMetadata(): Promise<Metadata> {
     description,
     keywords: ['nfl playoff machine', 'nfl playoff simulator', 'nfl playoff scenarios', 'playoff picture simulator', 'can my team make the playoffs', `nfl playoff machine ${odds.season}`],
     alternates: { canonical: URL },
-    openGraph: { title, description, url: URL, type: 'website' },
-    twitter: { card: 'summary', title, description },
+    openGraph: { title, description, url: URL, type: 'website', images: [SHARE_IMAGE] },
+    twitter: { card: 'summary_large_image', title, description, images: [SHARE_IMAGE] },
   };
 }
 

@@ -85,7 +85,7 @@ export const MAX_STORY_TOPICS = 3;
 export const MAX_TOPIC_NOTES = 7;
 const NOTE_MAX = 320;
 /** The scoring summary is the one long note. */
-const SCORING_MAX = 900;
+const SCORING_MAX = 960;
 
 const OFFSEASON_PHASES = new Set(['departures', 'portal', 'development', 'incoming']);
 
@@ -129,7 +129,8 @@ function gameTopic(state: LeagueState, item: NewsItem, game: Game): Drafted {
     const quarter = (q: number) => (q > 4 ? 'overtime' : `Q${q}`);
     // Enough of the scoring to tell how the game went, without reading the whole summary out.
     const plays = box.scoringPlays.length > 10 ? [...box.scoringPlays.slice(0, 4), ...box.scoringPlays.slice(-5)] : box.scoringPlays;
-    notes.push(`Scoring, in order${plays.length < box.scoringPlays.length ? ' (first four and last five scores)' : ''}, running score with ${school(me)} first: ${plays.map(p => `${quarter(p.quarter)} ${school(p.teamId)} ${p.description} (${p.score[usHome ? 1 : 0]}-${p.score[usHome ? 0 : 1]})`).join('; ')}.`.slice(0, SCORING_MAX));
+    // Each score carries its number in the game, so the writer can say which one a line is about and the stage can show it (lib/show/clips.ts).
+    notes.push(`Scoring, in order and numbered${plays.length < box.scoringPlays.length ? ' (first four and last five scores)' : ''}, running score with ${school(me)} first: ${plays.map(p => `#${box.scoringPlays.indexOf(p) + 1} ${quarter(p.quarter)} ${school(p.teamId)} ${p.description} (${p.score[usHome ? 1 : 0]}-${p.score[usHome ? 0 : 1]})`).join('; ')}.`.slice(0, SCORING_MAX));
   }
   const stats: ShowStat[] = [
     { label: school(me), value: String(us), note: us > opp ? 'Final · Win' : 'Final · Loss' },

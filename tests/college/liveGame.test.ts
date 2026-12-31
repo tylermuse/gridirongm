@@ -6,12 +6,15 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import rosterJson from '@/../apps/bs-college-football/src/lib/data/roster.json';
 import { createLeague, type RosterFile } from '@/../apps/bs-college-football/src/lib/league/createLeague';
 import { createLiveSession, liveGameSetup, type LiveSession, type LiveSetup } from '@/../apps/bs-college-football/src/lib/league/liveGame';
+import { collegePregameFacts, matchupRanks, weekScores } from '@/../apps/bs-college-football/src/lib/league/liveWeek';
 import { applyPatch } from '@/../apps/bs-college-football/src/lib/league/patch';
 import { rngFor } from '@/../apps/bs-college-football/src/lib/league/random';
 import { dressedRoster, simWeek } from '@/../apps/bs-college-football/src/lib/league/simWeek';
 import type { LeagueState } from '@/../apps/bs-college-football/src/lib/league/types';
 import type { PlayEvent } from '@bs/sport-football/sim/playByPlay';
 import type { PlayCallType } from '@bs/sport-football/sim/playCall';
+import { DEFENSIVE_LOOKS } from '@bs/sport-football/sim/defensiveLooks';
+import { generateTemplatedPregame } from '@bs/sport-football/sim/pregameShow';
 
 const roster = rosterJson as unknown as RosterFile;
 let league: LeagueState;
@@ -219,5 +222,169 @@ describe('the week sim recording a live game', () => {
     expect((mine(after)?.wins ?? 0) - (mine(league)?.wins ?? 0)).toBe(won ? 1 : 0);
     expect((mine(after)?.losses ?? 0) - (mine(league)?.losses ?? 0)).toBe(won ? 0 : 1);
     expect(liveGameSetup(after)?.game.id).not.toBe(setup.game.id);
+  });
+});
+
+describe('calling the defense, timeouts and simming ahead', () => {
+  it('stops before every opponent snap for a look, and plays it once one is given', () => {
+    const session = createLiveSession(setup, dice());
+    session.setCalling(true);
+    session.setCallingDefense(true);
+    const r = rngFor(11, 1, 1, 'defense');
+    let looks = 0, calls = 0;
+    const events: PlayEvent[] = [];
+    for (let guard = 0; guard < 4000 && !session.finished(); guard++) {
+      if (session.needsDefenseCall()) {
+        const s = session.coachState()!;
+        expect(s.possession).not.toBe(setup.userSide);
+        expect(s.offSet).toBeTruthy();
+        expect(session.next()).toBeNull();   // nothing happens without a look
+        const look = DEFENSIVE_LOOKS[Math.floor(r() * DEFENSIVE_LOOKS.length)];
+        const ev = session.next(undefined, look)!;
+        expect(ev.userDefCall).toBe(look);
+        events.push(ev);
+        looks++;
+      } else if (session.needsCall()) {
+        const s = session.coachState()!;
+        const call: PlayCallType = s.awaitingKickoffChoice ? 'regular_kick' : s.awaitingXpChoice ? 'extra_point'
+          : s.awaitingTwoPointCall ? 'run' : s.down === 4 ? (s.fieldPos >= 63 ? 'field_goal' : s.overtime ? 'pass_short' : 'punt') : 'run';
+        const ev = session.next(call);
+        if (ev) events.push(ev);
+        calls++;
+      } else {
+        const ev = session.next();
+        if (ev) events.push(ev);
+      }
+    }
+    expect(session.finished()).toBe(true);
+    expect(looks).toBeGreaterThan(30);
+    expect(calls).toBeGreaterThan(30);
+    expect(session.length()).toBe(events.length);
+    const out = session.outcome();
+    expect(out.homeScore).not.toBe(out.awayScore);
+    // Switched off, the engine calls the defense itself again.
+    const other = createLiveSession(setup, dice());
+    other.setCalling(true); other.setCallingDefense(true);
+    for (let i = 0; i < 400 && !other.needsDefenseCall(); i++) other.next(other.needsCall() ? (other.coachState()!.awaitingKickoffChoice ? 'regular_kick' : other.coachState()!.awaitingXpChoice ? 'extra_point' : 'punt') : undefined);
+    expect(other.needsDefenseCall()).toBe(true);
+    other.setCallingDefense(false);
+    expect(other.needsDefenseCall()).toBe(false);
+    expect(other.next()).not.toBeNull();
+  });
+
+  it('charges a timeout to the player\'s team between plays, and only then', () => {
+    const watched = createLiveSession(setup, dice());
+    for (let i = 0; i < 10; i++) watched.next();
+    expect(watched.timeout()).toEqual([]);   // no engine yet: nothing to charge
+
+    const session = createLiveSession(setup, dice());
+    session.setCalling(true);
+    session.setCallingDefense(true);
+    for (let i = 0; i < 400 && !session.needsDefenseCall(); i++) {
+      const s = session.coachState();
+      session.next(session.needsCall() ? (s!.awaitingKickoffChoice ? 'regular_kick' : s!.awaitingXpChoice ? 'extra_point' : s!.down === 4 ? 'punt' : 'run') : undefined);
+    }
+    const before = session.coachState()!;
+    const mine = (s: typeof before) => (setup.userSide === 'home' ? s.homeTimeouts : s.awayTimeouts);
+    const had = mine(before), count = session.length();
+    const made = session.timeout(0);
+    expect(made.length).toBeGreaterThan(0);
+    expect(made[0].description).toMatch(/timeout called/i);   // the engine writes a timeout as a no-gain line
+    expect(mine(session.coachState()!)).toBe(had - 1);
+    expect(session.length()).toBe(count + made.length);
+    expect(session.needsDefenseCall()).toBe(true);   // still the same snap to call
+    session.timeout(0); session.timeout(0);
+    expect(mine(session.coachState()!)).toBe(Math.max(0, had - 3));
+    if (had <= 3) expect(session.timeout(0)).toEqual([]);   // none left
+  });
+
+  it('sims to the end of the quarter, watched or coached, and the game carries on from there', () => {
+    const watched = createLiveSession(setup, dice());
+    for (let i = 0; i < 12; i++) watched.next();
+    const made = watched.simQuarter();
+    expect(made.length).toBeGreaterThan(5);
+    expect(made.slice(0, -1).every(e => e.quarter === 1)).toBe(true);
+    expect(made[made.length - 1].quarter).toBe(2);
+    expect(watched.peek()?.quarter).toBe(2);
+    // It is the same game the watched sim would have shown.
+    const all = createLiveSession(setup, dice()).drain();
+    expect(made.map(e => e.id)).toEqual(all.slice(12, 12 + made.length).map(e => e.id));
+    expect(watched.length()).toBe(all.length);
+
+    const session = createLiveSession(setup, dice());
+    session.setCalling(true);
+    for (let i = 0; i < 20; i++) session.next(session.needsCall() ? (session.coachState()!.awaitingKickoffChoice ? 'regular_kick' : 'run') : undefined);
+    expect(session.coaching()).toBe(true);
+    for (let q = session.coachState()!.quarter; q < 4; q++) {
+      const part = session.simQuarter();
+      expect(part.length).toBeGreaterThan(0);
+      expect(session.coachState()!.quarter).toBe(q + 1);
+      expect(session.peek()).toBeNull();
+    }
+    expect(session.finished()).toBe(false);
+    session.drain();
+    expect(session.finished()).toBe(true);
+    expect(session.outcome().homeScore).not.toBe(session.outcome().awayScore);
+  });
+});
+
+describe('around the live game', () => {
+  it('shows the scores the rest of the week will have, without touching the league', () => {
+    const frozen = JSON.stringify(league);
+    const started = Date.now();
+    const scores = weekScores(league, setup);
+    const took = Date.now() - started;
+    if (process.env.COLLEGE_LIVE_REPORT) console.info(`weekScores: ${scores.length} games in ${took} ms`);
+    expect(JSON.stringify(league)).toBe(frozen);
+    expect(scores.length).toBeGreaterThan(3);
+    expect(scores.length).toBeLessThanOrEqual(16);
+    expect(scores.some(s => s.id === setup.game.id)).toBe(false);
+    expect(weekScores(league, setup)).toEqual(scores);
+
+    // They are the scores the week sim records once the live game is in, whatever that game's result.
+    const session = createLiveSession(setup, dice());
+    for (let k = 0; k < 30; k++) session.next();
+    session.setCalling(true);
+    coachOut(session, 5);
+    const after = applyPatch(league, simWeek(league, undefined, session.outcome())!.patch);
+    for (const s of scores) {
+      const g = after.games.find(x => x.id === s.id)!;
+      expect(g.played).toBe(true);
+      expect([s.home.byQuarter[3], s.away.byQuarter[3]], s.id).toEqual([g.homeScore, g.awayScore]);
+      for (const side of [s.home, s.away]) {
+        expect(side.byQuarter).toHaveLength(4);
+        for (let i = 1; i < 4; i++) expect(side.byQuarter[i]).toBeGreaterThanOrEqual(side.byQuarter[i - 1]);
+      }
+    }
+    // The user's conference comes first.
+    const firstOther = scores.findIndex(s => !s.highlight);
+    if (firstOther >= 0) expect(scores.slice(firstOther).every(s => !s.highlight)).toBe(true);
+  });
+
+  it('has a pregame show and, once both teams have played, where they rank', () => {
+    const show = generateTemplatedPregame(collegePregameFacts(league, setup));
+    expect(show.headline.length).toBeGreaterThan(10);
+    expect(show.exchanges.length).toBeGreaterThan(3);
+    const text = JSON.stringify(show);
+    expect(text).toContain(setup.homeProgram.school);
+    expect(text).toContain(setup.awayProgram.school);
+    expect(text).not.toMatch(/undefined|NaN|\bnull\b/);
+    expect(text).not.toMatch(/the league/i);
+
+    // Before either team has played there is nothing to rank; a few weeks in there is.
+    let later = league;
+    for (let i = 0; i < 3; i++) { const r = simWeek(later); if (r) later = applyPatch(later, r.patch); }
+    const laterSetup = liveGameSetup(later);
+    if (laterSetup) {
+      const ranks = matchupRanks(later, laterSetup);
+      if (ranks) {
+        expect(ranks.rows).toHaveLength(4);
+        expect(ranks.teamCount).toBeGreaterThan(100);
+        for (const row of ranks.rows) for (const side of [row.away, row.home]) {
+          expect(side.rank).toBeGreaterThanOrEqual(1);
+          expect(side.rank).toBeLessThanOrEqual(ranks.teamCount);
+        }
+      }
+    }
   });
 });
