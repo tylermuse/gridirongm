@@ -211,6 +211,7 @@ export default async function TeamRosterPage({ params }: Props) {
           <Link href="/rosters/2026" className="text-sm px-3 py-1.5 rounded-full font-semibold text-[var(--accent)]">All 30 teams →</Link>
           <Link href={`/trade-machine/${t.slug}`} className="text-sm px-3 py-1.5 rounded-full font-semibold text-[var(--accent)]">{t.name} trade machine →</Link>
           <Link href={`/predictions/${t.slug}`} className="text-sm px-3 py-1.5 rounded-full font-semibold text-[var(--accent)]">{t.name} playoff odds →</Link>
+          <Link href={`/mock-draft/2027/${t.slug}`} className="text-sm px-3 py-1.5 rounded-full font-semibold text-[var(--accent)]">{t.name} 2027 mock draft →</Link>
         </div>
       </section>
     </ContentFrame>
