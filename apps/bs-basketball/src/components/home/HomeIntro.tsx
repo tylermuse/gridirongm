@@ -26,6 +26,8 @@ const FEATURES: [string, string][] = [
 
 const TOOLS: [string, string, string][] = [
   ['/trade-machine', 'NBA trade machine', 'Build a trade with real 2026-27 contracts and picks. It checks salary matching and the aprons, then gives an AI verdict.'],
+  ['/mock-draft', '2027 NBA mock draft simulator', 'Draft for any team over two rounds: the new 16-team lottery, real traded picks and a board of real 2027 prospects.'],
+  ['/mock-draft/2027', '2027 NBA mock draft', 'The projected first round with a reason for every pick, lottery odds for all 16 teams and a big board.'],
   ['/predictions', 'NBA playoff & title odds', 'Simulated play-in, playoff and championship odds for every team, updated through the season.'],
   ['/rosters/2026', '2026-27 NBA team rosters', 'Every team’s roster, payroll and ratings, with the deepest rotations, youngest rosters and most cap flexibility.'],
   ['/rosters/2026/players', '2026-27 NBA player ratings', 'Every player ranked by position, with a page for each: full ratings, contract, injury status and trade options.'],

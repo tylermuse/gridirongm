@@ -85,6 +85,7 @@ const CONTENT_NAV = [
   { label: 'Player Tiers', href: '/player-tiers' },
   { label: 'Playoff Odds', href: '/predictions' },
   { label: 'Trade Machine', href: '/trade-machine' },
+  { label: 'Mock Draft', href: '/mock-draft' },
   { label: 'Blog', href: '/blog' },
   { label: 'Compare', href: '/vs/basketball-gm' },
 ];
@@ -106,6 +107,8 @@ const CONTENT_FOOTER = [
       { label: 'Player Ratings', href: '/rosters/2026/players' },
       { label: 'Playoff Odds', href: '/predictions' },
       { label: 'NBA Trade Machine', href: '/trade-machine' },
+      { label: 'Mock Draft Simulator', href: '/mock-draft' },
+      { label: '2027 NBA Mock Draft', href: '/mock-draft/2027' },
     ],
   },
   {
