@@ -69,13 +69,15 @@ Use only the facts, names and numbers in the notes. Never claim a "first", a rec
 OUTPUT
 One JSON object per spoken line, each on its own single line, nothing else (no array, no prose). The show starts playing while you write, so write the lines in order:
 {"t":<topic number, from 1>,"speaker":"marcus"|"tony","text":"..."}
+A line in the game topic that is about one score also carries that score's number: {"t":1,"speaker":"tony","text":"...","play":4}
 - Cover every topic in the notes, in order; "t" is its position in the notes (the first topic is 1).
 - The first topic comes right after Marcus's welcome and his one-line hook (already recorded): get straight into it, no greeting, no restating the record.
 - A topic marked "depth":"deep" is the game the program just played. Its first line tees the game up before any analysis: who they played, where, and what kind of game it actually was, judged from the final margin and the scoring in the notes (a blowout, a comfortable win, one that got away late, a comeback, one that went down to the wire). Only call it a thriller or "down to the wire" when the final margin was eight points or fewer or it went to overtime. Then walk through how it was won or lost and put the real stat lines in the hosts' mouths, said the way people say them ("three touchdowns", "a hundred and twelve on the ground"). 4 to 5 lines.
+- PLAYS, in that game topic: the notes list the scoring with a number on each score (#1, #2, ...). The show cuts to a replay of a score while a host talks about it, so after the tee-up line, build the walk-through around the scores that decided the game: two or three lines that are each about ONE score (who made it, how, what it did to the game), in the order they happened, touchdowns before field goals. Each of those lines must carry "play":<that score's number>. A line about the game in general, or about several scores at once, carries no play. The topic's first line never does.
 - Other topics: 3 to 4 lines. A topic with little to say can be two lines.
 - These counts are hard limits: lines past them are cut, so land each topic inside them.`;
 
-export interface WrittenLine { topic: number; speaker: Host; text: string }
+export interface WrittenLine { topic: number; speaker: Host; text: string; /** The score (its number in the game) this line is about; the game topic only. */ play?: number }
 
 export function writerUserMessage(e: EpisodeInput): string {
   const notes = e.topics.map(t => ({ headline: t.headline, ...(t.deep ? { depth: 'deep' } : {}), notes: t.notes }));
@@ -93,7 +95,7 @@ export function lineReader(e: EpisodeInput, onLine: (line: WrittenLine) => void)
   return raw => {
     const start = raw.indexOf('{'), end = raw.lastIndexOf('}');
     if (start < 0 || end <= start) return false;
-    let l: { t?: unknown; speaker?: unknown; text?: unknown };
+    let l: { t?: unknown; speaker?: unknown; text?: unknown; play?: unknown };
     try { l = JSON.parse(raw.slice(start, end + 1)); } catch { return false; }
     const topic = typeof l.t === 'number' && Number.isInteger(l.t) ? l.t - 1 : -1;
     if (topic < current || topic >= e.topics.length) return false;
@@ -101,9 +103,11 @@ export function lineReader(e: EpisodeInput, onLine: (line: WrittenLine) => void)
     const text = typeof l.text === 'string' ? l.text.replace(/\s+/g, ' ').trim().slice(0, LINE_MAX) : '';
     if (!text) return false;
     if (counts[topic] >= (e.topics[topic].deep ? MAX_LINES.deep : MAX_LINES.topic)) return false;
+    // A play is kept only where the stage can use it: in the game topic, after its tee-up line.
+    const play = e.topics[topic].deep && counts[topic] > 0 && typeof l.play === 'number' && Number.isInteger(l.play) && l.play >= 1 && l.play <= 99 ? l.play : undefined;
     counts[topic]++;
     current = topic;
-    onLine({ topic, speaker: l.speaker, text });
+    onLine({ topic, speaker: l.speaker, text, ...(play ? { play } : {}) });
     return true;
   };
 }
