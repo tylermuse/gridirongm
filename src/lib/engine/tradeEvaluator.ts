@@ -16,6 +16,7 @@
 import type { DraftPick, LeagueSettings, LeagueState, Player, Team } from '@/types';
 import { DEFAULT_LEAGUE_SETTINGS, type Position } from '@/types';
 import { isDraftPickSpent, type DraftPickContext } from './draftPicks';
+import { salaryOnBooks } from './roster';
 import { basePlayerTradeValue, draftPickPointValue, needMultiplierFromShare, positionalStrength } from './tradeValue';
 
 // ---------------------------------------------------------------------------
@@ -256,10 +257,7 @@ export function evaluateTradeOffer(
   }
 
   // Cap check (skipped in God Mode force)
-  const offeredSalaryTotal = offer.sendPlayerIds.reduce((sum, id) => {
-    const p = state.players.find(pl => pl.id === id);
-    return sum + (p ? p.contract.salary : 0);
-  }, 0);
+  const offeredSalaryTotal = salaryOnBooks(userTeam, state.players, offer.sendPlayerIds);
   const receivedSalaryTotal = offer.receivePlayerIds.reduce((sum, id) => {
     const p = state.players.find(pl => pl.id === id);
     return sum + (p ? p.contract.salary : 0);
@@ -419,8 +417,8 @@ export function suggestCounter(state: TradeEvalState, ask: TradeAsk): CounterPac
   // (preferring one whose salary covers the whole gap), at most three of them.
   const salaryOf = new Map(state.players.map(p => [p.id, p.contract.salary]));
   const salaryGap = (pkg: CounterPackage): number => {
-    const sum = (ids: string[]) => ids.reduce((s, id) => s + (salaryOf.get(id) ?? 0), 0);
-    const net = sum(ask.receivePlayerIds) - sum(baseP) - sum(pkg.sendPlayerIds);
+    const incoming = ask.receivePlayerIds.reduce((s, id) => s + (salaryOf.get(id) ?? 0), 0);
+    const net = incoming - salaryOnBooks(userTeam, state.players, [...baseP, ...pkg.sendPlayerIds]);
     if (userTeam.totalPayroll > userTeam.salaryCap) return net;
     return userTeam.totalPayroll + net - userTeam.salaryCap;
   };
@@ -429,8 +427,9 @@ export function suggestCounter(state: TradeEvalState, ask: TradeAsk): CounterPac
     for (let added = 0; added < 3; added++) {
       const gap = salaryGap(out);
       if (gap <= 0) break;
+      // Only active players shed payroll; an IR or practice-squad salary helps nothing.
       const pool = players
-        .filter(p => !out.sendPlayerIds.includes(p.id) && (salaryOf.get(p.id) ?? 0) > 0)
+        .filter(p => !out.sendPlayerIds.includes(p.id) && userTeam.roster.includes(p.id) && (salaryOf.get(p.id) ?? 0) > 0)
         .sort((a, b) => a.value - b.value);
       const next = pool.find(p => (salaryOf.get(p.id) ?? 0) >= gap)
         ?? [...pool].sort((a, b) => (salaryOf.get(b.id) ?? 0) - (salaryOf.get(a.id) ?? 0))[0];

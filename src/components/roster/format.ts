@@ -142,7 +142,7 @@ export function money(v: number): string {
 /** What releasePlayer does to the books: the same functions it uses, so a restructured deal shows its real dead cap. */
 export function cutCost(p: Player): { save: number; dead: number } {
   return {
-    save: Math.max(0, calculateCapSavingsV2(p.contract)),
+    save: p.onIR ? 0 : Math.max(0, calculateCapSavingsV2(p.contract)), // IR already took his salary off
     dead: Math.round(calculateDeadCapV2(p.contract) * 10) / 10,
   };
 }

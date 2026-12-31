@@ -1,6 +1,7 @@
 'use client';
 
 import { NOTABLE_MIN_OVR } from '@/lib/engine/tradeRequests';
+import { salaryOnBooks } from '@/lib/engine/roster';
 import { useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -2500,10 +2501,7 @@ function TradesPage() {
                       })()}
                       {/* Live cap impact */}
                       {(() => {
-                        const outSalary = offeredPlayerIds.reduce((sum, id) => {
-                          const p = players.find(pl => pl.id === id);
-                          return sum + (p ? p.contract.salary : 0);
-                        }, 0);
+                        const outSalary = userTeamObj ? salaryOnBooks(userTeamObj, players, offeredPlayerIds) : 0;
                         const inSalary = receivedPlayerIds.reduce((sum, id) => {
                           const p = players.find(pl => pl.id === id);
                           return sum + (p ? p.contract.salary : 0);

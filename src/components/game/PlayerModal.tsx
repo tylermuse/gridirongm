@@ -447,8 +447,13 @@ export function PlayerModal({ playerId, onClose }: PlayerModalProps) {
                   </div>
                 )}
                 {player.contract.salary > 0 && !isPendingResign({ phase, resigningPlayers }, player.id) && (() => {
+                  // On the practice squad or IR his salary is already off the cap, so a release frees nothing.
+                  const team = teams.find(t => t.id === player.teamId);
+                  if (team?.practiceSquad?.includes(player.id)) {
+                    return <div className="text-xs text-[var(--text-sec)] mt-1">Practice squad: off your cap, no dead cap</div>;
+                  }
                   const deadCap = calculateDeadCap(player.contract);
-                  const savings = calculateCapSavings(player.contract);
+                  const savings = player.onIR ? 0 : calculateCapSavings(player.contract);
                   return deadCap > 0 ? (
                     <div className="text-xs mt-1 space-y-0.5">
                       <div className="text-red-600">Dead cap: ${deadCap}M</div>
@@ -458,7 +463,7 @@ export function PlayerModal({ playerId, onClose }: PlayerModalProps) {
                     </div>
                   ) : (
                     <div className="text-xs text-green-600 mt-1">
-                      Saves ${player.contract.salary}M/yr cap space
+                      {player.onIR ? 'On IR: salary already off your cap' : `Saves $${player.contract.salary}M/yr cap space`}
                     </div>
                   );
                 })()}

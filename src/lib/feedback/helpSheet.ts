@@ -68,7 +68,7 @@ SIMMING AND ADVANCING
 
 INJURIES
 - Roster, "Injuries" shows the injury report with weeks left. The Dashboard also has an "Injury Report" card.
-- "Place on IR" appears for players with 4 or more weeks left. It frees his roster spot and takes his salary off your payroll. "Activate" needs him to have spent at least 3 weeks on IR and be within 2 weeks of healthy, and needs an open spot on the 53.
+- "Place on IR" appears for players with 4 or more weeks left. It frees his roster spot and takes his salary off your cap; cutting him frees no more. "Activate" needs at least 3 weeks on IR, 2 weeks or less left on the injury, and an open spot on the 53.
 - A player with 3 or fewer weeks left can play hurt: click him on the Roster, "Play through" ("Rest him" stops it). Lower rating, and a chance of re-injury.
 - If the first quarterback on your depth chart is injured and not playing through it, the live game page shows a red "OUT" notice naming him and the quarterback who starts instead.
 
