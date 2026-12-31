@@ -17,6 +17,7 @@ import {
 import { LiveSim3D, useSim3DMode } from '@bs/sport-football/components/LiveSim3D';
 import { PlayCallMenu, type PlayCallType } from '@bs/sport-football/components/PlayCallMenu';
 import { ScoreBug } from '@bs/sport-football/components/ScoreBug';
+import { teamColorStyle } from '@bs/sport-football/components/teamColorStyle';
 import { EMPTY_BOOTH_RECORD, judgeFollow, type BoothFollow, type BoothHost, type BoothRecord, type BoothTake } from '@bs/sport-football/sim/boothAdvice';
 import type { DefensiveLook } from '@bs/sport-football/sim/defensiveLooks';
 import type { LiveEngineState } from '@bs/sport-football/sim/liveCoachEngine';
@@ -519,12 +520,12 @@ export function LiveGame({ setup, seed, league }: { setup: LiveSetup; seed: numb
               <div className="flex items-center justify-center gap-6">
                 <div className="text-center">
                   <div className="text-xs text-[var(--text-sec)]">{awayAbbr}</div>
-                  <div className="text-3xl font-black team-color-text" style={{ color: awayColor }}>{liveAwayScore}</div>
+                  <div className="text-3xl font-black team-color-text" style={teamColorStyle(awayColor)}>{liveAwayScore}</div>
                 </div>
                 <div className="text-[var(--text-sec)] text-xl">–</div>
                 <div className="text-center">
                   <div className="text-xs text-[var(--text-sec)]">{homeAbbr}</div>
-                  <div className="text-3xl font-black team-color-text" style={{ color: homeColor }}>{liveHomeScore}</div>
+                  <div className="text-3xl font-black team-color-text" style={teamColorStyle(homeColor)}>{liveHomeScore}</div>
                 </div>
               </div>
               <span className={`inline-flex items-center font-semibold rounded-full px-3 py-1 text-sm ${won ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600'}`}>

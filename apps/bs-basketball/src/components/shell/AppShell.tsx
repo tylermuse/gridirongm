@@ -645,8 +645,11 @@ function bannerText(league: League, userTeam: BasketballTeam | null, compact = f
     if (!userTeam) return `${draft.season} Offseason`;
     const expiring = userExpiringCount(league, draft.season);
     const room = capRoom(league, userTeam.id);
-    if (expiring > 0) return `${expiring} player${expiring === 1 ? '' : 's'} to re-sign · ${money(room)} cap space`;
-    return `${league.freeAgentIds.length} free agents available · ${room >= 0 ? `${money(room)} cap space` : `${money(-room)} over the cap`}`;
+    // capRoom prices the upcoming season; say which when it isn't the current one.
+    const year = draft.season !== league.currentSeason ? `${draft.season} ` : '';
+    const roomText = room >= 0 ? `${money(room)} ${year}cap space` : `${money(-room)} over the ${year}cap`;
+    if (expiring > 0) return `${expiring} player${expiring === 1 ? '' : 's'} to re-sign · ${roomText}`;
+    return `${league.freeAgentIds.length} free agents available · ${roomText}`;
   }
 
   const bracket = getBracket(league);

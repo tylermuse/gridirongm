@@ -17,6 +17,7 @@ import { calculateDeadCap, calculateCapSavings, getCapHit, getUnamortizedBonus, 
 import { getSubPosition, deriveSubPosition } from '@/types';
 import { OFFENSE_SLOTS, defenseSlots as formationDefenseSlots, fillSlots, atDepthPositions, depthPositions, type AtDepthPosition, type LineupSlot } from '@/lib/engine/lineup';
 import { depthCandidates } from '@/lib/engine/depthChart';
+import { depthRoles, DEPTH_LABELS } from '@/lib/engine/depthRoles';
 import { ChangePositionDialog } from '@/components/game/ChangePositionDialog';
 import { Modal } from '@/components/ui/Modal';
 import type { Player, Position, SubPosition, ContractYear } from '@/types';
@@ -43,7 +44,6 @@ function ratingBg(val: number): string {
   return 'bg-red-50';
 }
 
-const DEPTH_LABELS = ['Starter', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
 
 type SortKey = 'name' | 'pos' | 'age' | 'ovr' | 'pot' | 'contract' | 'gp' | 'stat1' | 'stat2';
 
@@ -206,6 +206,14 @@ export default function RosterPage() {
   // showing), which made Cut a dead button there.
   const [psCutArmedId, setPsCutArmedId] = useState<string | null>(null);
   const [psMessage, setPsMessage] = useState<string | null>(null);
+  // A refused Promote / Demote answers under the button that was pressed. `n`
+  // counts the tries so pressing again replays the nudge instead of doing nothing.
+  const [psRefused, setPsRefused] = useState<{ id: string; text: string; n: number } | null>(null);
+  const reportPsMove = (p: Player, err: string, done: string) => {
+    setPsCutArmedId(null);
+    setPsRefused(prev => (err ? { id: p.id, text: err, n: prev?.id === p.id ? prev.n + 1 : 1 } : null));
+    setPsMessage(err ? null : `${p.firstName} ${p.lastName} ${done}`);
+  };
   useEffect(() => {
     if (!psCutArmedId) return;
     const t = setTimeout(() => setPsCutArmedId(null), 5000);
@@ -298,21 +306,6 @@ export default function RosterPage() {
   const depthRoster: AtDepthPosition<Player>[] = atDepthPositions(viewingTeam, roster);
   const playsAt = (player: Player): Position => depthPosOf.get(player.id) ?? player.position;
 
-  // Depth position for each player
-  function getDepthLabel(player: Player): string {
-    const dc = viewingTeam?.depthChart[playsAt(player)];
-    if (!dc) return '';
-    const idx = dc.indexOf(player.id);
-    return idx >= 0 ? (DEPTH_LABELS[idx] ?? `${idx + 1}th`) : '';
-  }
-
-  function getDepthIndex(player: Player): number {
-    const dc = viewingTeam?.depthChart[playsAt(player)];
-    if (!dc) return 999;
-    const idx = dc.indexOf(player.id);
-    return idx >= 0 ? idx : 999;
-  }
-
   // Sort helpers
   function handleSort(key: SortKey) {
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc');
@@ -402,6 +395,10 @@ export default function RosterPage() {
     }
     return posPlayers.sort((a, b) => b.ratings.overall - a.ratings.overall);
   }
+
+  // Starter or backup, and which lineup spot (LDE, WR2, …), for the Role column,
+  // the expiring-starter warnings and the depth-chart tiles alike.
+  const roleById = depthRoles(getDepthGroup, viewingTeam?.baseFormation);
 
   // ─── Depth-chart sub-position grouping (§1.2 — bryangrove 5/29) ──────────
   // OL/DL/LB/S carry a meaningful detailed breakdown; the depth chart splits
@@ -616,30 +613,13 @@ export default function RosterPage() {
     );
   };
 
-  // Which lineup spot each starter fills (LDE, WR2, …), from the same lineup.ts
-  // helper the Starting Lineup card and the game engines use, so a tile marked
-  // as a starter is a player who actually starts. K and P have no formation
-  // slot; the first one kicks.
-  const starterSlotById = new Map<string, string>();
-  if (viewMode === 'depth') {
-    const lineupSlots = [...OFFENSE_SLOTS, ...formationDefenseSlots(viewingTeam?.baseFormation ?? '4-3')];
-    for (const pos of new Set(lineupSlots.map(sl => sl.pos))) {
-      const posSlots = lineupSlots.filter(sl => sl.pos === pos);
-      fillSlots(getDepthGroup(pos), posSlots).forEach((p, i) => { if (p) starterSlotById.set(p.id, posSlots[i].label); });
-    }
-    for (const pos of ['K', 'P'] as Position[]) {
-      const first = getDepthGroup(pos)[0];
-      if (first) starterSlotById.set(first.id, pos);
-    }
-  }
-
   // One depth-chart row: its starters (each labelled with the lineup spot he
   // fills), a divider, then the backups in order. Display only: tiles keep
   // their row-local index, so drag and ▲▼ reorder exactly as before.
   const renderDepthRow = (pos: Position, subPos: SubPosition | null, rowPlayers: Player[]) => {
     const indexed = rowPlayers.map((player, idx) => ({ player, idx }));
-    const starters = indexed.filter(e => starterSlotById.has(e.player.id));
-    const backups = indexed.filter(e => !starterSlotById.has(e.player.id));
+    const starters = indexed.filter(e => roleById.get(e.player.id)?.starter);
+    const backups = indexed.filter(e => !roleById.get(e.player.id)?.starter);
     const grid = 'grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2';
     const caption = 'text-[9px] font-bold uppercase tracking-wider text-[var(--text-sec)]';
     return (
@@ -648,7 +628,7 @@ export default function RosterPage() {
           <>
             <div className={caption}>{starters.length === 1 ? 'Starter' : 'Starters'}</div>
             <div className={grid}>
-              {starters.map(e => renderDepthTile(pos, subPos, rowPlayers, e.player, e.idx, starterSlotById.get(e.player.id)))}
+              {starters.map(e => renderDepthTile(pos, subPos, rowPlayers, e.player, e.idx, roleById.get(e.player.id)?.slot ?? undefined))}
             </div>
           </>
         )}
@@ -909,7 +889,7 @@ export default function RosterPage() {
             {/* Mobile card view */}
             <div className="hidden space-y-1.5">
               {sortedRoster.map((p, idx) => {
-                const depthLabel = getDepthLabel(p);
+                const depthLabel = roleById.get(p.id)?.label ?? '';
                 const prevPos = idx > 0 ? sortedRoster[idx - 1].position : null;
                 const showSeparator = prevPos && prevPos !== p.position && sortKey === 'pos';
                 const posGroupLabel: Record<string, string> = { QB: 'Offense', DL: 'Defense', K: 'Special Teams' };
@@ -981,8 +961,8 @@ export default function RosterPage() {
                 </thead>
                 <tbody>
                   {sortedRoster.map((p, idx) => {
-                    const isStarter = getDepthIndex(p) === 0;
-                    const depthLabel = getDepthLabel(p);
+                    const isStarter = roleById.get(p.id)?.starter ?? false;
+                    const depthLabel = roleById.get(p.id)?.label ?? '';
                     const [stat1, stat2] = filterPos !== 'ALL' ? getStatValues(p) : [getGenericStat(p), ''];
                     const deadCap = calculateDeadCap(p.contract);
                     const capSav = calculateCapSavings(p.contract);
@@ -1185,7 +1165,7 @@ export default function RosterPage() {
                             const mood = p.mood ?? 70;
                             const label = mood >= 85 ? 'Thrilled' : mood >= 75 ? 'Happy' : mood >= 60 ? 'Content' : mood >= 45 ? 'Unhappy' : 'Angry';
                             const color = mood >= 85 ? 'text-green-600 bg-green-50' : mood >= 75 ? 'text-blue-600 bg-blue-50' : mood >= 60 ? 'text-gray-600 bg-gray-100' : mood >= 45 ? 'text-orange-600 bg-orange-50' : 'text-red-600 bg-red-50';
-                            const depthIdx = getDepthIndex(p);
+                            const depthIdx = roleById.get(p.id)?.rank ?? 999;
                             const reason = getMoodReason(p, viewingTeam, depthIdx);
                             const tradeReq = tradeRequestBadge(p, season);
                             return (
@@ -1562,6 +1542,10 @@ export default function RosterPage() {
                     </p>
                   ) : null;
                 })()}
+                {/* A stale entry clears itself, so his row isn't there to answer in. */}
+                {psRefused && !psPlayersFull.some(p => p.id === psRefused.id) && !sortedEligible.some(p => p.id === psRefused.id) && (
+                  <p role="alert" className="text-xs font-semibold text-red-600 mb-2">{psRefused.text}</p>
+                )}
                 {psMessage && !psCutArmedId && (
                   <p role="status" className="text-xs font-semibold text-[var(--text)] mb-2">{psMessage}</p>
                 )}
@@ -1597,13 +1581,11 @@ export default function RosterPage() {
                             <td className="py-2 text-center">
                               {activeTeamId === userTeamId && (
                                 <div className="flex items-center justify-center gap-1.5">
-                                  <Button size="sm" variant="secondary" onClick={() => {
-                                    setPsCutArmedId(null);
-                                    setPsMessage(promoteFromPracticeSquad(p.id) || null);
-                                  }}>
+                                  <Button size="sm" variant="secondary" onClick={() => reportPsMove(p, promoteFromPracticeSquad(p.id), 'was promoted to the active roster.')}>
                                     Promote
                                   </Button>
                                   <Button size="sm" variant="danger" className="whitespace-nowrap" onClick={() => {
+                                    setPsRefused(null);
                                     if (psCutArmedId !== p.id) {
                                       setPsMessage(null);
                                       setPsCutArmedId(p.id);
@@ -1616,6 +1598,9 @@ export default function RosterPage() {
                                     {psCutArmedId === p.id ? 'Confirm' : 'Cut'}
                                   </Button>
                                 </div>
+                              )}
+                              {psRefused?.id === p.id && (
+                                <p key={psRefused.n} role="alert" className="mt-1 text-xs font-semibold text-red-600 animate-nudge">{psRefused.text}</p>
                               )}
                             </td>
                           </tr>
@@ -1662,12 +1647,12 @@ export default function RosterPage() {
                             <td className="py-2 text-center">{p.experience}</td>
                             <td className="py-2 text-center">{contractSalaryLabel(p.contract)}</td>
                             <td className="py-2 text-center">
-                              <Button size="sm" variant="secondary" onClick={() => {
-                                setPsCutArmedId(null);
-                                setPsMessage(demoteToPracticeSquad(p.id) || null);
-                              }}>
+                              <Button size="sm" variant="secondary" onClick={() => reportPsMove(p, demoteToPracticeSquad(p.id), 'was moved to the practice squad.')}>
                                 Demote to PS
                               </Button>
+                              {psRefused?.id === p.id && (
+                                <p key={psRefused.n} role="alert" className="mt-1 text-xs font-semibold text-red-600 animate-nudge">{psRefused.text}</p>
+                              )}
                             </td>
                           </tr>
                         ))}

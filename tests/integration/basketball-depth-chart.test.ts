@@ -1,7 +1,7 @@
 /**
  * Depth chart + roster roles (#21): each position lists its players starter-first
  * then by OVR, with a health read; roles tag the 5 starters, a rotation tier, and
- * reserves (young reserves → two-way).
+ * reserves.
  */
 import { describe, it, expect } from 'vitest';
 import { createNewBasketballLeague } from '@/../apps/bs-basketball/src/lib/league/createLeague';
@@ -41,6 +41,8 @@ describe('depth chart', () => {
     const roles = rosterRoles(roster, starters);
     const tagged = [...roles.entries()].filter(([, r]) => r === 'starter').map(([id]) => id).sort();
     expect(tagged).toEqual(starters.filter(Boolean).sort());
+    // Two-way contracts aren't in the game, so no one may be tagged as one.
+    for (const r of roles.values()) expect(['starter', 'rotation', 'reserve']).toContain(r);
     // Every roster player has a role.
     for (const p of roster) expect(roles.has(p.id)).toBe(true);
   });
