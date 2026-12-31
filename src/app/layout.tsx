@@ -19,8 +19,26 @@ const barlowCondensed = Barlow_Condensed({
 });
 
 export const metadata: Metadata = {
+  // Makes the share image's address absolute on the live host (previews and
+  // crawlers need a full URL). Pages write their canonical URLs out in full.
+  metadataBase: new URL('https://bs-football.com'),
   title: 'BS Football',
   description: 'Build your dynasty. Run the franchise.',
+  // Link-preview defaults, for pages that set no `openGraph` or `twitter` of
+  // their own. The picture is app/opengraph-image.tsx, which Next adds to these
+  // two objects only; a page that sets its own must pass SHARE_IMAGE
+  // (lib/content/shareImage.ts). No `url` here, or every page that inherits
+  // this would name the homepage as its address.
+  openGraph: {
+    title: 'BS Football: Free Football GM Simulator',
+    description: 'Free football GM simulator in your browser. Build your dynasty. Run the franchise.',
+    siteName: 'BS Football',
+    type: 'website',
+  },
+  // The card type only. Next fills a missing twitter title, description and
+  // picture from the page's `openGraph`; a title here would instead be
+  // inherited by every page that sets `openGraph` alone and replace its own.
+  twitter: { card: 'summary_large_image' },
   manifest: '/manifest.json',
   verification: {
     google: 'uF0bXo1i4U5gvcZAu6_dmeAl-RzfWExVckUr99OGR-A',

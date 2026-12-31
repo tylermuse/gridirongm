@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { APP_NAME } from '@/lib/config';
+import { JsonLd, breadcrumbJsonLd } from '@/components/content/ContentBits';
+import { APP_NAME, SHARE_IMAGE, siteUrl } from '@/lib/config';
 import { PROGRAMS } from '@/lib/data/programs';
 import { PROGRAM_COUNT, money, programPage } from '@/lib/content/programPages';
 
@@ -12,10 +13,14 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const page = programPage((await params).id);
   if (!page) return {};
   const { program } = page;
+  const title = `Coach ${program.school} ${program.nickname} football`;
+  const description = `Take over ${program.school} in ${APP_NAME}: recruit, work the transfer portal and chase a playoff in the ${program.conference}. Free in your browser.`;
   return {
-    title: `Coach ${program.school} ${program.nickname} football`,
-    description: `Take over ${program.school} in ${APP_NAME}: recruit, work the transfer portal and chase a playoff in the ${program.conference}. Free in your browser.`,
+    title,
+    description,
     alternates: { canonical: `/programs/${program.id}` },
+    openGraph: { title, description, url: `/programs/${program.id}`, siteName: APP_NAME, type: 'website', images: [SHARE_IMAGE] },
+    twitter: { card: 'summary_large_image', title, description, images: [SHARE_IMAGE] },
   };
 }
 
@@ -26,8 +31,25 @@ export default async function ProgramPage({ params }: { params: Promise<{ id: st
   const page = programPage((await params).id);
   if (!page) notFound();
   const { program } = page;
+  const url = siteUrl(`/programs/${program.id}`);
   return (
     <main className="mx-auto max-w-3xl px-4 pb-28 pt-8">
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          name: `Coach ${program.school} ${program.nickname} football`,
+          url,
+          isPartOf: { '@type': 'VideoGame', name: APP_NAME, url: siteUrl('/') },
+          about: {
+            '@type': 'SportsTeam',
+            name: `${program.school} ${program.nickname}`,
+            sport: 'American football',
+            memberOf: { '@type': 'SportsOrganization', name: program.conference },
+          },
+        }}
+      />
+      <JsonLd data={breadcrumbJsonLd([{ label: 'Home', url: siteUrl('/') }, { label: 'Programs', url: siteUrl('/programs') }, { label: program.school, url }])} />
       <p className="text-sm"><Link href="/programs" className="font-semibold hover:underline" style={{ color: 'var(--accent)' }}>All programs</Link></p>
       <div className="mt-3 flex items-center gap-4">
         <span aria-hidden className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold text-white" style={{ background: program.primaryColor }}>{program.abbreviation}</span>
@@ -79,6 +101,15 @@ export default async function ProgramPage({ params }: { params: Promise<{ id: st
       <h2 className="mb-2 mt-8 text-lg font-extrabold">Also in the {program.conference}</h2>
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
         {page.conferenceMates.map(p => <li key={p.id}><Link href={`/programs/${p.id}`} className="font-semibold hover:underline">{p.school}</Link></li>)}
+      </ul>
+
+      <h2 className="mb-2 mt-8 text-lg font-extrabold">How the job works</h2>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        <li><Link href="/blog/your-first-season" className="font-semibold hover:underline">Your first season</Link></li>
+        <li><Link href="/blog/how-recruiting-works" className="font-semibold hover:underline">How recruiting works</Link></li>
+        <li><Link href="/blog/how-the-transfer-portal-works" className="font-semibold hover:underline">The transfer portal</Link></li>
+        <li><Link href="/blog/nil-money-explained" className="font-semibold hover:underline">NIL money</Link></li>
+        <li><Link href="/blog/keeping-your-job" className="font-semibold hover:underline">Expectations and job security</Link></li>
       </ul>
     </main>
   );

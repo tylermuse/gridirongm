@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { APP_NAME } from '@/lib/config';
+import { JsonLd } from '@/components/content/ContentBits';
+import { APP_NAME, siteUrl } from '@/lib/config';
 import { POSTS } from '@/lib/content/posts';
 
 export const metadata: Metadata = {
@@ -12,6 +13,15 @@ export const metadata: Metadata = {
 export default function BlogPage() {
   return (
     <main className="mx-auto max-w-3xl px-4 pb-28 pt-8">
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'Blog',
+          name: `${APP_NAME}: how the game works`,
+          url: siteUrl('/blog'),
+          blogPost: POSTS.map(post => ({ '@type': 'BlogPosting', headline: post.title, url: siteUrl(`/blog/${post.slug}`), datePublished: post.date })),
+        }}
+      />
       <h1 className="text-3xl font-extrabold tracking-tight">How the game works</h1>
       <p className="mt-2 text-[var(--text-sec)]">Short guides to the parts of {APP_NAME} that reward a plan.</p>
       <ul className="mt-6 space-y-4">

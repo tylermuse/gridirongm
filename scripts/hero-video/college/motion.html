@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..900&display=block">
+<style>
+  html, body { margin: 0; background: #f5f7fb; }
+  #stage { position: relative; overflow: hidden; background: #f5f7fb;
+           font-family: "Inter Display", "Inter", system-ui, sans-serif; color: #0f172a; }
+  .wide #stage { width: 1280px; height: 720px; }
+  .square #stage { width: 720px; height: 720px; }
+  .glow { position: absolute; border-radius: 50%; filter: blur(70px); will-change: transform; }
+  .grid { position: absolute; inset: -40px;
+          background-image: linear-gradient(90deg, rgba(37,99,235,.06) 1px, transparent 1px);
+          background-size: 64px 64px; }
+  .el { position: absolute; left: 0; top: 0; transform-origin: 50% 50%; will-change: transform, opacity; opacity: 0; }
+  .card { border-radius: 14px; overflow: hidden;
+          box-shadow: 0 1px 2px rgba(15,23,42,.06), 0 12px 32px -8px rgba(15,23,42,.18), 0 32px 64px -24px rgba(37,99,235,.22); }
+  .card img { display: block; width: 100%; height: 100%; }
+  .h { font-weight: 800; letter-spacing: -0.035em; line-height: 1.02; }
+  .wide .h { font-size: 60px; }
+  .square .h { font-size: 50px; text-align: center; }
+  .h .w { display: inline-block; overflow: hidden; vertical-align: bottom; padding-bottom: .08em; margin-bottom: -.08em; }
+  .h .w > span { display: inline-block; will-change: transform; }
+  .h .blue { color: #2563eb; }
+  .kicker { font-family: "Inter", sans-serif; font-weight: 700; font-size: 15px; letter-spacing: .14em;
+            text-transform: uppercase; color: #2563eb; }
+  .square .kicker { text-align: center; }
+  .brand { font-weight: 900; letter-spacing: -0.03em; white-space: nowrap; }
+  .brand b { color: #2563eb; font-weight: 900; }
+  .pill { font-family: "Inter", sans-serif; font-weight: 600; font-size: 18px; color: #475569;
+          background: #fff; border: 1px solid #e2e8f0; border-radius: 999px; padding: 10px 20px;
+          box-shadow: 0 6px 20px -8px rgba(15,23,42,.18); white-space: nowrap; }
+  .ring { border-radius: 16px; border: 3px solid #2563eb; box-shadow: 0 0 0 6px rgba(37,99,235,.15); }
+  .tap { width: 44px; height: 44px; border-radius: 50%; background: rgba(37,99,235,.28); border: 2px solid rgba(37,99,235,.6); }
+</style></head>
+<body>
+<script src="assets/sizes.js"></script>
+<script src="shots.js"></script>
+<div id="stage">
+  <div class="grid" id="grid"></div>
+  <div class="glow" id="g1" style="width:620px;height:620px;background:#c7dbff;opacity:.7"></div>
+  <div class="glow" id="g2" style="width:520px;height:520px;background:#dbeafe;opacity:.9"></div>
+</div>
+<script>
+// BS College Football hero loop. Same scenes, timing and motion as ../motion.html (BS Football), with College screens:
+// Live Coach -> 3D sim -> transfer portal -> NIL money -> recruiting board -> end card.
+const MODE = new URLSearchParams(location.search).get('mode') || 'wide';
+document.documentElement.className = MODE;
+const W = MODE === 'wide' ? 1280 : 720, H = 720;
+const stage = document.getElementById('stage');
+const A = 'assets/';
+const SZ = window.SIZES;   // native sizes in CSS px (the PNGs are 3x)
+
+function mk(html, cls='el') { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; stage.appendChild(d); return d; }
+function card(name, scale, radius) {
+  const [w, h] = SZ[name];
+  const d = mk(`<img src="${A}${name}.png">`, 'el card');
+  d.style.width = w * scale + 'px'; d.style.height = h * scale + 'px';
+  if (radius != null) d.style.borderRadius = radius + 'px';
+  return d;
+}
+function headline(lines, x, y, width) {
+  // lines: array of strings; words wrapped for the per-word reveal; *word* = blue
+  const html = lines.map(l => l.split(' ').map(w => {
+    const blue = w.startsWith('*'); w = w.replace(/\*/g, '');
+    return `<span class="w"><span class="${blue ? 'blue' : ''}">${w}</span></span>`;
+  }).join(' ')).join('<br>');
+  const d = mk(html, 'el h'); d.style.width = width + 'px';
+  d.style.left = x + 'px'; d.style.top = y + 'px';
+  return d;
+}
+
+// ---------- easing / tween helpers ----------
+const clamp = (v, a=0, b=1) => Math.min(b, Math.max(a, v));
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+const easeInOut = t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2;
+const back = t => { const c = 1.5; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+const prog = (t, a, d) => clamp((t - a) / d);
+function place(el, x, y, o=1, s=1, extra='') {
+  el.style.opacity = o; el.style.transform = `translate(${x}px, ${y}px) scale(${s}) ${extra}`;
+}
+// standard enter/exit for an element living from t0 to t1
+function life(t, t0, t1, dIn=.55, dOut=.35) {
+  const i = easeOut(prog(t, t0, dIn)), o = easeInOut(prog(t, t1 - dOut, dOut));
+  return { i, o, vis: t >= t0 && t <= t1, a: i * (1 - o) };
+}
+function words(el, t, t0, t1) {
+  const ws = el.querySelectorAll('.w > span');
+  const L = life(t, t0, t1);
+  el.style.opacity = L.vis ? 1 : 0;
+  el.style.transform = `translateY(${-24 * L.o}px)`;
+  ws.forEach((w, k) => {
+    const p = easeOut(prog(t, t0 + k * .07, .5));
+    w.style.transform = `translateY(${(1 - p) * 105}%)`;
+    w.style.opacity = 1 - L.o;
+  });
+}
+
+// ---------- scenes ----------
+const wide = MODE === 'wide';
+const S = wide ? { hx: 84, hw: 480, hy: 250 } : { hx: 30, hw: 660, hy: 64 };
+const T = [ [0, 3.0], [3.0, 8.8], [8.8, 11.5], [11.5, 14.0], [14.0, 18.3], [18.3, 21.0] ];
+
+// S1: call the play
+const h1 = wide ? headline(['Every snap.', '*Your* *call.*'], S.hx, 262, S.hw) : headline(['Every snap. *Your* *call.*'], S.hx, S.hy, S.hw);
+const k1 = mk('Live coach mode', 'el kicker');
+const sb = card('scoreboard', wide ? 0.86 : 0.98, 12);
+const CPS = wide ? 1.26 : 1.16;
+const cp = card('callplay', CPS);
+const fd = card('firstdown', wide ? 1.5 : 1.45, 999);
+const tap1 = mk('', 'el tap');
+// S2: 3D
+const h2 = wide ? headline(['Watch it unfold *in* *3D.*'], 0, 44, W) : headline(['Watch it unfold', '*in* *3D.*'], S.hx, S.hy, S.hw);
+if (wide) h2.style.textAlign = 'center';
+const d3 = mk('<img style="display:block;width:100%;height:100%;object-fit:cover">', 'el card'); d3.style.borderRadius = '18px';
+const VW3 = wide ? 1000 : 660, VH3 = wide ? 562 : 430; d3.style.width = VW3 + 'px'; d3.style.height = VH3 + 'px';
+const SHOTS = window.SHOTS || [];  // [{dir, from, n}] filled by shots.js
+// S3: transfer portal
+const h3 = wide ? headline(['Work the', '*transfer* *portal.*'], S.hx, 262, S.hw) : headline(['Work the *transfer* *portal.*'], S.hx, S.hy, S.hw);
+const k3 = mk('Transfer portal', 'el kicker');
+const PN = 5, PS = wide ? 1.08 : 1.0;
+const pr = [...Array(PN).keys()].map(i => card('portal' + i, PS, 12));
+const ring3 = mk('', 'el ring');
+const tap3 = mk('', 'el tap');
+// S4: NIL money
+const h4 = wide ? headline(['Spend your', '*NIL* *money.*'], S.hx, 262, S.hw) : headline(['Spend your *NIL* *money.*'], S.hx, S.hy, S.hw);
+const k4 = mk('NIL money', 'el kicker');
+const NS = wide ? 1.15 : 1.12;
+const nl = card('nil', NS), nl2 = card('nil_after', NS);
+const tap4 = mk('', 'el tap');
+// S5: recruiting board
+const h5 = wide ? headline(['Land every', '*recruit.*'], S.hx, 262, S.hw) : headline(['Land every *recruit.*'], S.hx, S.hy, S.hw);
+const k5 = mk('2027 recruiting class', 'el kicker');
+const RN = wide ? 6 : 5, PW = SZ.rec0[0], RHS = [...Array(RN).keys()].map(i => SZ['rec' + i][1]), OPEN_H = SZ.rec0_open[1];
+const BS = wide ? 1.0 : 0.9, BOARD_H = wide ? 620 : 560;
+const board = mk('', 'el card'); board.style.background = '#fff'; board.style.transformOrigin = '0 0';
+board.style.width = PW + 'px'; board.style.height = BOARD_H + 'px';
+const open = document.createElement('div'); open.style.cssText = 'position:absolute;left:0;top:0;width:'+PW+'px;overflow:hidden;background:#fff';
+open.innerHTML = `<img src="${A}rec0_open.png" style="display:block;width:${PW}px;height:auto">`; board.appendChild(open);
+const rows = RHS.map((rh, i) => { const r = document.createElement('div');
+  r.style.cssText = 'position:absolute;left:0;top:0;width:'+PW+'px;height:'+rh+'px;will-change:transform,opacity';
+  r.innerHTML = `<img src="${A}rec${i}.png" style="display:block;width:100%;height:auto">`; board.appendChild(r); return r; });
+const tap5 = mk('', 'el tap');
+// S6: end card
+const h6 = headline(['You\'re the coach.', '*Build* *a* *dynasty.*'], 0, wide ? 250 : 230, W);
+h6.style.textAlign = 'center';
+const brand = mk('<b>BS</b> College Football', 'el brand'); brand.style.fontSize = '30px';
+const pills = ['Free', 'In your browser', 'No download'].map(s => mk(s, 'el pill'));
+
+for (const k of [k1, k3, k4, k5]) if (!wide) k.style.width = W + 'px';
+
+function hide(...els) { els.forEach(e => e.style.opacity = 0); }
+
+const pending = [];
+function setSrc(img, src) { if (img.getAttribute('src') !== src) { img.setAttribute('src', src); pending.push(img.decode().catch(() => {})); } }
+function draw(t) {
+  pending.length = 0;
+  // background drift
+  const g1 = document.getElementById('g1'), g2 = document.getElementById('g2');
+  g1.style.transform = `translate(${W*0.55 + 60*Math.sin(t*0.5)}px, ${-180 + 40*Math.cos(t*0.4)}px)`;
+  g2.style.transform = `translate(${-160 + 50*Math.cos(t*0.45)}px, ${H*0.45 + 40*Math.sin(t*0.35)}px)`;
+  document.getElementById('grid').style.transform = `translateX(${-(t*12)%64}px)`;
+  hide(...stage.querySelectorAll('.el'));
+  const kx = wide ? S.hx : 0, ky = wide ? 222 : 34;
+
+  // ---- S1: Live Coach ----
+  let [a, b] = T[0];
+  if (t >= a && t <= b) {
+    words(h1, t, a + .05, b);
+    const L = life(t, a, b);
+    place(k1, kx, ky + 10 * (1 - L.i), L.a);
+    const sbL = life(t, a + .15, b, .6), cpL = life(t, a + .3, b, .7);
+    const sbw = SZ.scoreboard[0] * (wide ? 0.86 : 0.98), cpw = SZ.callplay[0] * CPS;
+    const sx = wide ? 610 : (W - sbw) / 2, sy = wide ? 104 : 166;
+    place(sb, sx, sy + 40 * (1 - sbL.i) - 30 * sbL.o, sbL.a);
+    const cx = sx + sbw / 2 - cpw / 2, cy = wide ? 172 : 230;
+    place(cp, cx, cy + 60 * (1 - cpL.i) - 30 * cpL.o, cpL.a);
+    // tap on "Deep Shot" (its centre in the card's own px; capture.mjs prints it)
+    const bx = cx + 77 * CPS, by = cy + 258 * CPS;
+    const tp = prog(t, a + 1.25, .45);
+    if (tp > 0 && tp < 1) place(tap1, bx - 22, by - 22, 1 - tp, .6 + 1.2 * tp);
+    // first down badge
+    const f = back(prog(t, a + 1.55, .45)), fo = easeInOut(prog(t, b - .35, .35));
+    const fx = wide ? sx + 30 : 52, fy = wide ? 62 : 122;
+    place(fd, fx, fy + 18 * (1 - f) - 30 * fo, clamp(f * 1.5) * (1 - fo), .7 + .3 * f, `rotate(${-3 * f}deg)`);
+  }
+  // ---- S2: 3D ----
+  [a, b] = T[1];
+  if (t >= a && t <= b) {
+    words(h2, t, a + .05, b);
+    const L = life(t, a + .1, b, .6);
+    const x = (W - VW3) / 2, y = wide ? 138 : 214;
+    place(d3, x, y + 50 * (1 - L.i) - 30 * L.o, L.a, 0.95 + 0.05 * L.i);
+    // which shot / frame: shots play back to back at 30 fps
+    let f = Math.floor((t - a) * 30), k = 0;
+    while (k < SHOTS.length - 1 && f >= SHOTS[k].n) { f -= SHOTS[k].n; k++; }
+    if (SHOTS.length) {
+      const sh = SHOTS[k]; f = Math.min(f, sh.n - 1);
+      setSrc(d3.querySelector('img'), `${sh.dir}/${String(sh.from + f).padStart(5, '0')}.jpg`);
+    }
+  }
+  // ---- S3: transfer portal ----
+  [a, b] = T[2];
+  if (t >= a && t <= b) {
+    words(h3, t, a + .05, b);
+    const L = life(t, a, b);
+    place(k3, kx, ky + 10 * (1 - L.i), L.a);
+    const cw = SZ.portal0[0] * PS, ch = SZ.portal0[1] * PS, gap = wide ? 12 : 12;
+    const x0 = wide ? W - cw - 60 : (W - cw) / 2, y0 = wide ? (H - PN * ch - (PN - 1) * gap) / 2 + 10 : 250;
+    pr.forEach((c, i) => {
+      const cl = life(t, a + .2 + i * .1, b - (PN - 1 - i) * .04, .6);
+      place(c, x0 + 80 * (1 - cl.i), y0 + i * (ch + gap) - 30 * cl.o, cl.a);
+    });
+    const rp = easeOut(prog(t, a + 1.45, .3)), ro = easeInOut(prog(t, b - (PN - 1) * .04 - .35, .35));   // leaves with the first row
+    ring3.style.width = cw + 6 + 'px'; ring3.style.height = ch + 6 + 'px';
+    if (rp > 0) place(ring3, x0 - 6, y0 - 6 - 4 * rp, rp * (1 - ro), 1);
+    const tp = prog(t, a + 1.3, .45);   // tap "Offer a spot" at the right end of the first row
+    if (tp > 0 && tp < 1) place(tap3, x0 + cw - 62 * PS - 22, y0 + ch / 2 - 22, 1 - tp, .6 + 1.2 * tp);
+    if (rp > 0) {
+      pr[0].style.transform += ` translateY(${-4 * rp}px)`;
+      for (let i = 1; i < PN; i++) pr[i].style.opacity *= 1 - .4 * rp;
+    }
+  }
+  // ---- S4: NIL money ----
+  [a, b] = T[3];
+  if (t >= a && t <= b) {
+    words(h4, t, a + .05, b);
+    const L = life(t, a, b);
+    place(k4, kx, ky + 10 * (1 - L.i), L.a);
+    const cw = SZ.nil[0] * NS, ch = SZ.nil[1] * NS;
+    const cl = life(t, a + .15, b, .7);
+    const x = wide ? W - cw - 56 : (W - cw) / 2, y = wide ? (H - ch) / 2 + 8 : 290;
+    const p = prog(t, a, b - a), sc = 1 + .025 * p, yy = y + 60 * (1 - cl.i) - 30 * cl.o;
+    const sw = easeInOut(prog(t, a + 1.45, .25));   // the split after the press
+    place(nl, x, yy, cl.a, sc);
+    place(nl2, x, yy, cl.a * sw, sc);
+    const tp = prog(t, a + 1.2, .45);  // tap "+5%" on the transfer portal pot (~ (560, 91) in the card's own px)
+    if (tp > 0 && tp < 1) place(tap4, x + 560 * NS - 22, y + 91 * NS - 22, 1 - tp, .6 + 1.2 * tp);
+  }
+  // ---- S5: recruiting board ----
+  [a, b] = T[4];
+  if (t >= a && t <= b) {
+    words(h5, t, a + .05, b);
+    const L = life(t, a, b);
+    place(k5, kx, ky + 10 * (1 - L.i), L.a);
+    const bl = life(t, a + .1, b, .6);
+    const tOpen = a + 1.35;
+    const op = easeInOut(prog(t, tOpen, .55));               // the row opening
+    const openH = RHS[0] + (OPEN_H - RHS[0]) * op;
+    const closed = RHS.reduce((x, y) => x + y, 0), total = closed + OPEN_H - RHS[0];
+    const hNow = Math.min(BOARD_H, closed + openH - RHS[0]);   // the card grows with the row and stays centred
+    const bx = wide ? W - PW * BS - 50 : (W - PW * BS) / 2, by = wide ? (H - hNow * BS) / 2 + 10 : 200;
+    place(board, bx, by + 50 * (1 - bl.i) - 30 * bl.o, bl.a, BS);
+    const scroll = easeInOut(prog(t, tOpen + 1.0, b - tOpen - 1.5)) * Math.max(0, total - BOARD_H);   // read down the board
+    let y = 0;
+    rows.forEach((r, i) => {
+      const rl = easeOut(prog(t, a + .25 + i * .07, .45));
+      const ry = i === 0 ? 0 : y + (openH - RHS[0]) - scroll;
+      r.style.transform = `translate(${40 * (1 - rl)}px, ${ry}px)`;
+      r.style.opacity = i === 0 ? rl * (op > 0 ? 0 : 1) : rl;
+      y += RHS[i];
+    });
+    open.style.height = openH + 'px'; open.style.opacity = op > 0 ? 1 : 0;
+    board.style.height = hNow + 'px';
+    open.style.transform = `translateY(${-scroll}px)`;
+    const tp = prog(t, tOpen - .2, .45);   // tap the first prospect
+    if (tp > 0 && tp < 1) place(tap5, bx + 120 * BS - 22, by + 20 * BS - 22, 1 - tp, .6 + 1.2 * tp);
+  }
+  // ---- S6: end card ----
+  [a, b] = T[5];
+  if (t >= a && t <= b) {
+    words(h6, t, a + .15, b + 1);
+    const fadeAll = easeInOut(prog(t, b - .45, .45));
+    h6.style.opacity = 1 - fadeAll;
+    const bl = easeOut(prog(t, a, .5));
+    const bw = brand.offsetWidth;
+    place(brand, (W - bw) / 2, (wide ? 196 : 176) + 10 * (1 - bl), bl * (1 - fadeAll));
+    const pw = pills.map(p => p.offsetWidth), total = pw.reduce((x, y) => x + y) + 2 * 12;
+    let x = (W - total) / 2;
+    pills.forEach((p, i) => {
+      const pl = back(prog(t, a + .7 + i * .1, .45));
+      place(p, x, (wide ? 410 : 388) + 16 * (1 - pl), clamp(pl * 1.4) * (1 - fadeAll), .9 + .1 * pl);
+      x += pw[i] + 12;
+    });
+  }
+}
+window.render = t => { draw(t); return Promise.all(pending); };
+window.DURATION = T[T.length - 1][1];
+window.READY = Promise.all([...document.images].map(i => i.decode().catch(() => {})));
+draw(0);
+</script>
+</body></html>

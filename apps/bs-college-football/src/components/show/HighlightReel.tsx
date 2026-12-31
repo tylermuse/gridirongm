@@ -8,7 +8,8 @@
  * live games use (public/chase-cam, in an iframe, driven over postMessage; see
  * LiveSim3D in @bs/sport-football). Each play is rebuilt from the scoring log
  * (lib/show/clips.ts) and runs once: the teams line up, the play, the
- * celebration. When the reel is over the tables come back.
+ * celebration. Then the tables come back. Which score is shown when is the
+ * caller's: the one a host is talking about, or a reel of the game's best.
  *
  * The layer fades in only once the sim is running the right play: a sim that
  * is still loading or that failed leaves the tables on screen. The same
@@ -82,7 +83,7 @@ function hash(s: string): number {
 export interface ReelTeam { id: string; abbreviation: string; school: string; primaryColor: string; secondaryColor: string }
 
 export function HighlightReel({ clips, run, paused, home, away, homePlayers, awayPlayers }: {
-  /** The replays to show, in order. */
+  /** The replays to show, in order. A new list starts over from its first, cutting off a replay that is not in it. */
   clips: ShowClip[];
   /** The show is on the part the reel plays over. When it stops, the reel starts over the next time. */
   run: boolean;
@@ -98,9 +99,11 @@ export function HighlightReel({ clips, run, paused, home, away, homePlayers, awa
   const [failed, setFailed] = useState(false);
   /** How many of the replays have been shown through. */
   const [shown, setShown] = useState(0);
-  // The play the sim is running for us, and one we cut away from that it is
-  // still fast-forwarding through (the layer stays down until that's gone).
+  // The play the sim is running for us (and which score it is), and one we
+  // cut away from that it is still fast-forwarding through (the layer stays
+  // down until that's gone).
   const activeId = useRef<number | null>(null);
+  const activeScore = useRef(0);
   const [flushing, setFlushing] = useState<number | null>(null);
   const seq = useRef(0);
   // Which score each message sent to the sim was (for its seed).
@@ -157,7 +160,8 @@ export function HighlightReel({ clips, run, paused, home, away, homePlayers, awa
   useEffect(() => {
     if (!ready || failed) return;
     const running = activeId.current;
-    if (!clip) {
+    // Nothing to show, or the show has moved to a different score than the one running.
+    if (!clip || (running != null && activeScore.current !== clip.n)) {
       if (running != null) {
         post({ type: 'bsgm:skip' });   // the sim fast-forwards to the whistle and reports done
         activeId.current = null;
@@ -170,13 +174,14 @@ export function HighlightReel({ clips, run, paused, home, away, homePlayers, awa
     const msg = toSimPlay({ ...clip.event, id: ++seq.current }, { home: homePlayers, away: awayPlayers });
     if (!msg) { setShown(n => n + 1); return; }
     activeId.current = msg.id;
+    activeScore.current = clip.n;
     scoreOf.current.set(msg.id, clip.n);
     post(msg);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the rosters only label the play: a change must not restart it
   }, [ready, failed, clip, flushing, post]);
 
-  // Off the game: the next visit starts the reel again.
-  useEffect(() => { if (!run) setShown(0); }, [run]);
+  // Off the game, or given other replays: start from the first again.
+  useEffect(() => { setShown(0); }, [run, clips]);
 
   // The sim draws only while a replay is up (or being cleared), and stops with the show.
   const hold = paused || (!run && flushing == null);
@@ -203,7 +208,7 @@ export function HighlightReel({ clips, run, paused, home, away, homePlayers, awa
             <div className="flex shrink-0 items-center px-[0.8em] text-[1.05em] font-black uppercase tracking-[0.08em]" style={{ background: scorer.primaryColor, color: readableOn(scorer.primaryColor) }}>{scorer.abbreviation}</div>
             <div className="min-w-0 px-[0.9em] py-[0.4em]">
               {/* The sim's own scorebug has the top of the picture, so the reel's count sits here. */}
-              <div className="truncate text-[0.8em] font-black uppercase tracking-[0.12em] text-purple-700">{clip.kind === 'fg' ? 'Field goal' : 'Touchdown'} · {clip.quarter > 4 ? 'Overtime' : `Quarter ${clip.quarter}`} <span className="font-bold text-slate-500">· 3D replay {shown + 1} of {clips.length}</span></div>
+              <div className="truncate text-[0.8em] font-black uppercase tracking-[0.12em] text-purple-700">{clip.kind === 'fg' ? 'Field goal' : 'Touchdown'} · {clip.quarter > 4 ? 'Overtime' : `Quarter ${clip.quarter}`} <span className="font-bold text-slate-500">· 3D replay{clips.length > 1 ? ` ${shown + 1} of ${clips.length}` : ''}</span></div>
               <div className="truncate text-[1.2em] font-bold">{clip.caption}</div>
             </div>
             <div className="flex shrink-0 items-center whitespace-nowrap bg-slate-900 px-[0.9em] text-[1.15em] font-extrabold tabular-nums text-white">{away.abbreviation} {clip.score[0]} · {home.abbreviation} {clip.score[1]}</div>

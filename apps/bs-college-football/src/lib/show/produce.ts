@@ -48,14 +48,14 @@ export class WriterUnavailableError extends Error {
 }
 
 /** Voice a run of lines as one conversation, waiting and retrying when ElevenLabs says it is busy. */
-async function voice(index: number, topic: number, lines: { speaker: Host; text: string }[]): Promise<ShowBlock> {
+async function voice(index: number, topic: number, lines: { speaker: Host; text: string; play?: number }[]): Promise<ShowBlock> {
   const inputs = lines.map(l => ({ voiceId: VOICES[l.speaker], text: normalizeTtsText(l.text) }));
   for (let attempt = 0; ; attempt++) {
     try {
       const voiced = await generateDialogue(inputs);
       return {
         index, topic, audio: voiced.audio.toString('base64'),
-        lines: lines.map((l, k) => ({ speaker: l.speaker, text: stripCues(l.text), start: voiced.lines[k].start, duration: Math.max(0, voiced.lines[k].end - voiced.lines[k].start) })),
+        lines: lines.map((l, k) => ({ speaker: l.speaker, text: stripCues(l.text), start: voiced.lines[k].start, duration: Math.max(0, voiced.lines[k].end - voiced.lines[k].start), ...(l.play ? { play: l.play } : {}) })),
       };
     } catch (err) {
       const busy = /\(429\)|concurrent|too_many/i.test(err instanceof Error ? err.message : '');
@@ -76,7 +76,7 @@ export async function streamEpisode(e: EpisodeInput, send: (m: EpisodeMessage) =
   const voicing: Promise<ShowBlock>[] = [];
   const sent: ShowBlock[] = [];
   let sending: Promise<void> = Promise.resolve();
-  const start = (topic: number, lines: { speaker: Host; text: string }[]) => {
+  const start = (topic: number, lines: { speaker: Host; text: string; play?: number }[]) => {
     const job = voice(voicing.length, topic, lines);
     job.catch(() => {}); // reported once, by the chain below
     voicing.push(job);
