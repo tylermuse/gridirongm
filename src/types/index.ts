@@ -861,7 +861,11 @@ export interface LeagueSettings {
   celebrations?: 'on' | 'big' | 'off';
   /** Play a short sound with each moment card. Missing = on. */
   celebrationSound?: boolean;
+  /** Talent level of generated draft classes. Missing = 'normal'. Imported classes are not changed. */
+  draftClassStrength?: DraftClassStrength;
 }
+
+export type DraftClassStrength = 'weak' | 'normal' | 'strong';
 
 export const DEFAULT_LEAGUE_SETTINGS: LeagueSettings = {
   salaryCap: 300,

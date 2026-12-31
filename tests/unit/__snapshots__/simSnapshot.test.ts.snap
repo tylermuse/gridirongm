@@ -17,9 +17,9 @@ exports[`seeded engine snapshots (must not change when code only moves) > player
   "hash": {
     "chaos": "a177597e7db1da74217b76172f27994834f6ce3cbfdb0ff55d7dafebecb5ec59",
     "draft": "4e1fe15a6987849fc09df440c4eb363d04719fa2c77dbf203a320ebc86600053",
-    "rosters": "1035060bebce8a928ca450960c4e02c69a24b7798a1db8fcebbae6626a3124bd",
-    "singles": "efe70d75a0645be93a0e4bf729a955443359db19cba3393622d2eb412762bea4",
-    "withOptions": "a958d4dfbe772708c39e8097b6dcf0073ed665ec39be16ae247a2181469567cf",
+    "rosters": "3796896b9c919cdeeb46afd479a7ce4cde89dc79f0ec869cec21449a6f018161",
+    "singles": "faa723fc043949c76eb80e4d0a662510dac1aa30e54ccc0a58294c8782e63ef8",
+    "withOptions": "33f8825f960eae9a3656552a167e16481f5fcfa395c5f0bc6ba3977215446b86",
   },
   "meanOverall": 53.968,
   "players": 655,
@@ -28,13 +28,13 @@ exports[`seeded engine snapshots (must not change when code only moves) > player
 
 exports[`seeded engine snapshots (must not change when code only moves) > simulateGame: 300 quick-sim games 1`] = `
 {
-  "firstScore": "20-9",
+  "firstScore": "18-30",
   "games": 300,
-  "hash": "b6436d67d1dde802e6b0d68118eba6a38e8ecb6cb8d2aefc2ce09ad7276a8d1d",
-  "homeWins": 141,
-  "points": 12462,
-  "scoringPlays": 2702,
-  "ties": 0,
+  "hash": "97276e0500b11192e176ef6763542261ed79675e730ddeb887438b7dfc8bcf83",
+  "homeWins": 147,
+  "points": 11977,
+  "scoringPlays": 2631,
+  "ties": 1,
 }
 `;
 
