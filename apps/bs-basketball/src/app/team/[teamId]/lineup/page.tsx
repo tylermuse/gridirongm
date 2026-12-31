@@ -8,7 +8,7 @@ import { useLeagueOrHydrate } from '@/lib/store/useLeagueOrHydrate';
 /**
  * /team/[id]/lineup — legacy second lineup editor, retired.
  *
- * The lineup is edited on /roster (Lineup tab: drag / Start / Bench, saved via
+ * The lineup is edited on /roster (each change saves as it is made, via
  * the same saveLineup action), so this route just forwards old links: the
  * user's own team → /roster, any other team → its /team/[id] page.
  */

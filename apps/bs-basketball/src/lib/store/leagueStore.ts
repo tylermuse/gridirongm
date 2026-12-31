@@ -1593,15 +1593,19 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
       set({ error: 'No league loaded.' });
       return false;
     }
-    set({ loading: true, error: null });
+    // A sim or trade is mid-flight and will write back the league it started from.
+    if (get().loading) return false;
+    // The roster page saves on every move, so the store changes first and the
+    // write follows: moves made in a row build on each other, and an action
+    // started during the write reads the new lineup instead of undoing it.
+    const league = setTeamLineup(current, teamId as TeamId, lineup);
+    set({ league, error: null });
     try {
-      const league = setTeamLineup(current, teamId as TeamId, lineup);
       await saveLeague(league);
-      set({ league, loading: false });
       return true;
     } catch (err) {
       console.error('[bs-hoops] saveLineup failed:', err);
-      set({ loading: false, error: err instanceof Error ? err.message : String(err) });
+      set({ error: err instanceof Error ? err.message : String(err) });
       return false;
     }
   },
