@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useGameStore, computeAllLeagueTeams } from '@/lib/engine/store';
 import { PlayerModal } from '@/components/game/PlayerModal';
@@ -10,149 +10,33 @@ import { QueuedDraftClassCard } from '@/components/game/QueuedDraftClassCard';
 import { SpectatorBanner } from '@/components/game/SpectatorBanner';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-import { potentialLabel, potentialColor } from '@/lib/engine/development';
-import { calculateSchemeFit, schemeFitDot, schemeFitColor, OFFENSIVE_SCHEME_LABELS, DEFENSIVE_SCHEME_LABELS } from '@/lib/engine/coaching';
-import { calculateDeadCap, calculateCapSavings, getCapHit, getUnamortizedBonus, materializeContractYears } from '@/types';
-import { getSubPosition, deriveSubPosition } from '@/types';
-import { OFFENSE_SLOTS, defenseSlots as formationDefenseSlots, fillSlots, atDepthPositions, depthPositions, type AtDepthPosition, type LineupSlot } from '@/lib/engine/lineup';
-import { depthCandidates } from '@/lib/engine/depthChart';
+import { calculateSchemeFit } from '@/lib/engine/coaching';
+import { materializeContractYears, deriveSubPosition } from '@/types';
+import { fillSlots, atDepthPositions, depthPositions, lineupSubPosition, type AtDepthPosition } from '@/lib/engine/lineup';
+import { depthCandidates, placeAtDepthPosition } from '@/lib/engine/depthChart';
+import { backupRow, depthGroup, lineupSpots, orderToMoveBackup, orderToStart, spotLabels } from '@/lib/engine/depthMoves';
 import { depthRoles, DEPTH_LABELS } from '@/lib/engine/depthRoles';
 import { ChangePositionDialog } from '@/components/game/ChangePositionDialog';
 import { Modal } from '@/components/ui/Modal';
 import type { Player, Position, SubPosition, ContractYear } from '@/types';
-import { POSITIONS, ROSTER_LIMITS, PRACTICE_SQUAD_LIMIT, isPracticeSquadEligible } from '@/types';
+import { POSITIONS, ROSTER_LIMITS, PRACTICE_SQUAD_LIMIT, SUB_POSITION_PIN_OPTIONS, isPracticeSquadEligible } from '@/types';
 import { TeamQuickNav } from '@/components/game/TeamQuickNav';
 import { PositionLink } from '@/components/ui/PositionLink';
 import { LEAGUE_MINIMUM_SALARY, estimateSalary, capInflationFactor, computeExtensionAskingSalary } from '@/lib/engine/store';
 import { tradeRequestBadge } from '@/lib/engine/tradeRequests';
 import { sitOutBadge } from '@/lib/engine/sitOuts';
-import { ArcPills, useArcs } from '@/components/game/ArcPills';
+import { useArcs } from '@/components/game/ArcPills';
 import { settleRosterTiers, describeRosterSettle } from '@/lib/engine/rosterTiers';
+import { DetailsPanel } from '@/components/roster/DetailsPanel';
+import { LineupBoard } from '@/components/roster/LineupBoard';
+import { PlayerPanel, type PanelAction } from '@/components/roster/PlayerPanel';
+import { RosterList, ROSTER_VIEWS, sortRows, type RosterRow, type RosterSort, type RosterView } from '@/components/roster/RosterList';
+import { StarterPicker, type PickerOption } from '@/components/roster/StarterPicker';
+import { useMediaQuery } from '@/components/roster/useMediaQuery';
+import { contractSalaryLabel, cutCost, fullName, getGenericStat, getMoodReason, money, ratingColor } from '@/components/roster/format';
 
-function ratingColor(val: number): string {
-  if (val >= 85) return 'text-green-600';
-  if (val >= 70) return 'text-blue-600';
-  if (val >= 55) return 'text-amber-600';
-  return 'text-red-600';
-}
-
-function ratingBg(val: number): string {
-  if (val >= 85) return 'bg-green-100';
-  if (val >= 70) return 'bg-blue-100';
-  if (val >= 55) return 'bg-amber-50';
-  return 'bg-red-50';
-}
-
-
-type SortKey = 'name' | 'pos' | 'age' | 'ovr' | 'pot' | 'contract' | 'gp' | 'stat1' | 'stat2';
-
-/** Returns the label columns for a specific position group */
-function getStatColumns(pos: Position): [string, string] {
-  switch (pos) {
-    case 'QB': return ['CMP/ATT · Yds', 'TD / INT'];
-    case 'RB': return ['ATT · Yds', 'TD / FUM'];
-    case 'WR': return ['REC/TGT · Yds', 'TD'];
-    case 'TE': return ['REC/TGT · Yds', 'TD'];
-    case 'OL': return ['SA / Blks', 'SA%'];
-    case 'DL': return ['TKL / TFL', 'SCK'];
-    case 'LB': return ['TKL / TFL', 'SCK / FF'];
-    case 'CB': return ['TKL / PD', 'INT'];
-    case 'S': return ['TKL / PD', 'INT'];
-    case 'K': return ['FG', 'XP'];
-    case 'P': return ['GP', ''];
-    default: return ['', ''];
-  }
-}
-
-/** Returns stat values for a player */
-function getStatValues(p: Player): [string, string] {
-  const s = p.stats;
-  switch (p.position) {
-    case 'QB': return [`${s.passCompletions}/${s.passAttempts} · ${s.passYards}`, `${s.passTDs} / ${s.interceptions}`];
-    case 'RB': return [`${s.rushAttempts} · ${s.rushYards}`, `${s.rushTDs} / ${s.fumbles}`];
-    case 'WR': return [`${s.receptions}/${s.targets} · ${s.receivingYards}`, String(s.receivingTDs)];
-    case 'TE': return [`${s.receptions}/${s.targets} · ${s.receivingYards}`, String(s.receivingTDs)];
-    case 'OL': return [`${s.sacksAllowed ?? 0} / ${s.passBlocks ?? 0}`, `${(s.passBlocks ?? 0) > 0 ? ((s.sacksAllowed ?? 0) / s.passBlocks * 100).toFixed(1) : '0.0'}%`];
-    case 'DL': return [`${s.tackles} / ${s.tacklesForLoss ?? 0}`, String(s.sacks)];
-    case 'LB': return [`${s.tackles} / ${s.tacklesForLoss ?? 0}`, `${s.sacks} / ${s.forcedFumbles}`];
-    case 'CB': return [`${s.tackles} / ${s.passDeflections ?? 0}`, String(s.defensiveINTs)];
-    case 'S': return [`${s.tackles} / ${s.passDeflections ?? 0}`, String(s.defensiveINTs)];
-    case 'K': return [`${s.fieldGoalsMade}/${s.fieldGoalAttempts}${s.fieldGoalAttempts > 0 ? ` (${Math.round(s.fieldGoalsMade / s.fieldGoalAttempts * 100)}%)` : ''}`, `${s.extraPointsMade}/${s.extraPointAttempts}`];
-    case 'P': return [String(s.gamesPlayed), ''];
-    default: return ['', ''];
-  }
-}
-
-/**
- * Contract salary label. A deal whose future years step up — most commonly a
- * rookie-deal extension where year 1 stays the cheap rookie number and the new
- * money kicks in later — reads as a no-op if we only print year-1 salary. When
- * a later year is higher, surface the peak (new-money) rate as "$7.2M→$45M" so
- * the extension is visible. Flat contracts render unchanged ("$7.2M").
- */
-function contractSalaryLabel(c: Player['contract']): string {
-  const cur = c.salary;
-  const peak = (c.contractYears ?? [])
-    .filter(y => !y.isVoidYear)
-    .reduce((m, y) => Math.max(m, y.baseSalary + (y.proratedBonus ?? 0)), cur);
-  return peak > cur + 0.05 ? `$${cur}M→$${Math.round(peak)}M` : `$${cur}M`;
-}
-
-/** Get mood explanation for a player */
-function getMoodReason(p: Player, team: { record: { wins: number; losses: number; streak: number }; salaryCap: number } | undefined, depthIdx: number): string {
-  const reasons: string[] = [];
-  const mood = p.mood ?? 70;
-
-  if (team) {
-    const gp = team.record.wins + team.record.losses;
-    const wp = gp > 0 ? team.record.wins / gp : 0.5;
-    if (wp >= 0.6) reasons.push('Team is winning');
-    else if (wp <= 0.35) reasons.push('Frustrated with losing record');
-    if (team.record.streak >= 3) reasons.push(`${team.record.streak}-game win streak`);
-    else if (team.record.streak <= -3) reasons.push(`${Math.abs(team.record.streak)}-game losing streak`);
-  }
-
-  if (depthIdx === 0) reasons.push('Starting role');
-  else if (depthIdx <= 1) reasons.push('Getting playing time');
-  else if (depthIdx > 2) reasons.push('Wants more playing time');
-
-  // Contract satisfaction
-  const marketEst = p.ratings.overall * 0.3; // rough market estimate
-  if (p.contract.salary < marketEst * 0.6) reasons.push('Underpaid for his talent');
-  else if (p.contract.salary >= marketEst * 1.2) reasons.push('Happy with his contract');
-
-  if (p.contract.yearsLeft <= 1 && p.ratings.overall >= 70) reasons.push('Wants a new deal');
-  if (p.holdout) reasons.push('Holding out for a new contract');
-  if (p.injury && p.injury.weeksLeft > 0) reasons.push('Dealing with injury');
-
-  if (reasons.length === 0) {
-    if (mood >= 75) reasons.push('No complaints');
-    else if (mood >= 50) reasons.push('Nothing specific');
-    else reasons.push('Generally unhappy with situation');
-  }
-
-  return reasons.join(' · ');
-}
-
-/** Get generic stat columns for the "ALL" view */
-function getGenericStat(p: Player): string {
-  const s = p.stats;
-  if (s.gamesPlayed === 0) return '—';
-  switch (p.position) {
-    case 'QB': return `${s.passCompletions}/${s.passAttempts} · ${s.passYards} yd · ${s.passTDs} TD · ${s.interceptions} INT`;
-    case 'RB': return `${s.rushAttempts} att · ${s.rushYards} yd · ${s.rushTDs} TD`;
-    case 'WR':
-    case 'TE': return `${s.receptions} rec · ${s.receivingYards} yd · ${s.receivingTDs} TD`;
-    case 'DL':
-    case 'LB': return `${s.tackles} tkl · ${s.tacklesForLoss ?? 0} TFL · ${s.sacks} sck`;
-    case 'CB':
-    case 'S': return `${s.tackles} tkl · ${s.passDeflections ?? 0} PD · ${s.defensiveINTs} INT`;
-    case 'K': return `${s.fieldGoalsMade}/${s.fieldGoalAttempts} FG${s.fieldGoalAttempts > 0 ? ` (${Math.round(s.fieldGoalsMade / s.fieldGoalAttempts * 100)}%)` : ''}`;
-    case 'OL': return `${s.gamesPlayed} GP · ${s.sacksAllowed ?? 0} SA · ${(s.passBlocks ?? 0) > 0 ? ((s.sacksAllowed ?? 0) / s.passBlocks * 100).toFixed(1) : '0.0'}%`;
-    case 'P': return `${s.puntAttempts ?? 0} punts · ${s.puntYards ?? 0} yds${(s.puntAttempts ?? 0) > 0 ? ` · ${(Math.round((s.puntYards ?? 0) / (s.puntAttempts ?? 1) * 10) / 10)} avg` : ''}`;
-    default: return '—';
-  }
-}
+type DecisionKey = 'expiring' | 'hurt' | 'fillins' | 'mood';
+type PanelTarget = { kind: 'player'; id: string } | { kind: 'spot'; spot: string };
 
 export default function RosterPage() {
   const router = useRouter();
@@ -160,12 +44,12 @@ export default function RosterPage() {
     players, teams, userTeamId, season, champions,
     releasePlayer, placeOnIR, activateFromIR,
     togglePlayingThroughInjury,
-    setBaseFormation,
+    setBaseFormation, setSubPositionOverride,
     reorderDepthChart, resetDepthChart, setDepthPosition, restructureContract, extendPlayer,
-    solicitTradingBlockProposals, createPlayer,
+    createPlayer,
     autoSettleUserRoster, renameTeam,
     demoteToPracticeSquad, promoteFromPracticeSquad, cutFromPracticeSquad,
-    phase, week, seasonHistory, leagueSettings, resigningPlayers,
+    phase, week, leagueSettings, resigningPlayers,
     schedule, playoffBracket,
   } = useGameStore();
   const godMode = leagueSettings?.godMode ?? false;
@@ -173,10 +57,19 @@ export default function RosterPage() {
   const [newPlayer, setNewPlayer] = useState({ firstName: '', lastName: '', position: 'QB' as Position, age: 22, overall: 65, potential: 75 });
 
   const [filterPos, setFilterPos] = useState<Position | 'ALL'>('ALL');
-  const [sortKey, setSortKey] = useState<SortKey>('pos');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [rosterView, setRosterView] = useState<RosterView>('overview');
+  const [rosterSort, setRosterSort] = useState<RosterSort>(null);
+  const [search, setSearch] = useState('');
+  const [decision, setDecision] = useState<DecisionKey | null>(null);
+  // The side panel: one player, or who starts at one spot.
+  const [panel, setPanel] = useState<PanelTarget | null>(null);
+  const [panelNote, setPanelNote] = useState<{ text: string; bad: boolean; n: number } | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [cutAsked, setCutAsked] = useState(false);
+  const [resetAsked, setResetAsked] = useState(false);
+  const docked = useMediaQuery('(min-width: 1200px)');
   const [viewMode, setViewMode] = useState<'roster' | 'depth' | 'injuries' | 'practice'>('roster');
-  const [confirmRelease, setConfirmRelease] = useState<string | null>(null);
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const [restructurePlayer, setRestructurePlayer] = useState<string | null>(null);
   const [restructureAmount, setRestructureAmount] = useState(1);
@@ -228,9 +121,6 @@ export default function RosterPage() {
     }
   };
 
-  // Whether we're in an offseason phase where restructuring makes sense
-  const isOffseason = phase !== 'regular';
-
   // Team relocation is only offered during true offseason personnel phases
   // (matches renameTeam's gating in the store). Hidden in regular/playoffs/preseason.
   const canRelocate = (['resigning', 'draft', 'freeAgency', 'offseason'] as string[]).includes(phase);
@@ -242,29 +132,6 @@ export default function RosterPage() {
   // Whether trades are currently allowed
   const tradeDeadlineWeek = leagueSettings?.tradeDeadlineWeek ?? 12;
   const isTradeOpen = phase !== 'playoffs' && !(phase === 'regular' && week > tradeDeadlineWeek + 1);
-
-  // Action menu state — uses fixed positioning to escape table overflow:hidden
-  const [actionMenu, setActionMenu] = useState<{ id: string; x: number; y: number; deadCap: number; capSav: number } | null>(null);
-  const actionMenuRef = useRef<HTMLDivElement>(null);
-
-  // Close action menu on outside click or scroll
-  useEffect(() => {
-    function handleClick(e: MouseEvent) {
-      if (actionMenuRef.current && !actionMenuRef.current.contains(e.target as Node)) {
-        setActionMenu(null);
-      }
-    }
-    function handleScroll() { setActionMenu(null); }
-    if (actionMenu) {
-      document.addEventListener('mousedown', handleClick);
-      window.addEventListener('scroll', handleScroll, true);
-    }
-    return () => {
-      document.removeEventListener('mousedown', handleClick);
-      window.removeEventListener('scroll', handleScroll, true);
-    };
-  }, [actionMenu]);
-
 
   // Drag state for depth chart
   const [dragPosition, setDragPosition] = useState<Position | null>(null);
@@ -301,36 +168,10 @@ export default function RosterPage() {
   // Where each player lines up. The depth chart may have him at another
   // position than his listed one; `depthRoster` is the roster as it lines up,
   // each such player carrying that position and his rating there.
+  // Injured reserve is off the chart, as it is in every game engine.
   const depthPosOf = depthPositions(viewingTeam?.depthChart, roster);
-  const depthRoster: AtDepthPosition<Player>[] = atDepthPositions(viewingTeam, roster);
+  const depthRoster: AtDepthPosition<Player>[] = atDepthPositions(viewingTeam, roster.filter(p => !p.onIR));
   const playsAt = (player: Player): Position => depthPosOf.get(player.id) ?? player.position;
-
-  // Sort helpers
-  function handleSort(key: SortKey) {
-    if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc');
-    else { setSortKey(key); setSortDir(key === 'name' ? 'asc' : 'desc'); }
-  }
-
-  const sortedRoster = [...roster]
-    .filter(p => filterPos === 'ALL' || p.position === filterPos)
-    .sort((a, b) => {
-      const dir = sortDir === 'asc' ? 1 : -1;
-      switch (sortKey) {
-        case 'name': return dir * a.lastName.localeCompare(b.lastName);
-        case 'pos': {
-          const pi = POSITIONS.indexOf(a.position) - POSITIONS.indexOf(b.position);
-          if (pi !== 0) return dir * pi;
-          // Within same position, sort by OVR (best first)
-          return b.ratings.overall - a.ratings.overall;
-        }
-        case 'age': return dir * (a.age - b.age);
-        case 'ovr': return dir * (a.ratings.overall - b.ratings.overall);
-        case 'pot': return dir * (a.potential - b.potential);
-        case 'contract': return dir * (a.contract.salary - b.contract.salary);
-        case 'gp': return dir * (a.stats.gamesPlayed - b.stats.gamesPlayed);
-        default: return dir * (a.ratings.overall - b.ratings.overall);
-      }
-    });
 
   // All-Pro stars: show AFTER the regular season ends through the entire offseason.
   // Compute live from current stats (they persist until startNewSeason clears them).
@@ -358,41 +199,10 @@ export default function RosterPage() {
 
   // Depth chart helpers
   function getDepthGroup(position: Position): AtDepthPosition<Player>[] {
-    const depthOrder = viewingTeam?.depthChart[position];
     // Everyone lined up here, whatever his listed position; `ratings.overall`
-    // on these is the rating at this position.
-    const posPlayers = depthRoster.filter(p => p.position === position);
-    if (depthOrder && depthOrder.length > 0) {
-      const ordered: AtDepthPosition<Player>[] = [];
-      for (const pid of depthOrder) {
-        const p = posPlayers.find(pl => pl.id === pid);
-        if (p) ordered.push(p);
-      }
-      for (const p of posPlayers) {
-        if (!ordered.includes(p)) ordered.push(p);
-      }
-      // OL once had its saved order re-sorted here by olSlot on every render,
-      // which silently reverted any drag-drop reorder of the offensive line —
-      // every other position respected the saved order, which is exactly why
-      // the drag bug was OL-only. A saved depth order is the user's explicit
-      // choice, so return it as-is. The LT → LG → C → RG → RT slotting now
-      // only seeds the *initial* order in the no-saved-depth branch below.
-      return ordered;
-    }
-    if (position === 'OL') {
-      // No saved depth — slot by olSlot first, then OVR for backups
-      const slotOrder: Array<'LT' | 'LG' | 'C' | 'RG' | 'RT'> = ['LT', 'LG', 'C', 'RG', 'RT'];
-      const starters: AtDepthPosition<Player>[] = [];
-      for (const slot of slotOrder) {
-        const p = posPlayers.find(pl => pl.olSlot === slot);
-        if (p) starters.push(p);
-      }
-      const backups = posPlayers
-        .filter(p => !starters.includes(p))
-        .sort((a, b) => b.ratings.overall - a.ratings.overall);
-      return [...starters, ...backups];
-    }
-    return posPlayers.sort((a, b) => b.ratings.overall - a.ratings.overall);
+    // on these is the rating at this position. A saved order is the user's
+    // explicit choice and is never re-sorted.
+    return depthGroup(viewingTeam?.depthChart, depthRoster, position);
   }
 
   // Starter or backup, and which lineup spot (LDE, WR2, …), for the Role column,
@@ -573,7 +383,7 @@ export default function RosterPage() {
           </span>
         </div>
         <button
-          onClick={(e) => { e.stopPropagation(); setSelectedPlayerId(player.id); }}
+          onClick={(e) => { e.stopPropagation(); openPlayer(player.id); }}
           className="text-xs font-semibold sm:truncate block hover:text-blue-600 transition-colors text-left"
         >
           {isAllPro && <span className="text-amber-600 mr-0.5">★</span>}
@@ -672,19 +482,303 @@ export default function RosterPage() {
     );
   };
 
-  const SortHeader = ({ k, children, className = '' }: { k: SortKey; children: React.ReactNode; className?: string }) => (
-    <th
-      className={`py-2 px-2 text-xs font-bold uppercase tracking-wider cursor-pointer select-none hover:text-[var(--text)] transition-colors ${sortKey === k ? 'text-blue-600' : 'text-[var(--text-sec)]'} ${className}`}
-      onClick={() => handleSort(k)}
-    >
-      {children}
-      {sortKey === k && <span className="ml-0.5">{sortDir === 'asc' ? '↑' : '↓'}</span>}
-    </th>
+  // ─── The list ────────────────────────────────────────────────────────────
+  const spots = lineupSpots(viewingTeam?.baseFormation);
+  const spotsAt = (pos: Position) => spots.filter(s => s.pos === pos);
+  const spotOf = new Map<string, string>();
+  const depthRank = new Map<string, number>();
+  for (const pos of POSITIONS) {
+    const group = getDepthGroup(pos);
+    spotLabels(group, spotsAt(pos)).forEach((label, id) => spotOf.set(id, label));
+    group.forEach((p, i) => {
+      const starts = spots.findIndex(s => s.label === spotOf.get(p.id));
+      depthRank.set(p.id, starts >= 0 ? starts : 100 + i);
+    });
+  }
+  const isStarter = (p: Player) => roleById.get(p.id)?.starter ?? false;
+  const toRow = (p: Player): RosterRow => {
+    const request = tradeRequestBadge(p, season);
+    const sit = phase === 'regular' ? sitOutBadge(p, season, week) : null;
+    return {
+      p,
+      spot: p.onIR ? 'IR' : activePsIds.has(p.id) ? 'PS' : spotOf.get(p.id) ?? p.position,
+      starter: isStarter(p),
+      fit: userTeam ? calculateSchemeFit(p, userTeam) : 'neutral',
+      arcs: arcsFor(p),
+      allPro: allProPlayerIds.has(p.id),
+      tags: [
+        ...(sit ? [{ label: sit.label, title: sit.title }] : []),
+        ...(request ? [{ label: request.label, title: p.tradeRequest?.reason ?? '' }] : []),
+      ],
+    };
+  };
+
+  const countAt = (pos: Position) => roster.filter(p => p.position === pos && !p.onIR).length;
+  const isHurt = (p: Player) => !!p.injury && p.injury.weeksLeft > 0 && !p.playingThroughInjury && !p.onIR;
+  // A starter whose sub-position is not the one his spot calls for: a tackle at guard because there is no second guard.
+  const isFillIn = (p: Player) => {
+    const want = spots.find(s => s.label === spotOf.get(p.id))?.subPos;
+    const lined = depthRoster.find(d => d.id === p.id);
+    return !!want && !!lined && ['OL', 'DL', 'LB', 'S'].includes(lined.position) && lineupSubPosition(lined) !== want;
+  };
+  const decisionTest: Record<DecisionKey, (p: Player) => boolean> = {
+    expiring: p => isStarter(p) && p.contract.yearsLeft <= 1,
+    hurt: p => isStarter(p) && isHurt(p),
+    fillins: p => isStarter(p) && isFillIn(p),
+    mood: p => (p.mood ?? 70) < 60 || !!tradeRequestBadge(p, season),
+  };
+  const decisionText: { key: DecisionKey; view: RosterView; one: string; many: string }[] = [
+    { key: 'expiring', view: 'contracts', one: 'starter in the last year of his deal', many: 'starters in the last year of their deal' },
+    { key: 'hurt', view: 'overview', one: 'starter hurt', many: 'starters hurt' },
+    { key: 'fillins', view: 'overview', one: 'starter filling in at another spot', many: 'starters filling in at another spot' },
+    { key: 'mood', view: 'overview', one: 'unhappy player', many: 'unhappy players' },
+  ];
+  const decisions = isViewingOwnTeam
+    ? decisionText.map(d => ({ ...d, n: roster.filter(decisionTest[d.key]).length })).filter(d => d.n > 0)
+    : [];
+  const activeDecision = decisions.some(d => d.key === decision) ? decision : null;
+
+  const needle = search.trim().toLowerCase();
+  const rows = sortRows(
+    roster
+      .filter(p => (filterPos === 'ALL' || p.position === filterPos)
+        && (!activeDecision || decisionTest[activeDecision](p))
+        && (!needle || fullName(p).toLowerCase().includes(needle)))
+      .sort((a, b) => POSITIONS.indexOf(a.position) - POSITIONS.indexOf(b.position)
+        || (depthRank.get(a.id) ?? 999) - (depthRank.get(b.id) ?? 999)
+        || b.ratings.overall - a.ratings.overall)
+      .map(toRow),
+    rosterView, filterPos, rosterSort,
   );
+  const groupNote = (pos: Position) => {
+    const n = countAt(pos), { min, max } = ROSTER_LIMITS[pos];
+    return `${n}${n > max ? `, ${n - max} over the usual ${max}` : n < min ? `, ${min - n} short of the usual ${min}` : ''}`;
+  };
+
+  // ─── Changing the lineup ─────────────────────────────────────────────────
+  const say = (text: string, bad = false) => setPanelNote(prev => ({ text, bad, n: (prev?.n ?? 0) + 1 }));
+  /** The position's depth order as the store has it now, for the second half of a two-step move. */
+  const freshGroup = (pos: Position) => {
+    const s = useGameStore.getState();
+    const team = s.teams.find(t => t.id === s.userTeamId);
+    const ps = new Set(team?.practiceSquad ?? []);
+    const mine = s.players.filter(p => p.teamId === s.userTeamId && !p.retired && !p.onIR && !ps.has(p.id));
+    return depthGroup(team?.depthChart, atDepthPositions(team, mine), pos);
+  };
+  // `group` is passed for the second half of a two-step move, where "who he replaced" would describe the halfway state.
+  const startAt = (p: Player, spot: string, group?: AtDepthPosition<Player>[]): boolean => {
+    const slot = spots.find(s => s.label === spot)!;
+    const from = group ?? getDepthGroup(slot.pos);
+    const order = orderToStart(from, spotsAt(slot.pos), p.id, spot);
+    if (!order) return false;
+    const before = group ? undefined : from.find(x => spotOf.get(x.id) === spot);
+    reorderDepthChart(slot.pos, order);
+    const after = spotLabels(order.map(id => from.find(x => x.id === id)!), spotsAt(slot.pos));
+    say(`${fullName(p)} starts at ${spot}.${before && before.id !== p.id ? ` ${fullName(before)} is now ${after.get(before.id)}.` : ''}`);
+    return true;
+  };
+  const optionDetail = (p: AtDepthPosition<Player>) => [
+    `Listed ${p.listedPosition ? `${p.listedPosition} ${p.listedOverall}` : lineupSubPosition(p)}`,
+    isStarter(p) ? `starts at ${spotOf.get(p.id)}` : `backup (${spotOf.get(p.id)})`,
+    ...(isHurt(p) ? [`hurt, ${p.injury!.weeksLeft}w`] : []),
+  ].join(', ');
+
+  const pickerFor = (spot: string) => {
+    const slot = spots.find(s => s.label === spot)!;
+    const group = getDepthGroup(slot.pos);
+    const slots = spotsAt(slot.pos);
+    const byRating = [...group].sort((a, b) => b.ratings.overall - a.ratings.overall);
+    const fits = byRating.filter(p => orderToStart(group, slots, p.id, spot));
+    const options: PickerOption[] = fits.map(p => ({
+      player: p, rating: p.ratings.overall, detail: optionDetail(p), current: spotOf.get(p.id) === spot,
+      action: isStarter(p) ? 'Swap' : 'Start', onPick: () => { startAt(p, spot); },
+    }));
+    // The formation fills this spot by sub-position, so anyone listed at another one has to be re-listed first.
+    const sub = slot.subPos;
+    const switches: PickerOption[] = !sub ? [] : byRating
+      .filter(p => !fits.includes(p) && !p.listedPosition && SUB_POSITION_PIN_OPTIONS[p.position]?.includes(sub))
+      .map(p => ({
+        player: p, rating: p.ratings.overall, detail: optionDetail(p), action: `Switch to ${sub}`,
+        onPick: () => {
+          setSubPositionOverride(p.id, sub);
+          if (!startAt(p, spot, freshGroup(slot.pos))) say(`${fullName(p)} is now listed at ${sub}. Pick him again to start him.`);
+        },
+      }));
+    const borrow = (): PickerOption[] => {
+      const mine = roster.filter(p => !p.onIR);
+      return depthCandidates(viewingTeam?.depthChart, mine, slot.pos).filter(c => {
+        if (!viewingTeam) return false;
+        const chart = placeAtDepthPosition(viewingTeam.depthChart, c.player, slot.pos, mine);
+        const then = depthGroup(chart, atDepthPositions({ ...viewingTeam, depthChart: chart }, mine), slot.pos);
+        return orderToStart(then, slots, c.player.id, spot) !== null;
+      }).slice(0, 12).map(c => ({
+        player: c.player, rating: c.rating, action: 'Start',
+        detail: `Listed ${c.player.position} ${c.player.ratings.overall}${isStarter(c.player) ? `, starts at ${spotOf.get(c.player.id)}` : ''}${isHurt(c.player) ? `, hurt, ${c.player.injury!.weeksLeft}w` : ''}`,
+        onPick: () => {
+          if (!setDepthPosition(c.player.id, slot.pos) || !startAt(c.player, spot, freshGroup(slot.pos))) say(`${fullName(c.player)} can't start at ${spot}.`, true);
+        },
+      }));
+    };
+    return { slot, options, switches, borrow, switchHelp: `The game fills ${spot} with players listed at ${sub}. Switching one re-lists him, and your other ${slot.pos} may be re-sorted around him. To undo it, press "Auto" on his full profile.` };
+  };
+
+  // ─── One player ──────────────────────────────────────────────────────────
+  const openPlayer = (id: string) => { setPanel({ kind: 'player', id }); setPanelNote(null); };
+  const openSpot = (spot: string) => { setPanel({ kind: 'spot', spot }); setPanelNote(null); };
+  const closePanel = useCallback(() => { setPanel(null); setPanelNote(null); }, []);
+  const switchView = (mode: typeof viewMode) => { setViewMode(mode); closePanel(); setPicking(false); setPicked(new Set()); setCutAsked(false); setResetAsked(false); };
+  const switchTeam = (id: string) => { setViewingTeamId(id === userTeamId ? null : id); closePanel(); setPicking(false); setPicked(new Set()); setDecision(null); };
+
+  const openRestructure = (p: Player) => {
+    const base = p.contract.contractYears ? p.contract.contractYears[0].baseSalary : p.contract.salary;
+    setRestructureAmount(Math.min(Math.floor(base / 2), Math.max(1, Math.floor(base - LEAGUE_MINIMUM_SALARY))));
+    setRestructureVoidYears(0);
+    setRestructurePlayer(p.id);
+  };
+  const openExtend = (p: Player) => {
+    setExtendError(null);
+    setExtendPlayer(p.id);
+    setExtendSalary(userTeam
+      ? computeExtensionAskingSalary(p, userTeam, capInflationFactor(userTeam.salaryCap), season).salary
+      : Math.round(estimateSalary(p.ratings.overall, p.position, p.age, p.potential, 1, p.subPosition) * 10) / 10);
+    setExtendYears(Math.min(5, Math.max(2, p.age >= 30 ? 2 : 4)));
+  };
+
+  const psRows = (viewingTeam?.practiceSquad ?? []).map(id => players.find(p => p.id === id)).filter((p): p is Player => !!p);
+  // Previous / Next walks whatever list is on screen.
+  const listed: Player[] = viewMode === 'practice' ? psRows : viewMode === 'injuries' ? injuredPlayers : rows.map(r => r.p);
+  // Beside the list there is always someone to show; as a sheet it opens only when asked.
+  const target: PanelTarget | null = (() => {
+    const exists = panel && (panel.kind === 'spot'
+      ? spots.some(s => s.label === panel.spot)
+      : [...roster, ...psRows, ...injuredPlayers].some(p => p.id === panel.id));
+    if (exists) return panel;
+    if (!docked) return null;
+    if (viewMode === 'depth') return { kind: 'spot', spot: 'QB' };
+    return listed[0] ? { kind: 'player', id: listed[0].id } : null;
+  })();
+
+  const playerPanel = (id: string) => {
+    const p = players.find(x => x.id === id);
+    if (!p) return null;
+    const onPs = activePsIds.has(p.id);
+    const onChart = !onPs && !p.onIR;
+    const pos = playsAt(p);
+    const group = onChart ? getDepthGroup(pos) : [];
+    const slots = spotsAt(pos);
+    const row = backupRow(group, slots, p.id);
+    const move = (dir: -1 | 1) => {
+      const order = orderToMoveBackup(group, slots, p.id, dir);
+      if (!order) return undefined;
+      return () => {
+        reorderDepthChart(pos, order);
+        say(`${fullName(p)} is now ${spotLabels(order.map(x => group.find(g => g.id === x)!), slots).get(p.id)}.`);
+      };
+    };
+    const at = listed.findIndex(x => x.id === p.id);
+    const step = (d: 1 | -1) => listed.length > 1 ? () => openPlayer(listed[(Math.max(at, 0) + d + listed.length) % listed.length].id) : undefined;
+    const canDeal = isViewingOwnTeam && onChart && p.lastRestructuredSeason !== season;
+    const canExtend = canDeal && p.contract.yearsLeft >= 1 && !p.holdout;
+    const canRestructure = canDeal && p.contract.yearsLeft >= 2;
+    const cost = cutCost(p);
+
+    const actions: PanelAction[] = [];
+    let primary: PanelAction | undefined;
+    if (isViewingOwnTeam && onPs) {
+      primary = { label: 'Promote', hint: 'Move him to the active roster', onClick: () => {
+        const err = promoteFromPracticeSquad(p.id);
+        say(err || `${fullName(p)} was promoted to the active roster.`, !!err);
+      } };
+    } else if (isViewingOwnTeam) {
+      if (canExtend) primary = { label: 'Extend Contract', hint: 'Lock in a new long-term deal', onClick: () => openExtend(p) };
+      if (canRestructure) actions.push({ label: 'Restructure Contract', hint: 'Convert salary to signing bonus', onClick: () => openRestructure(p) });
+      if (isTradeOpen) actions.push({ label: 'Add to Trade Block', hint: 'Solicit offers from other teams', onClick: () => router.push(`/trades?block=${p.id}`) });
+      actions.push({ label: 'Change Position', hint: 'Re-rated for the new position', onClick: () => setChangePositionId(p.id) });
+      if (onChart && psRows.length < PRACTICE_SQUAD_LIMIT && isPracticeSquadEligible(p, psRows).eligible) {
+        actions.push({ label: 'Demote to Practice Squad', hint: 'Frees an active-53 slot, league-minimum contract', onClick: () => {
+          const err = demoteToPracticeSquad(p.id);
+          say(err || `${fullName(p)} was moved to the practice squad.`, !!err);
+        } });
+      }
+      if (onChart && pos !== p.position) actions.push({ label: `Send back to ${p.position}`, hint: `He is lined up at ${pos}`, onClick: () => { setDepthPosition(p.id, p.position); say(`${fullName(p)} is back at ${p.position}.`); } });
+      if (!p.onIR && (p.injury?.weeksLeft ?? 0) >= 4) actions.push({ label: 'Place on IR', hint: 'Frees his roster spot', onClick: () => { placeOnIR(p.id); say(`${fullName(p)} is on injured reserve.`); } });
+      if (p.onIR && (p.injury?.weeksLeft ?? 0) <= 2) actions.push({ label: 'Activate', hint: 'Bring him back from injured reserve', onClick: () => activateFromIR(p.id) });
+    }
+    const next = listed[at + 1] ?? listed[at - 1];
+    return (
+      <PlayerPanel
+        key={p.id}
+        row={toRow(p)}
+        onPracticeSquad={onPs}
+        where={onPs ? 'Practice squad' : p.onIR ? 'Injured reserve' : isStarter(p) ? `Starts at ${spotOf.get(p.id)}` : `Backup (${spotOf.get(p.id)})`}
+        moodReason={getMoodReason(p, viewingTeam, roleById.get(p.id)?.rank ?? 999)}
+        place={at >= 0 ? `${at + 1} of ${listed.length} in this list` : ''}
+        spots={isViewingOwnTeam && onChart && !(slots.length === 1 && isStarter(p))
+          ? slots.filter(s => orderToStart(group, slots, p.id, s.label)).map(s => ({
+            label: s.label, on: spotOf.get(p.id) === s.label,
+            onClick: () => { if (spotOf.get(p.id) !== s.label) startAt(p, s.label); },
+          }))
+          : []}
+        backup={isViewingOwnTeam && row.length > 1 ? { up: move(-1), down: move(1) } : null}
+        primary={primary}
+        actions={actions}
+        cut={!isViewingOwnTeam ? undefined : onPs ? {
+          label: 'Cut from practice squad', confirm: 'Confirm cut', detail: 'He becomes a free agent, with no dead cap.',
+          onConfirm: () => { const err = cutFromPracticeSquad(p.id); if (err) say(err, true); else setPanel(docked && next ? { kind: 'player', id: next.id } : null); },
+        } : {
+          label: 'Cut Player', confirm: 'Confirm cut',
+          detail: `He goes straight to free agency. You save ${money(cost.save)}${cost.dead > 0 ? ` and carry ${money(cost.dead)} in dead cap` : ', with no dead cap'}. There is no undo.`,
+          onConfirm: () => { releasePlayer(p.id); setPanel(docked && next ? { kind: 'player', id: next.id } : null); },
+        }}
+        mates={onChart ? {
+          title: `Everyone at ${pos}`,
+          list: [...group].sort((a, b) => (depthRank.get(a.id) ?? 999) - (depthRank.get(b.id) ?? 999)).map(m => ({ p: m, spot: spotOf.get(m.id) ?? '', onClick: () => openPlayer(m.id) })),
+        } : null}
+        message={panelNote}
+        onPrev={step(-1)}
+        onNext={step(1)}
+        onProfile={() => setSelectedPlayerId(p.id)}
+        onToggleHurt={isViewingOwnTeam ? () => togglePlayingThroughInjury(p.id) : undefined}
+        onClose={docked ? undefined : closePanel}
+      />
+    );
+  };
+
+  const spotPanel = (spot: string) => {
+    const { slot, options, switches, borrow, switchHelp } = pickerFor(spot);
+    const starter = options.find(o => o.current);
+    return (
+      <StarterPicker
+        key={spot}
+        spot={spot}
+        options={options}
+        switches={switches}
+        switchHelp={switchHelp}
+        borrow={borrow}
+        borrowPos={slot.pos}
+        readOnly={!isViewingOwnTeam}
+        note={panelNote?.text ?? null}
+        onReset={() => { resetDepthChart(slot.pos); say(`${slot.pos} is back in its default order.`); }}
+        doneLabel="Done"
+        onDone={!docked ? closePanel : viewMode === 'depth' ? undefined : () => { if (starter) openPlayer(starter.player.id); else closePanel(); }}
+      />
+    );
+  };
+
+  // ─── Several players at once ─────────────────────────────────────────────
+  const overLimit = isViewingOwnTeam && activeCount > 53 && leagueSettings?.rosterLimitEnabled !== false;
+  const selecting = isViewingOwnTeam && (picking || overLimit);
+  const pickedPlayers = selecting ? roster.filter(p => picked.has(p.id)) : [];
+  const pickedCost = pickedPlayers.reduce((t, p) => { const c = cutCost(p); return { save: t.save + c.save, dead: t.dead + c.dead }; }, { save: 0, dead: 0 });
+  const clearPicked = () => { setPicked(new Set()); setCutAsked(false); };
+  const togglePick = (id: string) => {
+    setCutAsked(false);
+    setPicked(prev => { const next = new Set(prev); if (!next.delete(id)) next.add(id); return next; });
+  };
 
   return (
     <GameShell>
-      <div className="max-w-7xl mx-auto">
+      <div className="max-w-[1440px] mx-auto">
         <SpectatorBanner />
         <TradeArrivalNote />
         <QueuedDraftClassCard />
@@ -697,10 +791,10 @@ export default function RosterPage() {
               <h2 className="sr-only sm:not-sr-only text-2xl font-black font-display uppercase tracking-tight leading-tight">{viewingTeam?.city} {viewingTeam?.name} Roster</h2>
               <select
                 value={activeTeamId}
-                onChange={e => setViewingTeamId(e.target.value === userTeamId ? null : e.target.value)}
+                onChange={e => switchTeam(e.target.value)}
                 className="w-full sm:w-auto h-10 sm:h-8 px-2 text-sm sm:text-xs font-semibold sm:font-normal rounded border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)]"
               >
-                {teams
+                {[...teams]
                   .sort((a, b) => a.city.localeCompare(b.city))
                   .map(t => (
                     <option key={t.id} value={t.id}>
@@ -710,7 +804,7 @@ export default function RosterPage() {
               </select>
             </div>
             <div className="flex items-center gap-x-3 gap-y-1 sm:gap-4 text-xs sm:text-sm text-[var(--text-sec)] mt-1.5 sm:mt-1 flex-wrap">
-              <span className={activeCount > 53 ? 'text-red-600 font-bold' : ''}>{activeCount} players</span>
+              <span className={activeCount > 53 ? 'text-red-600 font-bold' : ''}>{activeCount} of 53 players</span>
               {activeTeamId === userTeamId && activeCount > 53 && (leagueSettings?.rosterLimitEnabled !== false) && (
                 <button
                   onClick={() => {
@@ -751,7 +845,7 @@ export default function RosterPage() {
                 </button>
               )}
               <span className={capSpace > 10 ? 'text-green-600' : capSpace > 0 ? 'text-amber-600' : 'text-red-600'}>
-                ${capSpace}M cap space
+                {capSpace < 0 ? `${money(-capSpace)} over the cap` : `${money(capSpace)} cap space`}
               </span>
               {/* 5/25 (tofftanaut 5/8 msg 1502199098504253492): "watch live"
                   button when the user's team has an active game this week.
@@ -791,547 +885,212 @@ export default function RosterPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <div className="flex gap-1 w-full sm:w-auto bg-[var(--surface)] border border-[var(--border)] rounded-lg p-1">
-              {(['roster', 'depth', 'injuries', 'practice'] as const).map(mode => {
-                const psIdsOnTeam = new Set(viewingTeam?.practiceSquad ?? []);
-                const psCount = psIdsOnTeam.size === 0 ? 0 : players.filter(p => psIdsOnTeam.has(p.id)).length;
+        </div>
+
+        <div role="group" aria-label="Page" className="flex gap-1 border-b border-[var(--border)] mb-3">
+          {([['roster', 'Roster'], ['depth', 'Depth Chart']] as const).map(([mode, label]) => {
+            const on = (viewMode === 'depth') === (mode === 'depth');
+            return (
+              <button
+                key={mode}
+                onClick={() => switchView(mode)}
+                aria-pressed={on}
+                className={`flex-1 sm:flex-none min-h-11 px-4 -mb-px border-b-[3px] text-base font-bold ${on ? 'border-blue-600 text-[var(--text)]' : 'border-transparent text-[var(--text-sec)] hover:text-[var(--text)]'}`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+
+        {viewMode === 'roster' && decisions.length > 0 && (
+          <section aria-label="Needs a decision" className="flex items-center gap-2 mb-3 overflow-x-auto no-scrollbar sm:flex-wrap">
+            <span className="shrink-0 text-xs font-bold">Needs a decision</span>
+            {decisions.map(d => (
+              <button
+                key={d.key}
+                aria-pressed={activeDecision === d.key}
+                onClick={() => {
+                  if (activeDecision === d.key) { setDecision(null); return; }
+                  setDecision(d.key); setRosterView(d.view); setFilterPos('ALL'); setSearch(''); setRosterSort(null); setPanel(null); setPanelNote(null);
+                }}
+                className={`shrink-0 min-h-10 sm:min-h-8 px-3 rounded-full border text-xs ${activeDecision === d.key ? 'bg-amber-50 border-amber-500 text-amber-900 dark:bg-amber-950/40 dark:text-amber-100' : 'bg-[var(--surface)] border-[var(--border)] hover:border-amber-500'}`}
+              >
+                <strong>{d.n}</strong> {d.n === 1 ? d.one : d.many}
+              </button>
+            ))}
+          </section>
+        )}
+
+        <div className="flex items-start gap-4">
+          <div className="flex-1 min-w-0">
+        {viewMode !== 'depth' && (
+          <div role="group" aria-label="Squad" className="flex gap-1 mb-3">
+            {([['roster', 'Active', activeCount], ['practice', 'Practice Squad', psRows.length], ['injuries', 'Injuries', injuredPlayers.length]] as const).map(([mode, label, n]) => (
+              <button
+                key={mode}
+                onClick={() => switchView(mode)}
+                aria-pressed={viewMode === mode}
+                className={`min-h-10 sm:min-h-8 px-3 text-xs font-semibold rounded-lg ${viewMode === mode ? 'bg-[var(--surface)] border border-[var(--border)] text-[var(--text)]' : 'border border-transparent text-[var(--text-sec)] hover:text-[var(--text)]'}`}
+              >
+                {label} <span className="font-normal">{n}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* ── THE LIST ── */}
+        {viewMode === 'roster' && (
+          <section aria-label="Players" className="bg-[var(--surface)] border border-[var(--border)] rounded-xl overflow-hidden">
+            <div className="flex flex-wrap items-center gap-2 p-2.5">
+              <div role="group" aria-label="Columns" className="flex w-full sm:w-auto bg-[var(--surface-2)] rounded-lg p-0.5">
+                {ROSTER_VIEWS.map(v => (
+                  <button
+                    key={v.key}
+                    onClick={() => { setRosterView(v.key); setRosterSort(null); }}
+                    aria-pressed={rosterView === v.key}
+                    className={`flex-1 sm:flex-none min-h-10 sm:min-h-8 px-1 sm:px-3 rounded-md text-xs font-semibold ${rosterView === v.key ? 'bg-[var(--surface)] text-[var(--text)] shadow-sm' : 'text-[var(--text-sec)] hover:text-[var(--text)]'}`}
+                  >
+                    {v.label}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="search"
+                aria-label="Find a player"
+                placeholder="Find a player"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                className="flex-1 min-w-0 sm:flex-none sm:w-40 sm:ml-auto h-10 sm:h-8 px-2.5 text-base sm:text-xs rounded-lg border border-[var(--border)] bg-[var(--surface)]"
+              />
+              {isViewingOwnTeam && !overLimit && (
+                <button
+                  onClick={() => { setPicking(v => !v); clearPicked(); }}
+                  aria-pressed={selecting}
+                  className={`shrink-0 h-10 sm:h-8 px-3 rounded-lg border text-xs font-semibold ${selecting ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/40' : 'border-[var(--border)] hover:bg-[var(--surface-2)]'}`}
+                >
+                  {selecting ? 'Done selecting' : 'Select players'}
+                </button>
+              )}
+            </div>
+            <div role="group" aria-label="Position" className="flex gap-1 px-2.5 pb-2.5 overflow-x-auto no-scrollbar sm:flex-wrap">
+              {(['ALL', ...POSITIONS] as const).map(pos => {
+                const n = pos === 'ALL' ? activeCount : countAt(pos);
+                const off = pos !== 'ALL' && (n < ROSTER_LIMITS[pos].min || n > ROSTER_LIMITS[pos].max);
                 return (
                   <button
-                    key={mode}
-                    onClick={() => setViewMode(mode)}
-                    className={`flex-1 sm:flex-none whitespace-nowrap px-2 sm:px-3 py-2 sm:py-1 text-xs rounded font-medium transition-colors capitalize ${viewMode === mode ? 'bg-blue-600 text-white' : 'text-[var(--text-sec)] hover:text-[var(--text)] hover:bg-[var(--surface-2)]'}`}
+                    key={pos}
+                    onClick={() => { setFilterPos(pos); setDecision(null); setRosterSort(null); setPanel(null); setPanelNote(null); }}
+                    aria-pressed={filterPos === pos}
+                    title={pos === 'ALL' ? 'Everyone' : `Usual range: ${ROSTER_LIMITS[pos].min} to ${ROSTER_LIMITS[pos].max}`}
+                    className={`shrink-0 min-h-10 sm:min-h-8 px-2.5 rounded-lg border text-xs font-semibold ${
+                      filterPos === pos ? 'bg-blue-600 border-blue-600 text-white'
+                      : off ? 'bg-amber-50 border-amber-400 text-amber-900 dark:bg-amber-950/40 dark:text-amber-100'
+                      : 'border-[var(--border)] hover:bg-[var(--surface-2)]'}`}
                   >
-                    {mode === 'injuries'
-                      ? `Injuries${injuredPlayers.length > 0 ? ` (${injuredPlayers.length})` : ''}`
-                      : mode === 'depth'
-                      ? <><span className="sm:hidden">Depth</span><span className="hidden sm:inline">Depth Chart</span></>
-                      : mode === 'practice'
-                      ? <><span className="sm:hidden">Practice{psCount > 0 ? ` (${psCount})` : ''}</span><span className="hidden sm:inline">Practice Squad{psCount > 0 ? ` (${psCount})` : ''}</span></>
-                      : 'Roster'}
+                    {pos === 'ALL' ? 'All' : pos} <span className="font-normal">{n}</span>
                   </button>
                 );
               })}
             </div>
-          </div>
-        </div>
-
-        {/* ── ROSTER TABLE VIEW (BBGM-style) ── */}
-        {viewMode === 'roster' && (
-          <>
-            {/* Roster Composition — phones: one line of what's short, tap for the grid */}
-            {(() => {
-              const shortPositions = POSITIONS.filter(pos => roster.filter(p => p.position === pos && !p.onIR).length < ROSTER_LIMITS[pos].min);
-              const grid = (
-                <div className="grid grid-cols-6 sm:grid-cols-11 gap-2 gap-y-3">
-                  {POSITIONS.map(pos => {
-                    const count = roster.filter(p => p.position === pos && !p.onIR).length;
-                    const limits = ROSTER_LIMITS[pos];
-                    const isBelowMin = count < limits.min;
-                    const isAtMin = count === limits.min;
-                    const isAboveMax = count > limits.max;
-                    return (
-                      <div key={pos} className="text-center">
-                        <div className={`text-sm font-black ${
-                          isBelowMin ? 'text-red-600' : isAtMin ? 'text-amber-600' : isAboveMax ? 'text-blue-600' : 'text-green-600'
-                        }`}>
-                          {count}
-                        </div>
-                        <div className="text-[10px] text-[var(--text-sec)]">{pos}</div>
-                        <div className="text-[10px] text-[var(--text-sec)]">{limits.min}-{limits.max}</div>
-                      </div>
-                    );
-                  })}
-                </div>
-              );
-              return (
-                <>
-                  <div className="hidden sm:block bg-[var(--surface)] border border-[var(--border)] rounded-xl p-4 mb-4">
-                    <div className="text-xs font-bold text-[var(--text-sec)] uppercase tracking-wider mb-3">Roster Composition</div>
-                    {grid}
-                  </div>
-                  <details className="sm:hidden group bg-[var(--surface)] border border-[var(--border)] rounded-lg mb-3">
-                    <summary className="flex items-center justify-between gap-3 px-3 py-2.5 text-xs cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-                      <span className="font-bold text-[var(--text-sec)] shrink-0">Position depth</span>
-                      <span className={`font-semibold truncate ${shortPositions.length > 0 ? 'text-red-600' : 'text-green-600'}`}>
-                        {shortPositions.length > 0
-                          ? `Short: ${shortPositions.join(', ')}`
-                          : 'All covered'}
-                        <span className="ml-1.5 inline-block text-[var(--text-sec)] transition-transform group-open:rotate-90" aria-hidden>›</span>
-                      </span>
-                    </summary>
-                    <div className="px-3 pb-3">{grid}</div>
-                  </details>
-                </>
-              );
-            })()}
-
-            {/* Position filter */}
-            <div className="flex gap-1 bg-[var(--surface)] border border-[var(--border)] rounded-lg p-1 mb-3 sm:mb-4 flex-nowrap sm:flex-wrap overflow-x-auto no-scrollbar sm:w-fit">
-              <button
-                onClick={() => setFilterPos('ALL')}
-                className={`shrink-0 px-2.5 py-1.5 sm:py-1 text-xs rounded font-medium transition-colors ${filterPos === 'ALL' ? 'bg-blue-600 text-white' : 'text-[var(--text-sec)] hover:text-[var(--text)] hover:bg-[var(--surface-2)]'}`}
-              >
-                ALL
-              </button>
-              {POSITIONS.map(pos => (
-                <button
-                  key={pos}
-                  onClick={() => setFilterPos(pos)}
-                  className={`shrink-0 px-2.5 py-1.5 sm:py-1 text-xs rounded font-medium transition-colors ${filterPos === pos ? 'bg-blue-600 text-white' : 'text-[var(--text-sec)] hover:text-[var(--text)] hover:bg-[var(--surface-2)]'}`}
-                >
-                  {pos}
-                </button>
-              ))}
+            {isViewingOwnTeam && pickedPlayers.length === 0 && (
+              <p className="px-3 pb-2.5 text-xs text-[var(--text-sec)]">
+                {selecting
+                  ? `${overLimit ? `You are ${activeCount - 53} over the 53-man limit. ` : ''}Tick players to cut them or put them on the trade block together.`
+                  : 'Press a spot, like WR1, to change who starts there.'}
+              </p>
+            )}
+            {pickedPlayers.length > 0 && (
+              <div role="status" className="fixed inset-x-0 bottom-[var(--action-bar-h,0px)] z-30 sm:static flex flex-wrap items-center gap-2 px-3 py-2.5 border-y sm:border-b-0 border-blue-300 bg-blue-50 text-blue-950 dark:bg-slate-900 dark:text-slate-100">
+                <p className="text-xs w-full sm:w-auto sm:flex-1">
+                  <strong>{pickedPlayers.length} selected.</strong> Cutting {pickedPlayers.length === 1 ? 'him' : 'them'} saves {money(pickedCost.save)}, leaves {pickedCost.dead > 0 ? money(pickedCost.dead) : 'no'} dead cap and {activeCount - pickedPlayers.filter(p => !p.onIR).length} players.
+                </p>
+                {cutAsked ? (
+                  <>
+                    <Button size="sm" variant="danger" onClick={() => { pickedPlayers.forEach(p => releasePlayer(p.id)); clearPicked(); setPicking(false); setPanel(null); }}>
+                      Confirm cut
+                    </Button>
+                    <Button size="sm" variant="secondary" onClick={() => setCutAsked(false)}>Keep {pickedPlayers.length === 1 ? 'him' : 'them'}</Button>
+                  </>
+                ) : (
+                  <>
+                    <Button size="sm" variant="danger" onClick={() => setCutAsked(true)}>{`Cut ${pickedPlayers.length}`}</Button>
+                    {isTradeOpen && <Button size="sm" variant="secondary" onClick={() => router.push(`/trades?block=${pickedPlayers.map(p => p.id).join(',')}`)}>Add to Trade Block</Button>}
+                    <Button size="sm" variant="ghost" onClick={clearPicked}>Clear</Button>
+                  </>
+                )}
+              </div>
+            )}
+            <div className="border-t border-[var(--border)] sm:overflow-auto sm:max-h-[max(480px,calc(100vh-11rem))]">
+              <RosterList
+                rows={rows}
+                view={rosterView}
+                pos={filterPos}
+                sort={rosterSort}
+                onSort={setRosterSort}
+                selectedId={target?.kind === 'player' && docked ? target.id : null}
+                selectedSpot={target?.kind === 'spot' && docked ? target.spot : null}
+                canEdit={isViewingOwnTeam}
+                onOpen={openPlayer}
+                onSpot={r => { if (r.starter) openSpot(r.spot); else openPlayer(r.p.id); }}
+                picking={selecting}
+                picked={picked}
+                onTogglePick={togglePick}
+                groupNote={groupNote}
+                showRing={!!champTeamId && champTeamId === activeTeamId}
+              />
+              {rows.length === 0 && <p className="text-center py-10 text-sm text-[var(--text-sec)]">No players match.</p>}
             </div>
-
-            {/* Mobile card view */}
-            <div className="hidden space-y-1.5">
-              {sortedRoster.map((p, idx) => {
-                const depthLabel = roleById.get(p.id)?.label ?? '';
-                const prevPos = idx > 0 ? sortedRoster[idx - 1].position : null;
-                const showSeparator = prevPos && prevPos !== p.position && sortKey === 'pos';
-                const posGroupLabel: Record<string, string> = { QB: 'Offense', DL: 'Defense', K: 'Special Teams' };
-                const groupHeader = showSeparator && posGroupLabel[p.position];
-                return (
-                  <React.Fragment key={p.id}>
-                    {showSeparator && (
-                      <div className={`${groupHeader ? 'pt-3 pb-1' : 'pt-1'}`}>
-                        {groupHeader && <div className="text-[10px] font-bold uppercase tracking-widest text-[var(--text-sec)]/50 px-1">{groupHeader}</div>}
-                        {!groupHeader && <div className="border-t border-[var(--border)]" />}
-                      </div>
-                    )}
-                    <div
-                      className="bg-[var(--surface)] border border-[var(--border)] rounded-lg p-3 cursor-pointer hover:bg-[var(--surface-2)]"
-                      onClick={() => setSelectedPlayerId(p.id)}
-                    >
-                      <div className="flex items-center justify-between mb-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[10px] font-bold text-[var(--text-sec)] bg-[var(--surface-2)] px-1.5 py-0.5 rounded">{getSubPosition(p)}</span>
-                          <span className="font-semibold text-sm">{p.firstName[0]}. {p.lastName}</span>
-                          {allProPlayerIds.has(p.id) && <span className="text-amber-600 text-xs">★</span>}
-                        </div>
-                        <span className={`text-lg font-black ${ratingColor(p.ratings.overall)}`}>{p.ratings.overall}</span>
-                      </div>
-                      <div className="flex items-center gap-3 text-[11px] text-[var(--text-sec)]">
-                        <span>Age {p.age}</span>
-                        <span>{contractSalaryLabel(p.contract)}/{p.contract.yearsLeft}yr</span>
-                        {depthLabel && <span className="font-medium text-[var(--text)]">{depthLabel}</span>}
-                        {p.injury && <span className="text-red-600">{p.injury.type} ({p.injury.weeksLeft}w)</span>}
-                      </div>
-                      {p.stats.gamesPlayed > 0 && (
-                        <div className="text-[10px] text-[var(--text-sec)] mt-1">
-                          {getGenericStat(p)}
-                        </div>
-                      )}
-                    </div>
-                  </React.Fragment>
-                );
-              })}
-            </div>
-
-            {/* Desktop table view */}
-            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl overflow-x-auto">
-              <table className="w-full text-sm min-w-[700px] sticky-col">
-                <thead>
-                  <tr className="border-b border-[var(--border)]">
-                    <SortHeader k="name" className="text-left pl-3 w-48">Name</SortHeader>
-                    <SortHeader k="pos" className="text-center w-12">Pos</SortHeader>
-                    <SortHeader k="age" className="text-center w-10">Age</SortHeader>
-                    <SortHeader k="ovr" className="text-center w-12">Ovr</SortHeader>
-                    <th className="py-2 px-2 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)] text-center w-14 cursor-help" title="Potential — a player's ceiling. Young players show as Elite/High/Average/Low until 3+ seasons played. A declining player's POT may be lower than their OVR.">Pot <span className="inline-block w-3 h-3 text-[10px] rounded-full bg-[var(--surface-2)]">?</span></th>
-
-                    <th className="py-2 px-2 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)] text-center w-10 cursor-help" title="Scheme Fit — how well the player fits the coaching staff's scheme.">Fit</th>
-                    <SortHeader k="contract" className="text-right w-32">Contract</SortHeader>
-                    <th className="py-2 px-2 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)] text-center w-16">Role</th>
-                    <SortHeader k="gp" className="text-center w-10">GP</SortHeader>
-                    <th className="py-2 px-2 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)] text-left">
-                      {filterPos !== 'ALL' ? getStatColumns(filterPos)[0] : 'Stats'}
-                    </th>
-                    {filterPos !== 'ALL' && getStatColumns(filterPos)[1] && (
-                      <th className="py-2 px-2 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)] text-center">
-                        {getStatColumns(filterPos)[1]}
-                      </th>
-                    )}
-                    <th className="py-2 px-2 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)] text-left w-28">Acquired</th>
-                    <th className="py-2 px-2 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)] text-center w-16">Mood</th>
-                    <th className="py-2 px-2 text-xs font-bold uppercase tracking-wider text-[var(--text-sec)] text-right pr-3 w-28">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sortedRoster.map((p, idx) => {
-                    const isStarter = roleById.get(p.id)?.starter ?? false;
-                    const depthLabel = roleById.get(p.id)?.label ?? '';
-                    const [stat1, stat2] = filterPos !== 'ALL' ? getStatValues(p) : [getGenericStat(p), ''];
-                    const deadCap = calculateDeadCap(p.contract);
-                    const capSav = calculateCapSavings(p.contract);
-                    // Position group separator when sorted by position
-                    const prevPlayer = idx > 0 ? sortedRoster[idx - 1] : null;
-                    const showPosSeparator = sortKey === 'pos' && filterPos === 'ALL' && (!prevPlayer || prevPlayer.position !== p.position);
-
-                    const posGroupName: Record<string, string> = { QB: 'Quarterbacks', RB: 'Running Backs', WR: 'Wide Receivers', TE: 'Tight Ends', OL: 'Offensive Line', DL: 'Defensive Line', LB: 'Linebackers', CB: 'Cornerbacks', S: 'Safeties', K: 'Kickers', P: 'Punters' };
-
-                    return (
-                      <React.Fragment key={p.id}>
-                      {showPosSeparator && (
-                        <tr>
-                          <td colSpan={14} className="pt-3 pb-1 px-3 bg-[var(--surface-2)]/50">
-                            <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--text-sec)]">
-                              {posGroupName[p.position] ?? p.position}
-                            </span>
-                          </td>
-                        </tr>
-                      )}
-                      <tr
-                        className={`transition-colors duration-150 hover:bg-[var(--surface-2)] ${
-                          isStarter ? '' : 'opacity-80'
-                        } border-t border-[var(--border)] ${
-                          isStarter && p.contract.yearsLeft <= 1 ? 'bg-[var(--amber)]/8' : ''
-                        }`}
-                      >
-                        {/* Name */}
-                        <td className="py-2 px-2 pl-3">
-                          <div className="flex items-center gap-1.5">
-                            {allProPlayerIds.has(p.id) && <span className="text-amber-600 text-xs">★</span>}
-                            <button
-                              onClick={() => setSelectedPlayerId(p.id)}
-                              className="font-semibold hover:text-blue-600 transition-colors truncate"
-                            >
-                              <span className="sm:hidden">{p.firstName[0]}. {p.lastName}</span>
-                              <span className="hidden sm:inline">{p.firstName} {p.lastName}</span>
-                              {champTeamId === userTeamId && <span className="ml-0.5 text-xs" title="Championship Ring">💍</span>}
-                            </button>
-                            <ArcPills arcs={arcsFor(p)} compact max={2} />
-                            {p.contract.contractYears?.some(y => y.proratedBonus > 0) && (
-                              <span className="ml-1 text-[9px] font-bold bg-amber-100 text-amber-700 px-1 rounded" title="Contract restructured">R</span>
-                            )}
-                          </div>
-                          {p.injury && (
-                            <span className="text-[10px] text-red-600 block">
-                              {p.injury.type} ({p.injury.weeksLeft}w)
-                              {p.playingThroughInjury && (
-                                <span className="ml-1 text-amber-700 font-bold">· ⚠ Playing through</span>
-                              )}
-                            </span>
-                          )}
-                          {p.injury && p.injury.weeksLeft > 0 && p.injury.weeksLeft <= 3 && !p.onIR && (() => {
-                            const penalty = p.injury.weeksLeft >= 3 ? 20 : p.injury.weeksLeft === 2 ? 12 : 5;
-                            const reinjPct = p.injury.weeksLeft >= 3 ? 25 : p.injury.weeksLeft === 2 ? 15 : 8;
-                            const on = !!p.playingThroughInjury;
-                            return (
-                              <button
-                                onClick={() => {
-                                  if (on) {
-                                    togglePlayingThroughInjury(p.id);
-                                    return;
-                                  }
-                                  const ok = window.confirm(
-                                    `Start ${p.firstName} ${p.lastName} at ${p.injury!.weeksLeft} week${p.injury!.weeksLeft === 1 ? '' : 's'} remaining?\n\n` +
-                                    `• Plays at ~${Math.max(30, p.ratings.overall - penalty)} OVR (-${penalty})\n` +
-                                    `• ${reinjPct}% chance of re-injury per game (worse & longer)`
-                                  );
-                                  if (ok) togglePlayingThroughInjury(p.id);
-                                }}
-                                className={`mt-1 inline-flex items-center px-1.5 py-0.5 rounded border text-[9px] font-semibold transition-colors ${
-                                  on
-                                    ? 'bg-amber-100 text-amber-800 border-amber-300 hover:bg-amber-200'
-                                    : 'bg-[var(--surface-2)] text-[var(--text)] border-[var(--border)] hover:border-amber-400 hover:text-amber-700'
-                                }`}
-                                title={on ? 'Click to disable' : `Start despite injury (-${penalty} OVR, ${reinjPct}% re-injury risk)`}
-                              >
-                                {on ? '✓ Playing through' : 'Play through ➜'}
-                              </button>
-                            );
-                          })()}
-                        </td>
-
-                        {/* Position */}
-                        <td className="py-2 px-2 text-center">
-                          <span className="text-xs font-bold text-[var(--text)]">{getSubPosition(p)}</span>
-                        </td>
-
-                        {/* Age */}
-                        <td className="py-2 px-2 text-center tabular-nums">{p.age}</td>
-
-                        {/* OVR */}
-                        <td className="py-2 px-2 text-center">
-                          <span className={`font-black text-sm ${ratingColor(p.ratings.overall)} ${ratingBg(p.ratings.overall)} px-1.5 py-0.5 rounded`}>
-                            {p.ratings.overall}
-                          </span>
-                          {(() => {
-                            const lastEntry = p.ratingHistory.length > 0 ? p.ratingHistory[p.ratingHistory.length - 1] : null;
-                            if (!lastEntry) return null;
-                            const diff = p.ratings.overall - lastEntry.overall;
-                            if (diff === 0) return null;
-                            return (
-                              <span className={`text-[10px] font-bold ml-0.5 ${diff > 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                {diff > 0 ? `+${diff}` : diff}
-                              </span>
-                            );
-                          })()}
-                        </td>
-
-                        {/* Potential */}
-                        <td className={`py-2 px-2 text-center text-xs font-medium ${potentialColor(p.potential, p.experience)}`}>
-                          {potentialLabel(p.potential, p.experience)}
-                        </td>
-
-                        {/* Scheme Fit */}
-                        {(() => {
-                          const fit = userTeam ? calculateSchemeFit(p, userTeam) : 'neutral';
-                          const isOff = ['QB', 'RB', 'WR', 'TE', 'OL'].includes(p.position);
-                          const coaches = userTeam?.coaches ?? [];
-                          const oc = coaches.find(c => c.role === 'OC');
-                          const dc = coaches.find(c => c.role === 'DC');
-                          const hc = coaches.find(c => c.role === 'HC');
-                          const schemeName = isOff
-                            ? OFFENSIVE_SCHEME_LABELS[(oc?.offensiveScheme ?? hc?.offensiveScheme) as keyof typeof OFFENSIVE_SCHEME_LABELS] ?? ''
-                            : DEFENSIVE_SCHEME_LABELS[(dc?.defensiveScheme ?? hc?.defensiveScheme) as keyof typeof DEFENSIVE_SCHEME_LABELS] ?? '';
-                          const tooltip = fit === 'great'
-                            ? `Great Fit: +2 OVR in games (${schemeName})`
-                            : fit === 'poor'
-                            ? `Poor Fit: -1 OVR in games (${schemeName})`
-                            : 'Neutral: No scheme bonus or penalty';
-                          return (
-                            <td className={`py-2 px-2 text-center text-xs ${schemeFitColor(fit)}`}>
-                              <div className="group relative inline-flex justify-center">
-                                {schemeFitDot(fit)}
-                                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block z-50 pointer-events-none">
-                                  <div className="bg-[var(--text)] text-white text-[10px] rounded-lg px-2.5 py-1.5 whitespace-nowrap shadow-lg text-center">
-                                    <div className="font-bold">{fit === 'great' ? 'Great Fit' : fit === 'poor' ? 'Poor Fit' : 'Neutral'}</div>
-                                    <div className="opacity-70">{schemeName}</div>
-                                    <div className={fit === 'great' ? 'text-green-300' : fit === 'poor' ? 'text-red-300' : 'opacity-70'}>
-                                      {fit === 'great' ? '+2 OVR in games' : fit === 'poor' ? '-1 OVR in games' : 'No bonus or penalty'}
-                                    </div>
-                                  </div>
-                                  <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 w-2 h-2 bg-[var(--text)] rotate-45" />
-                                </div>
-                              </div>
-                            </td>
-                          );
-                        })()}
-
-                        {/* Contract */}
-                        <td className="py-2 px-2 text-right font-mono text-xs tabular-nums">
-                          <span className="font-semibold">{contractSalaryLabel(p.contract)}</span>
-                          <span className={`ml-1 ${p.contract.yearsLeft <= 1 ? 'font-bold text-amber-600' : 'text-[var(--text-sec)]'}`}>
-                            {p.contract.yearsLeft <= 1 ? (isStarter ? '⚠️ expiring' : 'expiring') : `${p.contract.yearsLeft}yr left`}
-                          </span>
-                        </td>
-
-                        {/* Depth role */}
-                        <td className="py-2 px-2 text-center">
-                          <span className={`text-[10px] font-bold uppercase ${
-                            isStarter ? 'text-green-600' : 'text-[var(--text-sec)]'
-                          }`}>
-                            {depthLabel}
-                          </span>
-                        </td>
-
-                        {/* GP */}
-                        <td className="py-2 px-2 text-center tabular-nums text-xs">
-                          {p.stats.gamesPlayed}
-                        </td>
-
-                        {/* Stat 1 */}
-                        <td className="py-2 px-2 text-left font-mono text-xs tabular-nums">
-                          {stat1}
-                        </td>
-
-                        {/* Stat 2 (only in position-filtered view) */}
-                        {filterPos !== 'ALL' && getStatColumns(filterPos)[1] && (
-                          <td className="py-2 px-2 text-center font-mono text-xs tabular-nums">
-                            {stat2}
-                          </td>
-                        )}
-
-                        {/* Acquired */}
-                        <td className="py-2 px-2 text-xs text-[var(--text-sec)]">
-                          {(() => {
-                            const via = p.acquiredVia;
-                            if (via === 'draft') return <span>Draft <span className="font-medium text-[var(--text)]">#{p.draftPick}</span> ({p.draftYear})</span>;
-                            if (via === 'free-agency') return <span>Free Agent{p.acquiredSeason ? ` (${p.acquiredSeason})` : ''}</span>;
-                            if (via === 'trade') return <span>Trade{p.acquiredSeason ? ` (${p.acquiredSeason})` : ''}</span>;
-                            // Fallback: check draftYear/draftPick even if acquiredVia wasn't set
-                            if (p.draftYear && p.draftPick) return <span>Draft <span className="font-medium text-[var(--text)]">#{p.draftPick}</span> ({p.draftYear})</span>;
-                            return <span>Original Roster</span>;
-                          })()}
-                        </td>
-
-                        {/* Mood — click to open player modal with mood breakdown */}
-                        <td className="py-2 px-2 text-center">
-                          {(() => {
-                            const mood = p.mood ?? 70;
-                            const label = mood >= 85 ? 'Thrilled' : mood >= 75 ? 'Happy' : mood >= 60 ? 'Content' : mood >= 45 ? 'Unhappy' : 'Angry';
-                            const color = mood >= 85 ? 'text-green-600 bg-green-50' : mood >= 75 ? 'text-blue-600 bg-blue-50' : mood >= 60 ? 'text-gray-600 bg-gray-100' : mood >= 45 ? 'text-orange-600 bg-orange-50' : 'text-red-600 bg-red-50';
-                            const depthIdx = roleById.get(p.id)?.rank ?? 999;
-                            const reason = getMoodReason(p, viewingTeam, depthIdx);
-                            const tradeReq = tradeRequestBadge(p, season);
-                            return (
-                              <span className="inline-flex flex-col items-center gap-0.5">
-                                <button
-                                  onClick={() => setSelectedPlayerId(p.id)}
-                                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded cursor-pointer hover:ring-1 hover:ring-current transition-all ${color}`}
-                                  title={reason}
-                                >
-                                  {label}
-                                </button>
-                                {(() => {
-                                  const sit = phase === 'regular' ? sitOutBadge(p, season, week) : null;
-                                  return sit && (
-                                    <button
-                                      onClick={() => setSelectedPlayerId(p.id)}
-                                      className="text-[9px] font-bold px-1 py-0.5 rounded cursor-pointer inline-flex items-center gap-0.5 whitespace-nowrap text-red-800 bg-red-100"
-                                      title={sit.title}
-                                    >
-                                      <span aria-hidden>🪑</span>{sit.label}
-                                    </button>
-                                  );
-                                })()}
-                                {tradeReq && (
-                                  <button
-                                    onClick={() => setSelectedPlayerId(p.id)}
-                                    className={`text-[9px] font-bold px-1 py-0.5 rounded cursor-pointer inline-flex items-center gap-0.5 whitespace-nowrap ${tradeReq.className}`}
-                                    title={`${p.firstName} ${p.lastName}: ${tradeReq.label.toLowerCase()} — ${p.tradeRequest?.reason ?? ''}`}
-                                  >
-                                    <span aria-hidden>{tradeReq.emoji}</span>{tradeReq.label}
-                                  </button>
-                                )}
-                              </span>
-                            );
-                          })()}
-                        </td>
-
-                        {/* Actions */}
-                        <td className="py-2 px-2 text-right pr-3 relative">
-                          {isViewingOwnTeam && (confirmRelease === p.id ? (
-                            <div className="flex items-center gap-1 justify-end">
-                              <Button
-                                size="sm"
-                                variant="danger"
-                                onClick={() => { releasePlayer(p.id); setConfirmRelease(null); }}
-                              >
-                                {deadCap > 0
-                                  ? `Cut (save $${Math.max(0, capSav)}M, $${deadCap}M dead)`
-                                  : `Cut (save $${p.contract.salary}M)`}
-                              </Button>
-                              <button onClick={() => setConfirmRelease(null)} className="text-xs text-[var(--text-sec)] hover:text-[var(--text)] px-1">✕</button>
-                            </div>
-                          ) : (
-                            /* Action dropdown trigger */
-                            <button
-                              className="px-3 py-1.5 text-xs rounded font-medium hover:bg-[var(--surface-2)] text-[var(--text-sec)] transition-colors"
-                              onClick={(e) => {
-                                const rect = e.currentTarget.getBoundingClientRect();
-                                setActionMenu(actionMenu?.id === p.id ? null : { id: p.id, x: rect.right, y: rect.top, deadCap, capSav });
-                              }}
-                            >
-                              Actions ▾
-                            </button>
-                          ))}
-                        </td>
-                      </tr>
-                      </React.Fragment>
-                    );
-                  })}
-                </tbody>
-              </table>
-
-              {sortedRoster.length === 0 && (
-                <div className="text-center py-8 text-[var(--text-sec)] text-sm">
-                  No players at this position.
-                </div>
-              )}
-            </div>
-          </>
+          </section>
         )}
 
         {/* ── DEPTH CHART VIEW ── */}
         {viewMode === 'depth' && (
           <div className="space-y-4">
-            {/* Base formation picker + starting lineup */}
-            {isViewingOwnTeam && (
-              <Card>
-                <div className="p-4">
-                  <div className="flex items-center justify-between mb-3">
-                    <div>
-                      <div className="text-xs font-bold uppercase tracking-wider text-[var(--text-sec)]">Starting Lineup</div>
-                      <div className="text-[11px] text-[var(--text-sec)] mt-0.5">Your base formation determines which slots fill from the depth chart below.</div>
-                    </div>
+            <section aria-label="Starting Lineup" className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-3 sm:p-4">
+              <div className="flex flex-wrap items-center gap-2 mb-3">
+                <p className="flex-1 min-w-[200px] text-xs text-[var(--text-sec)]">{isViewingOwnTeam ? 'Press a spot to see everyone who can play it, best first.' : 'Press a spot to see who is behind the starter.'}</p>
+                {isViewingOwnTeam && (
+                  <>
                     <select
+                      aria-label="Base defense"
                       value={userTeam?.baseFormation ?? '4-3'}
-                      onChange={(e) => setBaseFormation(e.target.value as '3-4' | '4-3' | 'Nickel')}
-                      className="text-xs font-bold bg-[var(--surface-2)] border border-[var(--border)] rounded px-2 py-1 focus:outline-none focus:border-blue-500"
+                      onChange={(e) => { setBaseFormation(e.target.value as '3-4' | '4-3' | 'Nickel'); closePanel(); }}
+                      className="h-10 sm:h-8 text-xs font-semibold bg-[var(--surface)] border border-[var(--border)] rounded-lg px-2"
                     >
                       <option value="4-3">Base: 4-3</option>
                       <option value="3-4">Base: 3-4</option>
                       <option value="Nickel">Base: Nickel</option>
                     </select>
-                  </div>
-                  {(() => {
-                    const formation = userTeam?.baseFormation ?? '4-3';
-                    // Slots + who fills them come from lineup.ts, the same
-                    // helper every game engine lines up with, so the players
-                    // this card starts are the ones who play. Each slot takes
-                    // the top player(s) of its sub-position row; a slot the
-                    // roster can't fill at that sub-position (one DT in a 4-3)
-                    // takes the next player at the position not already starting.
-                    const offenseSlots = OFFENSE_SLOTS;
-                    const defenseSlots = formationDefenseSlots(formation);
-                    const slotFill = new Map<LineupSlot, AtDepthPosition<Player> | undefined>();
-                    for (const slots of [offenseSlots, defenseSlots]) {
-                      for (const pos of new Set(slots.map(sl => sl.pos))) {
-                        const posSlots = slots.filter(sl => sl.pos === pos);
-                        fillSlots(getDepthGroup(pos), posSlots).forEach((p, i) => slotFill.set(posSlots[i], p));
-                      }
-                    }
+                    {resetAsked ? (
+                      <>
+                        <Button size="sm" variant="danger" onClick={() => { POSITIONS.forEach(pos => resetDepthChart(pos)); setResetAsked(false); say('Every position is back in its default order.'); }}>Confirm reset</Button>
+                        <Button size="sm" variant="secondary" onClick={() => setResetAsked(false)}>Keep my order</Button>
+                      </>
+                    ) : (
+                      <Button size="sm" variant="secondary" onClick={() => setResetAsked(true)}>Reset whole depth chart</Button>
+                    )}
+                  </>
+                )}
+              </div>
+              <LineupBoard
+                selected={target?.kind === 'spot' && docked ? target.spot : null}
+                onPick={openSpot}
+                spots={spots.map(slot => {
+                  const group = getDepthGroup(slot.pos);
+                  const posSlots = spotsAt(slot.pos);
+                  const filled = fillSlots(group, posSlots);
+                  const bench = group.filter(p => !filled.includes(p));
+                  return {
+                    slot,
+                    player: filled[posSlots.indexOf(slot)],
+                    next: bench.find(p => !slot.subPos || lineupSubPosition(p) === slot.subPos) ?? bench[0],
+                  };
+                })}
+              />
+            </section>
 
-                    const renderSlot = (slot: LineupSlot) => {
-                      const player = slotFill.get(slot);
-                      return (
-                        <div key={slot.label} className="bg-[var(--surface-2)] rounded-md px-2 py-1.5 min-h-[2.5rem]">
-                          <div className="text-[9px] uppercase tracking-wider text-[var(--text-sec)] font-bold">{slot.label}</div>
-                          {player ? (
-                            <div className="flex items-center justify-between gap-1 mt-0.5">
-                              <button
-                                onClick={() => setSelectedPlayerId(player.id)}
-                                className="text-xs font-semibold hover:text-blue-600 truncate text-left"
-                              >
-                                {player.firstName[0]}. {player.lastName}
-                              </button>
-                              <span className={`text-[10px] font-bold ${ratingColor(player.ratings.overall)} shrink-0`}>
-                                {player.listedPosition && <span className="mr-1 font-semibold text-purple-700 dark:text-purple-300">{player.listedPosition}</span>}
-                                {player.ratings.overall}
-                              </span>
-                            </div>
-                          ) : (
-                            <div className="text-[10px] text-red-600 italic mt-0.5">empty</div>
-                          )}
-                        </div>
-                      );
-                    };
-
-                    return (
-                      <div className="space-y-3">
-                        <div>
-                          <div className="text-[10px] font-bold text-[var(--text-sec)] uppercase mb-1.5">Offense</div>
-                          <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
-                            {offenseSlots.map(renderSlot)}
-                          </div>
-                        </div>
-                        <div>
-                          <div className="text-[10px] font-bold text-[var(--text-sec)] uppercase mb-1.5">Defense ({formation})</div>
-                          <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
-                            {defenseSlots.map(renderSlot)}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })()}
-                </div>
-              </Card>
-            )}
-
+            <h3 className="text-sm font-bold pt-1">Full depth order</h3>
             <p className="text-xs text-[var(--text-sec)] hidden sm:block">
               Drag players to reorder the depth chart. Use ▲▼ buttons on mobile. ★ = All-League selection.
               {isViewingOwnTeam && ' “+ Add Player” lines up anyone on your roster at a position; he plays there at his rating for that spot.'}
@@ -1425,7 +1184,7 @@ export default function RosterPage() {
                     {injuredPlayers.map(p => (
                       <tr key={p.id} className="border-t border-[var(--border)] hover:bg-[var(--surface-2)] transition-colors duration-150">
                         <td className="py-2.5 pl-2">
-                          <button onClick={() => setSelectedPlayerId(p.id)} className="font-semibold hover:text-blue-600 transition-colors">
+                          <button onClick={() => openPlayer(p.id)} className="font-semibold hover:text-blue-600 transition-colors">
                             {allProPlayerIds.has(p.id) && <span className="text-amber-600 mr-1">★</span>}
                             <span className="sm:hidden">{p.firstName[0]}. {p.lastName}</span>
                             <span className="hidden sm:inline">{p.firstName} {p.lastName}</span>
@@ -1569,7 +1328,7 @@ export default function RosterPage() {
                         {sortedPs.map(p => (
                           <tr key={p.id} className="border-t border-[var(--border)] hover:bg-[var(--surface-2)]">
                             <td className="py-2 pl-2">
-                              <button onClick={() => setSelectedPlayerId(p.id)} className="font-semibold hover:text-blue-600">
+                              <button onClick={() => openPlayer(p.id)} className="font-semibold hover:text-blue-600">
                                 {p.firstName} {p.lastName}
                               </button>
                             </td>
@@ -1636,7 +1395,7 @@ export default function RosterPage() {
                         {sortedEligible.map(p => (
                           <tr key={p.id} className="border-t border-[var(--border)] hover:bg-[var(--surface-2)]">
                             <td className="py-2 pl-2">
-                              <button onClick={() => setSelectedPlayerId(p.id)} className="font-semibold hover:text-blue-600">
+                              <button onClick={() => openPlayer(p.id)} className="font-semibold hover:text-blue-600">
                                 {p.firstName} {p.lastName}
                               </button>
                             </td>
@@ -1663,6 +1422,13 @@ export default function RosterPage() {
             </div>
           );
         })()}
+          </div>
+          {target ? (
+            <DetailsPanel docked={docked} open onClose={closePanel}>
+              {target.kind === 'player' ? playerPanel(target.id) : spotPanel(target.spot)}
+            </DetailsPanel>
+          ) : null}
+        </div>
       </div>
       <PlayerModal playerId={selectedPlayerId} onClose={() => setSelectedPlayerId(null)} />
       <ChangePositionDialog playerId={changePositionId} onClose={() => setChangePositionId(null)} />
@@ -1762,143 +1528,6 @@ export default function RosterPage() {
         </div>
       )}
 
-      {/* Fixed-position action menu (rendered outside table to avoid overflow:hidden clipping) */}
-      {actionMenu && (() => {
-        const p = roster.find(pl => pl.id === actionMenu.id);
-        if (!p) return null;
-        return (
-          <div
-            ref={actionMenuRef}
-            className="fixed z-[9999] rounded-lg py-1.5 min-w-[220px] max-h-[80vh] overflow-y-auto"
-            style={{
-              top: Math.max(8, actionMenu.y - 8),
-              left: Math.max(8, actionMenu.x - 220),
-              background: 'var(--surface)',
-              border: '1px solid var(--border)',
-              boxShadow: '0 8px 32px rgba(0,0,0,0.12), 0 0 0 1px rgba(0,0,0,0.05)',
-            }}
-          >
-            <button
-              onClick={() => { setConfirmRelease(p.id); setActionMenu(null); }}
-              className="w-full text-left px-4 py-2.5 text-sm hover:bg-black/5 transition-colors text-red-600 font-medium"
-            >
-              Cut Player
-              <span className="block text-[11px] text-[var(--text-sec)] font-normal mt-0.5">
-                Save ${Math.max(0, actionMenu.capSav)}M{actionMenu.deadCap > 0 ? ` · $${actionMenu.deadCap}M dead cap` : ''}
-              </span>
-            </button>
-            {isViewingOwnTeam && (
-              <>
-                <div className="border-t border-[var(--border)] mx-3 my-0.5" />
-                <button
-                  onClick={() => { setChangePositionId(p.id); setActionMenu(null); }}
-                  className="w-full text-left px-4 py-2.5 text-sm hover:bg-black/5 transition-colors text-blue-600 font-medium"
-                >
-                  Change Position
-                  <span className="block text-[11px] text-[var(--text-sec)] font-normal mt-0.5">
-                    Re-rated for the new position
-                  </span>
-                </button>
-              </>
-            )}
-            {p.contract.yearsLeft >= 2 && p.lastRestructuredSeason !== season && (
-              <>
-                <div className="border-t border-[var(--border)] mx-3 my-0.5" />
-                <button
-                  onClick={() => {
-                    const baseSalary = p.contract.contractYears ? p.contract.contractYears[0].baseSalary : p.contract.salary;
-                    setRestructureAmount(Math.min(Math.floor(baseSalary / 2), Math.max(1, Math.floor(baseSalary - LEAGUE_MINIMUM_SALARY))));
-                    setRestructureVoidYears(0);
-                    setRestructurePlayer(p.id);
-                    setActionMenu(null);
-                  }}
-                  className="w-full text-left px-4 py-2.5 text-sm hover:bg-black/5 transition-colors text-amber-600 font-medium"
-                >
-                  Restructure Contract
-                  <span className="block text-[11px] text-[var(--text-sec)] font-normal mt-0.5">
-                    Convert salary to signing bonus
-                  </span>
-                </button>
-              </>
-            )}
-            {p.contract.yearsLeft >= 1 && !p.holdout && !p.onIR && p.lastRestructuredSeason !== season && (
-              <>
-                <div className="border-t border-[var(--border)] mx-3 my-0.5" />
-                <button
-                  onClick={() => {
-                    setExtendPlayer(p.id);
-                    {
-                      const ut = teams.find(t => t.id === userTeamId);
-                      setExtendSalary(ut
-                        ? computeExtensionAskingSalary(p, ut, capInflationFactor(ut.salaryCap), season).salary
-                        : Math.round(estimateSalary(p.ratings.overall, p.position, p.age, p.potential, 1, p.subPosition) * 10) / 10);
-                    }
-                    setExtendYears(Math.min(5, Math.max(2, p.age >= 30 ? 2 : 4)));
-                    setActionMenu(null);
-                  }}
-                  className="w-full text-left px-4 py-2.5 text-sm hover:bg-black/5 transition-colors text-green-600 font-medium"
-                >
-                  Extend Contract
-                  <span className="block text-[11px] text-[var(--text-sec)] font-normal mt-0.5">
-                    Lock in a new long-term deal
-                  </span>
-                </button>
-              </>
-            )}
-            {(() => {
-              // "Demote to PS" is hidden (not show-disabled) when the player
-              // can't be demoted — keeps the menu short for vets and lets the
-              // dropdown express the same eligibility rules the post-draft
-              // cut flow uses. Reuses isPracticeSquadEligible so the two
-              // surfaces never disagree.
-              if (!isViewingOwnTeam) return null;
-              if (p.onIR) return null;
-              const ps = viewingTeam?.practiceSquad ?? [];
-              if (ps.length >= PRACTICE_SQUAD_LIMIT) return null;
-              const psPlayers = ps
-                .map(id => players.find(pl => pl.id === id))
-                .filter((pl): pl is Player => !!pl);
-              const { eligible } = isPracticeSquadEligible(p, psPlayers);
-              if (!eligible) return null;
-              return (
-                <>
-                  <div className="border-t border-[var(--border)] mx-3 my-0.5" />
-                  <button
-                    onClick={() => {
-                      const err = demoteToPracticeSquad(p.id);
-                      if (err) alert(err);
-                      setActionMenu(null);
-                    }}
-                    className="w-full text-left px-4 py-2.5 text-sm hover:bg-black/5 transition-colors text-indigo-600 font-medium"
-                  >
-                    Demote to Practice Squad
-                    <span className="block text-[11px] text-[var(--text-sec)] font-normal mt-0.5">
-                      Frees an active-53 slot · league-minimum contract
-                    </span>
-                  </button>
-                </>
-              );
-            })()}
-            {isTradeOpen && (
-              <>
-                <div className="border-t border-[var(--border)] mx-3 my-0.5" />
-                <button
-                  onClick={() => {
-                    setActionMenu(null);
-                    router.push(`/trades?block=${p.id}`);
-                  }}
-                  className="w-full text-left px-4 py-2.5 text-sm hover:bg-black/5 transition-colors text-blue-600 font-medium"
-                >
-                  Add to Trade Block
-                  <span className="block text-[11px] text-[var(--text-sec)] font-normal mt-0.5">
-                    Solicit offers from other teams
-                  </span>
-                </button>
-              </>
-            )}
-          </div>
-        );
-      })()}
       {/* Restructure Contract Modal */}
       {restructurePlayer && (() => {
         const p = roster.find(pl => pl.id === restructurePlayer);

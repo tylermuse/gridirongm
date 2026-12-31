@@ -825,12 +825,12 @@ function TradesPage() {
   const [blockSort, setBlockSort] = useState<'ovr' | 'pos' | 'age' | 'salary'>('ovr');
   const [blockSortDir, setBlockSortDir] = useState<'asc' | 'desc'>('desc');
 
-  // Handle ?block=PLAYER_ID from roster page or ?counter=PROPOSAL_ID from popup
+  // Handle ?block=PLAYER_ID (or several, comma-separated) from roster page or ?counter=PROPOSAL_ID from popup
   const searchParams = useSearchParams();
   useEffect(() => {
     const blockPlayerId = searchParams.get('block');
     if (blockPlayerId) {
-      setBlockedPlayerIds(prev => prev.includes(blockPlayerId) ? prev : [...prev, blockPlayerId]);
+      setBlockedPlayerIds(prev => [...new Set([...prev, ...blockPlayerId.split(',')])]);
       setActiveTab('block');
     }
     const counterProposalId = searchParams.get('counter');

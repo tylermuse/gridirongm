@@ -43,8 +43,8 @@ function man(L,name,flip){
         a*=fade; sh*=fade; gl_FragColor=vec4(c*a, a+sh*(1.-a)); }`});
   const o=new T.Mesh(geo,m); o.frustumCulled=false; world.add(o); o.scale.set(rw/g.k,rh/g.k,1);
   const dx=(rw/2-g.f[0])/g.k*(flip?-1:1), dy=(g.f[1]-rh/2)/g.k, R=new T.Vector3(), Up=new T.Vector3();
-  return {name,o,place(cam,x,z,near=3){ R.set(1,0,0).applyQuaternion(cam.quaternion); Up.set(0,1,0).applyQuaternion(cam.quaternion); o.quaternion.copy(cam.quaternion);
-      o.position.set(x,0,z).addScaledVector(R,dx).addScaledVector(Up,dy); o.renderOrder=-z; const f=clamp((z-cam.position.z-near)/1.2,0,1); m.uniforms.fade.value=f; o.visible=f>0; }};
+  return {name,o,place(cam,x,z,near=3,lean=0){ R.set(1,0,0).applyQuaternion(cam.quaternion); Up.set(0,1,0).applyQuaternion(cam.quaternion); o.quaternion.copy(cam.quaternion);
+      const cs=Math.cos(lean), sn=Math.sin(lean); if(lean) o.rotateZ(lean); o.position.set(x,0,z).addScaledVector(R,dx*cs-dy*sn).addScaledVector(Up,dx*sn+dy*cs); o.renderOrder=-z; const f=clamp((z-cam.position.z-near)/1.2,0,1); m.uniforms.fade.value=f; o.visible=f>0; }};
 }
 /* a point on a man, given in yards right of and above his feet as the camera sees him */
 const on=(cam,x,z,rx,up)=>new T.Vector3(x,0,z).addScaledVector(new T.Vector3(1,0,0).applyQuaternion(cam.quaternion),rx).addScaledVector(new T.Vector3(0,1,0).applyQuaternion(cam.quaternion),up);
@@ -67,16 +67,16 @@ const passBase=(tx,tz,see,o={})=>{ const far=tz>16;   /* linebackers drop, see t
   return [['line',still_(0,-1.5)],['rb',path([[0,2.3,-6],[6,2.3,-6],[22,2.2,-5],[180,2.2,-5]])],
   ['te',path([[0,5,-1.7],[7,5,-1.7],[22,5,1.4],[44,5,7],[62,5,10.6],[80,4.8,12],[180,4.2,11.6]])],
   ['lb',far?path([[0,3.4,5],[8,3.4,5],[see*.65,3.2,7],[see+4,3,8],[see+14,2.2,9],[see+92,tx+4.6,tz-6],[see+118,tx+3.8,tz-3.6]])
-           :path([[0,3.4,5],[8,3.4,5],[see*.65,3.2,7],[see+4,3,7.8],[see+12,2.2,8],...(o.dead?[[see+32,tx+7.4,6.9],[see+42,tx+7,6.8],[300,tx+7,6.8]]:[[see+58,tx+4.6,tz-1.6],[see+80,tx+4,tz-1.4]])])],
+           :path([[0,3.4,5],[8,3.4,5],[see*.65,3.2,7],[see+4,3,7.8],[see+12,2.2,8],...(o.dead?[[see+32,tx+7.4,6.9],[see+42,tx+7,6.8],[300,tx+7,6.8]]:o.flat?[[see+32,tx+6.2,8],[see+56,tx+4.4,tz-1.8],[see+76,tx+3.9,tz-1.6]]:[[see+58,tx+4.6,tz-1.6],[see+80,tx+4,tz-1.4]])])],
   ['mb',far?path([[0,-2,5],[8,-2,5],[see*.65,-2.1,6.9],[see+1,-2.2,7.7],[see+12,-3,9],[see+84,tx+2.6,tz-4],[see+106,tx+1.9,tz-2]])
-           :path([[0,-2,5],[8,-2,5],[see*.65,-2.1,6.9],[see+1,-2.2,7.7],[see+9,-3,7.7],...(o.dead?[[see+30,tx+3.6,6.9],[see+40,tx+3.2,6.8],[300,tx+3.2,6.8]]:[[see+46,tx+2.5,tz-.7],[see+70,tx+2,tz-.5]])])],
+           :path([[0,-2,5],[8,-2,5],[see*.65,-2.1,6.9],[see+1,-2.2,7.7],[see+9,-3,7.7],...(o.dead?[[see+30,tx+3.6,6.9],[see+40,tx+3.2,6.8],[300,tx+3.2,6.8]]:o.flat?[[see+29,tx+2.7,7.7],[see+50,tx+2.2,tz-1.5],[see+68,tx+1.9,tz-1.2]]:[[see+46,tx+2.5,tz-.7],[see+70,tx+2,tz-.5]])])],
   ['fs',far?path([[0,6.2,13.5],[10,6.2,13.5],[56,5.4,17.4],[90,3.6,Math.max(21,tz-7)],[100,1.6,Math.max(22,tz-5.4)],[136,tx+2.4,tz-.2],[150,tx+1.7,tz+.2]]):path([[0,6.2,13.5],[10,6.2,13.5],[34,6,15.2],[54,5.8,15.8],[70,5,14.8],...(o.dead?[[84,4,13.4],[92,3.8,13.1],[300,3.8,13.1]]:[[118,.4,Math.max(12,tz+2.6)],[150,-.4,Math.max(11.4,tz+2.2)]])])],
   ['ss',far?path([[0,-6.4,12.5],[10,-6.4,12.5],[56,-4.4,18.4],[92,-2.8,tz-1.6],[100,-3.6,tz-.6],[128,tx+1.6,tz+1.3],[144,tx+1,tz+1.2]]):path([[0,-6.4,12.5],[10,-6.4,12.5],[34,-6.4,14.6],[54,-6.6,15.4],[66,-6.7,14.8],...(o.dead?[[84,-6.7,12.2],[92,-6.7,11.8],[300,-6.7,11.8]]:[[104,-6.6,Math.max(10.5,tz+3)],[130,-6.8,Math.max(9.8,tz+2.4)]])])],
   ['wr',lane(go,12.7)],['cb',lane(cover,11.2)]]; };
 const rightPair=[['wr',lane(go,-12.7),1],['cb',lane(cover,-11.2),1]];
 /* The hole opens straight ahead of where he takes the ball, so he runs into it on his feet instead of sliding across to it.
    The end tackle drives his man out, the rest seal the other way (x about 1.2; every other snap is mirrored). TC = the frame the tackle clip takes over; the hit lands 9 later. */
-const HX=1.2, TC=97, TS=85, CV=-1;
+const HX=1.2, TC=97, TS=78, CV=-1;
 const runTo=(Y,T)=>path([[0,1,-4.2],[58,1,-4.2],[T,HX,mix(-4.2,Y-1,(T-58)/(T-51))],[T+7,HX,Y-1],[T+13,HX,Y-.2],[T+19,HX,Y],[260,HX,Y]]);
 const wideRun=(x,fl,k=1)=>[['wr',lane([[0,-1],[6,-1],[30,3.2*k],[60,8.8*k],[90,16.4*k],[150,31*k],[240,45*k]],x),fl],['cb',lane([[0,5.6],[14,5.8],[40,8.6],[60,12.4*Math.sqrt(k)],[90,17.4*k],[150,31.6*k],[240,45.6*k]],x>0?x-1.5:x+1.5),fl]];
 const runBase=(Y,te=1,X=HX)=>[['line',path([[0,0,-1.5],[14,0,-1.4],[56,-1.05,-.7],[84,-1.35,.1],[240,-1.45,.4]]),1],['line2',path([[0,0,-1.5],[14,0,-1.4],[56,.3,-.6],[84,.55,.2],[240,.6,.4]]),1],['qb',still_(0,-6)],['rb0',still_(0,-6),0,58],
@@ -103,20 +103,23 @@ const follow=(star,t0,t1,o={})=>t=>{ const u=smooth((t-t0)/(t1-t0)), [x,z]=star(
 const ease=(f,w=16)=>t=>{ let x=0,z=0,n=0; for(let i=-w;i<=w;i+=4){ const [a,b]=f(Math.max(0,t+i)); x+=a; z+=b; n++; } return [x/n,z/n]; };
 
 /* interception at any depth: T is the frame he catches it. Everyone near the ball gets there, then celebrates. */
-const picked=(o,want)=>{ const X=-11.5, z0=path(o.s)(200)[1], d=want?want-z0:0, s=path(o.s.map(([t,x,z])=>[t,x,z>0?z*(1+d/z0):z])), z1=s(200)[1], names=['fs','ss','mb','lb'];
+const picked=(o,want)=>{ const X=-11.5, z0=path(o.s)(200)[1], d=want?want-z0:0, s=path(o.s.map(([t,x,z])=>[t,x,z>0?z*(1+d/z0):z])), z1=s(200)[1], cam=follow(ease(s),...o.cam), H=o.T-10, names=['fs','ss','mb','lb'];
   const run=n=>{ const [x,z,t]=o.to[n], K0=o.from[n], K=K0.map((k,i)=>i===K0.length-1&&(n==='fs'||n==='ss')?[k[0],k[1],Math.max(k[2]+d,8)]:k), q=K[K.length-1]; return path([...K,[mix(q[0],t,.5),mix(q[1],X+x,.5),mix(q[2],z1+z,.52)],[t,X+x,z1+z],[300,X+x,z1+z]]); };
-  return {men:[...without(passBase(X,o.Y+d,o.see),...names),...names.flatMap((n,i)=>[[n,run(n),0,o.to[n][2]],['cel'+i,still_(X+o.to[n][0],z1+o.to[n][1]),0,0,o.to[n][2]]]),['qb',still_(0,-6)],['slot',slotRun(-6.4)],['star2',t=>{ const [x,z]=s(t); return [x-1.25,z+mix(6.6,3.7,smooth(t/(o.T-17)))]; },0,o.T-17],['star',s]],
-    balls:[[o.ball[0],o.ball[1],release,at(s,o.T,1.23,3.38),o.ball[2],o.ball[3],o.T]],cam:follow(ease(s),...o.cam),say:'Intercepted!'}; };
+  /* where the picture of the two men puts him on the ground at the hand-off, seen from the camera at that moment */
+  const C=cam(H), [sx,sz]=s(H), nrm=v=>{ const n=Math.hypot(...v); return v.map(a=>a/n); }, cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]], fw=nrm(C.l.map((v,i)=>v-C.p[i])), rt=nrm(cr(fw,[0,1,0])), up=cr(rt,fw),
+    q=[sx,0,sz].map((v,i)=>v+rt[i]*.78+up[i]*1.21), kk=C.p[1]/(C.p[1]-q[1]), ex=C.p[0]+(q[0]-C.p[0])*kk-sx, ez=C.p[2]+(q[2]-C.p[2])*kk-sz;
+  return {men:[...without(passBase(X,o.Y+d,o.see),...names),...names.flatMap((n,i)=>[[n,run(n),0,o.to[n][2]],['cel'+i,still_(X+o.to[n][0],z1+o.to[n][1]),0,0,o.to[n][2]]]),['qb',still_(0,-6)],['slot',slotRun(-6.4)],['star2',t=>{ const [x,z]=s(t), u=smooth(t/H); return [x+mix(-1.3,ex,u),z+mix(6.6,ez,u)]; },0,H],['star',s]],
+    balls:[[o.ball[0],o.ball[1],release,at(s,o.T,1.14,3.12),o.ball[2],o.ball[3],o.T]],cam,say:'Intercepted!'}; };
 /* ---------- the plays ---------- */
 const PLAYS={
- short:{name:'Short catch',g:[6,17,12],make(Y,o={}){ const X=o.oob?-26:-8.6, s=slotTrack(Y,X), T=90, sx=o.oob?-15:-6.4; /* oob: the same catch by the sideline, and the hit carries him out */ return {men:[...without(passBase(X,Y,50),'ss'),...rightPair,['qb',still_(0,-6)],['star',s],['ss',(()=>{ const [x,z]=hitAt(s,T)(T); return path([[0,sx,12.5],[10,sx,12.5],[46,X+.8,z+6.4],[60,X+.7,z+6.2],[T,x,z],[T+12,x-.3,z-3]]); })(),0,T],['star2',hitAt(s,T),0,0,T]],
+ short:{name:'Short catch',g:[6,17,12],make(Y,o={}){ const X=o.oob?-26:-8.6, s=slotTrack(Y,X), T=90, sx=o.oob?-15:-6.4; /* oob: the same catch by the sideline, and the hit carries him out */ return {men:[...without(passBase(X,Y,50,{flat:1}),'ss'),...rightPair,['qb',still_(0,-6)],['star',s],['ss',(()=>{ const [x,z]=hitAt(s,T)(T); return path([[0,sx,12.5],[10,sx,12.5],[46,X+.8,z+6.4],[60,X+.7,z+6.2],[T,x,z],[T+12,x-.3,z-3]]); })(),0,T],['star2',hitAt(s,T),0,0,T]],
    balls:[[51,65.8,release,at(s,CATCH,-.31,1.73),1.15,50,CATCH]],cam:follow(()=>[X,Y],36,100),say:`Complete for ${Y}.${Y>=10?' First down!':''}`,good:1}; }},
  short_inc:{name:'Pass broken up',make(){ const s=slotTrack(6.5), f=t=>s(Math.min(t,69)); return {men:[...passBase(-8.6,6.5,50,{dead:1}),...rightPair,['qb',still_(0,-6)],['star',f]],
    balls:[[51,66.5,release,at(f,CATCH,-.4,1.6),1.1,50,CATCH]],cam:follow(()=>[-8.6,6],36,110),say:'Incomplete. Broken up!'}; }},
  deep:{name:'Deep catch',g:[22,34,28],make(Y){ const s0=path([[0,-11.5,-1],[7,-11.5,-1],[24,-11.5,3],[48,-11.5,12*Y/28],[80,-11.5,Y-6],[106,-11.5,Y-.8],[126,-11.4,Y],[180,-11.4,Y]]), s=hang(s0,106,80), c=hang(t=>{ const [x,z]=s0(t); return [mix(-13.1,-12.6,smooth(t/90)),z+mix(6.6,.25,smooth(t/62))]; },106,80);
-   return {men:[...passBase(-11.5,Y,64),['qb',still_(0,-6)],['slot',slotRun(-6.4)],['star2',c],['star',s]],balls:[[57,105,release,at(s,106,-.55,1.75),7.3,56,106]],cam:follow(ease(s),62,128,{arc:[56,106,3.2]}),say:`Deep ball, complete for ${Y}!`,good:1}; }},
+   return {men:[...passBase(-11.5,Y,64),['qb',still_(0,-6)],['slot',slotRun(-6.4)],['star2',c],['star',s]],balls:[[57,105,release,at(s,106,-.7,1.78),7.3,56,106]],cam:follow(ease(s),62,128,{arc:[56,106,3.2]}),say:`Deep ball, complete for ${Y}!`,good:1}; }},
  deep_td:{name:'Deep touchdown',g:[32,40,36],goal:1,make(Y){ const s0=path([[0,-11.5,-1],[7,-11.5,-1],[24,-11.5,3.2],[50,-11.4,(Y-9)*.5],[88,-11,Y-9],[114,-10.6,Y+1],[130,-10.4,Y+4.4],[200,-10.4,Y+4.6]]), s=hang(s0,112,88), c=hang(t=>{ const [x,z]=s0(Math.min(t,104)), u=clamp((t-93)/11,0,1); return [mix(mix(-13.1,-12.7,smooth(t/80)),x-.25,u),z+mix(mix(6.6,-.3,smooth(t/80)),-.9,u)]; },112,88);
-   return {men:[...passBase(-10.5,Y,64),['qb',still_(0,-6)],['slot',slotRun(-6.4)],['star2',c],['star',s]],balls:[[57,111,release,at(s,112,-.5,1.95),7.9,56,112]],cam:follow(ease(s),62,134,{arc:[56,112,3.2]}),say:`Touchdown! ${Y} yards`,good:1,pts:6}; }},
+   return {men:[...passBase(-10.5,Y,64),['qb',still_(0,-6)],['slot',slotRun(-6.4)],['star2',c],['star',s]],balls:[[57,111,release,at(s,112,-.43,1.67),7.9,56,112]],cam:follow(ease(s),62,134,{arc:[56,112,3.2]}),say:`Touchdown! ${Y} yards`,good:1,pts:6}; }},
  deep_inc:{name:'Deep ball, overthrown',make(){ const s0=path([[0,-11.5,-1],[4,-11.5,-1],[20,-11.5,3],[48,-11.5,12.5],[98,-11.5,29.5],[118,-11.4,33],[180,-11.4,34.4]]), s=hang(s0,112,98), c=hang(t=>{ const [x,z]=s0(t); return [-12.9,z+mix(6.6,.4,smooth(t/75))]; },112,98);
    return {men:[...passBase(-11.5,33,64),['qb',still_(0,-6)],['slot',slotRun(-6.4)],['star2',c],['star',s]],balls:[[57,112,release,spotAt(-10.9,.12,34.6),8.4,56,112],[112,124,spotAt(-10.9,.12,34.6),spotAt(-10.4,.12,37.6),.9],[124,134,spotAt(-10.4,.12,37.6),spotAt(-10.1,.12,39.4),.35],[134,400,spotAt(-10.1,.12,39.4),spotAt(-10,.12,39.8),0]],cam:follow(ease(s),62,132,{arc:[56,112,3.2]}),say:'Overthrown. Incomplete'}; }},
  int:{name:'Interception, deep pass',make:(Y,o={})=>picked({Y:27,see:64,T:100,s:[[0,-11.5,-1],[7,-11.5,-1],[24,-11.5,3],[50,-11.5,12],[83,-11.5,22.6],[100,-11.5,27.6],[106,-11.5,28.4],[300,-11.5,28.4]],
@@ -126,15 +129,16 @@ const PLAYS={
    to:{fs:[3.6,2.4,104],ss:[-.6,4.4,102],mb:[3.9,-2.3,100],lb:[7.4,-.3,112]}, from:{fs:[[0,6.2,13.5],[10,6.2,13.5],[46,5.6,15.4]],ss:[[0,-6.4,12.5],[10,-6.4,12.5],[46,-8,18.6],[66,-8.6,18.8]],mb:[[0,-2,5],[8,-2,5],[33,-2.1,6.9],[52,-2.2,7.7],[60,-3,8]],lb:[[0,3.4,5],[8,3.4,5],[33,3.2,7],[54,3,7.8],[64,2.2,8]]},
    ball:[51,66.5,1.5,50],cam:[36,96,{k:.93}]},o.goal&&Y)},
  run_short:{name:'Run, short gain',mir:1,g:[0,3,2],make(Y){ const s=runTo(Math.max(Y,.4),TS);
-   return {men:[...without(runBase(Math.max(Y,1)),'mb'),['mb',(()=>{ const [x,z]=hitAt(s,TS)(TS); return path([[0,-2,5],[20,-1.8,4.9],[50,-.7,4.9],[70,x-.15,mix(z,4.9,.55)],[TS,x,z],[TS+12,x,z-2]]); })(),0,TS],['star2',hitAt(s,TS),0,0,TS],['star',s,0,0,58]],cam:follow(()=>[.9,Y],46,102,{back:16.5,h:8}),say:Y?`Stopped after ${Y}`:'Stuffed! No gain',good:0}; }},
+   return {men:[...without(runBase(Math.max(Y,1)),'mb'),['mb',(()=>{ const [x,z]=hitAt(s,TS)(TS); return path([[0,-2,5],[20,-1.8,4.9],[50,-.7,4.9],[66,x-.15,mix(z,4.9,.55)],[TS,x,z],[TS+12,x,z-2]]); })(),0,TS],['star2',hitAt(s,TS),0,0,TS],['star',s,0,0,58]],cam:follow(()=>[.9,Y],44,92,{back:16.5,h:8}),say:Y?`Stopped after ${Y}`:'Stuffed! No gain',good:0}; }},
  run:{name:'Run, solid gain',mir:1,g:[5,11,8],make(Y){ const s=runTo(Y,TC);
    return {men:[...without(runBase(Y),'ss'),['ss',comeUp(s,TC,-5.4,13),0,TC],['star2',hitAt(s,TC),0,0,TC],['star',s,0,0,58]],cam:follow(ease(s),46,110,{back:mix(19,14,clamp((Y-6)/8,0,1)),h:mix(8,5.8,clamp((Y-6)/8,0,1))}),say:`Run for ${Y}.${Y>=10?' First down!':''}`,good:1}; }},
- run_td:{name:'Breakaway touchdown run',mir:1,g:[34,42,38],goal:1,make(Y){ /* the receivers clear out the far side and the defence bites that way; he hits the hole and bends it gradually into open grass */
-   const s=path([[0,1,-4.2],[58,1,-4.2],[80,1.35,.8],[100,2.7,6.6],[126,5.2,15],[190,8.4,Y+1.4],[206,8.6,Y+4.6],[218,8.6,Y+5.4],[300,8.6,Y+5.4]]);
+ run_td:{name:'Breakaway touchdown run',mir:1,g:[34,42,38],goal:1,make(Y){ /* he presses the hole toward the defence's side, they all bite, he plants and cuts back the other way into open grass */
+   const s=path([[0,1,-4.2],[58,1,-4.2],[70,-.35,-2.6],[74,-.6,-2.2],[78,-.35,-1.8],[88,.95,-.1],[96,1.75,2],[110,3.1,6.6],[130,5.4,14.4],[190,8.4,Y+1.4],[206,8.6,Y+4.6],[218,8.6,Y+5.4],[300,8.6,Y+5.4]]);
    const B=runBase(8,-1).filter(m=>['line','line2','qb','rb0','te'].includes(m[0]));
    return {men:[...B,...wideRun(-13.2,1,.86),...wideRun(-9.4,1,.8),
-    ['lb',path([[0,2.4,5],[16,2.4,5],[50,-.6,4.6],[80,-1.6,4],[112,1,7],[150,3.8,14.6],[210,5.6,29.6],[235,6,34]])],['mb',path([[0,-2.2,5],[14,-2.2,5],[50,-3.4,4.2],[80,-3.4,4],[116,.6,8.6],[160,4.2,17.6],[214,6.2,31],[235,6.5,35.4]])],
-    ['fs',path([[0,-6.2,13.5],[24,-6.2,13.6],[60,-5.8,12],[78,-5,11.8],[120,.4,13.2],[165,4.2,24],[214,6,35.4],[235,6.3,39]])],['ss',path([[0,-1.4,13.5],[20,-1.4,13.5],[58,-3.6,11.4],[78,-3.2,11.2],[116,1.4,12],[165,5.6,22.4],[214,7.2,34],[235,7.4,38]])],['star',s,0,0,58]],cam:follow(ease(s),62,120,{back:14}),say:`Touchdown! ${Y} yards`,good:1,pts:6}; }},
+    ['lb',path([[0,2.4,5],[14,2.4,5],[40,1.8,4.8],[58,.7,4.5],[76,-2.1,3.6],[86,-2.4,3.5],[114,.6,6.8],[150,3.8,14.6],[210,5.6,29.6],[235,6,34]])],['mb',path([[0,-2.2,5],[14,-2.2,5],[40,-2.4,4.8],[58,-3,4.4],[76,-4.8,3],[86,-4.9,3],[118,-.4,8.2],[160,4.2,17.6],[214,6.2,31],[235,6.5,35.4]])],
+    ['fs',path([[0,-6.2,13.5],[24,-6.2,13.6],[58,-6,12.8],[80,-5.7,9.4],[90,-5.5,9.3],[122,-.2,13],[165,4.2,24],[214,6,35.4],[235,6.3,39]])],['ss',path([[0,-1.4,13.5],[20,-1.4,13.5],[58,-2.2,12.6],[80,-4.4,9.6],[90,-4.3,9.6],[120,.8,12.4],[165,5.6,22.4],[214,7.2,34],[235,7.4,38]])],['star',s,0,0,58]],
+    lean:t=>{ const [a]=s(t-2),[c]=s(t+2); return clamp((c-a)/4*1.5,-.2,.2)*(1-smooth((t-92)/16)); },cam:follow(ease(s),62,120,{back:14}),say:`Touchdown! ${Y} yards`,good:1,pts:6}; }},
  fumble:{name:'Fumble, lost',mir:1,make(){ /* one man makes the hit and stays on the runner; the ball squirts loose, a different linebacker falls on it, and the rest celebrate */
    const Y=7, s=runTo(Y,TC), x=HX, F=[x+4.7,10.2,132], M=[x-2.6,8.6,138];
    return {men:[...without(runBase(Y,-1),'ss','lb','mb','fs'),['mb',path([[0,-2,5],[14,-2,5],[50,-2.7,4],[84,-2.4,4.2],[116,-1.8,6.6],[M[2],M[0],M[1]],[300,M[0],M[1]]]),0,M[2]],['cel1',still_(M[0],M[1]),0,0,M[2]],
@@ -144,8 +148,8 @@ const PLAYS={
    balls:[[107,115,spotAt(x+.1,1,6.1),spotAt(x+.7,.1,5.9),.2],[115,124,spotAt(x+.7,.1,5.9),spotAt(x+1.35,.1,5.65),.45],[124,131,spotAt(x+1.35,.1,5.65),spotAt(x+1.75,.1,5.5),.17],[131,139,spotAt(x+1.75,.1,5.5),spotAt(x+1.9,.1,5.45),0]],cam:follow(ease(t=>{ const [a,b]=s(t); return [a+mix(0,.9,smooth((t-104)/24)),b]; }),46,112,{back:17,h:8.2}),say:'Fumble! Defense recovers'}; }},
  sack:{name:'Sack',make(L,o={}){ const B=without(passBase(-6,7,60),'mb').map(m=>m[0]==='rb'?['rb',path([[0,2.3,-6],[6,2.3,-6],[24,4,-4.3],[240,4.2,-4.3]])]:m);
    /* the blitzer comes off the edge outside the tackle and runs one straight line at the quarterback */
-   const Q=o.goal?-L-.2:-8.2, a=[-8.8,2.2], b=[-1.25,Q+2.1], rush=t=>{ const u=Math.pow(clamp((t-2)/42,0,1),1.22); return [mix(a[0],b[0],u),mix(a[1],b[1],u)]; };
-   return {men:[...B,...rightPair,['slot',slotRun(-11)],['mb',rush,0,23],['rush',rush,0,43,23],['qb',path([[0,0,-6],[2,0,-6],[21,0,Q],[300,0,Q]])]],cam:follow(()=>[0,-8],26,68,{back:12,h:5.4}),say:'Sacked! Loss of 8'}; }},
+   const Q=o.goal?Math.min(-4.2,.8-L):-7.2, a=[-8.8,2.2], b=[-1.25,Q+2.1], rush=t=>{ const u=Math.pow(clamp((t-2)/47,0,1),1.2); return [mix(a[0],b[0],u),mix(a[1],b[1],u)]; };
+   return {men:[...B,...rightPair,['slot',slotRun(-11)],['mb',rush,0,28],['rush',rush,0,48,28],['qb',path([[0,0,-6],[2,0,-6],[20,0,Q-1.8],[25,0,Q-1.7],[40,0,Q-.3],[46,0,Q],[300,0,Q]])]],cam:follow(()=>[0,-7.6],28,72,{back:12,h:5.4}),say:'Sacked! Loss of 8'}; }},
  scramble:{name:'Quarterback scramble',g:[4,10,7],make(Y){ const s=path([[0,0,-6],[8,0,-6],[30,0,-7.3],[70,-.4,-7.8],[80,-1.6,-7],[96,-4.6,-3.4],[112,-5.6,mix(-3.4,Y,.55)],[128,-5.7,Y-1.2],[142,-5.7,Y],[240,-5.7,Y]]);
    return {men:[...passBase(-5.7,Y+1,84).filter(m=>m[0]!=='mb'),['mb',path([[0,-2,5],[8,-2,5],[56,-2.2,8.6],[80,-2.5,9.4],[90,-3,9.6],[112,-4.7,Y+3.2],[130,-5,Y+1.2]]),0,132],['touch',path([[132,-5,Y+1.15],[142,-5.15,Y+.8],[300,-5.15,Y+.8]]),0,0,132],...rightPair,['slot',slotRun(-9.2)],['qb',s]],cam:follow(ease(s),62,132,{back:13.5}),say:`Scrambles for ${Y}, touched down`,good:1}; }},
  fg:{name:'Field goal',g:[28,52,42],kick:1,make(D,o){ const up=D-7, x=o.miss?-4.7:.9, u0=52.5, u1=53+Math.round(D*.95); const L=(t)=>{ const u=clamp((t-u0)/(u1-u0),0,1); return [x*u,Math.max(.1,.1+4*mix(7,10.5,(D-28)/24)*u*(1-u)+(o.miss?6:7)*u*u*.9),mix(-7,up,u)]; };
@@ -159,7 +163,7 @@ const PLAYS={
 /* The snap and handoff footage was filmed slow: squeeze the first a frames of a play into b (the video is squeezed the same way in plays.py). */
 const QUICK={short:[50,38],short_inc:[50,38],deep:[50,38],deep_td:[50,38],deep_inc:[50,38],int:[50,38],int_short:[50,38],scramble:[50,38],run:[58,31],run_short:[58,31],run_td:[58,31],fumble:[58,31]};
 if(typeof RAW==='undefined') for(const k in QUICK){ const [a,b]=QUICK[k], make=PLAYS[k].make.bind(PLAYS[k]), w=t=>t<b?t*a/b:t+a-b, q=t=>t<=a?t*b/a:t-a+b;
-  PLAYS[k].make=(...z)=>{ const P=make(...z); return {...P,men:P.men.map(([n,p,f,u,r])=>[n,t=>p(w(t)),f,u&&q(u),r&&q(r)]),balls:(P.balls||[]).map(c=>[q(c[0]),q(c[1]),c[2],c[3],c[4],c[5]&&q(c[5]),c[6]&&q(c[6]),c[7]&&(t=>c[7](w(t)))]),cam:t=>P.cam(w(t))}; }; }
+  PLAYS[k].make=(...z)=>{ const P=make(...z); return {...P,men:P.men.map(([n,p,f,u,r])=>[n,t=>p(w(t)),f,u&&q(u),r&&q(r)]),balls:(P.balls||[]).map(c=>[q(c[0]),q(c[1]),c[2],c[3],c[4],c[5]&&q(c[5]),c[6]&&q(c[6]),c[7]&&(t=>c[7](w(t)))]),lean:P.lean&&(t=>P.lean(w(t))),cam:t=>P.cam(w(t))}; }; }
 const kickAt=o=>o.land?{land:o.land,tk:o.tk,dead:o.dead}:{};
 function kickPlay(o){ const tx=-2.2, N=o.c+o.run, ret=path([[0,-1,o.land],[o.c,-1,o.land],[o.c+7,-1,o.land-1],[N,tx+.2,o.tk+6],[N+400,tx+.2,o.tk+6]]), sx=o.line?4.8:2.4, run=path([[0,sx,-1.2],[o.g,sx,-1.2],[o.g+14,sx,1.4],[N-44,mix(sx,tx+1.1,.75),o.tk-14],[N,tx+1.1,o.tk-3],[N+400,tx+1.1,o.tk-3]]),
   star=t=>{ if(t<N) return run(t); const v=clamp((t-N)/18,0,1), u=1-(1-v)*(1-v); return [mix(tx+1.1,tx,u),mix(o.tk-3,o.tk,u)]; };
@@ -175,6 +179,8 @@ function kickPlay(o){ const tx=-2.2, N=o.c+o.run, ret=path([[0,-1,o.land],[o.c,-
   return {men,balls:[...(o.line?[]:[[0,T0,spotAt(0,.17,0),spotAt(0,.17,0),0]]),[T0,T1,null,null,0,0,0,B]],
    cam:t=>{ const u=smooth((t-T0+4)/(T1-T0+18)), w=smooth((t-T0)/22)*(1-smooth((t-T1+34)/40)), b=B(t), S=o.start, r=ease(ret,12)(Math.min(t,N)); const v=smooth((t-T1)/(N-T1)); const ez=o.tk; return {p:[mix(S.p[0],tx*.8,u),mix(S.p[1],mix(7.6,6.4,v),u),mix(S.p[2],ez-18.5,u)],l:[mix(mix(S.l[0],r[0]*.8,u),b[0],w*.8),mix(mix(S.l[1],1,u),b[1],w*.55),mix(mix(S.l[2],mix(r[1],ez+6,v),u),Math.max(b[2],S.l[2]),w*.8)],fov:mix(S.fov,32,u),n:mix(24,20.5,u)}; },say:o.say,...(o.dead?{end:o.c+9}:{})}; }
 
+/* '?r=9' on this script's own address goes on every play file too, so a saved copy of an older round is never mixed in */
+const VER=document.currentScript?new URL(document.currentScript.src).search:'';
 /* ---------- running a play ---------- */
 /* in a live game (embed=1) the game sends the play: opt holds its numbers, run its callbacks; off means the 3D players have the field */
 const Q=new URLSearchParams(location.search), GAME=Q.get('embed')==='1', RATE=Math.min(2,Math.max(.5,+Q.get('clipspeed')||1)); let opt={}, run=null, filmed=!GAME, slow=0; const pics={};
@@ -183,7 +189,7 @@ const look=new T.Vector3(), store={};
 /* every play is fetched once; asking again (or while it is still on its way) shares the same download */
 const coming={};
 function fetchPlay(k,on){ if(store[k]) return Promise.resolve(store[k]); if(coming[k]){ coming[k].on=on||coming[k].on; return coming[k].p; } const c=coming[k]={on};
-  c.p=(async()=>{ const [L,pic,blob]=await Promise.all([fetch(`v/${k}.json`).then(r=>r.json()),loader.loadAsync(`v/${k}.jpg`).then(prep),get(`v/${k}.mp4`,n=>c.on&&c.on(n))]); return store[k]={L,pic,url:URL.createObjectURL(blob)}; })().finally(()=>{ delete coming[k]; }); return c.p; }
+  c.p=(async()=>{ const [L,pic,blob]=await Promise.all([fetch(`v/${k}.json${VER}`).then(r=>r.json()),loader.loadAsync(`v/${k}.jpg${VER}`).then(prep),get(`v/${k}.mp4${VER}`,n=>c.on&&c.on(n))]); return store[k]={L,pic,url:URL.createObjectURL(blob)}; })().finally(()=>{ delete coming[k]; }); return c.p; }
 /* load-ahead: once a play is ready, quietly bring in the next ones, one at a time, so they start at once */
 const AHEAD=navigator.connection?.saveData?0:2; let aheadOn=0;
 async function loadAhead(k){ const me=++aheadOn, all=Object.keys(PLAYS), i=all.indexOf(k); for(let j=1;j<=AHEAD;j++){ if(me!==aheadOn) return; try{ await fetchPlay(all[(i+j)%all.length]); }catch(e){} } }
@@ -194,7 +200,7 @@ function staged(P,k){ const S=k==='kickoff'?0:SNAP, M=PLAYS[k].mir?side:1, b=S&&
   const men=P.men.map(([n,p,fl,until,from])=>[n,t=>{ const [x,z]=p(Math.max(0,t-S)); return [x*M,Math.min(z,back)]; },M<0?!fl:!!fl,until?until+S:0,from?from+S:0]);
   const balls=(P.balls||[]).map(q=>[q[0]+S,q[1]+S,q[2]&&fx(q[2]),q[3]&&fx(q[3]),q[4],q[5]?q[5]+S:0,q[6]?q[6]+S:0,q[7]&&(t=>{ const v=q[7](t-S); return [v[0]*M,v[1],v[2]]; })]);
   if(b) balls.unshift([0,S+(b[3]||3),spotAt(0,.2,-1),spotAt(b[0]*M,b[1],b[2]),.12]);
-  return {...P,men,balls,end:P.end?P.end+S:0,cam:t=>{ const c=P.cam(Math.max(0,t-S)); return M<0?{...c,p:[-c.p[0],c.p[1],c.p[2]],l:[-c.l[0],c.l[1],c.l[2]]}:c; }}; }
+  return {...P,men,balls,end:P.end?P.end+S:0,lean:P.lean&&(t=>P.lean(Math.max(0,t-S))*M),cam:t=>{ const c=P.cam(Math.max(0,t-S)); return M<0?{...c,p:[-c.p[0],c.p[1],c.p[2]],l:[-c.l[0],c.l[1],c.l[2]]}:c; }}; }
 function lineup(){ const S=store[key]||pics[key]; A=S.L; for(const m of cast){ world.remove(m.m.o); m.m.o.material.dispose(); } now=staged(PLAYS[key].make(yards,{miss,...opt}),key); now.N=A.n; now.key=key;
   cast=now.men.filter(m=>A.p[m[0]]).map(([n,p,flip,until,from])=>({m:man(A,n,!!flip),p,until:until||1e9,from:from||0,near:n.startsWith('line')||n==='qb'||n==='rb0'?3.2:2.5})); U.S.value.set(A.w,A.h); U.hf.value=A.half; }
 function aim(cam,t){ const c=now.cam(t), z0=Z0(), a=cam.aspect; cam.fov=Math.max(c.fov,2*Math.atan(Math.tan(c.n*Math.PI/180)/a)*180/Math.PI); cam.updateProjectionMatrix();
@@ -227,7 +233,7 @@ function react(){ if(!now||now.key!==key) return [0,0];   /* between plays: the 
 window.__clip={ mood, get f(){return state==="live"?f:-1}, has:k=>!!store[k]&&slow<2, get on(){return filmed}, play:gamePlay, idle, off, skip(){ if(run) finish(); }, get slow(){return slow>=2},
   cam(dt){ if(!filmed) return; if(X.actors().length) X.clearPlayers(); X.ball.visible=false; clock(dt); if(now){ aim(X.camera,f); const v=X.camera.position.z>-58; for(const o of X.nearPosts||[]) o.visible=v; } if(perf) perf.t.push(dt*1000); },
   draw(){ if(!filmed||!now) return; const cam=X.camera, z0=Z0(), r=X.renderer, t=f, shown=state==='live'?Math.round(vt*A.fps):f;
-    for(const c of cast){ if(shown<c.from||shown>=c.until){ c.m.o.visible=false; continue; } const [x,z]=c.p(t); c.m.place(cam,x,z0+z,c.near); }
+    for(const c of cast){ if(shown<c.from||shown>=c.until){ c.m.o.visible=false; continue; } const [x,z]=c.p(t); c.m.place(cam,x,z0+z,c.near,now.lean&&c.m.name==='star'?now.lean(t):0); }
     ball.visible=false; for(const b of now.balls||[]){ if(shown<b[0]||t<b[0]||shown>=b[1]) continue; ball.visible=true; const g=q=>{ if(b[7]){ const p=b[7](q); return new T.Vector3(p[0],p[1],p[2]+z0); } const a=b[5]||b[0], e=b[6]||b[1], u=clamp((q-a)/(e-a),0,1), v=b[2](cam).lerp(b[3](cam),u); v.y+=4*b[4]*u*(1-u); return v; };
       ball.position.copy(g(t)); d3.copy(g(t+.6)).sub(g(t-.6)); if(d3.lengthSq()<1e-4){ b[7]||b[4]?0:d3.set(b[2]===b[3]?0:.4,b[2]===b[3]?1:0,1); } ball.quaternion.setFromUnitVectors(up3,d3.normalize()); if(key==='kickoff'&&t<60) ball.quaternion.identity(); if((key==='punt'||key==='kickoff'||key==='fg')&&t>(key==='kickoff'?60:57)) ball.quaternion.setFromAxisAngle(new T.Vector3(1,0,0),-t*.9);
       const far=ball.position.distanceTo(cam.position); ball.scale.setScalar(Math.max(1.12,.014*2*far*Math.tan(cam.fov*Math.PI/360)/.33)); /* true size; never thinner than a few dots */ ball.renderOrder=0; ball.children.forEach(o=>o.renderOrder=-ball.position.z); /* sorts with the men: hidden by whoever is nearer */ }
@@ -248,7 +254,7 @@ async function gamePlay(c,done,no){ const me=run={done}, S=store[c.key]; held={s
     await vid.play(); }catch(e){ fail(); } }
 async function gameLoad(){ /* the line-ups first (small pictures), then the videos, the most used first; until one is in, its plays are drawn in 3D */
   const order=['kickoff','short','run','run_short','short_inc','fg','punt','sack','deep','deep_inc','int_short','int','fumble','scramble','deep_td','run_td'];
-  const pic=async k=>{ const [L,p]=await Promise.all([fetch(`v/${k}.json`).then(r=>r.json()),loader.loadAsync(`v/${k}.jpg`).then(prep)]); pics[k]={L,pic:p}; };
+  const pic=async k=>{ const [L,p]=await Promise.all([fetch(`v/${k}.json${VER}`).then(r=>r.json()),loader.loadAsync(`v/${k}.jpg${VER}`).then(prep)]); pics[k]={L,pic:p}; };
   await Promise.all(['kickoff','short','fg','punt'].map(k=>pic(k).catch(()=>{})));
   const next=async()=>{ for(let k;k=order.shift();) try{ await fetchPlay(k); }catch(e){ console.warn('video did not load',k,e); } }; await Promise.all([next(),next()]); window.__films=true; }
 if(GAME) gameLoad();
