@@ -409,15 +409,17 @@ function isLiveSnapshot(get: () => LeagueStore, read: BasketballLeagueState): bo
   return get().league === read;
 }
 
-/** Emit `day_simmed` for a regular-season sim that committed from `read`. */
+/** Emit `day_simmed` for a regular-season sim that started from `read`. A sim
+ *  that repaints as it runs passes the league it last published as `live`. */
 function trackDaySimmed(
   get: () => LeagueStore,
   read: BasketballLeagueState,
   mode: DaySimMode,
   days: number,
   games: number,
+  live: BasketballLeagueState = read,
 ): void {
-  if (days > 0 && isLiveSnapshot(get, read)) trackEvent('day_simmed', daySimmedProps(read, mode, days, games));
+  if (days > 0 && isLiveSnapshot(get, live)) trackEvent('day_simmed', daySimmedProps(read, mode, days, games));
 }
 
 /** Friendly error copy for a failed import. */
@@ -1935,6 +1937,9 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
       let daysSimmed = 0;
       let gamesSimmed = 0;
       let lastPublish = Date.now();
+      // The league this run last put in the store. A second run started from
+      // the same snapshot finds another league there and leaves it alone.
+      let published = current;
       let lastSaveDay = 0;
       // Hard cap well above a 170-day season — a runaway-loop backstop.
       for (let guard = 0; guard < 400; guard++) {
@@ -1948,7 +1953,13 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
           lastSaveDay = daysSimmed;
         }
         if (Date.now() - lastPublish >= 150) {
-          set({ league, simProgress: { done: daysSimmed, total: Math.max(total, daysSimmed) } });
+          const simProgress = { done: daysSimmed, total: Math.max(total, daysSimmed) };
+          if (isLiveSnapshot(get, published)) {
+            set({ league, simProgress });
+            published = league;
+          } else {
+            set({ simProgress });
+          }
           await nextFrame();
           lastPublish = Date.now();
         }
@@ -1960,7 +1971,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
       // After the whole batch: up to three cards for a week, one for anything longer.
       league = celebrateSim(current, league, target === 'week' ? 'week' : 'long');
       await saveLeague(league);
-      trackDaySimmed(get, current, target, daysSimmed, gamesSimmed);
+      trackDaySimmed(get, current, target, daysSimmed, gamesSimmed, published);
       set({ league, loading: false, simProgress: null, simToast: { text: simSummary(league, gamesSimmed) + newProposalNote(current, league) + allStarNote(current, league) } });
       return { daysSimmed, gamesSimmed };
     } catch (err) {

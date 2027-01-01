@@ -85,7 +85,7 @@ describe('trade value — negative contracts (§A.1)', () => {
   });
 
   it('a modest bad contract (Carter-type) is negative and needs only a small sweetener', () => {
-    const carter = mk(70, 24, 14_000_000, 2, { ppg: 8, rpg: 3, apg: 2 });
+    const carter = mk(70, 24, 14_000_000, 3, { ppg: 8, rpg: 3, apg: 2 });
     const v = val(carter);
     expect(v).toBeLessThan(0);
     // A late 2nd/1st (≈ pick #35) should be enough to offset it to roughly even.

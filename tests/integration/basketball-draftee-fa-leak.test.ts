@@ -46,7 +46,9 @@ import type { BasketballRatings, BasketballStats } from '@bs/sport-basketball';
 
 type LeagueState = BaseLeagueState<BasketballRatings, BasketballStats>;
 
-const FILE = resolve(__dirname, '../../apps/bs-basketball/public/rosters/BBGM_NBA_Roster_2026_Updated.json');
+// A frozen, trimmed copy of the June 2026 pre-draft roster file. The bundled file is now
+// mid-season, with that draft class already on its teams.
+const FILE = resolve(__dirname, '../../apps/bs-basketball/tests/fixtures/bbgm-nba-predraft-2026.json');
 
 /** Build a league from the import path AND attach the inaugural draft state,
  *  matching the leagueStore import flow. */

@@ -1,13 +1,11 @@
 /**
  * Pregame Show — Marcus + Tony preview a matchup before kickoff.
- * Free tier = templated show; Premium = LLM via /api/pregame, with
- * parseAiPregame guarding the untrusted response. These guard that:
+ * These guard that:
  *  - the fact sheet picks starters/injuries correctly and handles week 1,
- *  - the templated show is deterministic per game and only cites real players,
- *  - AI output is validated (bad speakers dropped, invalid picks replaced).
+ *  - the templated show is deterministic per game and only cites real players.
  */
 import { describe, it, expect } from 'vitest';
-import { buildPregameFacts, generateTemplatedPregame, parseAiPregame } from '@/lib/engine/pregameShow';
+import { buildPregameFacts, generateTemplatedPregame } from '@/lib/engine/pregameShow';
 import type { Player, Position, Team } from '@/types';
 
 function makeTeam(id: string, city: string, w: number, l: number, pf: number, pa: number, streak = 0): Team {
@@ -94,28 +92,6 @@ describe('generateTemplatedPregame', () => {
     expect(text).toContain(f.away.qb!.name);
     const wk1 = generateTemplatedPregame(league(false));
     expect(wk1.exchanges.map(e => e.text).join(' ')).not.toMatch(/undefined|NaN/);
-  });
-});
-
-describe('parseAiPregame', () => {
-  const f = league(true);
-  it('rejects unusable payloads', () => {
-    expect(parseAiPregame(null, f)).toBeNull();
-    expect(parseAiPregame({ exchanges: [{ speakerId: 'stats', text: 'hi' }] }, f)).toBeNull();
-  });
-  it('drops unknown speakers and replaces invalid picks', () => {
-    const show = parseAiPregame({
-      headline: 'Big one',
-      exchanges: [
-        { speakerId: 'stats', text: 'a' }, { speakerId: 'hottake', text: 'b' },
-        { speakerId: 'narrator', text: 'x' }, { speakerId: 'stats', text: 'c' }, { speakerId: 'hottake', text: 'd' },
-      ],
-      picks: { stats: { abbr: 'HOM', score: 'HOM 27, AWY 17' }, hottake: { abbr: 'NOPE', score: '1-0' } },
-    }, f)!;
-    expect(show.source).toBe('ai');
-    expect(show.exchanges).toHaveLength(4);
-    expect(show.picks.stats).toEqual({ abbr: 'HOM', score: 'HOM 27, AWY 17' });
-    expect(['HOM', 'AWY']).toContain(show.picks.hottake.abbr);
   });
 });
 

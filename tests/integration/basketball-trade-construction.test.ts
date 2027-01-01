@@ -40,7 +40,7 @@ function mk(
   years = 3,
 ): BasketballPlayer {
   const p = generateBasketballPlayer({ targetOverall: ovr, age, position: pos, rngSeed: `c-${ovr}-${pos}-${age}` });
-  return { ...p, ratings: { ...p.ratings, overall: ovr }, sportData: { ...p.sportData, position: pos }, contract: contract(salary, years) };
+  return { ...p, ratings: { ...p.ratings, overall: ovr }, development: { ...p.development, potential: ovr }, sportData: { ...p.sportData, position: pos }, contract: contract(salary, years) };
 }
 
 /** A roster deep at PG, solid on the wings, and empty at C. */
