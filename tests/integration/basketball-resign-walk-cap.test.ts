@@ -58,7 +58,11 @@ describe('Let Walk in a normal offseason re-sign window', () => {
   let pending: string[];
 
   beforeAll(() => {
-    off = enterOffseason(completeSeason('resign-walk-cap'));
+    let done = completeSeason('resign-walk-cap');
+    // Play as a team with a deal running out; a generated team does not always have one.
+    const expires = (id: string) => !(player(done, id).contract?.years ?? []).some(y => y.season > done.currentSeason);
+    done = { ...done, userTeamId: done.teams.find(t => t.playerIds.some(expires))!.id };
+    off = enterOffseason(done);
     pending = (off.sportData as { pendingResign?: string[] }).pendingResign ?? [];
     // Re-sign window: cap figures are next season's.
     expect(upcomingSeason(off)).toBe(off.currentSeason + 1);

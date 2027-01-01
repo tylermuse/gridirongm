@@ -32,6 +32,8 @@ function parkOnIR(ids: string[], flag: boolean) {
   const set = new Set(ids);
   const salary = s.players.filter(p => set.has(p.id)).reduce((sum, p) => sum + p.contract.salary, 0);
   useGameStore.setState({
+    // The league opens in its re-sign window; with years left they are not up for a new deal.
+    resigningPlayers: s.resigningPlayers.filter(r => !set.has(r.playerId)),
     players: s.players.map(p => (set.has(p.id) ? { ...p, onIR: flag, contract: { ...p.contract, yearsLeft: 3 }, age: 25 } : p)),
     teams: s.teams.map(t => {
       if (t.id !== s.userTeamId) return t;
