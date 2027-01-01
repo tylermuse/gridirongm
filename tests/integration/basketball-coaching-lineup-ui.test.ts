@@ -82,16 +82,21 @@ describe('basketball lineup model — buildDefault', () => {
   });
 
   it('puts remaining players on the bench sorted by OVR descending', () => {
+    // No upside: the bench order nudges young players with room to grow forward.
+    const at = (position: BasketballPosition, overall: number) => {
+      const p = pinned(position, overall);
+      return { ...p, development: { ...p.development, potential: overall } };
+    };
     const roster = [
-      generateBasketballPlayer({ position: 'PG', targetOverall: 80 }),
-      generateBasketballPlayer({ position: 'SG', targetOverall: 78 }),
-      generateBasketballPlayer({ position: 'SF', targetOverall: 76 }),
-      generateBasketballPlayer({ position: 'PF', targetOverall: 75 }),
-      generateBasketballPlayer({ position: 'C', targetOverall: 74 }),
+      at('PG', 80),
+      at('SG', 78),
+      at('SF', 76),
+      at('PF', 75),
+      at('C', 74),
       // bench
-      generateBasketballPlayer({ position: 'SG', targetOverall: 70 }),
-      generateBasketballPlayer({ position: 'SF', targetOverall: 65 }),
-      generateBasketballPlayer({ position: 'PG', targetOverall: 60 }),
+      at('SG', 70),
+      at('SF', 65),
+      at('PG', 60),
     ];
     const lineup = buildDefaultBasketballLineup(roster);
     // Bench in OVR descending order
