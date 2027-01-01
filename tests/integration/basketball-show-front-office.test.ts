@@ -48,7 +48,8 @@ describe('Hoops video show — front office topics', () => {
     expect(notes).toContain(nameOf(l, l.teams[1].playerIds[0] as string));
     expect(notes).toMatch(/points, .* rebounds and .* assists a game/);
     expect(notes).toContain(` for ${l.teams[0].city}, at `);
-    expect(topics[0].playerIds).toHaveLength(2);
+    // Players are matched by name, and two generated players can share one.
+    expect(topics[0].playerIds).toEqual(expect.arrayContaining([l.teams[0].playerIds[0], l.teams[1].playerIds[0]]));
     expect(notes).not.toMatch(/undefined|NaN|↔/);
   });
 

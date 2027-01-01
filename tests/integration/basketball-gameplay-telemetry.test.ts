@@ -132,6 +132,13 @@ describe('BS Hoops gameplay telemetry', () => {
       ]);
     });
 
+    it('a double-clicked Sim Week reports once, even though each run repaints as it goes', async () => {
+      const [a, b] = await Promise.all([store().simRange('week'), store().simRange('week')]);
+      expect(a).not.toBeNull();
+      expect(b).not.toBeNull();
+      expect(eventsNamed('day_simmed')).toHaveLength(1);
+    });
+
     it('Sim Season → mode season; playoff sims send no day_simmed / season_completed', async () => {
       const r = await store().simRange('season');
       expect(r).not.toBeNull();

@@ -120,14 +120,13 @@ describe('Bird rights max salary', () => {
       'early',
     );
     player.sportData.yearsInLeague = 4;
-    // 175% of $5M = $8.75M, vs 10% of cap = $14M → 10% wins
+    // 175% of $5M = $8.75M, vs 10% of the cap (more) → 10% wins
     const result = basketballBirdRightsMaxSalary(player, 'team-a' as TeamId, 2027);
     expect(result).not.toBeNull();
     expect(result!.tier).toBe('early');
     const cap = basketballSalaryCap(2027);
-    // Cap is the league avg floor in this case ($14M area)
-    expect(result!.maxStartingSalary).toBeGreaterThan(13_000_000);
-    expect(result!.maxStartingSalary).toBeLessThan(16_000_000);
+    expect(cap * 0.10).toBeGreaterThan(8_750_000);
+    expect(result!.maxStartingSalary).toBeCloseTo(cap * 0.10, 0);
   });
 
   it('returns null when player has no Bird rights with the team', () => {

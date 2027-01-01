@@ -155,7 +155,10 @@ export function toSimPossession(playLog: PlayLog, idx: number, players: Players,
     if (five[side].includes(id)) continue;
     if (five[side].length < 5) { five[side].push(id); continue; }
     const pos = players[id]?.sportData?.position; let slot = POSN.indexOf(pos ?? '');
-    if (slot < 0) slot = five[side].findIndex(x => !p.e.some(ev => ids[ev[0]] === x)); if (slot < 0) slot = 4;
+    // Never push out someone who is in these events himself (the shooter, the man with the steal).
+    const busy = (x: string) => p.e.some(ev => ids[ev[0]] === x);
+    if (slot < 0 || busy(five[side][slot])) slot = five[side].findIndex(x => !busy(x));
+    if (slot < 0) slot = 4;
     five[side] = five[side].map((x, i) => (i === slot ? id : x));
   }
   const slotIn = (side: 'home' | 'away', id: string | undefined): number | null => { if (!id) return null; const i = five[side].indexOf(id); return i >= 0 ? i : null; };

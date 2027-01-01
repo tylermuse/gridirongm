@@ -78,7 +78,7 @@ describe('firing rule — grace period + two strikes (BUG-22)', () => {
   it('one sub-threshold season is a final warning, not a firing', () => {
     const { done, loser } = missedLeague('bug22-warn');
     expect(userPlayoffResult({ ...done, userTeamId: loser.id }, loser.id)).toBe('missed');
-    const res = applySeasonApproval(withState(done, loser.id, { ownerApproval: 30, tenureStart: done.currentSeason - 5, consecutiveBad: 0 }));
+    const res = applySeasonApproval(withState(done, loser.id, { ownerApproval: 20, tenureStart: done.currentSeason - 5, consecutiveBad: 0 }));
     expect(res.fired).toBe(false);
     expect(res.league.userTeamId).toBe(loser.id);
     expect((res.league.teams.find(t => t.id === loser.id) as BasketballTeam).approval.jobSecurity).toBe('final_warning');
@@ -87,7 +87,7 @@ describe('firing rule — grace period + two strikes (BUG-22)', () => {
 
   it('fires after two consecutive sub-threshold seasons, once past the grace window', () => {
     const { done, loser } = missedLeague('bug22-fire');
-    const res = applySeasonApproval(withState(done, loser.id, { ownerApproval: 30, tenureStart: done.currentSeason - 5, consecutiveBad: 1 }));
+    const res = applySeasonApproval(withState(done, loser.id, { ownerApproval: 20, tenureStart: done.currentSeason - 5, consecutiveBad: 1 }));
     expect(res.fired).toBe(true);
     expect(res.league.userTeamId).toBeNull();
     expect(getGmFired(res.league)?.teamId).toBe(loser.id);
@@ -96,14 +96,14 @@ describe('firing rule — grace period + two strikes (BUG-22)', () => {
   it('never fires within the first three seasons of a tenure (grace)', () => {
     const { done, loser } = missedLeague('bug22-grace');
     // Would be a second straight strike, but it's the GM's very first season.
-    const res = applySeasonApproval(withState(done, loser.id, { ownerApproval: 30, tenureStart: done.currentSeason, consecutiveBad: 1 }));
+    const res = applySeasonApproval(withState(done, loser.id, { ownerApproval: 20, tenureStart: done.currentSeason, consecutiveBad: 1 }));
     expect(res.fired).toBe(false);
     expect((res.league.teams.find(t => t.id === loser.id) as BasketballTeam).approval.jobSecurity).toBe('final_warning');
   });
 
   it('strikes do not accrue during the grace window', () => {
     const { done, loser } = missedLeague('bug22-grace-strikes');
-    const res = applySeasonApproval(withState(done, loser.id, { ownerApproval: 30, tenureStart: done.currentSeason - 2, consecutiveBad: 0 }));
+    const res = applySeasonApproval(withState(done, loser.id, { ownerApproval: 20, tenureStart: done.currentSeason - 2, consecutiveBad: 0 }));
     expect(res.fired).toBe(false);
     expect(badCount(res.league)).toBe(0);
     // First season after grace: a warning (strike one), not a firing.

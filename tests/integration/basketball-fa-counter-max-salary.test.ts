@@ -37,6 +37,7 @@ function leagueWithMaxStarAsFa(seed: string) {
     ratings: { ...star.ratings, overall: 95, potential: 95 },
     rosterSlot: null,
     contract: null,
+    sportData: { ...star.sportData, yearsInLeague: 5 }, // his max is 25% of the cap
   };
   // A cellar team: the worst appeal, so the premium is at its largest.
   const teams = base.teams.map(t =>

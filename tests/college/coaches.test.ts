@@ -90,13 +90,16 @@ describe('staffs', () => {
   });
 
   it('is saved with the league', async () => {
-    await saveLeague(played);
-    await saveChanges(played.meta.id, advanceOffseason(played)!.patch);
+    // Staffs and the carousel live on the programs and the league row. The thousands of player rows
+    // an offseason deletes are left out: the in-memory database takes minutes over them.
+    await saveLeague({ ...played, players: [], playerSeasonStats: [], recruits: [] });
+    const { meta, programs, history } = advanceOffseason(played)!.patch;
+    await saveChanges(played.meta.id, { meta, programs, history });
     const loaded = (await loadLeague(played.meta.id))!;
     expect(loaded.meta.coach).toEqual(winter.meta.coach);
     expect(loaded.meta.carousel).toEqual(winter.meta.carousel);
     expect(loaded.programs.find(p => p.id === 'osu')!.staff).toEqual(winter.programs.find(p => p.id === 'osu')!.staff);
-  }, 240_000);
+  }, 60_000);
 });
 
 describe('real coaches', () => {

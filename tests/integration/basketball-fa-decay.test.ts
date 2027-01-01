@@ -5,11 +5,11 @@ import { faPriceDecay, faPhase, FA_DAYS } from '@/../apps/bs-basketball/src/lib/
 describe('FA price decay', () => {
   it('starts at full price and decays to the floor', () => {
     expect(faPriceDecay(0)).toBe(1);
-    expect(faPriceDecay(FA_DAYS)).toBeCloseTo(0.6, 5);
+    expect(faPriceDecay(FA_DAYS)).toBeCloseTo(0.5, 5);
     // Monotonic non-increasing across the window.
     for (let d = 1; d <= FA_DAYS; d++) expect(faPriceDecay(d)).toBeLessThanOrEqual(faPriceDecay(d - 1));
     // Clamps past the window.
-    expect(faPriceDecay(99)).toBe(0.6);
+    expect(faPriceDecay(99)).toBe(0.5);
   });
 
   it('labels each phase of the window', () => {

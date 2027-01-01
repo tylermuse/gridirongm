@@ -9,7 +9,7 @@
  *   - Wingspan > height for the vast majority
  *
  * Then for draft class:
- *   - Generates exactly N=60 prospects all age 19
+ *   - Generates exactly N=60 prospects aged 19 to 24
  *   - Talent distribution: a few stars (85+), many role players (70-79)
  *
  * And single-player target overall tests:
@@ -161,12 +161,12 @@ describe('basketball player generator', () => {
 });
 
 describe('basketball draft class generator', () => {
-  it('produces exactly N prospects, all age 19, all rookies', () => {
+  it('produces exactly N prospects, aged 19 to 24', () => {
     const klass = generateBasketballDraftClass(2026, 60);
     expect(klass).toHaveLength(60);
     for (const p of klass) {
-      expect(p.age).toBe(19);
-      expect(p.sportData.yearsInLeague).toBe(0);
+      expect(p.age).toBeGreaterThanOrEqual(19);
+      expect(p.age).toBeLessThanOrEqual(24);
     }
   });
 

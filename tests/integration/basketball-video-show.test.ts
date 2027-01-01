@@ -98,7 +98,9 @@ describe('Hoops video show — data layer', () => {
   it('builds the conference race and the road ahead', () => {
     const race = conferenceRace(view.team, view.teams);
     expect(race.rows.some(r => r.isUser)).toBe(true);
-    expect(race.rows[0].seed).toBe(1);
+    // In the top 10 the board shows seeds 1-10; further back it starts at the play-in seeds.
+    const inTopTen = race.rows.find(r => r.isUser)!.seed !== null;
+    expect(race.rows[0].seed).toBe(inTopTen ? 1 : 7);
     const sched = upcomingSchedule(view.team, view.teams, view.schedule, view.season)!;
     expect(sched.rows.length).toBeGreaterThan(1);
     expect(sched.rows.some(r => !r.result)).toBe(true);
