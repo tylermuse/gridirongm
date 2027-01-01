@@ -21,6 +21,7 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { lockScroll } from '@/lib/ui/scrollLock';
 
 interface ModalProps {
   open: boolean;
@@ -51,11 +52,10 @@ export function Modal({ open, onClose, title, children, maxWidthClass = 'max-w-2
       (first ?? panel).focus();
     }, 0);
     // Lock background scroll while open.
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const unlock = lockScroll();
     return () => {
       window.clearTimeout(id);
-      document.body.style.overflow = prevOverflow;
+      unlock();
       lastFocused.current?.focus?.();
     };
   }, [open]);
