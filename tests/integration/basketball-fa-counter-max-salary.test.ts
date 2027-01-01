@@ -53,7 +53,9 @@ function leagueWithMaxStarAsFa(seed: string) {
           },
         },
   );
-  const league = { ...base, players, teams, freeAgentIds: [...base.freeAgentIds, pid], userTeamId: team.id };
+  // Day 0 of the market, when asks are at full price (a new league opens in season, where they are half).
+  const sportData = { ...(base.sportData as object), faDay: 0 };
+  const league = { ...base, sportData, players, teams, freeAgentIds: [...base.freeAgentIds, pid], userTeamId: team.id };
   return { league, pid: pid as PlayerId };
 }
 

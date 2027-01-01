@@ -15,6 +15,7 @@ import { simNextDay } from '@/../apps/bs-basketball/src/lib/sim/runSimDay';
 import { simThroughDay, scheduledDaysThrough } from '@/../apps/bs-basketball/src/lib/sim/simRange';
 import { getTradeDeadlineDay } from '@/../apps/bs-basketball/src/lib/rules/leagueRules';
 import { getAllStarDay } from '@/../apps/bs-basketball/src/lib/allStar/allStar';
+import { releasePlayer } from '@/../apps/bs-basketball/src/lib/freeAgency';
 import { nextAction, thumbBarActions, type ActionKey, type NextAction } from '@/../apps/bs-basketball/src/lib/ui/nextAction';
 
 type League = ReturnType<typeof createNewBasketballLeague>;
@@ -132,5 +133,16 @@ describe('hoops thumb bar: third sim button', () => {
     // The pre-team picker hides the primary, so a long sim can sit second.
     const bar = thumbBarActions([{ key: 'simWeek' as ActionKey }, { key: 'simDeadline' as ActionKey }, { key: 'simSeason' as ActionKey }]);
     expect(bar.map(a => a.key)).toEqual(['simWeek', 'simDeadline']);
+  });
+});
+
+describe('a brand-new league', () => {
+  it('stays in the regular season when a player is released before the first game', () => {
+    const league = createNewBasketballLeague();
+    const team = league.teams[0];
+    const before = nextAction({ ...league, userTeamId: team.id });
+    const after = nextAction(releasePlayer({ ...league, userTeamId: team.id }, team.playerIds[14]));
+    expect(before.phaseLabel).toContain('Regular Season');
+    expect(after).toEqual(before);
   });
 });

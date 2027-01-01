@@ -18,6 +18,7 @@ import { v4 as uuid } from 'uuid';
 import { CHANGELOG_VERSION } from '../ui/changelog';
 import { marketContract } from './contracts';
 import { ensureCoachingStaff } from '../coaching/carousel';
+import { FA_DAYS } from '../freeAgency';
 import {
   generateBasketballPlayer,
   generateBasketballSchedule,
@@ -134,7 +135,10 @@ export function createNewBasketballLeague(
     }));
   }
 
-  return assembleLeague({ teams, players, season, displayName, rngSeed: opts.rngSeed });
+  const league = assembleLeague({ teams, players, season, displayName, rngSeed: opts.rngSeed });
+  // A new league opens on opening night with full rosters, not in preseason free agency. Without this flag the first
+  // player released before a game was played put the whole league back in "Preseason · Free Agency".
+  return { ...league, sportData: { ...(league.sportData as object), faDay: FA_DAYS, seasonStarted: true } };
 }
 
 // ===========================================================================
