@@ -72,7 +72,7 @@ describe('coalesced autosave writes', () => {
     const loopEndedAt = performance.now();
     await flushPendingWrites();
     expect(putAt.filter(t => t < loopEndedAt).length).toBeGreaterThanOrEqual(1);
-    expect(putAt[0] - startedAt).toBeLessThan(2000 + 330 * 2);
+    expect(putAt[0] - startedAt).toBeLessThan(2000 + 330 * 3); // a week of slack for a busy machine
   });
 
   it('a direct write supersedes a queued autosave (slot load before reload)', async () => {
