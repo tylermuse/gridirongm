@@ -570,23 +570,33 @@ export function Booth() {
   }, [callout, hideCallout]);
 
   // Phones: the launcher floats over the right-hand side of every table, so
-  // tuck it away while scrolling down and bring it back on the way up.
+  // tuck it away while scrolling down and bring it back on the way up. Long
+  // tables scroll inside their own box, so those count as well as the page.
   const [tucked, setTucked] = useState(false);
   useEffect(() => {
-    let last = window.scrollY;
-    const onScroll = () => {
-      const y = window.scrollY;
-      if (window.innerWidth >= 640 || y < 80) setTucked(false);
+    const lastY = new WeakMap<EventTarget, number>([[document, window.scrollY]]);
+    const onScroll = (e: Event) => {
+      const box = e.target instanceof Element ? e.target : null;
+      const key = box ?? document;
+      const y = box ? box.scrollTop : window.scrollY;
+      const last = lastY.get(key) ?? 0;
+      if (window.innerWidth >= 640) setTucked(false);
+      else if (box && y === last) return; // sideways, like the schedule strip
+      else if (y < (box ? 1 : 80)) setTucked(false);
       else if (y > last + 6) setTucked(true);
       else if (y < last - 6) setTucked(false);
-      if (Math.abs(y - last) > 6) last = y;
+      if (Math.abs(y - last) > 6) lastY.set(key, y);
     };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    // Scroll events don't bubble: capture is what hears the boxes.
+    document.addEventListener('scroll', onScroll, { passive: true, capture: true });
+    return () => document.removeEventListener('scroll', onScroll, { capture: true });
   }, []);
 
   const showCallout = callout?.key === momentKey && showDot && !open && !onLiveGame;
   const calloutIn = callout?.stage === 'in';
+  // Free Agency on a phone has a Negotiate button at the right of every row,
+  // so there is no spot for the launcher that doesn't cover one.
+  const offOnPhone = pathname === '/free-agency';
 
   if (!league || !fetchOpts) return null;
   const team = fetchOpts.team;
@@ -605,7 +615,7 @@ export function Booth() {
   return (
     <>
       {!open && !onLiveGame && (
-        <div className={`fixed right-4 bottom-20 sm:bottom-5 sm:right-5 z-30 flex flex-col items-end gap-2 transition-all duration-200 ${tucked && !showCallout ? 'translate-y-28 opacity-0 pointer-events-none sm:translate-y-0 sm:opacity-100 sm:pointer-events-auto' : ''}`}>
+        <div className={`fixed right-4 bottom-20 sm:bottom-5 sm:right-5 z-30 ${offOnPhone ? 'hidden sm:flex' : 'flex'} flex-col items-end gap-2 transition-all duration-200 ${tucked && !showCallout ? 'translate-y-28 opacity-0 pointer-events-none sm:translate-y-0 sm:opacity-100 sm:pointer-events-auto' : ''}`}>
           {showCallout && (
             <div
               ref={calloutRef}
