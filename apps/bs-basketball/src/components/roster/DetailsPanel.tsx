@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { lockScroll } from '@/lib/ui/scrollLock';
 
 /**
  * Where the player card and the "Who starts at …?" picker live. Wide windows:
@@ -18,10 +19,10 @@ export function DetailsPanel({ docked, open, onClose, children }: {
     if (!overlay) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', onKey);
-    document.body.style.overflow = 'hidden';
+    const unlock = lockScroll();
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = '';
+      unlock();
     };
   }, [overlay, onClose]);
 

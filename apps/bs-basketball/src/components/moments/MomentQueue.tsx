@@ -15,6 +15,7 @@
 
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { lockScroll } from '@/lib/ui/scrollLock';
 import { trackEvent } from '@bs/core/analytics/track';
 import type { BasketballTeam } from '@bs/sport-basketball';
 import { Button } from '@/components/ui/Button';
@@ -87,8 +88,7 @@ function MomentCard({ card, position, total }: { card: HoopsMoment; position: nu
     const last = document.activeElement as HTMLElement | null;
     const buttons = () => Array.from(panelRef.current?.querySelectorAll<HTMLElement>('button') ?? []);
     buttons()[0]?.focus();
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const unlock = lockScroll();
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -114,7 +114,7 @@ function MomentCard({ card, position, total }: { card: HoopsMoment; position: nu
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prevOverflow;
+      unlock();
       last?.focus?.();
     };
   }, [card.id]);
