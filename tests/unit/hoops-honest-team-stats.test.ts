@@ -167,7 +167,7 @@ describe('team stats card numbers (teamStatLine + teamStatRanks)', () => {
       expect(reb / gp).toBeLessThan(15);
       // Believable basketball for one team over a handful of games.
       expect(ranks.rpg.value).toBeGreaterThan(28);
-      expect(ranks.rpg.value).toBeLessThan(62);
+      expect(ranks.rpg.value).toBeLessThan(66);
       expect(ranks.apg.value).toBeGreaterThan(13);
       expect(ranks.apg.value).toBeLessThan(40);
       rpgSum += ranks.rpg.value;

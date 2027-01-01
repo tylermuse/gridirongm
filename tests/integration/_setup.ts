@@ -88,6 +88,9 @@ if (testSeed !== 'random') {
   crypto.randomUUID = () => `${hex(8)}-${hex(4)}-4${hex(3)}-a${hex(3)}-${hex(12)}`;
 }
 
+// The uuid package reads Node's crypto directly; send it through the seeded one above.
+vi.mock('uuid', () => ({ v4: () => crypto.randomUUID() }));
+
 // Reset all mocks between tests so spy assertions in one test don't pollute
 // expectations in another. fake-indexeddb persists across tests within a
 // file by design (mirrors browser behavior), but never into the next file;
