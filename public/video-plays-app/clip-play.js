@@ -126,9 +126,13 @@ const PLAYS={
  int_short:{name:'Interception, short pass',make:()=>picked({Y:14.5,see:50,T:78,s:[[0,-11.5,-1],[6,-11.5,-1],[20,-11.5,2],[50,-11.5,8.6],[78,-11.5,14.4],[84,-11.5,15.2],[300,-11.5,15.2]],
    to:{fs:[3.6,2.4,115],ss:[-.6,4.4,113],mb:[3.9,-2.3,111],lb:[7.4,-.3,123]}, from:{fs:[[0,6.2,13.5],[10,6.2,13.5],[46,5.6,15.4]],ss:[[0,-6.4,12.5],[10,-6.4,12.5],[46,-8,18.8],[74,-8.6,20.4]],mb:[[0,-2,5],[8,-2,5],[33,-2.1,6.9],[52,-2.2,7.7],[60,-3,8]],lb:[[0,3.4,5],[8,3.4,5],[33,3.2,7],[54,3,7.8],[64,2.2,8]]},
    ball:[51,77.5,2.7,50],cam:[36,106,{k:.93}]})},
- run_short:{name:'Run, short gain',mir:1,g:[0,3,2],make(Y){ const s=runTo(Math.max(Y,.4),TS);
-   return {men:[...without(runBase(Math.max(Y,1)),'mb'),['mb',(()=>{ const [x,z]=hitAt(s,TS)(TS); return path([[0,-2,5],[20,-1.8,4.9],[50,-.7,4.9],[66,x-.15,mix(z,4.9,.55)],[TS,x,z],[TS+12,x,z-2]]); })(),0,TS],['star2',hitAt(s,TS),0,0,TS],['star',s,0,0,58]],cam:follow(()=>[.9,Y],44,92,{back:16.5,h:8}),say:Y?`Stopped after ${Y}`:'Stuffed! No gain',good:0}; }},
- run:{name:'Run, solid gain',mir:1,g:[5,11,8],make(Y){ const s=runTo(Y,TC);
+ run_short:{name:'Run, short gain',mir:1,g:[0,3,2],make(Y){ /* he goes down where the play ended, behind the line too. On a stuff the backfield starts a little deeper after the snap (so he still has room to run into the hit) and the blockers get no push. */
+   const deep=clamp((1-Y)*.5,0,2), back=t=>-deep*smooth((t-12)/44), push=clamp((Y+1)/4,0,1), e=Y<1?Y-.7:Y-.35;   /* the two of them fall forward of his feet */
+   const s0=path([[0,1,-4.2],[58,1,-4.2],[TS,HX,mix(-4.2-deep,e-1,20/27)+deep],[TS+7,HX,e-1+deep],[TS+13,HX,e-.2+deep],[TS+19,HX,e+deep],[260,HX,e+deep]]), s=t=>{ const [x,z]=s0(t); return [x,z+back(t)]; };
+   const B=without(runBase(Math.max(Y,1)),'mb').map(m=>{ const p=m[1], n=m[0]; if(n==='qb'||n==='rb0') return [n,t=>{ const [x,z]=p(t); return [x,z+back(t)]; },...m.slice(2)];
+     if(n==='line'||n==='line2') return [n,t=>{ const [x,z]=p(t); return [x,mix(-1.5-(Y<0?.5:.1)*smooth((t-20)/50),z,push)]; },...m.slice(2)]; return m; });
+   return {men:[...B,['mb',(()=>{ const [x,z]=hitAt(s,TS)(TS); return path([[0,-2,5],[20,-1.8,4.9],[50,-.7,4.9-Math.max(0,1-Y)*.45],[66,x-.15,mix(z,4.9,.5)],[TS,x,z],[TS+12,x,z-2]]); })(),0,TS],['star2',hitAt(s,TS),0,0,TS],['star',s,0,0,58]],cam:follow(()=>[.9,Math.max(Y,-1)],44,92,{back:16.5,h:8}),say:Y>0?`Stopped after ${Y}`:Y<0?`Stuffed! Loss of ${-Y}`:'Stuffed! No gain',good:0}; }},
+ run:{name:'Run, solid gain',mir:1,g:[5,11,8],make(Y){ const s=runTo(Y-.6,TC);
    return {men:[...without(runBase(Y),'ss'),['ss',comeUp(s,TC,-5.4,13),0,TC],['star2',hitAt(s,TC),0,0,TC],['star',s,0,0,58]],cam:follow(ease(s),46,110,{back:mix(19,14,clamp((Y-6)/8,0,1)),h:mix(8,5.8,clamp((Y-6)/8,0,1))}),say:`Run for ${Y}.${Y>=10?' First down!':''}`,good:1}; }},
  run_td:{name:'Breakaway touchdown run',mir:1,g:[34,42,38],goal:1,make(Y){ /* he presses the hole toward the defence's side, they all bite, he plants and cuts back the other way into open grass */
    const s=path([[0,1,-4.2],[58,1,-4.2],[70,-.35,-2.6],[74,-.6,-2.2],[78,-.35,-1.8],[88,.95,-.1],[96,1.75,2],[110,3.1,6.6],[130,5.4,14.4],[202,8.4,Y+1.4],[218,8.6,Y+4.6],[230,8.6,Y+5.4],[312,8.6,Y+5.4]]);
