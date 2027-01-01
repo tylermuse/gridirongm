@@ -74,13 +74,18 @@ if (testSeed !== 'random') {
   const file = (expect.getState().testPath ?? '').split(/[\\/]/).pop();
   let a = 2166136261;
   for (const c of `${testSeed}:${file}`) a = Math.imul(a ^ c.charCodeAt(0), 16777619);
-  // mulberry32
-  Math.random = () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+  const mulberry32 = (s: number) => () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+  Math.random = mulberry32(a);
+  // Player ids seed the sims too, so they have to be the same each run.
+  (globalThis as { __BS_TEST_ID_STAMP__?: number }).__BS_TEST_ID_STAMP__ = a >>> 0;
+  const idRandom = mulberry32(~a);
+  const hex = (n: number) => Array.from({ length: n }, () => Math.floor(idRandom() * 16).toString(16)).join('');
+  crypto.randomUUID = () => `${hex(8)}-${hex(4)}-4${hex(3)}-a${hex(3)}-${hex(12)}`;
 }
 
 // Reset all mocks between tests so spy assertions in one test don't pollute
