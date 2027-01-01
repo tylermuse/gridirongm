@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { salaryOnBooks } from '@/lib/engine/roster';
 import { trackEvent } from '@bs/core/analytics/track';
 import { useGameStore } from '@/lib/engine/store';
 import type { TradeOffer } from '@/lib/engine/tradeEvaluator';
@@ -745,7 +746,7 @@ export function GmCallPanel({ counterpartTeamId, openingOffer, direction = 'outg
 
       {/* Confirm card */}
       {confirmOffer && (
-        <ConfirmCard ctx={ctx} offer={confirmOffer} userCapRoom={ctx.user.capRoom} userTeamName={userTeam?.abbreviation ?? 'You'} onConfirm={confirmTrade} onDismiss={dismissConfirm} />
+        <ConfirmCard ctx={ctx} offer={confirmOffer} userCapRoom={ctx.user.capRoom} sheds={userTeam ? salaryOnBooks(userTeam, useGameStore.getState().players, confirmOffer.sendPlayerIds) : 0} userTeamName={userTeam?.abbreviation ?? 'You'} onConfirm={confirmTrade} onDismiss={dismissConfirm} />
       )}
 
       {/* Body */}
@@ -903,12 +904,12 @@ function TermsCard({ ctx, offer, verdict }: { ctx: CallContext; offer: TradeOffe
   );
 }
 
-function ConfirmCard({ ctx, offer, userCapRoom, userTeamName, onConfirm, onDismiss }: {
-  ctx: CallContext; offer: TradeOffer; userCapRoom: number; userTeamName: string; onConfirm: () => void; onDismiss: () => void;
+function ConfirmCard({ ctx, offer, userCapRoom, sheds, userTeamName, onConfirm, onDismiss }: {
+  ctx: CallContext; offer: TradeOffer; userCapRoom: number; sheds: number; userTeamName: string; onConfirm: () => void; onDismiss: () => void;
 }) {
   const { send, get } = describe(ctx, offer);
-  const salary = (side: 'user' | 'ai', ids: string[]) => ids.reduce((sum, id) => sum + (ctx[side].players.find(p => p.id === id)?.salary ?? 0), 0);
-  const capAfter = Math.round((userCapRoom + salary('user', offer.sendPlayerIds) - salary('ai', offer.receivePlayerIds)) * 10) / 10;
+  const incoming = offer.receivePlayerIds.reduce((sum, id) => sum + (ctx.ai.players.find(p => p.id === id)?.salary ?? 0), 0);
+  const capAfter = Math.round((userCapRoom + sheds - incoming) * 10) / 10;
   return (
     <div className="mx-4 my-3 rounded-xl border-2 border-green-500 bg-green-50 p-4 text-sm space-y-2">
       <div className="font-bold text-green-800">{"They'll do it. Confirm the trade?"}</div>

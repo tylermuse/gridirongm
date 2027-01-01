@@ -94,3 +94,15 @@ export function livePracticeSquad(team: Team, players: readonly Player[]): strin
   }
   return live.size === ps.length ? ps : ps.filter(id => live.has(id));
 }
+
+/**
+ * What a team's payroll drops by when these players leave: the cap hits of the
+ * ones on its active roster. Practice-squad and injured-reserve players are
+ * already off the payroll (see recalculateTeamPayroll), so taking their salary
+ * out again would hand the team cap space it never had.
+ */
+export function salaryOnBooks(team: Pick<Team, 'roster'>, allPlayers: readonly Player[], ids: readonly string[]): number {
+  const leaving = new Set(ids);
+  const active = new Set(team.roster);
+  return allPlayers.reduce((sum, p) => (leaving.has(p.id) && active.has(p.id) ? sum + p.contract.salary : sum), 0);
+}
