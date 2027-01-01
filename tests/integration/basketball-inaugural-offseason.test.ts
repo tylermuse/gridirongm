@@ -20,9 +20,13 @@ function withDraft(inaugural: boolean, season: number) {
   const teams = base.teams.map((t, i) =>
     i === 0 ? { ...t, playerIds: t.playerIds.slice(0, 15) } : t,
   );
+  // One player whose deal is up, so there is still someone to re-sign.
+  const upId = teams[0].playerIds[0];
+  const players = { ...base.players, [upId]: { ...base.players[upId], contract: null } };
   return {
     ...base,
     teams,
+    players,
     userTeamId: teams[0].id,
     sportData: {
       ...(base.sportData as object),

@@ -192,10 +192,10 @@ describe('development variation + ceilings (BUG-15)', () => {
 
   it("the SAME player's arc differs across saves (per-save seed)", () => {
     const base = generateBasketballPlayer({ position: 'SG', targetOverall: 74, age: 19 });
-    const a = developN(base, 5, 'saveA');
-    const b = developN(base, 5, 'saveB');
-    // Same player + id, different save seed → different career outcome.
-    expect(a.ratings.overall).not.toBe(b.ratings.overall);
+    // Same player + id, different save seed → different career outcome. Two saves can
+    // land on the same overall by chance, so look at a handful.
+    const outcomes = ['A', 'B', 'C', 'D', 'E', 'F'].map(s => developN(base, 5, `save${s}`).ratings.overall);
+    expect(new Set(outcomes).size).toBeGreaterThan(1);
   });
 
   it('a high-potential young player trends up and keeps his ceiling', () => {

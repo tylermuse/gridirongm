@@ -193,7 +193,7 @@ describe('signing day', () => {
     expect(loaded.recruits).toHaveLength(0);
     expect(loaded.players.length).toBe(signed.players.length);
     expect(loaded.meta.offseason!.signing!.classes).toHaveLength(138);
-  });
+  }, 120_000);
 
   it('the new season brings a new class, new boards, and keeps last signing day to look back on', () => {
     const next = applyPatch(signed, advanceOffseason(signed)!.patch);

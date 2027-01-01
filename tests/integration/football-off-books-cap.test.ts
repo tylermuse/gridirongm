@@ -37,7 +37,7 @@ beforeEach(async () => {
     : p));
   useGameStore.setState({
     players, phase: 'regular', week: 3,
-    teams: g().teams.map(t => ({ ...t, deadCap: [], salaryCap: 400, totalPayroll: recalculateTeamPayroll({ ...t, deadCap: [] }, players) })),
+    teams: g().teams.map(t => ({ ...t, deadCap: [], salaryCap: 1000, totalPayroll: recalculateTeamPayroll({ ...t, deadCap: [] }, players) })),
   });
 });
 

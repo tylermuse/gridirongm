@@ -68,15 +68,15 @@ describe('BUG-21: re-sign window does not pre-mark expiring players as already r
   it('every 1-year-left candidate registers as PENDING (not already re-signed) when no decision is made', () => {
     const proj = resignProjection(league, team, {});
 
-    // The projection's target year IS the season extensions commit to. After
-    // BUG-21 fix that's currentSeason + 1 (post-existing-deal), not currentSeason.
-    expect(proj.nextSeason).toBe(season + 1);
+    // An extension starts the year after the existing deal. (proj.nextSeason is the
+    // season the cap tiles price, which for an import is the current one.)
+    const extensionSeason = season + 1;
 
-    // No candidate has a salary for the projection's target year before the
+    // No candidate has a salary for the extension's first year before the
     // user touches anything — they're all pending decisions.
     for (const p of candidates) {
       expect(
-        hasSalaryForSeason(p, proj.nextSeason),
+        hasSalaryForSeason(p, extensionSeason),
         `Candidate ${p.firstName} ${p.lastName} was tagged as already re-signed before any user action`,
       ).toBe(false);
     }
@@ -91,14 +91,13 @@ describe('BUG-21: re-sign window does not pre-mark expiring players as already r
     expect(proj.projectedSpace).toBeGreaterThan(proj.roomIfAllReSigned);
   });
 
-  it('extensionMarket.startSeason agrees with the projection target year for 1-year-left candidates', () => {
-    const proj = resignProjection(league, team, {});
+  it('extensions for 1-year-left candidates start the season the re-sign page checks', () => {
     for (const p of candidates) {
       const market = extensionMarket(p, season);
       expect(
         market.startSeason,
-        `extension for ${p.firstName} ${p.lastName} would start at ${market.startSeason} but projection targets ${proj.nextSeason}`,
-      ).toBe(proj.nextSeason);
+        `extension for ${p.firstName} ${p.lastName} would start at ${market.startSeason} but the page checks ${season + 1}`,
+      ).toBe(season + 1);
     }
   });
 });

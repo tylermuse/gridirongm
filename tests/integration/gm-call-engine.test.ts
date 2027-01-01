@@ -227,9 +227,12 @@ describe('GM call engine', () => {
       expect(outgoing).toContain('THE OFFER ON THE TABLE WHEN THE CALL STARTS');
     });
 
+    /** A GM who will not hang up over one bad offer, whichever GM the roster file deals us. */
+    const patientSession = () => ({ ...createCallSession(persona, ai.id), patience: 1000 });
+
     it('a changed offer withdraws the acceptance and the Confirm card', () => {
       const deal = acceptedDeal();
-      let s = call(createCallSession(persona, ai.id), 'set_offer', offerArgs(deal)).session;
+      let s = call(patientSession(), 'set_offer', offerArgs(deal)).session;
       s = call(s, 'request_confirmation').session;
       expect(confirmableOffer(s)).not.toBeNull();
       // The caller asks for one more player: a new offer, judged afresh.
@@ -241,7 +244,7 @@ describe('GM call engine', () => {
     });
 
     it('request_confirmation without an accept returns not_agreed', () => {
-      const s = createCallSession(persona, ai.id);
+      const s = patientSession();
       expect(call(s, 'request_confirmation').output).toEqual({ result: 'not_agreed' });
       const lowball = call(s, 'set_offer', offerArgs({ receivePlayerIds: [ctx.ai.players[0].id] })).session;
       expect(call(lowball, 'request_confirmation').output).toEqual({ result: 'not_agreed' });
@@ -335,7 +338,7 @@ describe('GM call engine', () => {
 
     it('get_counter names an add-on that set_offer then accepts', () => {
       const target = ctx.ai.players[2];
-      let s = call(createCallSession(persona, ai.id), 'set_offer', offerArgs({ receivePlayerIds: [target.id] })).session;
+      let s = call(patientSession(), 'set_offer', offerArgs({ receivePlayerIds: [target.id] })).session;
       const r = call(s, 'get_counter');
       expect(r.output.result).toBe('add_to_offer');
       const sendPlayers = (r.output.add_players as { id: string; name: string }[]);

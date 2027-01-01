@@ -11,7 +11,9 @@ import { convertBbgmLeague, type BbgmLeagueFile } from '@/../apps/bs-basketball/
 import { aiBasketballDraftPick } from '@bs/sport-basketball';
 import type { TeamId } from '@bs/core/adapter';
 
-const FILE = resolve(__dirname, '../../apps/bs-basketball/public/rosters/BBGM_NBA_Roster_2026_Updated.json');
+// A frozen, trimmed copy of the June 2026 pre-draft roster file. The bundled file is now
+// mid-season, with that draft class already on its teams.
+const FILE = resolve(__dirname, '../../apps/bs-basketball/tests/fixtures/bbgm-nba-predraft-2026.json');
 
 describe('convertBbgmLeague — inaugural draft', () => {
   const file = JSON.parse(readFileSync(FILE, 'utf8')) as BbgmLeagueFile;
@@ -29,9 +31,11 @@ describe('convertBbgmLeague — inaugural draft', () => {
 
   it('rates prospects raw (low current OVR) with the upside in potential, not as inflated veterans', () => {
     const pros = imported.draftProspectIds.map(id => imported.players[id]);
-    // Prospects stay in draft range (the consensus #1 tops out ~73), never
-    // calibrated into established-veteran territory (80+).
-    expect(Math.max(...pros.map(p => p.ratings.overall))).toBeLessThanOrEqual(75);
+    // Prospects stay in draft range: on the overall scale of Dec 2026 the
+    // consensus #1 reads 82, and no one else reaches 80.
+    const overalls = pros.map(p => p.ratings.overall).sort((a, b) => b - a);
+    expect(overalls[0]).toBeLessThanOrEqual(83);
+    expect(overalls[1]).toBeLessThan(80);
     // Most carry real upside (a clear gap from current OVR to ceiling).
     const withUpside = pros.filter(p => p.development.potential >= p.ratings.overall + 10);
     expect(withUpside.length).toBeGreaterThan(pros.length / 2);

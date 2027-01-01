@@ -41,6 +41,9 @@ describe('storage: a failed write is reported, not dropped', () => {
     const seen: Array<string | null> = [];
     const off = onWriteResult((key, failure) => { if (key === 'wf-key') seen.push(failure?.name ?? null); });
 
+    // Let the store's own startup save land first, or it is the one that fails (and is reported) here.
+    await whenSaveLoadSettles();
+    await flushToStorage();
     const full = storageFull();
     queueWrite('wf-key', { state: { week: 2 }, version: 1 });
     await flushPendingWrites();

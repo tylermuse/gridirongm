@@ -100,9 +100,9 @@ describe('interception returns', () => {
       const after = engine.getState();
       expect(after.homeScore).toBe(7);
       if (pick.isScoring) {
-        // the engine ran it back (returns.ts): 7 for the defense, a kickoff, and the sim is told it scored
+        // the engine ran it back (returns.ts): 6 for the defense and usually the kick, a kickoff, and the sim is told it scored
         expect(pick.returnTo).toBe(100);
-        expect(after.awayScore).toBe(14);
+        expect([13, 14]).toContain(after.awayScore);
         expect(events.some(e => e.type === 'kickoff')).toBe(true);
         expect(toSimResult(pick)).toMatchObject({ kind: 'int', td: true });
         continue;

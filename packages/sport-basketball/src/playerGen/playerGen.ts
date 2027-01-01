@@ -380,7 +380,9 @@ function birthDateFromAge(age: number): string {
 
 let nextPlayerIdCounter = 0;
 function generatePlayerId(): string {
-  return `bball-p-${Date.now()}-${nextPlayerIdCounter++}`;
+  // Ids seed the sim, so the tests fix this stamp to get the same league every run.
+  const stamp = (globalThis as { __BS_TEST_ID_STAMP__?: number }).__BS_TEST_ID_STAMP__ ?? Date.now();
+  return `bball-p-${stamp}-${nextPlayerIdCounter++}`;
 }
 
 // ===========================================================================

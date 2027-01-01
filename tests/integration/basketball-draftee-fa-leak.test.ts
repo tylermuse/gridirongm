@@ -46,7 +46,9 @@ import type { BasketballRatings, BasketballStats } from '@bs/sport-basketball';
 
 type LeagueState = BaseLeagueState<BasketballRatings, BasketballStats>;
 
-const FILE = resolve(__dirname, '../../apps/bs-basketball/public/rosters/BBGM_NBA_Roster_2026_Updated.json');
+// A frozen, trimmed copy of the June 2026 pre-draft roster file. The bundled file is now
+// mid-season, with that draft class already on its teams.
+const FILE = resolve(__dirname, '../../apps/bs-basketball/tests/fixtures/bbgm-nba-predraft-2026.json');
 
 /** Build a league from the import path AND attach the inaugural draft state,
  *  matching the leagueStore import flow. */
@@ -137,7 +139,7 @@ const TYLER_LIST = new Set([
 ]);
 
 describe('BUG-19: imported 2026 prospects do not still be UFAs in the 2027 offseason', () => {
-  it('every 2026 import prospect is either rostered, retired, or rolled out — none linger in 2027 FA', () => {
+  it('no 2026 import prospect who never made a team is still in the 2027 FA pool', () => {
     // Step 1: import the NBA file + attach the inaugural draft.
     let league = importLeagueWithInauguralDraft();
 
@@ -191,6 +193,7 @@ describe('BUG-19: imported 2026 prospects do not still be UFAs in the 2027 offse
     for (const original of prospects2026) {
       const after = league.players[original.id] as BasketballPlayer | undefined;
       if (!after) continue; // recycled out of the league — fine
+      if (after.sportData.acquiredVia) continue; // drafted or signed, then cut: a real free agent
       if (faSet.has(original.id)) {
         leaked.push({
           name: `${original.firstName} ${original.lastName}`,

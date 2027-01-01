@@ -9,13 +9,13 @@ import { freeAgentInfo, negotiateOffer, releasePlayer } from '@/../apps/bs-baske
 import { basketballMaxSalary } from '@bs/sport-basketball';
 import type { PlayerId, TeamId } from '@bs/core/adapter';
 
-function setup() {
+function setup(targetIndex = 0) {
   let league = createNewBasketballLeague({ rngSeed: 'fa-negotiation' });
   const userTeam = league.teams[0];
   const otherTeam = league.teams[1];
   // Make room on the user roster, and waive a target into free agency.
   league = releasePlayer(league, userTeam.playerIds[userTeam.playerIds.length - 1] as PlayerId);
-  const targetId = otherTeam.playerIds[0] as PlayerId;
+  const targetId = otherTeam.playerIds[targetIndex] as PlayerId;
   league = releasePlayer(league, targetId);
   league = { ...league, userTeamId: userTeam.id as TeamId };
   const info = freeAgentInfo(league, targetId)!;
@@ -37,7 +37,7 @@ describe('negotiateOffer', () => {
   });
 
   it('signs a strong offer outright', () => {
-    const { league, targetId, info } = setup();
+    const { league, targetId, info } = setup(7); // a mid-rotation player: a star's max can fall short of the winning offer
     // A strong-but-LEGAL offer: a big premium, capped at the player's max salary
     // (25/30/35% of cap). An offer above the max is now rejected outright, so
     // "double the ask" no longer stands in for "strong" when the ask is near max.

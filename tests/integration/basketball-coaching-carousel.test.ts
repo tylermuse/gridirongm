@@ -187,12 +187,13 @@ describe('AI coaching carousel', () => {
     const startHcs = new Map(league.teams.map(t => [t.id, getHeadCoach(league, t.id)!.id]));
 
     let changes = 0;
+    const moved = new Set<string>(); // teams that changed coach at any point, even if the old one came back
     for (let s = 0; s < 2; s++) {
       const before = new Map(league.teams.map(t => [t.id, getHeadCoach(league, t.id)!.id]));
       league = playSeason(league);
       const off = enterOffseason(league) as League;
       expectFullStaff(off);
-      for (const t of off.teams) if (getHeadCoach(off, t.id)!.id !== before.get(t.id)) changes++;
+      for (const t of off.teams) if (getHeadCoach(off, t.id)!.id !== before.get(t.id)) { changes++; moved.add(t.id); }
       // Every AI coach covers the upcoming season; résumé line stamped.
       for (const t of off.teams) {
         const hc = getHeadCoach(off, t.id)!;
@@ -210,7 +211,7 @@ describe('AI coaching carousel', () => {
     const coachingTx = getTransactions(league).filter(t => t.kind === 'coaching');
     expect(coachingTx.some(t => /hires/.test(t.summary))).toBe(true);
     // Résumés: each starting AI head coach who is still employed has 2 seasons logged.
-    const survivors = league.teams.filter(t => getHeadCoach(league, t.id)!.id === startHcs.get(t.id));
+    const survivors = league.teams.filter(t => getHeadCoach(league, t.id)!.id === startHcs.get(t.id) && !moved.has(t.id));
     for (const t of survivors) expect((coachData(getHeadCoach(league, t.id)!).seasons ?? []).length).toBe(2);
   }, 240_000);
 

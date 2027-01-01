@@ -420,6 +420,18 @@ function trackDaySimmed(
   if (days > 0 && isLiveSnapshot(get, read)) trackEvent('day_simmed', daySimmedProps(read, mode, days, games));
 }
 
+/** Leagues a bulk sim has already reported from. */
+const reportedRanges = new WeakSet<BasketballLeagueState>();
+
+/** Emit `day_simmed` for a bulk sim. It repaints as it runs, so the live league
+ *  is no longer `read` by the end; a double click is caught by the snapshot
+ *  both runs started from instead. */
+function trackRangeSimmed(read: BasketballLeagueState, mode: DaySimMode, days: number, games: number): void {
+  if (days <= 0 || reportedRanges.has(read)) return;
+  reportedRanges.add(read);
+  trackEvent('day_simmed', daySimmedProps(read, mode, days, games));
+}
+
 /** Friendly error copy for a failed import. */
 function importErrorMessage(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err);
@@ -1960,7 +1972,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
       // After the whole batch: up to three cards for a week, one for anything longer.
       league = celebrateSim(current, league, target === 'week' ? 'week' : 'long');
       await saveLeague(league);
-      trackDaySimmed(get, current, target, daysSimmed, gamesSimmed);
+      trackRangeSimmed(current, target, daysSimmed, gamesSimmed);
       set({ league, loading: false, simProgress: null, simToast: { text: simSummary(league, gamesSimmed) + newProposalNote(current, league) + allStarNote(current, league) } });
       return { daysSimmed, gamesSimmed };
     } catch (err) {

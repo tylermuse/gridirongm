@@ -18,7 +18,7 @@
  * sane no-ops for the happy path.
  */
 import 'fake-indexeddb/auto';
-import { vi, beforeEach } from 'vitest';
+import { vi, beforeEach, expect } from 'vitest';
 
 // Each test file must start in an environment no other file has used. That
 // only holds while vitest.config.ts runs every file in its own worker; with
@@ -63,6 +63,33 @@ Object.defineProperty(window, 'location', {
     reload: vi.fn(),
   },
 });
+
+// The engines roll Math.random everywhere, so an assertion that holds for most
+// leagues used to fail now and then, in a different file each run. Start every
+// file from a fixed seed: a failure then repeats until it is fixed. To look for
+// bugs that only some leagues show, run with TEST_SEED=<any number> for another
+// set of leagues, or TEST_SEED=random.
+const testSeed = process.env.TEST_SEED ?? '1';
+if (testSeed !== 'random') {
+  const file = (expect.getState().testPath ?? '').split(/[\\/]/).pop();
+  let a = 2166136261;
+  for (const c of `${testSeed}:${file}`) a = Math.imul(a ^ c.charCodeAt(0), 16777619);
+  const mulberry32 = (s: number) => () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  Math.random = mulberry32(a);
+  // Player ids seed the sims too, so they have to be the same each run.
+  (globalThis as { __BS_TEST_ID_STAMP__?: number }).__BS_TEST_ID_STAMP__ = a >>> 0;
+  const idRandom = mulberry32(~a);
+  const hex = (n: number) => Array.from({ length: n }, () => Math.floor(idRandom() * 16).toString(16)).join('');
+  crypto.randomUUID = () => `${hex(8)}-${hex(4)}-4${hex(3)}-a${hex(3)}-${hex(12)}`;
+}
+
+// The uuid package reads Node's crypto directly; send it through the seeded one above.
+vi.mock('uuid', () => ({ v4: () => crypto.randomUUID() }));
 
 // Reset all mocks between tests so spy assertions in one test don't pollute
 // expectations in another. fake-indexeddb persists across tests within a

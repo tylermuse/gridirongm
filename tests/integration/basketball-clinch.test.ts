@@ -24,7 +24,13 @@ describe('clinch markers', () => {
     const vals = [...marks.values()];
     // With zero games remaining, the field is settled: each conference has a top
     // seed (z) and the bottom teams are eliminated (e).
-    expect(vals.filter(m => m === 'z').length).toBe(2); // one per conference
+    for (const c of ['Eastern', 'Western']) {
+      const teams = league.teams.filter(t => (t.sportData as { conference: string }).conference === c);
+      const best = Math.max(...teams.map(t => t.record.wins));
+      const leaders = teams.filter(t => t.record.wins === best);
+      // Teams level on wins at the top are never crowned: the mark does not know the tiebreakers.
+      expect(teams.filter(t => marks.get(t.id) === 'z').map(t => t.id)).toEqual(leaders.length === 1 ? [leaders[0].id] : []);
+    }
     expect(vals.filter(m => m === 'e').length).toBeGreaterThan(0);
     // No team is both in and out.
     for (const m of vals) expect(['z', 'y', 'x', 'e', null]).toContain(m);
