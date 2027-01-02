@@ -15,6 +15,7 @@
  */
 
 import Dexie, { type Table } from 'dexie';
+import { trackEvent } from '@bs/core/analytics/track';
 import type { BaseLeagueState } from '@bs/core/adapter';
 import type { BasketballRatings, BasketballStats } from '@bs/sport-basketball';
 import { repairRosterPositions } from './repair';
@@ -93,7 +94,43 @@ export async function savesSettled(): Promise<void> {
   while (savesInFlight.size > 0) await Promise.allSettled([...savesInFlight]);
 }
 
-/** Persist a league. New leagues create a row; existing leagues overwrite. */
+const FREE_SPACE_HELP =
+  'Free some space on this device, or delete a league you no longer play under Switch / New League, then try again.';
+
+/** The browser refused to write a league. `message` is plain text for the player:
+ *  the action was held back because its save failed. */
+export class LeagueSaveError extends Error {
+  /** For an action that already changed the league on screen before saving it. */
+  readonly appliedMessage: string;
+
+  constructor(readonly storageFull: boolean, causeName: string) {
+    super(storageFull
+      ? `This browser is out of storage space, so that was not saved. ${FREE_SPACE_HELP}`
+      : `This browser could not save your league, so that was not saved. Try again. (${causeName})`);
+    this.name = 'LeagueSaveError';
+    this.appliedMessage = storageFull
+      ? `This browser is out of storage space, so your last change is not saved and will be lost if you reload. ${FREE_SPACE_HELP}`
+      : `This browser could not save your league, so your last change will be lost if you reload. Try again. (${causeName})`;
+  }
+}
+
+/** The error behind a failed write. When the store fills up as a transaction
+ *  commits, Dexie reports an AbortError and keeps the real one in `inner`. */
+function writeErrorCause(err: unknown): { name: string; message: string } {
+  const chain: Array<{ name: string; message: string }> = [];
+  let e = err as { name?: unknown; message?: unknown; inner?: unknown } | null | undefined;
+  for (let depth = 0; e && depth < 5; depth++) {
+    chain.push({ name: String(e.name ?? 'Error'), message: String(e.message ?? e) });
+    e = e.inner as typeof e;
+  }
+  return chain.find(c => c.name === 'QuotaExceededError') ?? chain[0] ?? { name: 'Error', message: String(err) };
+}
+
+// Report the first failed save of this page load, like football's save_write_failed.
+let saveFailureReported = false;
+
+/** Persist a league. New leagues create a row; existing leagues overwrite.
+ *  Throws LeagueSaveError when the browser refuses the write. */
 export async function saveLeague(state: BasketballLeagueState): Promise<void> {
   const row: LeagueSaveRow = {
     id: state.id,
@@ -105,7 +142,23 @@ export async function saveLeague(state: BasketballLeagueState): Promise<void> {
     updatedAt: Date.now(),
     state: JSON.stringify(state),
   };
-  await trackSave(db().leagues.put(row));
+  try {
+    await trackSave(db().leagues.put(row));
+  } catch (err) {
+    console.error('[bs-hoops] league save failed:', err);
+    const cause = writeErrorCause(err);
+    if (!saveFailureReported) {
+      saveFailureReported = true;
+      trackEvent('save_write_failed', {
+        name: cause.name,
+        message: cause.message.slice(0, 200),
+        mb: Math.round(row.state.length / 1e5) / 10,
+        season: state.currentSeason,
+        phase: state.currentPhase,
+      });
+    }
+    throw new LeagueSaveError(cause.name === 'QuotaExceededError', cause.name);
+  }
   // Mirror to the user's account when Cloud Saves is on (debounced; no-op otherwise).
   scheduleLeagueCloudPush(row.state, {
     id: row.id, displayName: row.displayName, currentSeason: row.currentSeason,
