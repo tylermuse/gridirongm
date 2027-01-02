@@ -14,6 +14,8 @@ import { useLeagueStore } from '@/lib/store/leagueStore';
  * relevant on the page that triggered it; once the user navigates somewhere
  * unrelated, a lingering red banner is more noise than signal. The store still
  * holds the last error string until then for copy-paste recovery.
+ *
+ * Sits above the modals: God Mode edits save from inside the player card.
  */
 export function ErrorBanner() {
   const { error, clearError } = useLeagueStore();
@@ -26,7 +28,7 @@ export function ErrorBanner() {
   if (!error) return null;
 
   return (
-    <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[60] w-[min(92vw,40rem)] bs-animate-fade" role="alert">
+    <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[160] w-[min(92vw,40rem)] bs-animate-fade" role="alert">
       <div
         className="flex items-start gap-3 rounded-xl border px-4 py-3 shadow-lg"
         style={{ background: 'var(--surface)', borderColor: '#dc2626' }}

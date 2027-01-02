@@ -31,6 +31,7 @@ import { leagueFromImport } from '../league/fromImport';
 import { backfillPlayerPhotos } from '../data/photoBackfill';
 import {
   saveLeague,
+  LeagueSaveError,
   loadLeague as loadLeagueFromDb,
   mostRecentLeague,
   type BasketballLeagueState,
@@ -365,6 +366,37 @@ async function applyLeague(
   }
 }
 
+/** The last "your change is not saved" error shown, so the save that fixes it can take it down. */
+let unsavedError: string | null = null;
+
+/** Save a change that is already on screen. A refused save can't undo it, so tell
+ *  the player a reload will lose it; the next save that lands includes it. */
+async function saveApplied(
+  get: () => LeagueStore,
+  set: (p: Partial<LeagueStore>) => void,
+  label: string,
+  league: BasketballLeagueState,
+): Promise<boolean> {
+  try {
+    await saveLeague(league);
+    if (unsavedError && get().error === unsavedError) set({ error: null });
+    unsavedError = null;
+    return true;
+  } catch (err) {
+    console.error(`[bs-hoops] ${label} save failed:`, err);
+    unsavedError = err instanceof LeagueSaveError ? err.appliedMessage : err instanceof Error ? err.message : String(err);
+    set({ error: unsavedError });
+    return false;
+  }
+}
+
+/** Error text for a sim that shows its progress as it runs. Days already on
+ *  screen can't be held back like a one-day sim, so say a reload will lose them. */
+function longSimError(err: unknown, showing: boolean): string {
+  if (showing && err instanceof LeagueSaveError) return (unsavedError = err.appliedMessage);
+  return err instanceof Error ? err.message : String(err);
+}
+
 /** One-line summary for the sim toast: games simmed + the user team's most
  *  recent result. */
 /** Push the league's commissioner salary-cap override into the engine's module
@@ -434,6 +466,8 @@ function trackRangeSimmed(read: BasketballLeagueState, mode: DaySimMode, days: n
 
 /** Friendly error copy for a failed import. */
 function importErrorMessage(err: unknown): string {
+  // The file was fine; the browser had no room for the new league.
+  if (err instanceof LeagueSaveError) return err.message;
   const msg = err instanceof Error ? err.message : String(err);
   return `Couldn't import that roster file. ${msg}`;
 }
@@ -667,12 +701,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
   async saveActive() {
     const league = get().league;
     if (!league) return;
-    try {
-      await saveLeague(league);
-    } catch (err) {
-      console.error('[bs-hoops] saveActive failed:', err);
-      set({ error: err instanceof Error ? err.message : String(err) });
-    }
+    await saveApplied(get, set, 'saveActive', league);
   },
 
   async setCommissionerSalaryCap(cap) {
@@ -686,7 +715,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     // subscription pushes the cap rules into the engine. Just set + save.
     const league = withCommissionerSettings(current, patch) as BasketballLeagueState;
     set({ league });
-    try { await saveLeague(league); } catch (err) { console.error('[bs-hoops] updateLeagueRules failed:', err); }
+    await saveApplied(get, set, 'updateLeagueRules', league);
   },
 
   async resetLeagueRules() {
@@ -694,7 +723,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     if (!current) return;
     const league = resetCommissionerSettings(current) as BasketballLeagueState;
     set({ league });
-    try { await saveLeague(league); } catch (err) { console.error('[bs-hoops] resetLeagueRules failed:', err); }
+    await saveApplied(get, set, 'resetLeagueRules', league);
   },
 
   clearActive() {
@@ -728,12 +757,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
         fired_takeover: !!getGmFired(current),
       });
     }
-    try {
-      await saveLeague(updated);
-    } catch (err) {
-      console.error('[bs-hoops] pickUserTeam save failed:', err);
-      set({ error: err instanceof Error ? err.message : String(err) });
-    }
+    await saveApplied(get, set, 'pickUserTeam', updated);
   },
 
   async setGodMode(on) {
@@ -741,7 +765,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     if (!current) return;
     const league = setGodModeLib(current, on);
     set({ league });
-    try { await saveLeague(league); } catch (err) { console.error('[bs-hoops] setGodMode failed:', err); }
+    await saveApplied(get, set, 'setGodMode', league);
   },
 
   async godEditPlayer(playerId, patch) {
@@ -749,7 +773,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     if (!current) return;
     const league = editPlayerLib(current, playerId, patch);
     set({ league });
-    try { await saveLeague(league); } catch (err) { console.error('[bs-hoops] godEditPlayer failed:', err); }
+    await saveApplied(get, set, 'godEditPlayer', league);
   },
 
   async godEditCoachRatings(coachId, patch) {
@@ -758,7 +782,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     const league = editCoachRatingsLib(current, coachId, patch);
     if (league === current) return;
     set({ league });
-    try { await saveLeague(league); } catch (err) { console.error('[bs-hoops] godEditCoachRatings failed:', err); }
+    await saveApplied(get, set, 'godEditCoachRatings', league);
   },
 
   async godSetAwardWinner(award, playerId) {
@@ -767,7 +791,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     const league = setAwardOverrideLib(current, award, playerId);
     if (league === current) return;
     set({ league });
-    try { await saveLeague(league); } catch (err) { console.error('[bs-hoops] godSetAwardWinner failed:', err); }
+    await saveApplied(get, set, 'godSetAwardWinner', league);
   },
 
   async godCreatePlayer(opts) {
@@ -776,7 +800,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     const { league, playerId } = createPlayerLib(current, opts);
     if (!playerId) return null;
     set({ league });
-    try { await saveLeague(league); } catch (err) { console.error('[bs-hoops] godCreatePlayer failed:', err); }
+    await saveApplied(get, set, 'godCreatePlayer', league);
     return playerId;
   },
 
@@ -787,7 +811,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     if (league === current) return;
     set({ league });
     trackFeature('fa_intel');
-    try { await saveLeague(league); } catch (err) { console.error('[bs-hoops] revealFaIntel failed:', err); }
+    await saveApplied(get, set, 'revealFaIntel', league);
   },
 
   async forceUserGame(win) {
@@ -797,7 +821,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     if (!forced) { set({ error: 'No upcoming game to force (God Mode off, spectating, or season over).' }); return false; }
     const league = celebrateSim(current, forced, 'day');
     set({ league, simToast: { text: win ? 'God Mode: forced a win 🛠️' : 'God Mode: forced a loss 🛠️' } });
-    try { await saveLeague(league); } catch (err) { console.error('[bs-hoops] forceUserGame failed:', err); }
+    await saveApplied(get, set, 'forceUserGame', league);
     return true;
   },
 
@@ -819,7 +843,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     if (!current) return;
     const league = relocateTeamLib(current, teamId, edit);
     set({ league });
-    try { await saveLeague(league); } catch (err) { console.error('[bs-hoops] relocateTeam failed:', err); }
+    await saveApplied(get, set, 'relocateTeam', league);
   },
 
   async finishInauguralDraft() {
@@ -840,7 +864,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
       freeAgentIds: [...current.freeAgentIds, ...undrafted],
     } as BasketballLeagueState;
     set({ league });
-    try { await saveLeague(league); } catch (err) { console.error('[bs-hoops] finishInauguralDraft failed:', err); }
+    await saveApplied(get, set, 'finishInauguralDraft', league);
   },
 
   async simDay() {
@@ -1568,7 +1592,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     const result = action === 'accept' ? acceptTradeProposal(current, id) : declineTradeProposal(current, id);
     set({ league: result.league });
     if (result.reveal) useTradeReveal.getState().show(result.reveal);
-    try { await saveLeague(result.league); } catch (err) { console.error('[bs-hoops] respondToProposal save failed:', err); }
+    await saveApplied(get, set, 'respondToProposal', result.league);
     return result;
   },
 
@@ -1578,7 +1602,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     const result = counterTradeProposal(current, id, deal);
     set({ league: result.league });
     if (result.reveal) useTradeReveal.getState().show(result.reveal);
-    try { await saveLeague(result.league); } catch (err) { console.error('[bs-hoops] counterProposal save failed:', err); }
+    await saveApplied(get, set, 'counterProposal', result.league);
     return result;
   },
 
@@ -1587,7 +1611,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     if (!current) return;
     const league = setTradeBlockLib(current, playerIds);
     set({ league });
-    try { await saveLeague(league); } catch (err) { console.error('[bs-hoops] setTradeBlock save failed:', err); }
+    await saveApplied(get, set, 'setTradeBlock', league);
   },
 
   async clearPendingArrivals() {
@@ -1596,7 +1620,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     const league = clearPendingArrivalsLib(current);
     if (league === current) return;
     set({ league });
-    try { await saveLeague(league); } catch (err) { console.error('[bs-hoops] clearPendingArrivals save failed:', err); }
+    await saveApplied(get, set, 'clearPendingArrivals', league);
   },
 
   async saveLineup(teamId, lineup) {
@@ -1612,14 +1636,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
     // started during the write reads the new lineup instead of undoing it.
     const league = setTeamLineup(current, teamId as TeamId, lineup);
     set({ league, error: null });
-    try {
-      await saveLeague(league);
-      return true;
-    } catch (err) {
-      console.error('[bs-hoops] saveLineup failed:', err);
-      set({ error: err instanceof Error ? err.message : String(err) });
-      return false;
-    }
+    return saveApplied(get, set, 'saveLineup', league);
   },
 
   async hireCoach(teamId, coach) {
@@ -1894,7 +1911,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
       return { gamesSimmed: outcome.gamesSimmed, champion: outcome.champion };
     } catch (err) {
       console.error('[bs-hoops] simPlayoffRound failed:', err);
-      set({ loading: false, simProgress: null, error: err instanceof Error ? err.message : String(err) });
+      set({ loading: false, simProgress: null, error: longSimError(err, get().league !== current) });
       return null;
     }
   },
@@ -1918,7 +1935,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
       return { gamesSimmed: outcome.gamesSimmed, champion: outcome.champion };
     } catch (err) {
       console.error('[bs-hoops] simAllPlayoffs failed:', err);
-      set({ loading: false, simProgress: null, error: err instanceof Error ? err.message : String(err) });
+      set({ loading: false, simProgress: null, error: longSimError(err, get().league !== current) });
       return null;
     }
   },
@@ -1977,7 +1994,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
       return { daysSimmed, gamesSimmed };
     } catch (err) {
       console.error('[bs-hoops] simRange failed:', err);
-      set({ loading: false, simProgress: null, error: err instanceof Error ? err.message : String(err) });
+      set({ loading: false, simProgress: null, error: longSimError(err, get().league !== current) });
       return null;
     }
   },

@@ -28,17 +28,44 @@ const GAME_SAVE_KEYS = [
 
 let dbPromise: Promise<IDBPDatabase> | null = null;
 
+/** Drop a connection that is no use any more, so the next call opens a new one.
+ *  Only if it is still the current one: another call may have replaced it. */
+function forgetDB(stale: Promise<IDBPDatabase>): void {
+  if (dbPromise === stale) dbPromise = null;
+}
+
 function getDB(): Promise<IDBPDatabase> {
   if (!dbPromise) {
-    dbPromise = openDB(DB_NAME, DB_VERSION, {
+    const opening: Promise<IDBPDatabase> = openDB(DB_NAME, DB_VERSION, {
       upgrade(db) {
         if (!db.objectStoreNames.contains(STORE_NAME)) {
           db.createObjectStore(STORE_NAME);
         }
       },
+      // The browser closed the connection (site data cleared, disk trouble).
+      terminated: () => forgetDB(opening),
     });
+    dbPromise = opening;
+    // A failed open must not be the answer for the rest of the visit.
+    opening.catch(() => forgetDB(opening));
   }
   return dbPromise;
+}
+
+/** Run one database call. Browsers can close the connection under a long-lived
+ *  tab, and every call on it then throws InvalidStateError ("The database
+ *  connection is closing"), so reopen and try once more. Any other error (a full
+ *  store above all) goes straight to the caller. */
+async function withDB<T>(run: (db: IDBPDatabase) => Promise<T>): Promise<T> {
+  const connection = getDB();
+  const db = await connection;
+  try {
+    return await run(db);
+  } catch (err) {
+    if ((err as { name?: unknown } | null)?.name !== 'InvalidStateError') throw err;
+    forgetDB(connection);
+    return run(await getDB());
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -46,8 +73,7 @@ function getDB(): Promise<IDBPDatabase> {
 // ---------------------------------------------------------------------------
 
 export async function getItem(key: string): Promise<string | null> {
-  const db = await getDB();
-  const val = await db.get(STORE_NAME, key);
+  const val = await withDB(db => db.get(STORE_NAME, key));
   return val ?? null;
 }
 
@@ -79,7 +105,6 @@ function isEmptyRosterPayload(serialized: string): boolean {
 /** Guarded write of a serialized value. Shared by the public setItem and the
  *  coalesced autosave writer below. */
 async function writeValue(key: string, value: string): Promise<void> {
-  const db = await getDB();
   // Save-wipe guard (vulcan832 — overnight full save loss): a silent auth-token
   // expiry or hydration failure can reset the store to its initial empty state.
   // Without this, the next autosave would then stomp a good save with empty
@@ -89,7 +114,7 @@ async function writeValue(key: string, value: string): Promise<void> {
   // appear nested inside a real save, so confirm the incoming roster really is
   // empty before refusing the write.
   if (isEmptyRosterPayload(value) && rosterCount(value) === 0) {
-    const existing = await db.get(STORE_NAME, key);
+    const existing = await withDB(db => db.get(STORE_NAME, key));
     if (typeof existing === 'string' && rosterCount(existing) > 0) {
       console.error(
         `[storage] Blocked an empty-roster write over a non-empty save ("${key}") — save-wipe guard. ` +
@@ -98,7 +123,7 @@ async function writeValue(key: string, value: string): Promise<void> {
       return;
     }
   }
-  await db.put(STORE_NAME, value, key);
+  await withDB(db => db.put(STORE_NAME, value, key));
 }
 
 /** Write a serialized value. A direct write (or removeItem) supersedes any
@@ -111,8 +136,7 @@ export async function setItem(key: string, value: string): Promise<void> {
 
 export async function removeItem(key: string): Promise<void> {
   pendingWrites.delete(key);
-  const db = await getDB();
-  await db.delete(STORE_NAME, key);
+  await withDB(db => db.delete(STORE_NAME, key));
 }
 
 // ---------------------------------------------------------------------------
