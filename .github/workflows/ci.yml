@@ -1,9 +1,9 @@
 name: CI
 
+# Pull requests only. main only takes merged PRs whose branch is up to date, so
+# a run after the merge would repeat the one that just passed, and a run on a
+# branch push would repeat its PR's. Private-repo minutes are billed.
 on:
-  push:
-    branches:
-      - "**"
   pull_request:
     branches:
       - main
@@ -14,8 +14,6 @@ jobs:
     name: Tests (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # A branch with a PR open would otherwise run these twice, once per event.
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     # A newer push to the same PR replaces the run in progress.
     concurrency:
       group: tests-${{ github.ref }}-${{ matrix.shard }}
@@ -43,6 +41,11 @@ jobs:
   build:
     name: Lint and build
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # A newer push to the same PR replaces the run in progress.
+    concurrency:
+      group: build-${{ github.ref }}
+      cancel-in-progress: true
 
     steps:
       - name: Checkout
@@ -66,36 +69,14 @@ jobs:
         run: npm ci
 
       - name: Lint changed TypeScript files
-        # Lints the .ts/.tsx files this change adds or modifies:
-        # - pull request: the files the PR changes ("Files changed" tab).
-        # - push to a branch other than main: the files the branch changes
-        #   since it forked from main (the same set its PR would lint).
-        # - push to main: the files that push brought in.
+        # Lints the .ts/.tsx files the PR adds or modifies ("Files changed" tab).
         # Any git failure fails the step; it never falls back to "nothing to lint".
         env:
-          EVENT_NAME: ${{ github.event_name }}
           PR_BASE_REF: ${{ github.base_ref }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          PUSH_BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
 
-          case "$EVENT_NAME" in
-            pull_request)
-              BASE="origin/$PR_BASE_REF"
-              ;;
-            push)
-              if [ "$GITHUB_REF" = "refs/heads/$DEFAULT_BRANCH" ]; then
-                BASE="$PUSH_BEFORE"
-              else
-                BASE="origin/$DEFAULT_BRANCH"
-              fi
-              ;;
-            *)
-              echo "::error::Lint step does not know how to pick a diff base for '$EVENT_NAME' events."
-              exit 1
-              ;;
-          esac
+          BASE="origin/$PR_BASE_REF"
 
           if ! MERGE_BASE=$(git merge-base "$BASE" HEAD); then
             echo "::error::No merge base between $BASE and HEAD, so the changed files are unknown. Failing instead of skipping lint."
