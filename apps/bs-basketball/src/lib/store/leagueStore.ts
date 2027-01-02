@@ -390,6 +390,13 @@ async function saveApplied(
   }
 }
 
+/** Error text for a sim that shows its progress as it runs. Days already on
+ *  screen can't be held back like a one-day sim, so say a reload will lose them. */
+function longSimError(err: unknown, showing: boolean): string {
+  if (showing && err instanceof LeagueSaveError) return (unsavedError = err.appliedMessage);
+  return err instanceof Error ? err.message : String(err);
+}
+
 /** One-line summary for the sim toast: games simmed + the user team's most
  *  recent result. */
 /** Push the league's commissioner salary-cap override into the engine's module
@@ -1904,7 +1911,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
       return { gamesSimmed: outcome.gamesSimmed, champion: outcome.champion };
     } catch (err) {
       console.error('[bs-hoops] simPlayoffRound failed:', err);
-      set({ loading: false, simProgress: null, error: err instanceof Error ? err.message : String(err) });
+      set({ loading: false, simProgress: null, error: longSimError(err, get().league !== current) });
       return null;
     }
   },
@@ -1928,7 +1935,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
       return { gamesSimmed: outcome.gamesSimmed, champion: outcome.champion };
     } catch (err) {
       console.error('[bs-hoops] simAllPlayoffs failed:', err);
-      set({ loading: false, simProgress: null, error: err instanceof Error ? err.message : String(err) });
+      set({ loading: false, simProgress: null, error: longSimError(err, get().league !== current) });
       return null;
     }
   },
@@ -1987,7 +1994,7 @@ export const useLeagueStore = create<LeagueStore>((set, get) => ({
       return { daysSimmed, gamesSimmed };
     } catch (err) {
       console.error('[bs-hoops] simRange failed:', err);
-      set({ loading: false, simProgress: null, error: err instanceof Error ? err.message : String(err) });
+      set({ loading: false, simProgress: null, error: longSimError(err, get().league !== current) });
       return null;
     }
   },

@@ -74,6 +74,24 @@ describe('BS Hoops when the browser refuses a save', () => {
     expect(store().error).toBeNull();
   }, 60_000);
 
+  it('a long sim that fails after showing days says a reload will lose them', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const before = store().league!;
+    // Publishing is time-based (150ms); make every day count as long enough.
+    let clock = Date.now();
+    vi.spyOn(Date, 'now').mockImplementation(() => (clock += 200));
+    const full = refuseWrites('QuotaExceededError', RAW);
+    expect(await store().simRange('allstar')).toBeNull();
+    expect(store().league).not.toBe(before);
+    expect(store().error).toMatch(/will be lost if you reload/);
+    expect(store().simProgress).toBeNull();
+
+    full.mockRestore();
+    await store().setTradeBlock([]);
+    expect(store().error).toBeNull();
+    expect(await loadLeague(before.id)).toEqual(JSON.parse(JSON.stringify(store().league)));
+  }, 120_000);
+
   it('recognises a full store inside an AbortError, and words other failures plainly', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const blocked = refuseWrites('UnknownError', 'Internal error.');
