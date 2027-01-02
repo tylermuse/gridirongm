@@ -42,6 +42,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...blog,
     ...landing,
     page('/predictions', 0.9, 'weekly'),
+    page('/predictions/playoff-machine', 0.8, 'weekly'),
     ...oddsTeams,
     page('/trade-machine', 0.9, 'weekly'),
     ...tradeTeams,

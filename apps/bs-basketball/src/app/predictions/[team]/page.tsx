@@ -363,6 +363,7 @@ export default async function TeamPredictionsPage({ params }: Props) {
         <h2 className="text-sm font-bold uppercase tracking-wider text-[var(--text-sec)] mb-3">More on the {name}</h2>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {[
+            { href: `/predictions/playoff-machine?team=${team.slug}`, label: 'NBA playoff machine', note: `Set the seeds and pick every series, following the ${name}` },
             { href: `/rosters/2026/${team.slug}`, label: `${full} ${odds.season} roster`, note: 'Ratings, contracts, payroll and cap outlook' },
             { href: `/trade-machine/${team.slug}`, label: `${full} trade machine`, note: 'Their trade assets, picks and salary matching' },
             { href: `/mock-draft/2027/${team.slug}`, label: `${full} 2027 mock draft`, note: 'Their picks, roster needs and likely targets' },
